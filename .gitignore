@@ -17,3 +17,26 @@ captures
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
+
+# IDE
+.vscode
+out/
+
+# OS and editor files
+Thumbs.db
+*.swp
+*~
+
+# JVM crash and runtime logs
+hs_err_pid*
+replay_pid*
+*.log
+
+# Secrets and signing keys
+.env
+.env.*
+*.pem
+*.key
+*.jks
+*.keystore
+*.p12
