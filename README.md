@@ -1,28 +1,68 @@
-This is a Kotlin Multiplatform project targeting Desktop (JVM).
+# HHTransfer
 
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
+Desktop host application for secure file transfer with an Android client over USB, using Android
+Open Accessory (AOA) and the `secureqt-sdk-jvm` SDK. Built with Compose Multiplatform for Desktop (JVM).
 
-### Running the apps
+## Architecture
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
+Clean Architecture with MVVM. The Gradle modules enforce the dependency rule: `shared` cannot see
+the SDK or usb4java, so only `desktopApp` can touch them.
 
-- Desktop app:
-  - Hot reload: `./gradlew :desktopApp:hotRun --auto`
-  - Standard run: `./gradlew :desktopApp:run`
+```
+shared/src/commonMain/.../
+  domain/        Models, repository interfaces and use cases. Pure Kotlin. A use case exists only
+                 where there's a rule to apply; otherwise ViewModels call the repository directly.
+  presentation/  ViewModels and their UI state, plus ports for the file picker and formatter.
+  ui/            Compose screens. They only read state and call ViewModels.
+  ui/theme/      Colours, shapes and type for the light and dark themes.
+  ui/components/ Shared pieces: status labels, empty states, banners and tooltip buttons.
 
-### Running tests
+desktopApp/src/main/.../
+  data/repository/  Repository implementations backed by the SDK
+  platform/         Swing file picker and display formatter
+  di/AppModule      Koin modules that wire everything together
+```
 
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
+The SDK does the USB work. Its session manager finds phones, switches them to accessory mode and
+performs the secure handshake, and `SdkConnectionRepository` turns its state into `ConnectionState`.
+This app connects to one device at a time.
 
-- Desktop tests: `./gradlew :shared:jvmTest`
+To update the SDK, build it with `./gradlew :secureqt-sdk:jvmJar` in the SDK project, then copy
+`secureqt-sdk-jvm-1.0.0.jar` to `desktopApp/libs/`. Don't use the `-all` JAR here: it bundles older
+Kotlin and coroutines, and Gradle loads it first, which crashes the app with `NoSuchMethodError`.
 
----
+## Running
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+- Run the app: `./gradlew :desktopApp:run`
+- Run the tests: `./gradlew :shared:jvmTest :desktopApp:test`
+- Build an installer: `./gradlew :desktopApp:packageDistributionForCurrentOS`
+
+## Linux USB permissions
+
+Without this rule the app reports that it has no permission to access the device. Create
+`/etc/udev/rules.d/51-hhtransfer.rules`, replacing `04e8` with your phone's vendor ID from `lsusb`:
+
+```
+SUBSYSTEM=="usb", ATTR{idVendor}=="04e8", MODE="0666"
+SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d00", MODE="0666"
+SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d01", MODE="0666"
+```
+
+The `18d1` lines cover the phone once it's in accessory mode. Apply the rule with
+`sudo udevadm control --reload-rules && sudo udevadm trigger`, then reconnect the phone.
+
+## Android client requirements
+
+- `res/xml/accessory_filter.xml` must match the identity the SDK announces:
+  `manufacturer="AndroidOpenAccessory"`, `model="DataTransfer"`, `version="1.0"`.
+- The client must call `performHandshake(isInitiator = false)`, because this host calls it with `true`.
+- The client must use the same SDK protocol version.
+- Remote paths start at `/sdcard`, because the sample client treats other absolute paths as relative
+  to external storage.
+
+## Known limits
+
+- Only phones from the SDK's list of Android vendors appear in the device list.
+- A connection attempt can't be cancelled. It ends within about 40 seconds.
+- A phone already in accessory mode connects as soon as it's detected.
+- On Windows, connecting stops any running `adb` server.

@@ -1,13 +1,41 @@
 package com.accord.hhtransfer
 
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import com.accord.hhtransfer.di.HostSessions
+import com.accord.hhtransfer.di.appModules
+import com.accord.hhtransfer.ui.App
+import com.example.secureqt.sdk.host.DesktopUsbDeviceManager
+import java.awt.Dimension
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
 
-fun main() = application {
-    Window(
-        onCloseRequest = ::exitApplication,
-        title = "HHTransfer",
-    ) {
-        App()
+fun main() {
+    val koin = startKoin { modules(appModules) }.koin
+    koin.get<HostSessions>().startPolling()
+
+    application {
+        Window(
+            onCloseRequest = {
+                koin.get<HostSessions>().close()
+                koin.get<DesktopUsbDeviceManager>().cleanup()
+                stopKoin()
+                exitApplication()
+            },
+            title = "HHTransfer",
+            state = rememberWindowState(size = DpSize(1180.dp, 760.dp)),
+        ) {
+            window.minimumSize = Dimension(860, 560)
+            App(
+                connectionViewModel = koin.get(),
+                fileBrowserViewModel = koin.get(),
+                transferViewModel = koin.get(),
+                commandViewModel = koin.get(),
+                formatter = koin.get(),
+            )
+        }
     }
 }

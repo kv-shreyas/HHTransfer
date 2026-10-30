@@ -11,10 +11,15 @@ dependencies {
 
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutinesSwing)
+    implementation(libs.koin.core)
 
-    implementation(libs.compose.uiToolingPreview)
 
-    implementation(files("libs/secureqt-sdk-jvm.jar"))
+    // The SDK-only JAR, so that this project chooses the Kotlin and coroutines versions.
+    implementation(files("libs/secureqt-sdk-jvm-1.0.0.jar"))
+    implementation(libs.usb4java)
+
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.kotlinx.coroutinesTest)
 }
 
 compose.desktop {
@@ -25,6 +30,7 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "com.accord.hhtransfer"
             packageVersion = "1.0.0"
+            modules("java.instrument", "jdk.unsupported")
         }
     }
 }
