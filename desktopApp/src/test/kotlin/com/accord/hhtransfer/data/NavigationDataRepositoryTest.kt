@@ -1,0 +1,209 @@
+package com.accord.hhtransfer.data
+
+import com.accord.hhtransfer.data.navigation.SqliteNavigationDataRepository
+import com.accord.hhtransfer.domain.model.GeoPoint
+import com.accord.hhtransfer.domain.model.HostError
+import com.accord.hhtransfer.domain.model.MergeSummary
+import com.accord.hhtransfer.domain.model.NavRoute
+import com.accord.hhtransfer.domain.model.NavigationRules
+import com.accord.hhtransfer.domain.model.RouteStop
+import com.accord.hhtransfer.domain.model.Waypoint
+import com.accord.hhtransfer.domain.model.WaypointCategory
+import java.io.File
+import java.sql.DriverManager
+import kotlin.io.path.createTempDirectory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+
+class NavigationDataRepositoryTest {
+
+    private val repository = SqliteNavigationDataRepository(now = { 1_700_000_000_000 })
+    private val root = createTempDirectory("hhtransfer-nav").toFile()
+    private val db = File(root, "database/smartnav.db").path
+
+    private fun empty() = runBlocking { repository.createEmpty(db).getOrThrow() }
+
+    private fun pragma(path: String, sql: String) = DriverManager.getConnection("jdbc:sqlite:$path").use { c ->
+        c.createStatement().use { s -> s.executeQuery(sql).use { it.next(); it.getString(1) } }
+    }
+
+    private fun save(name: String, lat: Double, lon: Double) = runBlocking { repository.saveWaypoint(db, Waypoint(name = name, latitude = lat, longitude = lon)).getOrThrow() }
+
+    @Test
+    fun anEmptyDatabaseIsOneSmartNavRecognises() = runBlocking<Unit> {
+        empty()
+        assertEquals("2", pragma(db, "PRAGMA user_version"))
+        assertEquals("fab77aa1337fcc77bed1fae42e74899e", pragma(db, "SELECT identity_hash FROM room_master_table WHERE id = 42"))
+        assertEquals("en_US", pragma(db, "SELECT locale FROM android_metadata"))
+        val data = repository.load(db).getOrThrow()
+        assertTrue(data.waypoints.isEmpty() && data.routes.isEmpty())
+        assertIs<HostError.InvalidInput>(repository.createEmpty(db).exceptionOrNull(), "never overwrites")
+    }
+
+    @Test
+    fun waypointsAreSavedUpdatedAndNamesAreUniqueIgnoringCase() = runBlocking<Unit> {
+        empty()
+        val gate = repository.saveWaypoint(db, Waypoint(name = " India Gate ", latitude = 28.6129, longitude = 77.2295, altitude = 216.0, category = WaypointCategory.Civic, subCategory = "Civic03", note = "n")).getOrThrow()
+        assertEquals("India Gate", gate.name)
+        assertEquals(1_700_000_000_000, gate.timeStamp)
+        assertTrue(gate.id > 0)
+
+        assertIs<HostError.InvalidInput>(repository.saveWaypoint(db, Waypoint(name = "india gate", latitude = 1.0, longitude = 1.0)).exceptionOrNull())
+        assertIs<HostError.InvalidInput>(repository.saveWaypoint(db, Waypoint(name = "North", latitude = 95.0, longitude = 1.0)).exceptionOrNull())
+
+        repository.saveWaypoint(db, gate.copy(name = "India Gate", latitude = 28.6, isOnMap = true)).getOrThrow()
+        val loaded = repository.load(db).getOrThrow().waypoints.single()
+        assertEquals(28.6, loaded.latitude)
+        assertTrue(loaded.isOnMap)
+        assertEquals(WaypointCategory.Civic, loaded.category)
+        assertEquals("Civic03", loaded.subCategory)
+    }
+
+    @Test
+    fun aRouteIsMeasuredAndItsMapPointsBecomeRwpWaypoints() = runBlocking<Unit> {
+        empty()
+        val a = save("A", 28.0, 77.0)
+        val b = save("B", 28.1, 77.1)
+        save("RWP_4", 0.0, 0.0)
+        val route = repository.saveRoute(
+            db, NavRoute(name = "Patrol", waypointIds = emptyList()),
+            listOf(RouteStop.Existing(a.id), RouteStop.NewPoint(GeoPoint(28.05, 77.2)), RouteStop.Existing(b.id)),
+        ).getOrThrow()
+
+        val data = repository.load(db).getOrThrow()
+        val points = data.pointsOf(data.routes.single())
+        assertEquals(listOf("A", "RWP_5", "B"), points.map { it.name })
+        assertEquals(WaypointCategory.Building, points[1].category)
+        assertEquals("Building01", points[1].subCategory)
+        assertEquals(NavigationRules.routeDistance(points.map { it.point }), route.distanceMeters, 1e-6)
+        assertEquals(route.distanceMeters, data.routes.single().distanceMeters, 1e-6)
+    }
+
+    @Test
+    fun routesAreCheckedReorderedAndDeleted() = runBlocking<Unit> {
+        empty()
+        val a = save("A", 28.0, 77.0)
+        val b = save("B", 28.1, 77.1)
+        val c = save("C", 28.2, 77.2)
+        assertIs<HostError.InvalidInput>(repository.saveRoute(db, NavRoute(name = "Short", waypointIds = emptyList()), listOf(RouteStop.Existing(a.id))).exceptionOrNull())
+        assertIs<HostError.InvalidInput>(
+            repository.saveRoute(db, NavRoute(name = "Twice", waypointIds = emptyList()), listOf(RouteStop.Existing(a.id), RouteStop.Existing(a.id))).exceptionOrNull(),
+        )
+        val route = repository.saveRoute(db, NavRoute(name = "R", waypointIds = emptyList()), listOf(a, b, c).map { RouteStop.Existing(it.id) }).getOrThrow()
+        repository.saveRoute(db, route.copy(name = "R2"), listOf(c, a).map { RouteStop.Existing(it.id) }).getOrThrow()
+        val saved = repository.load(db).getOrThrow().routes.single()
+        assertEquals("R2", saved.name)
+        assertEquals(listOf(c.id, a.id), saved.waypointIds)
+
+        assertIs<HostError.InvalidInput>(repository.saveRoute(db, NavRoute(name = "r2", waypointIds = emptyList()), listOf(a, b).map { RouteStop.Existing(it.id) }).exceptionOrNull())
+        repository.deleteRoutes(db, listOf(saved.id)).getOrThrow()
+        val after = repository.load(db).getOrThrow()
+        assertTrue(after.routes.isEmpty())
+        assertEquals(3, after.waypoints.size, "deleting a route keeps its waypoints")
+    }
+
+    @Test
+    fun deletingAWaypointShortensItsRoutesAndRemovesRoutesLeftWithOnePoint() = runBlocking<Unit> {
+        empty()
+        val a = save("A", 28.0, 77.0)
+        val b = save("B", 28.1, 77.1)
+        val c = save("C", 28.2, 77.2)
+        repository.saveRoute(db, NavRoute(name = "Long", waypointIds = emptyList()), listOf(a, b, c).map { RouteStop.Existing(it.id) }).getOrThrow()
+        repository.saveRoute(db, NavRoute(name = "Pair", waypointIds = emptyList()), listOf(a, b).map { RouteStop.Existing(it.id) }).getOrThrow()
+
+        repository.deleteWaypoints(db, listOf(b.id)).getOrThrow()
+        val data = repository.load(db).getOrThrow()
+        val long = data.routes.single()
+        assertEquals("Long", long.name)
+        assertEquals(listOf(a.id, c.id), long.waypointIds)
+        assertEquals(NavigationRules.distanceMeters(a.point, c.point), long.distanceMeters, 1e-6)
+        assertEquals("1", pragma(db, "SELECT MAX(WaypointOrder) FROM RouteWaypointMapping"), "orders are renumbered")
+    }
+
+    @Test
+    fun movingAWaypointRemeasuresItsRoutes() = runBlocking<Unit> {
+        empty()
+        val a = save("A", 28.0, 77.0)
+        val b = save("B", 28.1, 77.1)
+        repository.saveRoute(db, NavRoute(name = "R", waypointIds = emptyList()), listOf(a, b).map { RouteStop.Existing(it.id) }).getOrThrow()
+        repository.saveWaypoint(db, b.copy(latitude = 29.0)).getOrThrow()
+        assertEquals(NavigationRules.distanceMeters(a.point, GeoPoint(29.0, 77.1)), repository.load(db).getOrThrow().routes.single().distanceMeters, 1e-6)
+    }
+
+    @Test
+    fun theCopyForAPhoneAndAnImportAreCompactRollbackJournalFilesWithABackup() = runBlocking<Unit> {
+        empty()
+        save("A", 28.0, 77.0)
+        // A file in write-ahead-log mode, as an older SmartNav left them.
+        val legacy = File(root, "legacy.db").path
+        repository.createEmpty(legacy).getOrThrow()
+        DriverManager.getConnection("jdbc:sqlite:$legacy").use { c -> c.createStatement().use { it.execute("PRAGMA journal_mode = WAL") } }
+        assertEquals(2, File(legacy).inputStream().use { it.readNBytes(20)[18].toInt() })
+
+        val outgoing = repository.prepareForDevice(legacy).getOrThrow()
+        assertEquals(1, File(outgoing).inputStream().use { it.readNBytes(20)[18].toInt() }, "not write-ahead-log mode")
+        assertEquals("2", pragma(outgoing, "PRAGMA user_version"))
+
+        repository.importDatabase(legacy, db).getOrThrow()
+        assertTrue(File(legacy).exists(), "a file picked from disk is left where it was")
+        repository.importDatabase(outgoing, db, deleteSource = true).getOrThrow()
+        assertTrue(repository.load(db).getOrThrow().waypoints.isEmpty(), "the import replaced the workspace copy")
+        assertFalse(File(outgoing).exists(), "the imported file is cleaned up")
+        val backups = File(root, "database/backups").listFiles().orEmpty()
+        assertTrue(backups.isNotEmpty())
+        assertTrue(backups.any { repository.load(it.path).getOrThrow().waypoints.size == 1 }, "the old copy was kept")
+    }
+
+    @Test
+    fun aDatabaseFromAnotherSmartNavVersionIsLeftAlone() = runBlocking<Unit> {
+        empty()
+        DriverManager.getConnection("jdbc:sqlite:$db").use { c -> c.createStatement().use { it.execute("PRAGMA user_version = 3") } }
+        val error = repository.load(db).exceptionOrNull()
+        assertIs<HostError.InvalidInput>(error)
+        assertTrue(error.message!!.contains("database version 3"))
+        assertIs<HostError.InvalidInput>(repository.saveWaypoint(db, Waypoint(name = "X", latitude = 1.0, longitude = 1.0)).exceptionOrNull())
+        assertIs<HostError.InvalidInput>(repository.load(File(root, "missing.db").path).exceptionOrNull())
+    }
+
+    @Test
+    fun pushingSelectedItemsAddsOrUpdatesThemByNameAndKeepsEverythingElseOnThePhone() = runBlocking<Unit> {
+        // The desktop master.
+        empty()
+        val gate = save("India Gate", 28.6129, 77.2295)
+        val fort = save("Red Fort", 28.6562, 77.2410)
+        val qutub = save("Qutub", 28.5245, 77.1855)
+        save("Not ticked", 1.0, 1.0)
+        val tour = repository.saveRoute(db, NavRoute(name = "Tour", waypointIds = emptyList()), listOf(fort, qutub).map { RouteStop.Existing(it.id) }).getOrThrow()
+
+        // The phone: its own waypoint and route, and an older "india gate" in a route of its own.
+        val phone = File(root, "phone/smartnav.db").path
+        repository.createEmpty(phone).getOrThrow()
+        val oldGate = repository.saveWaypoint(phone, Waypoint(name = "india gate", latitude = 10.0, longitude = 10.0)).getOrThrow()
+        val camp = repository.saveWaypoint(phone, Waypoint(name = "Camp", latitude = 11.0, longitude = 11.0)).getOrThrow()
+        repository.saveRoute(phone, NavRoute(name = "Patrol", waypointIds = emptyList()), listOf(oldGate, camp).map { RouteStop.Existing(it.id) }).getOrThrow()
+
+        val summary = repository.mergeInto(db, phone, waypointIds = listOf(gate.id), routeIds = listOf(tour.id)).getOrThrow()
+        assertEquals(MergeSummary(waypointsAdded = 2, waypointsUpdated = 1, routesAdded = 1), summary)
+        assertEquals("2 waypoints added, 1 waypoint updated, 1 route added", summary.toString())
+
+        val after = repository.load(phone).getOrThrow()
+        assertEquals(setOf("Camp", "India Gate", "Qutub", "Red Fort"), after.waypoints.map { it.name }.toSet(), "the untouched one stays; the unticked one doesn't come")
+        val updatedGate = after.waypoints.single { it.name == "India Gate" }
+        assertEquals(oldGate.id, updatedGate.id, "updated in place, so the phone's routes keep it")
+        assertEquals(28.6129, updatedGate.latitude)
+        val patrol = after.routes.single { it.name == "Patrol" }
+        assertEquals(NavigationRules.distanceMeters(updatedGate.point, camp.point), patrol.distanceMeters, 1e-6, "the phone's own route is re-measured")
+        val newTour = after.routes.single { it.name == "Tour" }
+        assertEquals(listOf("Red Fort", "Qutub"), after.pointsOf(newTour).map { it.name })
+        assertEquals(NavigationRules.distanceMeters(fort.point, qutub.point), newTour.distanceMeters, 1e-6)
+
+        // Pushing the same again changes nothing new: everything is now matched by name.
+        val again = repository.mergeInto(db, phone, waypointIds = listOf(gate.id), routeIds = listOf(tour.id)).getOrThrow()
+        assertEquals(MergeSummary(waypointsUpdated = 3, routesUpdated = 1), again)
+        assertEquals(4, repository.load(phone).getOrThrow().waypoints.size)
+    }
+}

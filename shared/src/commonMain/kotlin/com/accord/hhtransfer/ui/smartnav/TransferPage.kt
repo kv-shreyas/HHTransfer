@@ -93,7 +93,7 @@ internal fun TransferPage(state: SmartNavUiState, viewModel: SmartNavViewModel, 
                 Box(Modifier.weight(1f)) {
                     StepHeader(done = false, number = 2, "Step 2 · Clone to device", "Choose the folders to copy. Existing files are checked first, and you decide whether to skip or replace them.")
                 }
-                TextAction("Select all", viewModel::selectAllFolders, enabled = state.folders.isNotEmpty())
+                TextAction("Select all", viewModel::selectAllFolders, enabled = state.cloneableFolders.isNotEmpty())
                 TextAction("Clear", viewModel::clearFolderSelection, enabled = state.selectedFolders.isNotEmpty())
             }
             if (state.folders.isEmpty()) {
@@ -101,9 +101,15 @@ internal fun TransferPage(state: SmartNavUiState, viewModel: SmartNavViewModel, 
             } else {
                 ScrollingTable(minWidth = 640.dp) {
                     FolderTableRow(header = true)
-                    state.folders.forEach { folder ->
+                    state.cloneableFolders.forEach { folder ->
                         FolderTableRow(folder, checked = folder.name in state.selectedFolders) { viewModel.toggleFolder(folder.name) }
                     }
+                }
+                if (state.cloneableFolders.size < state.folders.size) {
+                    Muted(
+                        "The database folder isn't cloned here. Waypoints & routes pushes smartnav.db, swapping it in while SmartNav is running.",
+                        Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+                    )
                 }
             }
             val chosen = state.foldersToClone

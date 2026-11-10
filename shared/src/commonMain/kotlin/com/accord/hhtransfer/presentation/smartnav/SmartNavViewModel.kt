@@ -11,6 +11,7 @@ import com.accord.hhtransfer.domain.model.MapType
 import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.PlannedFile
 import com.accord.hhtransfer.domain.model.SmartNavCredential
+import com.accord.hhtransfer.domain.model.SmartNavDatabase
 import com.accord.hhtransfer.domain.model.SmartNavLayout
 import com.accord.hhtransfer.domain.model.SmartNavLog
 import com.accord.hhtransfer.domain.model.SmartNavPackage
@@ -117,7 +118,13 @@ data class SmartNavUiState(
     val message: String? = null,
     val error: String? = null,
 ) {
-    val foldersToClone: List<LocalFolder> get() = folders.filter { it.name in selectedFolders }
+    /**
+     * The folders File transfer can clone. smartnav.db is left out: SmartNav has it open, so it is only
+     * ever swapped in whole, from Waypoints & routes, never written over in place.
+     */
+    val cloneableFolders: List<LocalFolder> get() = folders.filterNot { it.name == SmartNavDatabase.WORKSPACE_DIR }
+
+    val foldersToClone: List<LocalFolder> get() = cloneableFolders.filter { it.name in selectedFolders }
     val targets: List<UsbDevice> get() = devices.filter { it.id in targetDeviceIds }
 
     /** Map sets staged in the workspace's maps/vector and maps/raster folders: maps first, then other folders. */
@@ -261,7 +268,7 @@ class SmartNavViewModel(
         it.copy(selectedFolders = if (name in it.selectedFolders) it.selectedFolders - name else it.selectedFolders + name)
     }
 
-    fun selectAllFolders() = _state.update { it.copy(selectedFolders = it.folders.map { f -> f.name }.toSet()) }
+    fun selectAllFolders() = _state.update { it.copy(selectedFolders = it.cloneableFolders.map { f -> f.name }.toSet()) }
 
     fun clearFolderSelection() = _state.update { it.copy(selectedFolders = emptySet()) }
 

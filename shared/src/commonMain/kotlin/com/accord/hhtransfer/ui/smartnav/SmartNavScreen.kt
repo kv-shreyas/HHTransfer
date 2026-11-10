@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
+import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.smartnav.SmartNavConfirmation
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
@@ -59,7 +60,8 @@ internal enum class SmartNavPage(val title: String) {
     Updates("App & firmware updates"),
     Credentials("Credentials"),
     Logs("Logs & storage"),
-    MapPreview("Map preview");
+    MapPreview("Map preview"),
+    Navigation("Waypoints & routes");
 
     /** The page one level up: map preview opens from Maps, everything else from the overview. */
     val parent: SmartNavPage? get() = when (this) {
@@ -74,6 +76,7 @@ internal enum class SmartNavPage(val title: String) {
 fun SmartNavScreen(
     viewModel: SmartNavViewModel,
     mapViewer: MapViewerViewModel,
+    navigation: NavigationDataViewModel,
     formatter: DisplayFormatter,
     activeTransfers: Int,
     onOpenTransfers: () -> Unit,
@@ -83,9 +86,13 @@ fun SmartNavScreen(
     val open: (SmartNavPage) -> Unit = { page = it }
     val back = { page = SmartNavPage.Overview }
     val mapViewerState by mapViewer.state.collectAsState()
+    val navigationState by navigation.state.collectAsState()
 
     // Files may have been added to the workspace on disk while another screen was open.
     LaunchedEffect(page) { viewModel.reloadWorkspace() }
+    LaunchedEffect(page, state.workspacePath) {
+        if (page == SmartNavPage.Navigation || page == SmartNavPage.Overview) navigation.load(state.workspacePath)
+    }
 
     state.confirmation?.let { Confirmation(it, viewModel) }
 
@@ -94,6 +101,10 @@ fun SmartNavScreen(
         // The map needs the whole area, so it doesn't sit in the scrolling page column.
         if (page == SmartNavPage.MapPreview) {
             MapPreviewPage(state.offlineMaps, mapViewerState, mapViewer, formatter, Modifier.weight(1f))
+            return@Column
+        }
+        if (page == SmartNavPage.Navigation) {
+            NavigationPage(navigationState, navigation, state.targets, state.offlineMaps, mapViewerState, mapViewer, formatter, Modifier.weight(1f))
             return@Column
         }
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
@@ -105,8 +116,8 @@ fun SmartNavScreen(
                 state.message?.let { Message(it, viewModel::dismissMessage) }
                 if (state.isWorking) LinearProgressIndicator(Modifier.fillMaxWidth())
                 when (page) {
-                    SmartNavPage.Overview -> OverviewPage(state, viewModel, formatter, open, onOpenTransfers)
-                    SmartNavPage.MapPreview -> Unit
+                    SmartNavPage.Overview -> OverviewPage(state, viewModel, formatter, open, onOpenTransfers, navigationState)
+                    SmartNavPage.MapPreview, SmartNavPage.Navigation -> Unit
                     SmartNavPage.Transfer -> TransferPage(state, viewModel, back)
                     SmartNavPage.Maps -> MapsPage(state, viewModel, formatter, back) { open(SmartNavPage.MapPreview) }
                     SmartNavPage.Updates -> UpdatesPage(state, viewModel, back)

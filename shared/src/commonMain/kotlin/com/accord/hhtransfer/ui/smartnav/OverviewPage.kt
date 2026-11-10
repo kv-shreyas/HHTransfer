@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.AddLocationAlt
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material.icons.outlined.Lock
@@ -56,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.accord.hhtransfer.domain.model.SmartNavPackage
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
+import com.accord.hhtransfer.presentation.navigation.NavigationUiState
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.smartnav.TaskState
@@ -72,6 +74,7 @@ internal fun OverviewPage(
     formatter: DisplayFormatter,
     open: (SmartNavPage) -> Unit,
     onOpenTransfers: () -> Unit,
+    navigation: NavigationUiState,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
@@ -87,7 +90,7 @@ internal fun OverviewPage(
     }
 
     Columns(minWidth = 340) {
-        listOf<@Composable () -> Unit>({ SetupProgress(state, open) }, { TargetDevices(state, viewModel) })
+        listOf<@Composable () -> Unit>(/*{ SetupProgress(state, open) },*/ { TargetDevices(state, viewModel) })
     }
 
     Section("Setup tasks", "Run them in any order. Progress is for this session.") {
@@ -162,6 +165,16 @@ internal fun OverviewPage(
                         "Open a vector or raster map full screen, offline.",
                         (if (maps == 0) "No maps staged" else plural(maps, "map file")) to HHTheme.colors.neutral,
                     ) { open(SmartNavPage.MapPreview) }
+                },
+                {
+                    ToolCard(
+                        Icons.Outlined.AddLocationAlt, HHTheme.colors.mapsTile, "Waypoints & routes",
+                        "Create, edit and delete them on a map, then push them to the phones.",
+                        when {
+                            !navigation.hasDatabase -> "No database yet" to HHTheme.colors.neutral
+                            else -> "${plural(navigation.waypoints.size, "waypoint")} · ${plural(navigation.routes.size, "route")}" to HHTheme.colors.info
+                        },
+                    ) { open(SmartNavPage.Navigation) }
                 },
             )
         }

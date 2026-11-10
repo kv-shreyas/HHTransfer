@@ -1,12 +1,17 @@
 package com.accord.hhtransfer.domain.repository
 
 import com.accord.hhtransfer.domain.model.LocalFolder
+import com.accord.hhtransfer.domain.model.MergeSummary
+import com.accord.hhtransfer.domain.model.NavRoute
+import com.accord.hhtransfer.domain.model.NavigationData
+import com.accord.hhtransfer.domain.model.RouteStop
 import com.accord.hhtransfer.domain.model.OfflineMap
 import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.RemoteFile
 import com.accord.hhtransfer.domain.model.TransferProgress
 import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UsbDevice
+import com.accord.hhtransfer.domain.model.Waypoint
 import com.accord.hhtransfer.domain.model.WorkspaceFile
 import kotlinx.coroutines.flow.StateFlow
 
@@ -58,4 +63,43 @@ interface LocalWorkspaceRepository {
 /** Opens offline map files on this computer for previewing. */
 interface OfflineMapRepository {
     suspend fun open(file: OfflineMapFile): Result<OfflineMap>
+}
+
+/**
+ * Reads and edits a SmartNav database file (smartnav.db) on this computer. Every change is saved
+ * at once, in one transaction, and keeps the file one SmartNav can open.
+ */
+interface NavigationDataRepository {
+    /** The waypoints and routes in [dbPath]. Fails if it is not a SmartNav database HHTransfer knows. */
+    suspend fun load(dbPath: String): Result<NavigationData>
+
+    /** Creates an empty SmartNav database at [dbPath]. */
+    suspend fun createEmpty(dbPath: String): Result<Unit>
+
+    /** Adds the waypoint, or updates it when it has an id. Routes through it get their distance redone. */
+    suspend fun saveWaypoint(dbPath: String, waypoint: Waypoint): Result<Waypoint>
+
+    /** Deletes waypoints, takes them out of their routes, and deletes routes left with fewer than two points. */
+    suspend fun deleteWaypoints(dbPath: String, ids: Collection<Long>): Result<Unit>
+
+    /** Adds or updates a route. [stops] placed on the map become new RWP_ waypoints. */
+    suspend fun saveRoute(dbPath: String, route: NavRoute, stops: List<RouteStop>): Result<NavRoute>
+
+    suspend fun deleteRoutes(dbPath: String, ids: Collection<Long>): Result<Unit>
+
+    /**
+     * Replaces [dbPath] with a checked, compacted copy of [sourcePath], keeping a backup of the old one.
+     * [deleteSource] removes the source afterwards, for a temporary download.
+     */
+    suspend fun importDatabase(sourcePath: String, dbPath: String, deleteSource: Boolean = false): Result<Unit>
+
+    /** A checked, compacted copy of [dbPath] with no side files, ready to send to a phone. */
+    suspend fun prepareForDevice(dbPath: String): Result<String>
+
+    /**
+     * Adds the chosen waypoints and routes of [sourcePath] to [targetPath], leaving the rest of
+     * [targetPath] as it is. Items are matched by name, ignoring case: a match is updated, anything
+     * else is added. A route brings its waypoints with it.
+     */
+    suspend fun mergeInto(sourcePath: String, targetPath: String, waypointIds: Collection<Long>, routeIds: Collection<Long>): Result<MergeSummary>
 }

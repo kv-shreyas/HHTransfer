@@ -39,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -302,6 +303,69 @@ internal fun ConflictDialog(
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier.height(40.dp),
                     ) { Text(skipLabel, fontWeight = FontWeight.SemiBold) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Asks before something that can't be undone. [details] are listed in a box, like the files in
+ * [ConflictDialog]. A [destructive] action gets a red button; Cancel is always there.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ConfirmDialog(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    onResult: (Boolean) -> Unit,
+    details: List<String> = emptyList(),
+    destructive: Boolean = false,
+    icon: ImageVector = Icons.Outlined.WarningAmber,
+) {
+    val tone = if (destructive) HHTheme.colors.danger else HHTheme.colors.warning
+    BasicAlertDialog(onDismissRequest = { onResult(false) }) {
+        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 12.dp) {
+            Column {
+                Row(Modifier.padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(Modifier.size(40.dp).background(tone.container, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(icon, contentDescription = null, tint = tone.content, modifier = Modifier.size(20.dp))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(title, style = MaterialTheme.typography.titleLarge)
+                        Muted(body)
+                    }
+                }
+                if (details.isNotEmpty()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.padding(horizontal = 22.dp).fillMaxWidth(),
+                    ) {
+                        Column(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            details.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                        }
+                    }
+                }
+                Row(
+                    Modifier.padding(top = 18.dp).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 22.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
+                    TextButton({ onResult(false) }, shape = MaterialTheme.shapes.small) {
+                        Text("Cancel", color = MaterialTheme.colorScheme.secondary)
+                    }
+                    Button(
+                        { onResult(true) },
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.height(40.dp),
+                        colors = if (destructive) {
+                            ButtonDefaults.buttonColors(containerColor = HHTheme.colors.danger.content, contentColor = Color.White)
+                        } else {
+                            ButtonDefaults.buttonColors()
+                        },
+                    ) { Text(confirmLabel, fontWeight = FontWeight.SemiBold) }
                 }
             }
         }

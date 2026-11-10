@@ -23,6 +23,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import com.accord.hhtransfer.domain.model.GeoBounds
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -40,6 +53,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -70,12 +85,56 @@ private const val CACHED_TILES = 200
 private const val PARENT_FALLBACK_LEVELS = 4
 
 /**
+ * A point drawn on the map. With an [icon] it is a white disc ringed in [color] with the icon inside;
+ * otherwise a coloured dot, with [badge] (such as a route point's number) inside.
+ */
+@Immutable
+internal data class MapMarker(
+    val id: String,
+    val point: GeoPoint,
+    val color: Color,
+    val label: String? = null,
+    val badge: String? = null,
+    val icon: Painter? = null,
+    val selected: Boolean = false,
+    val draggable: Boolean = false,
+)
+
+/** A line through points, such as a route. */
+@Immutable
+internal data class MapLine(val points: List<GeoPoint>, val color: Color, val selected: Boolean = false)
+
+/** Asks the map to show a point (at least [minZoom]) or an area. A new instance moves the map again. */
+internal class MapFocus(val point: GeoPoint? = null, val area: GeoBounds? = null, val minZoom: Double = 0.0)
+
+private const val MARKER_HIT_DP = 18
+
+/**
  * A slippy map of one offline map: drag to move, scroll or double-click to zoom. Tiles load nearest
  * the centre first, and while a tile loads the closest zoomed-out tile already loaded stands in for it.
+ *
+ * [markers] and [lines] are drawn over it. A click on a marker goes to [onMarkerClick], anywhere else
+ * to [onMapClick]; dragging a draggable marker reports where it is dropped through [onMarkerDrag].
  */
 @Composable
-internal fun MapViewport(map: OfflineMap, modifier: Modifier = Modifier) {
+internal fun MapViewport(
+    map: OfflineMap,
+    modifier: Modifier = Modifier,
+    markers: List<MapMarker> = emptyList(),
+    lines: List<MapLine> = emptyList(),
+    focus: MapFocus? = null,
+    onMapClick: ((GeoPoint) -> Unit)? = null,
+    onMarkerClick: ((String) -> Unit)? = null,
+    onMarkerDrag: ((String, GeoPoint) -> Unit)? = null,
+    showMapArea: Boolean = true,
+    attribution: Boolean = true,
+) {
     val info = map.info
+    val textMeasurer = rememberTextMeasurer()
+    val currentMarkers by rememberUpdatedState(markers)
+    val mapClick by rememberUpdatedState(onMapClick)
+    val markerClick by rememberUpdatedState(onMarkerClick)
+    val markerDrag by rememberUpdatedState(onMarkerDrag)
     val tilePx = with(LocalDensity.current) { TILE_SIZE.toPx() }
     val zoomRange = remember(info) { info.zoomRange() }
     val tiles = remember(map) { TileImages(map) }
@@ -93,6 +152,26 @@ internal fun MapViewport(map: OfflineMap, modifier: Modifier = Modifier) {
 
     LaunchedEffect(map, viewSize) {
         if (camera == null && viewSize != IntSize.Zero) camera = wholeMap(viewSize)
+    }
+    LaunchedEffect(focus, viewSize) {
+        val target = focus ?: return@LaunchedEffect
+        if (viewSize == IntSize.Zero) return@LaunchedEffect
+        camera = target.area?.let { MapCamera.fitting(it, viewSize.width.toFloat(), viewSize.height.toFloat(), tilePx, zoomRange) }
+            ?: target.point?.let { MapCamera.at(it, maxOf(camera?.zoom ?: 0.0, target.minZoom).coerceIn(zoomRange)) }
+            ?: camera
+    }
+
+    fun pointAt(at: Offset): GeoPoint? = camera?.pointAt(at.x - viewSize.width / 2f, at.y - viewSize.height / 2f, tilePx)
+
+    // The marker under the pointer, topmost (last drawn) first.
+    fun markerAt(at: Offset, radiusPx: Float): MapMarker? {
+        val current = camera ?: return null
+        return currentMarkers.lastOrNull { marker ->
+            val (dx, dy) = current.offsetOf(Mercator.x(marker.point.longitude), Mercator.y(marker.point.latitude), tilePx)
+            val x = viewSize.width / 2f + dx - at.x
+            val y = viewSize.height / 2f + dy - at.y
+            x * x + y * y <= radiusPx * radiusPx
+        }
     }
     // Moving the map drops tiles that are no longer wanted, so loading follows the view.
     LaunchedEffect(tiles, tilePx) {
@@ -112,15 +191,32 @@ internal fun MapViewport(map: OfflineMap, modifier: Modifier = Modifier) {
             // Tiles reach past the edges of the view; keep them inside it.
             .clipToBounds()
             .onSizeChanged { viewSize = it }
-            .pointerHoverIcon(PointerIcon.Hand)
+            .pointerHoverIcon(if (onMapClick != null) PointerIcon.Crosshair else PointerIcon.Hand)
             .pointerInput(map, tilePx) {
-                detectDragGestures { change, drag ->
+                // Dragging a draggable marker moves it; dragging anywhere else moves the map.
+                var dragging: String? = null
+                detectDragGestures(
+                    onDragStart = { at -> dragging = markerAt(at, MARKER_HIT_DP.dp.toPx())?.takeIf { it.draggable && markerDrag != null }?.id },
+                    onDragEnd = { dragging = null },
+                    onDragCancel = { dragging = null },
+                ) { change, drag ->
                     change.consume()
-                    camera = camera?.pan(drag.x, drag.y, tilePx)
+                    val id = dragging
+                    if (id != null) {
+                        pointAt(change.position)?.let { markerDrag?.invoke(id, it) }
+                    } else {
+                        camera = camera?.pan(drag.x, drag.y, tilePx)
+                    }
                 }
             }
             .pointerInput(map, tilePx) {
-                detectTapGestures(onDoubleTap = { at -> camera = camera?.let { zoomTo(it, at, it.zoom + 1) } })
+                detectTapGestures(
+                    onTap = { at ->
+                        val marker = markerAt(at, MARKER_HIT_DP.dp.toPx())
+                        if (marker != null && markerClick != null) markerClick?.invoke(marker.id) else pointAt(at)?.let { mapClick?.invoke(it) }
+                    },
+                    onDoubleTap = { at -> camera = camera?.let { zoomTo(it, at, it.zoom + 1) } },
+                )
             }
             .pointerInput(map, tilePx) {
                 awaitPointerEventScope {
@@ -147,7 +243,7 @@ internal fun MapViewport(map: OfflineMap, modifier: Modifier = Modifier) {
             val current = camera ?: return@Canvas
             tiles.version // Redraw as tiles arrive.
             drawTiles(current, tiles, info.tileZoomFor(current.zoom), tilePx)
-            info.bounds?.let { bounds ->
+            info.bounds?.takeIf { showMapArea }?.let { bounds ->
                 val (left, top) = current.offsetOf(Mercator.x(bounds.west), Mercator.y(bounds.north), tilePx)
                 val (right, bottom) = current.offsetOf(Mercator.x(bounds.east), Mercator.y(bounds.south), tilePx)
                 drawRect(
@@ -157,6 +253,8 @@ internal fun MapViewport(map: OfflineMap, modifier: Modifier = Modifier) {
                     style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
                 )
             }
+            lines.forEach { drawLine(current, it, tilePx) }
+            markers.forEach { drawMarker(current, it, tilePx, textMeasurer) }
         }
 
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter))
@@ -188,7 +286,76 @@ internal fun MapViewport(map: OfflineMap, modifier: Modifier = Modifier) {
                 Modifier.align(Alignment.BottomStart).padding(12.dp),
             )
         }
-        MapLabel("© OpenStreetMap contributors", Modifier.align(Alignment.BottomEnd).padding(12.dp), code = false)
+        if (attribution) MapLabel("© OpenStreetMap contributors", Modifier.align(Alignment.BottomEnd).padding(12.dp), code = false)
+    }
+}
+
+private fun DrawScope.screenOf(camera: MapCamera, point: GeoPoint, tilePx: Float): Offset {
+    val (dx, dy) = camera.offsetOf(Mercator.x(point.longitude), Mercator.y(point.latitude), tilePx)
+    return Offset(size.width / 2 + dx, size.height / 2 + dy)
+}
+
+/** A route line with a white edge, so it shows on any map. */
+private fun DrawScope.drawLine(camera: MapCamera, line: MapLine, tilePx: Float) {
+    if (line.points.size < 2) return
+    val path = Path().apply {
+        line.points.forEachIndexed { index, point ->
+            val at = screenOf(camera, point, tilePx)
+            if (index == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y)
+        }
+    }
+    val width = (if (line.selected) 4 else 3).dp.toPx()
+    drawPath(path, Color.White.copy(alpha = 0.9f), style = Stroke(width + 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(path, line.color.copy(alpha = if (line.selected) 1f else 0.75f), style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+
+/** The marker's symbol or dot, with its name beside it on a light chip. */
+private fun DrawScope.drawMarker(camera: MapCamera, marker: MapMarker, tilePx: Float, textMeasurer: TextMeasurer) {
+    val at = screenOf(camera, marker.point, tilePx)
+    if (at.x < -100 || at.y < -40 || at.x > size.width + 100 || at.y > size.height + 40) return
+    val icon = marker.icon
+    val radius = when {
+        icon != null -> (if (marker.selected) 18 else 15).dp.toPx()
+        else -> (if (marker.selected) 10 else 8).dp.toPx()
+    }
+    if (marker.selected) drawCircle(marker.color.copy(alpha = 0.25f), radius + 6.dp.toPx(), at)
+    drawCircle(Color.Black.copy(alpha = 0.18f), radius + 2.5.dp.toPx(), at + Offset(0f, 1.dp.toPx()))
+    if (icon != null) {
+        // SmartNav's symbols are full colour, so they sit on white with the category as the ring.
+        drawCircle(marker.color, radius + 1.dp.toPx(), at)
+        drawCircle(Color.White, radius - 1.5.dp.toPx(), at)
+        val side = radius * 1.25f
+        translate(at.x - side / 2, at.y - side / 2) { with(icon) { draw(Size(side, side)) } }
+    } else {
+        drawCircle(Color.White, radius + 2.dp.toPx(), at)
+        drawCircle(marker.color, radius, at)
+    }
+    marker.badge?.let { badge ->
+        val text = textMeasurer.measure(badge, TextStyle(color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold))
+        // Inside a dot; with an icon, on its top-right edge so the icon stays visible.
+        val center = if (icon == null) at else at + Offset(radius * 0.72f, -radius * 0.72f)
+        if (icon != null) {
+            val badgeRadius = maxOf(7.dp.toPx(), text.size.width / 2f + 3.dp.toPx())
+            drawCircle(Color.White, badgeRadius + 1.5.dp.toPx(), center)
+            drawCircle(marker.color, badgeRadius, center)
+        }
+        drawText(text, topLeft = center - Offset(text.size.width / 2f, text.size.height / 2f))
+    }
+    marker.label?.let { label ->
+        val text = textMeasurer.measure(
+            label,
+            TextStyle(color = Color(0xFF101828), fontSize = 11.sp, fontWeight = if (marker.selected) FontWeight.SemiBold else FontWeight.Medium),
+            maxLines = 1,
+        )
+        val padX = 5.dp.toPx()
+        val topLeft = Offset(at.x + radius + 5.dp.toPx(), at.y - text.size.height / 2f - 1.dp.toPx())
+        drawRoundRect(
+            Color.White.copy(alpha = 0.88f),
+            topLeft = topLeft - Offset(padX, 0f),
+            size = Size(text.size.width + 2 * padX, text.size.height + 2.dp.toPx()),
+            cornerRadius = CornerRadius(4.dp.toPx()),
+        )
+        drawText(text, topLeft = topLeft + Offset(0f, 1.dp.toPx()))
     }
 }
 
