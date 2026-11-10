@@ -76,7 +76,7 @@ private val viewModelModule = module {
     single { FileBrowserViewModel(DEFAULT_REMOTE_PATH, get(), get(), get(), get()) }
     single {
         val connections = get<ConnectionRepository>()
-        TransferViewModel(get(), get()) { id -> connections.devices.value.firstOrNull { it.id == id }?.name ?: id }
+        TransferViewModel(get(), get(), { System.currentTimeMillis() }) { id -> connections.devices.value.firstOrNull { it.id == id }?.label ?: id }
     }
     singleOf(::CommandViewModel)
     single { SmartNavViewModel(DEFAULT_SMARTNAV_WORKSPACE, get(), get(), get(), get(), get<TransferViewModel>(), get()) }

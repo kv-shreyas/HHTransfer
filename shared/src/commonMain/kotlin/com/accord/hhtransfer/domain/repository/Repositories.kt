@@ -46,4 +46,9 @@ interface LocalWorkspaceRepository {
     suspend fun write(root: String, files: List<WorkspaceFile>, overwrite: Boolean): Result<Unit>
     /** Writes [contents] to a new temporary file called [fileName] and returns its path. */
     suspend fun writeTemporary(fileName: String, contents: String): Result<String>
+    /**
+     * Copies the file or folder at [sourcePath] into [directory], creating it if needed.
+     * Files with the same name are replaced: this only ever touches the staging workspace.
+     */
+    suspend fun copyInto(sourcePath: String, directory: String): Result<Unit>
 }

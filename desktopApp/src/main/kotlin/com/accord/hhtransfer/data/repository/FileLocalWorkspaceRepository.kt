@@ -48,10 +48,21 @@ class FileLocalWorkspaceRepository : LocalWorkspaceRepository {
         }.absolutePath
     }
 
+    override suspend fun copyInto(sourcePath: String, directory: String): Result<Unit> = io {
+        val source = File(sourcePath)
+        if (!source.exists()) throw HostError.InvalidInput("$sourcePath no longer exists.")
+        val target = File(directory, source.name)
+        if (target.canonicalPath.startsWith(source.canonicalPath + File.separator) || target.canonicalPath == source.canonicalPath) {
+            throw HostError.InvalidInput("${source.name} is already in the workspace.")
+        }
+        File(directory).mkdirs()
+        if (!source.copyRecursively(target, overwrite = true)) throw HostError.OperationFailed("copy ${source.name}")
+    }
+
     private fun describe(directory: File): LocalFolder {
         val files = directory.walkTopDown().filter { it.isFile }.map { file ->
             val relative = file.parentFile.relativeTo(directory).invariantSeparatorsPath
-            LocalFile(relativeDirectory = relative, name = file.name, path = file.absolutePath)
+            LocalFile(relativeDirectory = relative, name = file.name, path = file.absolutePath, sizeBytes = file.length())
         }.toList()
         return LocalFolder(directory.name, directory.absolutePath, files)
     }

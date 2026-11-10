@@ -31,17 +31,25 @@ sealed interface TransferStatus {
 }
 
 /** Accepts transfers to run in the shared queue shown on the Transfers screen. */
-fun interface TransferScheduler {
-    fun enqueue(deviceId: String, request: TransferRequest)
+interface TransferScheduler {
+    /** Every transfer this session, oldest first. */
+    val items: StateFlow<List<TransferItem>>
+
+    /** Queues [request] on [deviceId] and returns the new item's [TransferItem.id]. */
+    fun enqueue(deviceId: String, request: TransferRequest): Long
 }
 
-/** [deviceName] is captured when queued, so the row still makes sense after that phone is unplugged. */
+/**
+ * [deviceName] is captured when queued, so the row still makes sense after that phone is unplugged.
+ * [finishedAtEpochMs] is set once the transfer completes, fails or is cancelled.
+ */
 data class TransferItem(
     val id: Long,
     val deviceId: String,
     val deviceName: String,
     val request: TransferRequest,
     val status: TransferStatus = TransferStatus.Queued,
+    val finishedAtEpochMs: Long? = null,
 )
 
 /**
@@ -51,11 +59,12 @@ data class TransferItem(
 class TransferViewModel(
     private val repository: FileTransferRepository,
     private val pathPicker: LocalPathPicker,
+    private val now: () -> Long = { 0L },
     private val deviceName: (deviceId: String) -> String = { it },
 ) : ViewModel(), TransferScheduler {
 
     private val _items = MutableStateFlow<List<TransferItem>>(emptyList())
-    val items: StateFlow<List<TransferItem>> = _items.asStateFlow()
+    override val items: StateFlow<List<TransferItem>> = _items.asStateFlow()
 
     /** The device an upload finished on, so a screen showing that device can refresh. */
     private val _uploadCompleted = MutableSharedFlow<String>(extraBufferCapacity = 16)
@@ -80,10 +89,11 @@ class TransferViewModel(
         }
     }
 
-    override fun enqueue(deviceId: String, request: TransferRequest) {
+    override fun enqueue(deviceId: String, request: TransferRequest): Long {
         val item = TransferItem(nextId++, deviceId, deviceName(deviceId), request)
         _items.update { it + item }
         queueFor(deviceId).trySend(item)
+        return item.id
     }
 
     fun cancel(id: Long) {
@@ -135,7 +145,10 @@ class TransferViewModel(
 
     private fun currentStatus(id: Long) = _items.value.firstOrNull { it.id == id }?.status
 
-    private fun setStatus(id: Long, status: TransferStatus) = _items.update { items ->
-        items.map { if (it.id == id) it.copy(status = status) else it }
+    private fun setStatus(id: Long, status: TransferStatus) {
+        val finishedAt = if (status.isFinished) now() else null
+        _items.update { items ->
+            items.map { if (it.id == id) it.copy(status = status, finishedAtEpochMs = finishedAt) else it }
+        }
     }
 }

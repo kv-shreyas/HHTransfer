@@ -13,6 +13,12 @@ import com.example.secureqt.sdk.model.SdkRemoteFile
 import com.example.secureqt.sdk.protocol.StandardCommandIds
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -53,15 +59,48 @@ class SdkFileTransferRepository(private val client: ClientProvider) : FileTransf
     // The SDK reports a cancelled transfer as a plain false. Devices transfer in parallel, so track each one.
     private val cancelRequested = ConcurrentHashMap.newKeySet<String>()
 
+    // The SDK call runs here rather than in the caller, so the caller can stop waiting for it.
+    private val sdkCalls = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override suspend fun execute(
         deviceId: String,
         request: TransferRequest,
         onProgress: (TransferProgress) -> Unit,
     ): Result<Unit> = sdkResult {
         cancelRequested.remove(deviceId)
-        val succeeded = client.require(deviceId).run(request) { done, total -> onProgress(TransferProgress(done, total)) }
+        val started = client.require(deviceId)
+        val abandoned = AtomicBoolean(false)
+        val call = sdkCalls.async {
+            started.run(request) { done, total -> if (!abandoned.get()) onProgress(TransferProgress(done, total)) }
+        }
+        val succeeded = try {
+            awaitWhileConnected(deviceId, started, call)
+        } catch (error: Throwable) {
+            abandoned.set(true)
+            throw error
+        }
         if (!succeeded && cancelRequested.remove(deviceId)) throw HostError.TransferCancelled()
         succeeded.orFail("transfer ${request.displayName}")
+    }
+
+    /**
+     * An SDK transfer can stay stuck after the phone stops answering: it never returns and keeps that
+     * session locked. So stop waiting once the phone's session is gone or replaced, or soon after a
+     * cancel, and let the next transfer in the queue start.
+     */
+    private suspend fun awaitWhileConnected(deviceId: String, started: ISecureTransferClient, call: Deferred<Boolean>): Boolean {
+        var cancelWaitMs = 0L
+        while (true) {
+            withTimeoutOrNull(POLL_MS.milliseconds) { call.await() }?.let { return it }
+            if (client(deviceId) !== started) throw HostError.ConnectionLost()
+            if (deviceId in cancelRequested) {
+                cancelWaitMs += POLL_MS
+                if (cancelWaitMs >= CANCEL_GRACE_MS) {
+                    cancelRequested.remove(deviceId)
+                    throw HostError.TransferCancelled()
+                }
+            }
+        }
     }
 
     override fun cancelActive(deviceId: String) {
@@ -102,6 +141,11 @@ class SdkFileTransferRepository(private val client: ClientProvider) : FileTransf
             return fetched.renameTo(target)
         }
         return true
+    }
+
+    private companion object {
+        const val POLL_MS = 1_000L
+        const val CANCEL_GRACE_MS = 5_000L
     }
 }
 

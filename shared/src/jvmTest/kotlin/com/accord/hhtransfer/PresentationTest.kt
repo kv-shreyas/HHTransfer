@@ -92,7 +92,7 @@ class PresentationTest {
     ).apply { showDevice(deviceId) }
 
     private fun transfers(fake: FakeTransfers) =
-        TransferViewModel(fake, FakePicker()) { "Phone $it" }
+        TransferViewModel(fake, FakePicker(), { 7L }) { "Phone $it" }
 
     private fun send(name: String) = TransferRequest.SendFile("/l/$name", "/r", name)
 

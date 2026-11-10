@@ -4,11 +4,13 @@ import com.accord.hhtransfer.domain.model.ConnectionState
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.LocalFile
 import com.accord.hhtransfer.domain.model.LocalFolder
+import com.accord.hhtransfer.domain.model.MapType
 import com.accord.hhtransfer.domain.model.PlannedFile
 import com.accord.hhtransfer.domain.model.RemoteFile
 import com.accord.hhtransfer.domain.model.SmartNavCredential
 import com.accord.hhtransfer.domain.model.SmartNavLayout
 import com.accord.hhtransfer.domain.model.SmartNavLog
+import com.accord.hhtransfer.domain.model.SmartNavPackage
 import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UploadItem
 import com.accord.hhtransfer.domain.model.UsbDevice
@@ -22,8 +24,12 @@ import com.accord.hhtransfer.presentation.port.LocalPath
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.smartnav.ConflictChoice
 import com.accord.hhtransfer.presentation.smartnav.SmartNavConfirmation
+import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
+import com.accord.hhtransfer.presentation.smartnav.TaskState
+import com.accord.hhtransfer.presentation.transfer.TransferItem
 import com.accord.hhtransfer.presentation.transfer.TransferScheduler
+import com.accord.hhtransfer.presentation.transfer.TransferStatus
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -64,18 +70,31 @@ private class FakeWorkspace(var folders: List<LocalFolder> = emptyList(), var pr
     override suspend fun write(root: String, files: List<WorkspaceFile>, overwrite: Boolean) =
         Result.success(Unit).also { writes += overwrite }
     override suspend fun writeTemporary(fileName: String, contents: String) = Result.success("/tmp/$fileName")
+    val copies = mutableListOf<Pair<String, String>>()
+    override suspend fun copyInto(sourcePath: String, directory: String) = Result.success(Unit).also { copies += sourcePath to directory }
 }
 
 private class FolderPicker : LocalPathPicker {
-    override suspend fun pickFile(): LocalPath? = null
+    override suspend fun pickFile() = LocalPath("/picked/app.apk", "app.apk")
     override suspend fun pickDirectory() = LocalPath("/save", "save")
     override suspend fun pickSaveLocation(suggestedName: String): LocalPath? = null
 }
 
 private class RecordingScheduler : TransferScheduler {
     val requests = mutableListOf<Pair<String, TransferRequest>>()
-    override fun enqueue(deviceId: String, request: TransferRequest) { requests += deviceId to request }
+    override val items = MutableStateFlow<List<TransferItem>>(emptyList())
+    override fun enqueue(deviceId: String, request: TransferRequest): Long {
+        requests += deviceId to request
+        val id = requests.size.toLong()
+        items.value = items.value + TransferItem(id, deviceId, "Phone $deviceId", request)
+        return id
+    }
     fun on(deviceId: String) = requests.filter { it.first == deviceId }.map { it.second }
+
+    /** Marks every queued transfer as finished, at [finishedAt]. */
+    fun finishAll(status: TransferStatus = TransferStatus.Completed(1), finishedAt: Long = 1_000) {
+        items.value = items.value.map { it.copy(status = status, finishedAtEpochMs = finishedAt) }
+    }
 }
 
 private class SmartNavConnections(vararg connectedIds: String) : ConnectionRepository {
@@ -127,10 +146,16 @@ class SmartNavTest {
     }
 
     @Test
-    fun aFolderWithNothingToSkipIsSentAsOneDirectory() {
+    fun aFolderIsSentFileByFileIntoItsSubfolders() {
         val item = UploadItem.Folder(mapsFolder, ROOT)
         assertEquals(listOf(PlannedFile("/ws/maps/vector/a.map", "$ROOT/maps/vector", "a.map")), item.files)
-        assertEquals(listOf<TransferRequest>(TransferRequest.SendDirectory("/ws/maps", ROOT, "maps")), item.requests(emptySet()))
+        assertEquals(listOf<TransferRequest>(TransferRequest.SendFile("/ws/maps/vector/a.map", "$ROOT/maps/vector", "a.map")), item.requests(emptySet()))
+    }
+
+    @Test
+    fun anEmptyFolderIsStillSentSoItGetsCreated() {
+        val item = UploadItem.Folder(LocalFolder("IMEI", "/ws/IMEI", emptyList()), ROOT)
+        assertEquals(listOf<TransferRequest>(TransferRequest.SendDirectory("/ws/IMEI", ROOT, "IMEI")), item.requests(emptySet()))
     }
 
     @Test
@@ -186,8 +211,8 @@ class SmartNavTest {
         vm.cloneSelected()
         assertNull(vm.state.value.confirmation)
         val expected = listOf<TransferRequest>(
-            TransferRequest.SendDirectory("/ws/maps", ROOT, "maps"),
-            TransferRequest.SendDirectory("/ws/updateApp", "/sdcard", "updateApp"),
+            TransferRequest.SendFile("/ws/maps/vector/a.map", "$ROOT/maps/vector", "a.map"),
+            TransferRequest.SendFile("/ws/updateApp/app.apk", "/sdcard/updateApp", "app.apk"),
         )
         assertEquals(expected, scheduler.on("a"))
         assertEquals(expected, scheduler.on("b"))
@@ -207,7 +232,7 @@ class SmartNavTest {
         vm.resolveDeviceConflict(ConflictChoice.Skip)
         assertNull(vm.state.value.confirmation)
         assertEquals(listOf("kmmpassword.txt"), scheduler.on("a").map { it.displayName })
-        assertEquals(listOf<TransferRequest>(TransferRequest.SendDirectory("/ws/password", ROOT, "password")), scheduler.on("b"))
+        assertEquals(passwordFolder.files.map { it.name }, scheduler.on("b").map { it.displayName })
     }
 
     @Test
@@ -216,9 +241,9 @@ class SmartNavTest {
         val vm = viewModel(FakeDevices(mapOf("a" to hasPassword)), FakeWorkspace(listOf(passwordFolder)), scheduler, SmartNavConnections("a", "b"))
         vm.cloneSelected()
         vm.resolveDeviceConflict(ConflictChoice.Replace)
-        val whole = listOf<TransferRequest>(TransferRequest.SendDirectory("/ws/password", ROOT, "password"))
-        assertEquals(whole, scheduler.on("a"))
-        assertEquals(whole, scheduler.on("b"))
+        val whole = passwordFolder.files.map { it.name }
+        assertEquals(whole, scheduler.on("a").map { it.displayName })
+        assertEquals(whole, scheduler.on("b").map { it.displayName })
     }
 
     @Test
@@ -317,5 +342,105 @@ class SmartNavTest {
         assertEquals(9L, storage.getValue("a").report!!.totalBytes)
         assertNull(storage.getValue("b").report)
         assertEquals("The connection to the device was lost.", storage.getValue("b").error)
+    }
+
+    @Test
+    fun aTaskIsRunningUntilItsTransfersFinishThenDone() = runTest {
+        val scheduler = RecordingScheduler()
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(listOf(mapsFolder)), scheduler, SmartNavConnections("a", "b"))
+        assertEquals(TaskState.NotRun, vm.state.value.task(SmartNavTask.Clone))
+        vm.cloneSelected()
+        assertEquals(TaskState.Running(0, 2), vm.state.value.task(SmartNavTask.Clone))
+        scheduler.finishAll(finishedAt = 42)
+        assertEquals(TaskState.Done(42), vm.state.value.task(SmartNavTask.Clone))
+        assertEquals(2, vm.state.value.recentActivity.size)
+    }
+
+    @Test
+    fun aTaskWithAFailedTransferIsReportedAsFailed() = runTest {
+        val scheduler = RecordingScheduler()
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(listOf(mapsFolder)), scheduler)
+        vm.cloneSelected()
+        scheduler.finishAll(TransferStatus.Failed("boom"))
+        assertEquals(TaskState.Failed(1, 1), vm.state.value.task(SmartNavTask.Clone))
+    }
+
+    @Test
+    fun checkingFirstReportsConflictsWithoutQueueingAnything() = runTest {
+        val scheduler = RecordingScheduler()
+        val vm = viewModel(FakeDevices(mapOf("a" to hasPassword)), FakeWorkspace(listOf(passwordFolder)), scheduler)
+        vm.checkCloneConflicts()
+        assertTrue(scheduler.requests.isEmpty())
+        assertNull(vm.state.value.confirmation)
+        assertTrue(vm.state.value.message!!.startsWith("1 file already exists"))
+    }
+
+    @Test
+    fun mapSetsAreTheFoldersUnderVectorAndRasterAndKeepFilesDontCount() = runTest {
+        val maps = LocalFolder(
+            "maps", "/ws/maps",
+            listOf(
+                LocalFile("vector", ".keep", "/ws/maps/vector/.keep"),
+                LocalFile("vector/north", "a.map", "/ws/maps/vector/north/a.map", 10),
+                LocalFile("vector/north/z1", "b.map", "/ws/maps/vector/north/z1/b.map", 5),
+                LocalFile("raster/sat", "c.png", "/ws/maps/raster/sat/c.png", 7),
+            ),
+        )
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(listOf(maps)), RecordingScheduler())
+        val sets = vm.state.value.mapSets
+        assertEquals(listOf("vector/north", "raster/sat"), sets.map { it.key })
+        assertEquals(2, sets.first().fileCount)
+        assertEquals(15L, sets.first().sizeBytes)
+        assertEquals(setOf("vector/north", "raster/sat"), vm.state.value.selectedMapSets, "new sets start ticked")
+    }
+
+    @Test
+    fun deviceMapsComeFromTheFirstTargetAndAMissingFolderMeansNoSets() = runTest {
+        val vectorDir = MapType.Vector.remoteDirectory
+        val devices = FakeDevices(
+            mapOf("a" to mapOf(vectorDir to listOf(remote(vectorDir, "north", dir = true)), "$vectorDir/north" to listOf(remote("$vectorDir/north", "a.map", 10)))),
+        )
+        val vm = viewModel(devices, FakeWorkspace(), RecordingScheduler())
+        vm.checkDeviceMaps()
+        assertEquals(mapOf("vector/north" to 10L), vm.state.value.deviceMaps!!.sets)
+    }
+
+    @Test
+    fun onlyTickedPackagesWithStagedFilesArePushed() = runTest {
+        val app = LocalFolder("updateApp", "/ws/updateApp", listOf(LocalFile("", "app.apk", "/ws/updateApp/app.apk")))
+        val os = LocalFolder("updateOs", "/ws/updateOs", listOf(LocalFile("", ".keep", "/ws/updateOs/.keep")))
+        val scheduler = RecordingScheduler()
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(listOf(app, os)), scheduler)
+        assertEquals(1, vm.state.value.stagedFiles(SmartNavPackage.App))
+        assertEquals(0, vm.state.value.stagedFiles(SmartNavPackage.Os))
+        vm.pushSelectedPackages()
+        assertEquals(listOf<TransferRequest>(TransferRequest.SendFile("/ws/updateApp/app.apk", "/sdcard/updateApp", "app.apk")), scheduler.on("a"))
+    }
+
+    @Test
+    fun pushingWithNothingStagedExplainsWhy() = runTest {
+        val scheduler = RecordingScheduler()
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(), scheduler)
+        vm.pushSelectedPackages()
+        assertTrue(scheduler.requests.isEmpty())
+        assertTrue(vm.state.value.error!!.contains("staged"))
+    }
+
+    @Test
+    fun addingAPackageFileCopiesItIntoThatPackagesWorkspaceFolder() = runTest {
+        val workspace = FakeWorkspace()
+        val vm = viewModel(FakeDevices(emptyMap()), workspace, RecordingScheduler())
+        vm.addPackageFile(SmartNavPackage.App)
+        assertEquals(listOf("/picked/app.apk" to "/ws/updateApp"), workspace.copies)
+    }
+
+    @Test
+    fun credentialsKnowWhenTheyStillHoldTheDefaults() = runTest {
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(), RecordingScheduler())
+        assertTrue(vm.state.value.credentialsAreDefaults)
+        vm.updateCredential(SmartNavCredential.Password, "s3cret")
+        assertTrue(!vm.state.value.credentialsAreDefaults)
+        vm.resetCredentials()
+        assertTrue(vm.state.value.credentialsAreDefaults)
     }
 }

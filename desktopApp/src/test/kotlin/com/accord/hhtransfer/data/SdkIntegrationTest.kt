@@ -24,6 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
@@ -211,6 +212,26 @@ class SdkIntegrationTest {
         repository.cancelActive("a")
         val error = repository.execute("b", TransferRequest.SendDirectory("/l/p", "/r", "p")) {}.exceptionOrNull()
         assertIs<HostError.OperationFailed>(error)
+    }
+
+    @Test
+    fun aTransferStuckInTheSdkIsGivenUpWhenItsPhoneGoesAway() = runBlocking<Unit> {
+        // The SDK's folder send can hang for good once the phone stops reading.
+        val stuck = object : FakeClient() {
+            override suspend fun sendDirectory(localDir: File, remotePath: String, onProgress: ((Long, Long) -> Unit)?): Boolean =
+                awaitCancellation()
+        }
+        var connected: ISecureTransferClient? = stuck
+        val repository = SdkFileTransferRepository { connected }
+        val result = async(start = CoroutineStart.UNDISPATCHED) { repository.execute("a", TransferRequest.SendDirectory("/l/p", "/r", "p")) {} }
+        connected = null
+        assertIs<HostError.ConnectionLost>(withTimeout(5_000) { result.await() }.exceptionOrNull())
+
+        // Reconnecting gives the same device a new client, which is not the stuck one.
+        connected = stuck
+        val again = async(start = CoroutineStart.UNDISPATCHED) { repository.execute("a", TransferRequest.SendDirectory("/l/p", "/r", "p")) {} }
+        connected = FakeClient()
+        assertIs<HostError.ConnectionLost>(withTimeout(5_000) { again.await() }.exceptionOrNull())
     }
 
     @Test

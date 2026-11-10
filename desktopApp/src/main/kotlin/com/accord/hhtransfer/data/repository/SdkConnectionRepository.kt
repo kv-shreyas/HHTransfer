@@ -54,7 +54,7 @@ class SdkConnectionRepository(
 
     internal fun onSessionsChanged(states: Map<String, DesktopSessionState>) {
         _devices.value = states.values
-            .map { UsbDevice(it.deviceId, displayName(it.deviceId), it.isAoaMode, it.status.toConnection()) }
+            .map { UsbDevice(it.deviceId, displayName(it.deviceId), it.isAoaMode, it.status.toConnection(), location(it.deviceId)) }
             .sortedBy { it.id }
     }
 
@@ -65,10 +65,13 @@ class SdkConnectionRepository(
         is DesktopSessionStatus.Disconnected -> ConnectionState.Disconnected
     }
 
-    // The SDK's device name is just the USB port. Two phones of the same model share USB IDs,
-    // so the port is what tells them apart.
+    // The SDK's device name is just the USB port, so show the phone's USB IDs instead.
     private fun displayName(deviceId: String): String {
         val device = sessions.getSession(deviceId)?.device ?: return deviceId
-        return "Phone %04x:%04x · port %d".format(device.vendorId, device.productId, device.portNumber)
+        return "Phone %04x:%04x".format(device.vendorId, device.productId)
     }
+
+    // Two phones of the same model share USB IDs, so the port is what tells them apart.
+    private fun location(deviceId: String): String =
+        sessions.getSession(deviceId)?.device?.let { "port ${it.portNumber}" }.orEmpty()
 }
