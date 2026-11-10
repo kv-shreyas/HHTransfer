@@ -35,6 +35,7 @@ fun main() {
                 transferViewModel = koin.get(),
                 commandViewModel = koin.get(),
                 smartNavViewModel = koin.get(),
+                mapViewerViewModel = koin.get(),
                 formatter = koin.get(),
             )
         }

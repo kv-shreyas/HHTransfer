@@ -18,6 +18,12 @@ dependencies {
     implementation(files("libs/secureqt-sdk-jvm-1.0.0.jar"))
     implementation(libs.usb4java)
 
+    // Offline maps: Mapsforge draws vector .map files, and MBTiles raster files are SQLite databases.
+    implementation(libs.mapsforge.map.awt)
+    implementation(libs.mapsforge.map.reader)
+    implementation(libs.mapsforge.themes)
+    implementation(libs.sqlite.jdbc)
+
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlinx.coroutinesTest)
 }

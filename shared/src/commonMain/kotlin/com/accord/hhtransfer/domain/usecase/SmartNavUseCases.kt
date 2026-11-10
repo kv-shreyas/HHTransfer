@@ -30,8 +30,8 @@ class CalculateRemoteStorageUseCase(private val repository: RemoteFileRepository
         val folders = entries.filter { it.isDirectory }
             .map { FolderSize(it.name, sizeOf(deviceId, it)) }
             .sortedByDescending { it.sizeBytes }
-        val looseFiles = entries.filterNot { it.isDirectory }.sumOf { it.sizeBytes }
-        StorageReport(totalBytes = looseFiles + folders.sumOf { it.sizeBytes }, folders = folders)
+        val files = entries.filterNot { it.isDirectory }.map { FolderSize(it.name, it.sizeBytes) }
+        StorageReport(totalBytes = files.sumOf { it.sizeBytes } + folders.sumOf { it.sizeBytes }, folders = folders, files = files)
     }
 
     // The USB link handles one request at a time, so walking the tree in parallel would not be faster.

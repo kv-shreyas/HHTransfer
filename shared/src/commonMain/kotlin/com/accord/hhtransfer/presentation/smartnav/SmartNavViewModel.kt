@@ -3,9 +3,12 @@ package com.accord.hhtransfer.presentation.smartnav
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.accord.hhtransfer.domain.model.HostError
+import com.accord.hhtransfer.domain.model.LocalFile
 import com.accord.hhtransfer.domain.model.LocalFolder
+import com.accord.hhtransfer.domain.model.MapEntry
 import com.accord.hhtransfer.domain.model.MapSet
 import com.accord.hhtransfer.domain.model.MapType
+import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.PlannedFile
 import com.accord.hhtransfer.domain.model.SmartNavCredential
 import com.accord.hhtransfer.domain.model.SmartNavLayout
@@ -15,6 +18,8 @@ import com.accord.hhtransfer.domain.model.StorageReport
 import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UploadItem
 import com.accord.hhtransfer.domain.model.UsbDevice
+import com.accord.hhtransfer.domain.model.groupMapEntries
+import com.accord.hhtransfer.domain.model.offlineMaps
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
@@ -62,8 +67,29 @@ sealed interface TaskState {
     data class Failed(val failed: Int, val total: Int) : TaskState
 }
 
-/** Map sets on the device that was checked: the set's key, then its size. */
-data class DeviceMaps(val deviceName: String, val sets: Map<String, Long>)
+enum class MapPresence { OnDevice, Partly, Missing }
+
+/** What is in the maps folders of the device that was checked, with each entry's size. */
+data class DeviceMaps(val deviceName: String, val entries: Map<MapType, Map<MapEntry, Long>>) {
+
+    /** The device's map sets, grouped like the workspace's: each set's key, then its size. */
+    val sets: Map<String, Long>
+        get() = MapType.entries.flatMap { type ->
+            val sizes = entries[type].orEmpty()
+            groupMapEntries(type, sizes.keys).map { (name, parts) -> "${type.folderName}/$name" to parts.sumOf { sizes.getValue(it) } }
+        }.toMap()
+
+    /** Whether everything in a workspace set is on the device: a map without its theme is only partly there. */
+    fun presence(set: MapSet): MapPresence {
+        val onDevice = entries[set.type].orEmpty()
+        val found = set.entries.count { it in onDevice }
+        return when {
+            found == 0 -> MapPresence.Missing
+            found == set.entries.size -> MapPresence.OnDevice
+            else -> MapPresence.Partly
+        }
+    }
+}
 
 data class SmartNavUiState(
     val workspacePath: String,
@@ -94,17 +120,29 @@ data class SmartNavUiState(
     val foldersToClone: List<LocalFolder> get() = folders.filter { it.name in selectedFolders }
     val targets: List<UsbDevice> get() = devices.filter { it.id in targetDeviceIds }
 
-    /** Map sets staged in the workspace, from its maps/vector and maps/raster folders. */
+    /** Map sets staged in the workspace's maps/vector and maps/raster folders: maps first, then other folders. */
     val mapSets: List<MapSet>
         get() {
             val maps = folders.firstOrNull { it.name == SmartNavLayout.MAPS_DIR } ?: return emptyList()
             return MapType.entries.flatMap { type ->
-                maps.files
-                    .filter { it.relativeDirectory.startsWith("${type.folderName}/") }
-                    .groupBy { it.relativeDirectory.removePrefix("${type.folderName}/").substringBefore('/') }
-                    .map { (name, files) -> MapSet(name, type, files.count { it.name != SmartNavLayout.KEEP_FILE }, files.sumOf { it.sizeBytes }) }
-            }.sortedWith(compareBy({ it.type }, { it.name.lowercase() }))
+                val byEntry = maps.files.mapNotNull { file -> mapEntryOf(type, file)?.let { it to file } }.groupBy({ it.first }, { it.second })
+                groupMapEntries(type, byEntry.keys).map { (name, entries) -> MapSet(name, type, entries, entries.flatMap(byEntry::getValue)) }
+            }.sortedWith(compareBy({ it.type }, { it.mapFile == null }, { it.name.lowercase() }))
         }
+
+    /** The file or folder directly in maps/<type> that [file] is, or is inside. */
+    private fun mapEntryOf(type: MapType, file: LocalFile): MapEntry? {
+        val directory = file.relativeDirectory
+        return when {
+            directory == type.folderName -> MapEntry(file.name, isFolder = false)
+            directory.startsWith("${type.folderName}/") -> MapEntry(directory.removePrefix("${type.folderName}/").substringBefore('/'), isFolder = true)
+            else -> null
+        }
+    }
+
+    /** The map files in the workspace's maps folder, for the preview. */
+    val offlineMaps: List<OfflineMapFile>
+        get() = folders.firstOrNull { it.name == SmartNavLayout.MAPS_DIR }?.offlineMaps().orEmpty()
 
     fun stagedFiles(pkg: SmartNavPackage): Int = folders.firstOrNull { it.name == pkg.folderName }?.contentFiles?.size ?: 0
 
@@ -254,10 +292,13 @@ class SmartNavViewModel(
         if (_state.value.isCheckingMaps) return
         viewModelScope.launch {
             _state.update { it.copy(isCheckingMaps = true) }
-            val sets = mutableMapOf<String, Long>()
+            val found = mutableMapOf<MapType, Map<MapEntry, Long>>()
             for (type in MapType.entries) {
                 calculateStorage(device.id, type.remoteDirectory)
-                    .onSuccess { report -> report.folders.forEach { sets["${type.folderName}/${it.name}"] = it.sizeBytes } }
+                    .onSuccess { report ->
+                        found[type] = report.folders.associate { MapEntry(it.name, isFolder = true) to it.sizeBytes } +
+                            report.files.associate { MapEntry(it.name, isFolder = false) to it.sizeBytes }
+                    }
                     .onFailure { error ->
                         // A maps folder that isn't on the device yet just has no sets.
                         if (error is HostError.NotConnected || error is HostError.ConnectionLost) {
@@ -266,24 +307,19 @@ class SmartNavViewModel(
                         }
                     }
             }
-            _state.update { it.copy(isCheckingMaps = false, deviceMaps = DeviceMaps(device.label, sets)) }
+            _state.update { it.copy(isCheckingMaps = false, deviceMaps = DeviceMaps(device.label, found)) }
         }
     }
 
     fun uploadMapSets() {
         val chosen = _state.value.mapSets.filter { it.key in _state.value.selectedMapSets }
         if (chosen.isEmpty()) return
-        viewModelScope.launch {
-            val root = _state.value.workspacePath
-            val items = chosen.map { set ->
-                val folder = workspace.readFolder("$root/${SmartNavLayout.MAPS_DIR}/${set.type.folderName}/${set.name}").getOrElse { error ->
-                    _state.update { it.copy(error = error.message) }
-                    return@launch
-                }
-                UploadItem.Folder(folder, set.type.remoteDirectory)
-            }
-            upload(SmartNavTask.Maps, "Uploading ${if (chosen.size == 1) "1 map set" else "${chosen.size} map sets"}.", items)
+        // Each file goes to the same place under maps on the device as it has in the workspace.
+        val mapsOnDevice = "${SmartNavLayout.APP_ROOT}/${SmartNavLayout.MAPS_DIR}"
+        val items = chosen.flatMap { set ->
+            set.files.map { file -> UploadItem.Single(PlannedFile(file.path, "$mapsOnDevice/${file.relativeDirectory}", file.name)) }
         }
+        upload(SmartNavTask.Maps, "Uploading ${if (chosen.size == 1) "1 map set" else "${chosen.size} map sets"}.", items)
     }
 
     // Updates

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.PhoneAndroid
@@ -153,6 +154,14 @@ internal fun OverviewPage(
                         "Pull dev and GNSS logs. See what each folder uses.",
                         (used?.let { "${formatter.size(it)} used" } ?: "Not checked") to HHTheme.colors.neutral,
                     ) { open(SmartNavPage.Logs) }
+                },
+                {
+                    val maps = state.offlineMaps.size
+                    ToolCard(
+                        Icons.Outlined.TravelExplore, HHTheme.colors.mapsTile, "Map preview",
+                        "Open a vector or raster map full screen, offline.",
+                        (if (maps == 0) "No maps staged" else plural(maps, "map file")) to HHTheme.colors.neutral,
+                    ) { open(SmartNavPage.MapPreview) }
                 },
             )
         }

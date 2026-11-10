@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
@@ -35,11 +36,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.accord.hhtransfer.domain.model.MapSet
 import com.accord.hhtransfer.domain.model.MapType
+import com.accord.hhtransfer.domain.model.OfflineMapKind
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
+import com.accord.hhtransfer.presentation.smartnav.MapPresence
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.ui.components.TooltipIconButton
@@ -47,7 +51,13 @@ import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 
 @Composable
-internal fun MapsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, formatter: DisplayFormatter, onOverview: () -> Unit) {
+internal fun MapsPage(
+    state: SmartNavUiState,
+    viewModel: SmartNavViewModel,
+    formatter: DisplayFormatter,
+    onOverview: () -> Unit,
+    onOpenPreview: () -> Unit,
+) {
     // What is on the device decides what "missing" means, so look as soon as the screen opens.
     val firstTarget = state.targets.firstOrNull()?.id
     LaunchedEffect(firstTarget) { if (firstTarget != null) viewModel.checkDeviceMaps() }
@@ -59,8 +69,9 @@ internal fun MapsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, form
     )
 
     val sets = state.mapSets
-    val onDevice = state.deviceMaps?.sets
-    val missing = if (onDevice == null) emptyList() else sets.filter { it.key !in onDevice }
+    val deviceMaps = state.deviceMaps
+    val onDevice = deviceMaps?.sets
+    val missing = if (deviceMaps == null) emptyList() else sets.filter { deviceMaps.presence(it) != MapPresence.OnDevice }
     Columns(minWidth = 240) {
         listOf<@Composable () -> Unit>(
             {
@@ -75,7 +86,7 @@ internal fun MapsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, form
             },
             {
                 StatTile(
-                    "Staged, not on device",
+                    "Staged, not fully on device",
                     if (onDevice == null) "—" else plural(missing.size, "set"),
                     if (onDevice == null) "Check the device to compare" else "${plural(missing.sumOf { it.fileCount }, "file")} · ${formatter.size(missing.sumOf { it.sizeBytes })}",
                 )
@@ -88,7 +99,7 @@ internal fun MapsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, form
             Tile(Icons.Outlined.CreateNewFolder, HHTheme.colors.mapsTile, size = 40.dp)
             Column(Modifier.weight(1f)) {
                 Text("Add a map set to the workspace", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Muted("Pick a folder of tiles. Vector sets go to …/maps/vector, raster sets to …/maps/raster.")
+                Muted("Pick a folder. Vector sets go to …/maps/vector, raster sets to …/maps/raster. A map file is listed with the files named after it, such as its theme.")
             }
             SecondaryButton("Add vector set…", { viewModel.addMapSet(MapType.Vector) })
             SecondaryButton("Add raster set…", { viewModel.addMapSet(MapType.Raster) })
@@ -126,7 +137,7 @@ internal fun MapsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, form
                         MapRow(
                             set,
                             checked = set.key in state.selectedMapSets,
-                            onDevice = onDevice?.let { set.key in it },
+                            presence = deviceMaps?.presence(set),
                             checking = state.isCheckingMaps,
                             formatter = formatter,
                         ) { viewModel.toggleMapSet(set.key) }
@@ -146,6 +157,25 @@ internal fun MapsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, form
                     busy = state.isWorking,
                 )
             }
+        }
+    }
+
+    Card(Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tile(Icons.Outlined.TravelExplore, HHTheme.colors.mapsTile, size = 40.dp)
+            Column(Modifier.weight(1f)) {
+                Text("Preview a map", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                val found = state.offlineMaps
+                Muted(
+                    if (found.isEmpty()) {
+                        "Check that a vector or raster map renders before you upload it. Drawn offline, from the file."
+                    } else {
+                        "${plural(found.size, "map file")} in the workspace (${found.count { it.kind == OfflineMapKind.Vector }} vector, " +
+                            "${found.count { it.kind == OfflineMapKind.Raster }} raster). Check they render before you upload them."
+                    },
+                )
+            }
+            SecondaryButton("Open map preview", onOpenPreview, icon = Icons.Outlined.Map)
         }
     }
 }
@@ -168,7 +198,7 @@ private fun MapRow(
     header: Boolean = false,
     deviceLabel: String? = null,
     checked: Boolean = false,
-    onDevice: Boolean? = null,
+    presence: MapPresence? = null,
     checking: Boolean = false,
     onToggle: () -> Unit = {},
 ) {
@@ -184,7 +214,7 @@ private fun MapRow(
         ) {
             Box(Modifier.width(36.dp)) { if (!header) Checkbox(checked, onCheckedChange = null) }
             if (set == null) {
-                HeaderCell("Set", Modifier.weight(1f))
+                HeaderCell("Map or folder", Modifier.weight(1f))
                 HeaderCell("Type", Modifier.width(80.dp))
                 HeaderCell("Files", Modifier.width(60.dp), TextAlign.End)
                 HeaderCell("Size", Modifier.width(90.dp), TextAlign.End)
@@ -193,7 +223,13 @@ private fun MapRow(
             }
             Column(Modifier.weight(1f)) {
                 Text(set.name, style = MaterialTheme.typography.titleSmall)
-                Text("…/maps/${set.type.folderName}/${set.name}", style = CodeTextStyle.copy(fontSize = 12.sp, lineHeight = 16.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    contentsOf(set),
+                    style = CodeTextStyle.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             Box(Modifier.width(80.dp)) { Pill(set.type.title, if (set.type == MapType.Vector) HHTheme.colors.mapsTile else HHTheme.colors.updatesTile) }
             Text("${set.fileCount}", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.width(60.dp))
@@ -201,11 +237,30 @@ private fun MapRow(
             Box(Modifier.width(150.dp).padding(start = 12.dp)) {
                 when {
                     checking -> Pill("Checking…", HHTheme.colors.neutral)
-                    onDevice == null -> Pill("Not checked", HHTheme.colors.neutral)
-                    onDevice -> Pill("On device", HHTheme.colors.success)
+                    presence == null -> Pill("Not checked", HHTheme.colors.neutral)
+                    presence == MapPresence.OnDevice -> Pill("On device", HHTheme.colors.success)
+                    presence == MapPresence.Partly -> Pill("Partly on device", HHTheme.colors.warning)
                     else -> Pill("Not on device", HHTheme.colors.info)
                 }
             }
         }
+    }
+}
+
+/**
+ * What a set holds, in one line: `India_latest.map + .xml · .sqlite · -gh/` for a map and the files
+ * named after it, or the folder's path for a folder of its own.
+ */
+private fun contentsOf(set: MapSet): String {
+    val map = set.mapFile
+    val only = set.entries.singleOrNull()
+    return when {
+        map != null -> {
+            val base = map.dropLast(set.type.extension.length)
+            val others = set.entries.filter { it.name != map }.map { it.name.removePrefix(base) + if (it.isFolder) "/" else "" }
+            if (others.isEmpty()) map else "$map + ${others.joinToString(" · ")}"
+        }
+        only != null -> "…/maps/${set.type.folderName}/${only.name}${if (only.isFolder) "/" else ""}"
+        else -> "…/maps/${set.type.folderName}/${set.name}"
     }
 }

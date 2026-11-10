@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.di
 
+import com.accord.hhtransfer.data.map.FileOfflineMapRepository
 import com.accord.hhtransfer.data.repository.FileLocalWorkspaceRepository
 import com.accord.hhtransfer.data.repository.SdkConnectionRepository
 import com.accord.hhtransfer.data.repository.SdkDeviceCommandRepository
@@ -9,6 +10,7 @@ import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.repository.DeviceCommandRepository
 import com.accord.hhtransfer.domain.repository.FileTransferRepository
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
+import com.accord.hhtransfer.domain.repository.OfflineMapRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.CreateRemoteFolderUseCase
@@ -21,6 +23,7 @@ import com.accord.hhtransfer.platform.SwingLocalPathPicker
 import com.accord.hhtransfer.presentation.command.CommandViewModel
 import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
+import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
@@ -54,6 +57,7 @@ private val repositoryModule = module {
     single<FileTransferRepository> { SdkFileTransferRepository(get<SdkConnectionRepository>()::client) }
     single<DeviceCommandRepository> { SdkDeviceCommandRepository(get<SdkConnectionRepository>()::client) }
     singleOf(::FileLocalWorkspaceRepository) { bindAs<LocalWorkspaceRepository>() }
+    singleOf(::FileOfflineMapRepository) { bindAs<OfflineMapRepository>() }
 }
 
 private val platformModule = module {
@@ -79,6 +83,7 @@ private val viewModelModule = module {
         TransferViewModel(get(), get(), { System.currentTimeMillis() }) { id -> connections.devices.value.firstOrNull { it.id == id }?.label ?: id }
     }
     singleOf(::CommandViewModel)
+    singleOf(::MapViewerViewModel)
     single { SmartNavViewModel(DEFAULT_SMARTNAV_WORKSPACE, get(), get(), get(), get(), get<TransferViewModel>(), get()) }
 }
 

@@ -72,17 +72,53 @@ enum class SmartNavPackage(val title: String, val description: String, val folde
     val remoteDirectory: String get() = "${SmartNavLayout.remoteParentFor(folderName)}/$folderName"
 }
 
-enum class MapType(val title: String, val folderName: String) {
-    Vector("Vector", "vector"),
-    Raster("Raster", "raster"),
+/** [extension] is the map file SmartNav opens: Mapsforge `.map` files or MBTiles `.mbtiles` files. */
+enum class MapType(val title: String, val folderName: String, val extension: String) {
+    Vector("Vector", "vector", ".map"),
+    Raster("Raster", "raster", ".mbtiles"),
     ;
 
     val remoteDirectory: String get() = "${SmartNavLayout.APP_ROOT}/${SmartNavLayout.MAPS_DIR}/$folderName"
+
+    fun isMapFile(name: String) = name.length > extension.length && name.endsWith(extension, ignoreCase = true)
 }
 
-/** A map tile set: one folder under maps/vector or maps/raster in the workspace. */
-data class MapSet(val name: String, val type: MapType, val fileCount: Int, val sizeBytes: Long) {
+/** One file or folder directly inside maps/vector or maps/raster. */
+data class MapEntry(val name: String, val isFolder: Boolean)
+
+/**
+ * A map as SmartNav keeps it: a map file together with the files and folders named after it
+ * (India_latest.map with India_latest.xml, India_latest.sqlite and India_latest-gh/; Delhi.mbtiles
+ * with Delhi.json), or a folder that belongs to no map file, such as a folder of tiles or theme symbols.
+ * [files] are the workspace files in it, with paths relative to the maps folder.
+ */
+data class MapSet(val name: String, val type: MapType, val entries: List<MapEntry>, val files: List<LocalFile> = emptyList()) {
     val key: String get() = "${type.folderName}/$name"
+
+    /** The map file, or null for a folder that belongs to no map. */
+    val mapFile: String? get() = entries.firstOrNull { !it.isFolder && type.isMapFile(it.name) }?.name
+
+    val fileCount: Int get() = files.count { it.name != SmartNavLayout.KEEP_FILE }
+    val sizeBytes: Long get() = files.sumOf { it.sizeBytes }
+}
+
+/**
+ * Groups what is in a maps/vector or maps/raster folder into map sets. An entry named after a map
+ * file (the same name, or that name followed by `.`, `-` or `_`) joins that map; anything else is a
+ * set of its own. The workspace and the device are grouped the same way, so they can be compared.
+ */
+fun groupMapEntries(type: MapType, entries: Collection<MapEntry>): Map<String, List<MapEntry>> {
+    val visible = entries.filterNot { !it.isFolder && it.name == SmartNavLayout.KEEP_FILE }
+    // Longest first, so India_latest_v2.xml joins India_latest_v2.map rather than India_latest.map.
+    val maps = visible.filter { !it.isFolder && type.isMapFile(it.name) }
+        .map { it.name.dropLast(type.extension.length) }
+        .sortedByDescending { it.length }
+    val groups = linkedMapOf<String, MutableList<MapEntry>>()
+    for (entry in visible.sortedBy { it.name.lowercase() }) {
+        val map = maps.firstOrNull { base -> entry.name == base || (entry.name.startsWith(base) && entry.name[base.length] in ".-_") }
+        groups.getOrPut(map ?: entry.name) { mutableListOf() } += entry
+    }
+    return groups
 }
 
 /** One file that an upload will write on the device. */
@@ -127,4 +163,5 @@ sealed interface UploadItem {
 
 data class FolderSize(val name: String, val sizeBytes: Long)
 
-data class StorageReport(val totalBytes: Long, val folders: List<FolderSize>)
+/** [files] are the files directly in the folder that was measured, outside any subfolder. */
+data class StorageReport(val totalBytes: Long, val folders: List<FolderSize>, val files: List<FolderSize> = emptyList())

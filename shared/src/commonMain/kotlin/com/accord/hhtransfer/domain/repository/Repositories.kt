@@ -1,6 +1,8 @@
 package com.accord.hhtransfer.domain.repository
 
 import com.accord.hhtransfer.domain.model.LocalFolder
+import com.accord.hhtransfer.domain.model.OfflineMap
+import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.RemoteFile
 import com.accord.hhtransfer.domain.model.TransferProgress
 import com.accord.hhtransfer.domain.model.TransferRequest
@@ -51,4 +53,9 @@ interface LocalWorkspaceRepository {
      * Files with the same name are replaced: this only ever touches the staging workspace.
      */
     suspend fun copyInto(sourcePath: String, directory: String): Result<Unit>
+}
+
+/** Opens offline map files on this computer for previewing. */
+interface OfflineMapRepository {
+    suspend fun open(file: OfflineMapFile): Result<OfflineMap>
 }

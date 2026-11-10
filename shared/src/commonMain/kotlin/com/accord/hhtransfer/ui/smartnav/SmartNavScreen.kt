@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.smartnav.SmartNavConfirmation
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
@@ -58,12 +59,21 @@ internal enum class SmartNavPage(val title: String) {
     Updates("App & firmware updates"),
     Credentials("Credentials"),
     Logs("Logs & storage"),
+    MapPreview("Map preview");
+
+    /** The page one level up: map preview opens from Maps, everything else from the overview. */
+    val parent: SmartNavPage? get() = when (this) {
+        Overview -> null
+        MapPreview -> Maps
+        else -> Overview
+    }
 }
 
 /** The workspace tools work with no device connected; anything that touches a device needs a target. */
 @Composable
 fun SmartNavScreen(
     viewModel: SmartNavViewModel,
+    mapViewer: MapViewerViewModel,
     formatter: DisplayFormatter,
     activeTransfers: Int,
     onOpenTransfers: () -> Unit,
@@ -72,6 +82,7 @@ fun SmartNavScreen(
     var page by remember { mutableStateOf(SmartNavPage.Overview) }
     val open: (SmartNavPage) -> Unit = { page = it }
     val back = { page = SmartNavPage.Overview }
+    val mapViewerState by mapViewer.state.collectAsState()
 
     // Files may have been added to the workspace on disk while another screen was open.
     LaunchedEffect(page) { viewModel.reloadWorkspace() }
@@ -79,7 +90,12 @@ fun SmartNavScreen(
     state.confirmation?.let { Confirmation(it, viewModel) }
 
     Column(Modifier.fillMaxSize()) {
-        TopBar(page, state, activeTransfers, onOverview = back, onOpenTransfers = onOpenTransfers)
+        TopBar(page, state, activeTransfers, onOpen = open, onOpenTransfers = onOpenTransfers)
+        // The map needs the whole area, so it doesn't sit in the scrolling page column.
+        if (page == SmartNavPage.MapPreview) {
+            MapPreviewPage(state.offlineMaps, mapViewerState, mapViewer, formatter, Modifier.weight(1f))
+            return@Column
+        }
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier.widthIn(max = 1120.dp).fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 28.dp, bottom = 48.dp),
@@ -90,8 +106,9 @@ fun SmartNavScreen(
                 if (state.isWorking) LinearProgressIndicator(Modifier.fillMaxWidth())
                 when (page) {
                     SmartNavPage.Overview -> OverviewPage(state, viewModel, formatter, open, onOpenTransfers)
+                    SmartNavPage.MapPreview -> Unit
                     SmartNavPage.Transfer -> TransferPage(state, viewModel, back)
-                    SmartNavPage.Maps -> MapsPage(state, viewModel, formatter, back)
+                    SmartNavPage.Maps -> MapsPage(state, viewModel, formatter, back) { open(SmartNavPage.MapPreview) }
                     SmartNavPage.Updates -> UpdatesPage(state, viewModel, back)
                     SmartNavPage.Credentials -> CredentialsPage(state, viewModel, back)
                     SmartNavPage.Logs -> LogsPage(state, viewModel, formatter, back)
@@ -107,7 +124,7 @@ private fun TopBar(
     page: SmartNavPage,
     state: SmartNavUiState,
     activeTransfers: Int,
-    onOverview: () -> Unit,
+    onOpen: (SmartNavPage) -> Unit,
     onOpenTransfers: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest) {
@@ -118,20 +135,25 @@ private fun TopBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // SmartNav / Maps / Map preview: every level above the current page is a link back to it.
+                    val trail = generateSequence(page.parent) { it.parent }.toList().asReversed()
                     if (page == SmartNavPage.Overview) {
                         Text("SmartNav", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
-                        TextButton(onOverview, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("SmartNav", style = MaterialTheme.typography.labelLarge) }
+                        trail.forEach { level ->
+                            val label = if (level == SmartNavPage.Overview) "SmartNav" else level.title
+                            TextButton({ onOpen(level) }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(label, style = MaterialTheme.typography.labelLarge) }
+                            Text("/", color = MaterialTheme.colorScheme.outline)
+                        }
                     }
-                    Text("/", color = MaterialTheme.colorScheme.outline)
-                    Text(page.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    if (page != SmartNavPage.Overview) Text(page.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 }
                 val total = state.devices.size
                 val targets = state.targets.size
                 HeaderChip(
                     icon = Icons.Outlined.PhoneAndroid,
                     text = if (total == 0) "No devices connected" else "$targets of ${plural(total, "device")} targeted",
-                    onClick = onOverview.takeIf { page != SmartNavPage.Overview },
+                    onClick = { onOpen(SmartNavPage.Overview) }.takeIf { page != SmartNavPage.Overview },
                 )
                 HeaderChip(Icons.Outlined.SwapVert, "Transfers", onOpenTransfers, badge = activeTransfers.takeIf { it > 0 })
             }

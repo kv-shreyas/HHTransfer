@@ -1,0 +1,277 @@
+package com.accord.hhtransfer.ui.smartnav
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuOpen
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.SatelliteAlt
+import androidx.compose.material.icons.outlined.TravelExplore
+import androidx.compose.material.icons.outlined.ViewSidebar
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.accord.hhtransfer.domain.model.OfflineMap
+import com.accord.hhtransfer.domain.model.OfflineMapFile
+import com.accord.hhtransfer.domain.model.OfflineMapKind
+import com.accord.hhtransfer.presentation.maps.MapViewerUiState
+import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
+import com.accord.hhtransfer.presentation.port.DisplayFormatter
+import com.accord.hhtransfer.ui.components.TooltipIconButton
+import com.accord.hhtransfer.ui.smartnav.map.MapViewport
+import com.accord.hhtransfer.ui.smartnav.map.formatLatitude
+import com.accord.hhtransfer.ui.smartnav.map.formatLongitude
+import com.accord.hhtransfer.ui.theme.CodeTextStyle
+import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.ui.theme.Tone
+
+/**
+ * A full-screen preview of a vector or raster map from the workspace (or anywhere on disk), drawn here
+ * from the file with no internet. The list of maps can be hidden so the map fills the screen.
+ */
+@Composable
+internal fun MapPreviewPage(
+    maps: List<OfflineMapFile>,
+    viewer: MapViewerUiState,
+    viewModel: MapViewerViewModel,
+    formatter: DisplayFormatter,
+    modifier: Modifier = Modifier,
+) {
+    var panelOpen by rememberSaveable { mutableStateOf(true) }
+    Row(modifier.fillMaxSize()) {
+        if (panelOpen) {
+            MapPanel(maps, viewer, viewModel, formatter, onHide = { panelOpen = false }, Modifier.width(320.dp).fillMaxHeight())
+            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+        Box(Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer), contentAlignment = Alignment.Center) {
+            val map = viewer.map
+            when {
+                map != null -> MapViewport(map, Modifier.fillMaxSize())
+                viewer.isOpening -> ViewportMessage(null, "Opening ${viewer.file?.name.orEmpty()}…", "Large maps take a moment.", busy = true)
+                viewer.file != null && viewer.error != null ->
+                    ViewportMessage(Icons.Outlined.ErrorOutline, "Couldn't open ${viewer.file.name}", viewer.error, HHTheme.colors.danger)
+                else -> ViewportMessage(
+                    Icons.Outlined.Map, "Pick a map to preview it",
+                    if (panelOpen) "Choose one from the list. Drag to move the map; scroll or double-click to zoom." else "Show the list of maps to choose one.",
+                    HHTheme.colors.mapsTile,
+                )
+            }
+            if (!panelOpen) {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shadowElevation = 2.dp,
+                ) {
+                    TooltipIconButton(Icons.Outlined.ViewSidebar, "Show the list of maps", { panelOpen = true })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MapPanel(
+    maps: List<OfflineMapFile>,
+    viewer: MapViewerUiState,
+    viewModel: MapViewerViewModel,
+    formatter: DisplayFormatter,
+    onHide: () -> Unit,
+    modifier: Modifier,
+) {
+    Column(modifier.background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
+        Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Tile(Icons.Outlined.TravelExplore, HHTheme.colors.mapsTile, size = 40.dp)
+                Column(Modifier.weight(1f)) {
+                    Text("Map preview", style = MaterialTheme.typography.titleMedium)
+                    Muted("Drawn from the file, offline.")
+                }
+                TooltipIconButton(Icons.AutoMirrored.Outlined.MenuOpen, "Hide the list so the map fills the screen", onHide)
+            }
+            Box(Modifier.padding(end = 8.dp)) {
+                SecondaryButton("Open file…", viewModel::openFromDisk, icon = Icons.Outlined.FolderOpen)
+            }
+            // A failed map shows its reason in the map area; this is for a file that isn't a map at all.
+            viewer.error?.takeIf { viewer.file == null }?.let {
+                Box(Modifier.padding(end = 8.dp)) { InfoCallout(it, tone = HHTheme.colors.danger, icon = Icons.Outlined.ErrorOutline) }
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        MapFileList(maps, viewer.file, formatter, viewModel::open, Modifier.weight(1f).fillMaxWidth())
+        viewer.map?.let { map ->
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            MapDetails(map, onClose = viewModel::close)
+        }
+    }
+}
+
+@Composable
+private fun MapDetails(map: OfflineMap, onClose: () -> Unit) {
+    val info = map.info
+    Column(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                map.file.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Pill(map.file.kind.title, if (map.file.kind == OfflineMapKind.Vector) HHTheme.colors.mapsTile else HHTheme.colors.updatesTile)
+        }
+        Detail(if (map.file.kind == OfflineMapKind.Vector) "Style" else "Tiles", info.style)
+        Detail("Zoom levels", "${info.minZoom} to ${info.maxZoom}")
+        info.bounds?.let {
+            Detail("North / south", "${formatLatitude(it.north)}\n${formatLatitude(it.south)}", code = true)
+            Detail("West / east", "${formatLongitude(it.west)}\n${formatLongitude(it.east)}", code = true)
+        }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { TextAction("Close map", onClose) }
+    }
+}
+
+@Composable
+private fun Detail(label: String, value: String, code: Boolean = false) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(96.dp))
+        Text(
+            value,
+            style = if (code) CodeTextStyle.copy(fontSize = 12.sp, lineHeight = 17.sp) else MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun MapFileList(
+    maps: List<OfflineMapFile>,
+    selected: OfflineMapFile?,
+    formatter: DisplayFormatter,
+    onOpen: (OfflineMapFile) -> Unit,
+    modifier: Modifier,
+) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (maps.isEmpty()) {
+            Muted("No .map or .mbtiles files in the workspace's maps folder. Use Open file… to preview one from elsewhere.", Modifier.padding(8.dp))
+        }
+        OfflineMapKind.entries.forEach { kind ->
+            val ofKind = maps.filter { it.kind == kind }
+            if (ofKind.isNotEmpty()) {
+                ListLabel("${kind.title} · ${ofKind.size}")
+                ofKind.forEach { MapFileRow(it, it.path == selected?.path, formatter) { onOpen(it) } }
+            }
+        }
+        // A map opened from elsewhere on disk is listed too, so it is clear what is showing.
+        if (selected != null && maps.none { it.path == selected.path }) {
+            ListLabel("Opened from disk")
+            MapFileRow(selected, selected = true, formatter) { onOpen(selected) }
+        }
+    }
+}
+
+@Composable
+private fun ListLabel(text: String) {
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 8.dp, top = 10.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun MapFileRow(file: OfflineMapFile, selected: Boolean, formatter: DisplayFormatter, onClick: () -> Unit) {
+    val highlight = HHTheme.colors.info
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) highlight.container else Color.Transparent)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Tile(
+            if (file.kind == OfflineMapKind.Vector) Icons.Outlined.Layers else Icons.Outlined.SatelliteAlt,
+            if (file.kind == OfflineMapKind.Vector) HHTheme.colors.mapsTile else HHTheme.colors.updatesTile,
+            size = 32.dp,
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                file.name,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = if (selected) highlight.content else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                listOfNotNull(file.location.takeIf { it.isNotEmpty() }, file.sizeBytes.takeIf { it > 0 }?.let(formatter::size)).joinToString(" · "),
+                style = CodeTextStyle.copy(fontSize = 11.sp, lineHeight = 15.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ViewportMessage(
+    icon: ImageVector?,
+    title: String,
+    detail: String,
+    tone: Tone = HHTheme.colors.neutral,
+    busy: Boolean = false,
+) {
+    Column(
+        Modifier.width(420.dp).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (busy) CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 3.dp) else if (icon != null) Tile(icon, tone, size = 48.dp)
+        Text(title, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
+}

@@ -4,6 +4,7 @@ import com.accord.hhtransfer.domain.model.ConnectionState
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.LocalFile
 import com.accord.hhtransfer.domain.model.LocalFolder
+import com.accord.hhtransfer.domain.model.MapEntry
 import com.accord.hhtransfer.domain.model.MapType
 import com.accord.hhtransfer.domain.model.PlannedFile
 import com.accord.hhtransfer.domain.model.RemoteFile
@@ -15,6 +16,7 @@ import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UploadItem
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.model.WorkspaceFile
+import com.accord.hhtransfer.domain.model.groupMapEntries
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
@@ -23,6 +25,7 @@ import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
 import com.accord.hhtransfer.presentation.port.LocalPath
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.smartnav.ConflictChoice
+import com.accord.hhtransfer.presentation.smartnav.MapPresence
 import com.accord.hhtransfer.presentation.smartnav.SmartNavConfirmation
 import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
@@ -111,6 +114,24 @@ private val passwordFolder = LocalFolder(
     listOf(LocalFile("", "password.txt", "/ws/password/password.txt"), LocalFile("", "kmmpassword.txt", "/ws/password/kmmpassword.txt")),
 )
 private val mapsFolder = LocalFolder("maps", "/ws/maps", listOf(LocalFile("vector", "a.map", "/ws/maps/vector/a.map")))
+/** The maps folder as SmartNav lays it out: map files next to the files named after them. */
+private val smartNavMaps = LocalFolder(
+    "maps", "/ws/maps",
+    listOf(
+        LocalFile("", "base_world.map", "/ws/maps/base_world.map", 5),
+        LocalFile("vector", ".keep", "/ws/maps/vector/.keep"),
+        LocalFile("vector", "India_latest.map", "/ws/maps/vector/India_latest.map", 100),
+        LocalFile("vector", "India_latest.xml", "/ws/maps/vector/India_latest.xml", 2),
+        LocalFile("vector", "India_latest.sqlite", "/ws/maps/vector/India_latest.sqlite", 30),
+        LocalFile("vector/India_latest-gh", "nodes", "/ws/maps/vector/India_latest-gh/nodes", 20),
+        LocalFile("vector/India_latest-gh", "edges", "/ws/maps/vector/India_latest-gh/edges", 1),
+        LocalFile("vector/symbols", "bank.svg", "/ws/maps/vector/symbols/bank.svg", 1),
+        LocalFile("raster", "Delhi.mbtiles", "/ws/maps/raster/Delhi.mbtiles", 40),
+        LocalFile("raster", "Delhi.json", "/ws/maps/raster/Delhi.json", 1),
+        LocalFile("raster", "SOUTH_AF_raster.mbtiles", "/ws/maps/raster/SOUTH_AF_raster.mbtiles", 50),
+    ),
+)
+private val smartNavMapsKeys = listOf("vector/India_latest", "vector/symbols", "raster/Delhi", "raster/SOUTH_AF_raster")
 private val updateFolder = LocalFolder("updateApp", "/ws/updateApp", listOf(LocalFile("", "app.apk", "/ws/updateApp/app.apk")))
 
 /** A phone that already has password.txt. */
@@ -391,7 +412,39 @@ class SmartNavTest {
         assertEquals(listOf("vector/north", "raster/sat"), sets.map { it.key })
         assertEquals(2, sets.first().fileCount)
         assertEquals(15L, sets.first().sizeBytes)
+        assertNull(sets.first().mapFile)
         assertEquals(setOf("vector/north", "raster/sat"), vm.state.value.selectedMapSets, "new sets start ticked")
+    }
+
+    @Test
+    fun aMapFileIsListedWithTheFilesAndFoldersNamedAfterIt() = runTest {
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(listOf(smartNavMaps)), RecordingScheduler())
+        val sets = vm.state.value.mapSets.associateBy { it.key }
+        // Maps come before folders of their own.
+        assertEquals(listOf("vector/India_latest", "vector/symbols", "raster/Delhi", "raster/SOUTH_AF_raster"), vm.state.value.mapSets.map { it.key })
+
+        val india = sets.getValue("vector/India_latest")
+        assertEquals("India_latest.map", india.mapFile)
+        assertEquals(
+            listOf("India_latest-gh" to true, "India_latest.map" to false, "India_latest.sqlite" to false, "India_latest.xml" to false),
+            india.entries.map { it.name to it.isFolder },
+        )
+        assertEquals(5, india.fileCount)
+        assertEquals(100L + 30 + 20 + 1 + 2, india.sizeBytes)
+
+        assertEquals(listOf("Delhi.json", "Delhi.mbtiles"), sets.getValue("raster/Delhi").entries.map { it.name })
+        assertEquals("SOUTH_AF_raster.mbtiles", sets.getValue("raster/SOUTH_AF_raster").mapFile)
+        assertNull(sets.getValue("vector/symbols").mapFile)
+    }
+
+    @Test
+    fun companionFilesJoinTheLongestMatchingMapName() {
+        val entries = listOf("coast.map", "coast_v2.map", "coast_v2.xml", "coast.xml", "coastline.txt", "coast-gh").map { MapEntry(it, it == "coast-gh") }
+        val groups = groupMapEntries(MapType.Vector, entries).mapValues { (_, parts) -> parts.map { it.name } }
+        assertEquals(listOf("coast-gh", "coast.map", "coast.xml"), groups["coast"])
+        assertEquals(listOf("coast_v2.map", "coast_v2.xml"), groups["coast_v2"])
+        assertEquals(listOf("coastline.txt"), groups["coastline.txt"], "a name that merely starts the same isn't a companion")
+        assertEquals(listOf("sea.shp.map", "sea.shp.xml"), groupMapEntries(MapType.Vector, listOf(MapEntry("sea.shp.xml", false), MapEntry("sea.shp.map", false)))["sea.shp"]!!.map { it.name })
     }
 
     @Test
@@ -403,6 +456,49 @@ class SmartNavTest {
         val vm = viewModel(devices, FakeWorkspace(), RecordingScheduler())
         vm.checkDeviceMaps()
         assertEquals(mapOf("vector/north" to 10L), vm.state.value.deviceMaps!!.sets)
+    }
+
+    @Test
+    fun aMapOnTheDeviceWithoutItsThemeIsOnlyPartlyThere() = runTest {
+        val vectorDir = MapType.Vector.remoteDirectory
+        val rasterDir = MapType.Raster.remoteDirectory
+        val devices = FakeDevices(
+            mapOf(
+                "a" to mapOf(
+                    vectorDir to listOf(remote(vectorDir, "India_latest.map", 100), remote(vectorDir, "symbols", dir = true)),
+                    "$vectorDir/symbols" to listOf(remote("$vectorDir/symbols", "bank.svg", 1)),
+                    rasterDir to listOf(remote(rasterDir, "Delhi.mbtiles", 40), remote(rasterDir, "Delhi.json", 1)),
+                ),
+            ),
+        )
+        val vm = viewModel(devices, FakeWorkspace(listOf(smartNavMaps)), RecordingScheduler())
+        vm.checkDeviceMaps()
+        val device = vm.state.value.deviceMaps!!
+        assertEquals(mapOf("vector/India_latest" to 100L, "vector/symbols" to 1L, "raster/Delhi" to 41L), device.sets)
+        val presence = vm.state.value.mapSets.associate { it.key to device.presence(it) }
+        assertEquals(MapPresence.Partly, presence["vector/India_latest"])
+        assertEquals(MapPresence.OnDevice, presence["vector/symbols"])
+        assertEquals(MapPresence.OnDevice, presence["raster/Delhi"])
+        assertEquals(MapPresence.Missing, presence["raster/SOUTH_AF_raster"])
+    }
+
+    @Test
+    fun uploadingAMapSendsItsFileAndCompanionsToTheSamePlacesOnTheDevice() = runTest {
+        val scheduler = RecordingScheduler()
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(listOf(smartNavMaps)), scheduler)
+        smartNavMapsKeys.filter { it != "vector/India_latest" }.forEach(vm::toggleMapSet)
+        vm.uploadMapSets()
+        val vectorDir = MapType.Vector.remoteDirectory
+        assertEquals(
+            setOf(
+                TransferRequest.SendFile("/ws/maps/vector/India_latest.map", vectorDir, "India_latest.map"),
+                TransferRequest.SendFile("/ws/maps/vector/India_latest.xml", vectorDir, "India_latest.xml"),
+                TransferRequest.SendFile("/ws/maps/vector/India_latest.sqlite", vectorDir, "India_latest.sqlite"),
+                TransferRequest.SendFile("/ws/maps/vector/India_latest-gh/nodes", "$vectorDir/India_latest-gh", "nodes"),
+                TransferRequest.SendFile("/ws/maps/vector/India_latest-gh/edges", "$vectorDir/India_latest-gh", "edges"),
+            ),
+            scheduler.on("a").toSet(),
+        )
     }
 
     @Test
