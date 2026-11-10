@@ -30,39 +30,49 @@ sealed interface TransferStatus {
     val isFinished: Boolean get() = this is Completed || this is Failed || this is Cancelled
 }
 
-data class TransferItem(val id: Long, val request: TransferRequest, val status: TransferStatus = TransferStatus.Queued)
+/** Accepts transfers to run in the shared queue shown on the Transfers screen. */
+fun interface TransferScheduler {
+    fun enqueue(deviceId: String, request: TransferRequest)
+}
 
+/** [deviceName] is captured when queued, so the row still makes sense after that phone is unplugged. */
+data class TransferItem(
+    val id: Long,
+    val deviceId: String,
+    val deviceName: String,
+    val request: TransferRequest,
+    val status: TransferStatus = TransferStatus.Queued,
+)
+
+/**
+ * Each device has its own queue. Transfers to one device run one at a time, in order, while
+ * different devices transfer in parallel.
+ */
 class TransferViewModel(
     private val repository: FileTransferRepository,
     private val pathPicker: LocalPathPicker,
-) : ViewModel() {
+    private val deviceName: (deviceId: String) -> String = { it },
+) : ViewModel(), TransferScheduler {
 
     private val _items = MutableStateFlow<List<TransferItem>>(emptyList())
     val items: StateFlow<List<TransferItem>> = _items.asStateFlow()
 
-    private val _uploadCompleted = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val uploadCompleted: SharedFlow<Unit> = _uploadCompleted.asSharedFlow()
+    /** The device an upload finished on, so a screen showing that device can refresh. */
+    private val _uploadCompleted = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    val uploadCompleted: SharedFlow<String> = _uploadCompleted.asSharedFlow()
 
-    private val queue = Channel<TransferItem>(Channel.UNLIMITED)
+    private val queues = mutableMapOf<String, Channel<TransferItem>>()
     private var nextId = 0L
 
-    init {
-        viewModelScope.launch {
-            for (item in queue) {
-                if (currentStatus(item.id) == TransferStatus.Queued) run(item)
-            }
-        }
-    }
-
-    fun sendFile(remoteDirectory: String) = pickThenEnqueue {
+    fun sendFile(deviceId: String, remoteDirectory: String) = pickThenEnqueue(deviceId) {
         pathPicker.pickFile()?.let { TransferRequest.SendFile(it.path, remoteDirectory, it.name) }
     }
 
-    fun sendDirectory(remoteDirectory: String) = pickThenEnqueue {
+    fun sendDirectory(deviceId: String, remoteDirectory: String) = pickThenEnqueue(deviceId) {
         pathPicker.pickDirectory()?.let { TransferRequest.SendDirectory(it.path, remoteDirectory, it.name) }
     }
 
-    fun download(file: RemoteFile) = pickThenEnqueue {
+    fun download(deviceId: String, file: RemoteFile) = pickThenEnqueue(deviceId) {
         if (file.isDirectory) {
             pathPicker.pickDirectory()?.let { TransferRequest.FetchDirectory(file.path, it.path, file.name) }
         } else {
@@ -70,37 +80,48 @@ class TransferViewModel(
         }
     }
 
-    fun enqueue(request: TransferRequest) {
-        val item = TransferItem(nextId++, request)
+    override fun enqueue(deviceId: String, request: TransferRequest) {
+        val item = TransferItem(nextId++, deviceId, deviceName(deviceId), request)
         _items.update { it + item }
-        queue.trySend(item)
+        queueFor(deviceId).trySend(item)
     }
 
     fun cancel(id: Long) {
-        when (currentStatus(id)) {
+        val item = _items.value.firstOrNull { it.id == id } ?: return
+        when (item.status) {
             TransferStatus.Queued -> setStatus(id, TransferStatus.Cancelled)
-            is TransferStatus.Running -> repository.cancelActive()
+            is TransferStatus.Running -> repository.cancelActive(item.deviceId)
             else -> Unit
         }
     }
 
     fun clearFinished() = _items.update { items -> items.filterNot { it.status.isFinished } }
 
-    private fun pickThenEnqueue(pick: suspend () -> TransferRequest?) {
-        viewModelScope.launch { pick()?.let(::enqueue) }
+    private fun pickThenEnqueue(deviceId: String, pick: suspend () -> TransferRequest?) {
+        viewModelScope.launch { pick()?.let { enqueue(deviceId, it) } }
+    }
+
+    private fun queueFor(deviceId: String): Channel<TransferItem> = queues.getOrPut(deviceId) {
+        Channel<TransferItem>(Channel.UNLIMITED).also { queue ->
+            viewModelScope.launch {
+                for (item in queue) {
+                    if (currentStatus(item.id) == TransferStatus.Queued) run(item)
+                }
+            }
+        }
     }
 
     private suspend fun run(item: TransferItem) {
         val started = TimeSource.Monotonic.markNow()
         setStatus(item.id, TransferStatus.Running(TransferProgress(0, 0), 0))
-        val result = repository.execute(item.request) { progress ->
+        val result = repository.execute(item.deviceId, item.request) { progress ->
             setStatus(item.id, TransferStatus.Running(progress, started.elapsedNow().inWholeMilliseconds))
         }
         val elapsedMs = started.elapsedNow().inWholeMilliseconds
         result
             .onSuccess {
                 setStatus(item.id, TransferStatus.Completed(elapsedMs))
-                if (item.request.direction == TransferDirection.Upload) _uploadCompleted.tryEmit(Unit)
+                if (item.request.direction == TransferDirection.Upload) _uploadCompleted.tryEmit(item.deviceId)
             }
             .onFailure { error ->
                 val status = if (error is HostError.TransferCancelled) {

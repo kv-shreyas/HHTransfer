@@ -6,23 +6,23 @@ import com.accord.hhtransfer.domain.model.RemotePath
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 
 class ListRemoteFilesUseCase(private val repository: RemoteFileRepository) {
-    suspend operator fun invoke(path: String): Result<List<RemoteFile>> =
-        repository.list(path).map { files ->
+    suspend operator fun invoke(deviceId: String, path: String): Result<List<RemoteFile>> =
+        repository.list(deviceId, path).map { files ->
             files.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
         }
 }
 
 class CreateRemoteFolderUseCase(private val repository: RemoteFileRepository) {
-    suspend operator fun invoke(parent: String, name: String): Result<Unit> {
+    suspend operator fun invoke(deviceId: String, parent: String, name: String): Result<Unit> {
         if (!RemotePath.isValidName(name)) return invalidName(name)
-        return repository.createFolder(RemotePath.join(parent, name))
+        return repository.createFolder(deviceId, RemotePath.join(parent, name))
     }
 }
 
 class RenameRemoteFileUseCase(private val repository: RemoteFileRepository) {
-    suspend operator fun invoke(path: String, newName: String): Result<Unit> {
+    suspend operator fun invoke(deviceId: String, path: String, newName: String): Result<Unit> {
         if (!RemotePath.isValidName(newName)) return invalidName(newName)
-        return repository.rename(path, newName)
+        return repository.rename(deviceId, path, newName)
     }
 }
 

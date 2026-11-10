@@ -24,8 +24,10 @@ desktopApp/src/main/.../
 ```
 
 The SDK does the USB work. Its session manager finds phones, switches them to accessory mode and
-performs the secure handshake, and `SdkConnectionRepository` turns its state into `ConnectionState`.
-This app connects to one device at a time.
+performs the secure handshake, and `SdkConnectionRepository` turns each session's state into that
+device's `ConnectionState`. Any number of phones can be connected at once. Files and Commands work
+on the phone selected in the sidebar, each phone has its own transfer queue so phones transfer in
+parallel, and SmartNav sends to every phone ticked under Target devices.
 
 To update the SDK, build it with `./gradlew :secureqt-sdk:jvmJar` in the SDK project, then copy
 `secureqt-sdk-jvm-1.0.0.jar` to `desktopApp/libs/`. Don't use the `-all` JAR here: it bundles older
@@ -50,6 +52,12 @@ SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d01", MODE="0666"
 
 The `18d1` lines cover the phone once it's in accessory mode. Apply the rule with
 `sudo udevadm control --reload-rules && sudo udevadm trigger`, then reconnect the phone.
+
+On GNOME, the Files app mounts a phone in File transfer mode and keeps it open, which can stop it
+from switching to accessory mode: Connect then times out after 10 seconds. Either set the phone's
+USB mode to No data transfer, or install `desktopApp/udev/70-hhtransfer-no-mtp.rules` the same
+way. It covers Google/Pixel phones, and its comments say how to add others. Those phones then no
+longer appear in the Files app.
 
 ## Android client requirements
 

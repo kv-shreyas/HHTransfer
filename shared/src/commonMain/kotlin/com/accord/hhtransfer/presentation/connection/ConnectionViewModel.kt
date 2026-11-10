@@ -2,7 +2,6 @@ package com.accord.hhtransfer.presentation.connection
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.accord.hhtransfer.domain.model.ConnectionState
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,13 +10,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/**
+ * [selectedDeviceId] is the device that Files and Commands work on. Any number of other devices
+ * can be connected at the same time, for transfers and SmartNav.
+ */
 data class ConnectionUiState(
     val devices: List<UsbDevice> = emptyList(),
     val selectedDeviceId: String? = null,
-    val connection: ConnectionState = ConnectionState.Disconnected,
 ) {
-    val canConnect: Boolean
-        get() = selectedDeviceId != null && (connection is ConnectionState.Disconnected || connection is ConnectionState.Failed)
+    val connectedDevices: List<UsbDevice> get() = devices.filter { it.isConnected }
+
+    /** The selected device, when it is connected. */
+    val activeDevice: UsbDevice? get() = devices.firstOrNull { it.id == selectedDeviceId && it.isConnected }
 }
 
 class ConnectionViewModel(private val repository: ConnectionRepository) : ViewModel() {
@@ -27,27 +31,33 @@ class ConnectionViewModel(private val repository: ConnectionRepository) : ViewMo
 
     init {
         viewModelScope.launch {
-            repository.observeDevices().collect { devices ->
-                _state.update { current ->
-                    val selected = current.selectedDeviceId?.takeIf { id -> devices.any { it.id == id } }
-                    current.copy(devices = devices, selectedDeviceId = selected ?: devices.singleOrNull()?.id)
-                }
+            repository.devices.collect { devices ->
+                _state.update { current -> current.copy(devices = devices, selectedDeviceId = pickSelection(current, devices)) }
             }
-        }
-        viewModelScope.launch {
-            repository.state.collect { connection -> _state.update { it.copy(connection = connection) } }
         }
     }
 
     fun selectDevice(deviceId: String) = _state.update { it.copy(selectedDeviceId = deviceId) }
 
-    fun connect() {
-        val deviceId = _state.value.selectedDeviceId ?: return
-        if (!_state.value.canConnect) return
+    fun connect(deviceId: String) {
+        val device = _state.value.devices.firstOrNull { it.id == deviceId } ?: return
+        if (device.isConnected) return
+        if (_state.value.activeDevice == null) selectDevice(deviceId)
         viewModelScope.launch { repository.connect(deviceId) }
     }
 
-    fun disconnect() {
-        viewModelScope.launch { repository.disconnect() }
+    fun connectAll() = _state.value.devices.filterNot { it.isConnected }.forEach { connect(it.id) }
+
+    fun disconnect(deviceId: String) {
+        viewModelScope.launch { repository.disconnect(deviceId) }
+    }
+
+    // Keep the user's choice while that phone is plugged in. Otherwise prefer one that is connected,
+    // so Files and Commands have something to work on, and then the only phone there is.
+    private fun pickSelection(current: ConnectionUiState, devices: List<UsbDevice>): String? {
+        val kept = current.selectedDeviceId?.takeIf { id -> devices.any { it.id == id } }
+        val keptIsUsable = devices.any { it.id == kept && it.isConnected }
+        if (kept != null && (keptIsUsable || devices.none { it.isConnected })) return kept
+        return devices.firstOrNull { it.isConnected }?.id ?: kept ?: devices.singleOrNull()?.id
     }
 }

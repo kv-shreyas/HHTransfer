@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.presentation.command.CommandViewModel
 import com.accord.hhtransfer.ui.components.EmptyState
 import com.accord.hhtransfer.ui.components.ScreenHeader
@@ -35,13 +36,13 @@ import com.accord.hhtransfer.ui.components.SectionCard
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 
 @Composable
-fun CommandScreen(viewModel: CommandViewModel, enabled: Boolean) {
+fun CommandScreen(viewModel: CommandViewModel, device: UsbDevice?) {
     val state by viewModel.state.collectAsState()
     var deviceId by remember { mutableStateOf("") }
     var commandId by remember { mutableStateOf("") }
     var payload by remember { mutableStateOf("") }
 
-    if (!enabled) {
+    if (device == null) {
         EmptyState(
             Icons.Outlined.Usb,
             "No device connected",
@@ -54,7 +55,7 @@ fun CommandScreen(viewModel: CommandViewModel, enabled: Boolean) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 760.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        ScreenHeader("Commands", "Send a device ID or your own command to the client app.")
+        ScreenHeader("Commands", "Send a device ID or your own command to the client app on ${device.name}.")
 
         CommandCard("Device ID", "Tells the client app which ID to use for this host.") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -65,7 +66,7 @@ fun CommandScreen(viewModel: CommandViewModel, enabled: Boolean) {
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
-                Button({ viewModel.submitDeviceId(deviceId) }, enabled = !state.isBusy) { Text("Send") }
+                Button({ viewModel.submitDeviceId(device.id, deviceId) }, enabled = !state.isBusy) { Text("Send") }
             }
         }
 
@@ -89,7 +90,7 @@ fun CommandScreen(viewModel: CommandViewModel, enabled: Boolean) {
                     textStyle = CodeTextStyle,
                     modifier = Modifier.weight(1f),
                 )
-                Button({ viewModel.submitCustomCommand(commandId, payload) }, enabled = !state.isBusy) { Text("Run") }
+                Button({ viewModel.submitCustomCommand(device.id, commandId, payload) }, enabled = !state.isBusy) { Text("Run") }
             }
         }
 

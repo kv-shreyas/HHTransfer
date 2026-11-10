@@ -25,10 +25,11 @@ class CommandViewModel(
     private val _state = MutableStateFlow(CommandUiState())
     val state: StateFlow<CommandUiState> = _state.asStateFlow()
 
-    fun submitDeviceId(deviceId: String) {
+    /** Sends [value] as the host's device ID to the client app on [target]. */
+    fun submitDeviceId(target: String, value: String) {
         viewModelScope.launch {
             _state.update { CommandUiState(isBusy = true) }
-            val result = sendDeviceId(deviceId)
+            val result = sendDeviceId(target, value)
             _state.update {
                 CommandUiState(message = result.fold({ "Device ID sent." }, { it.message }))
             }
@@ -36,7 +37,7 @@ class CommandViewModel(
     }
 
     /** [commandIdHex] is a 1-byte hex value. [payloadHex] is optional hex bytes; spaces are ignored. */
-    fun submitCustomCommand(commandIdHex: String, payloadHex: String) {
+    fun submitCustomCommand(target: String, commandIdHex: String, payloadHex: String) {
         val commandId = commandIdHex.trim().removePrefix("0x").toIntOrNull(16)?.takeIf { it in 0..0xFF }
         val payload = parseHex(payloadHex)
         if (commandId == null || payload == null) {
@@ -45,7 +46,7 @@ class CommandViewModel(
         }
         viewModelScope.launch {
             _state.update { CommandUiState(isBusy = true) }
-            repository.executeCustomCommand(commandId.toByte(), payload)
+            repository.executeCustomCommand(target, commandId.toByte(), payload)
                 .onSuccess { response ->
                     _state.update {
                         CommandUiState(

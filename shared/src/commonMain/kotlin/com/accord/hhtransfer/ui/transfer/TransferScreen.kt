@@ -79,7 +79,7 @@ private fun TransferRow(item: TransferItem, formatter: DisplayFormatter, onCance
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        item.status.detail(formatter, isUpload),
+                        "${item.deviceName} · ${item.status.detail(formatter, isUpload)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

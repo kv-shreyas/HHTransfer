@@ -12,30 +12,31 @@ import com.example.secureqt.sdk.client.ISecureTransferClient
 import com.example.secureqt.sdk.model.SdkRemoteFile
 import com.example.secureqt.sdk.protocol.StandardCommandIds
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
-/** Supplies the connected device's client, or null when nothing is connected. */
-typealias ClientProvider = () -> ISecureTransferClient?
+/** Supplies a device's client, or null when that device is not connected. */
+typealias ClientProvider = (deviceId: String) -> ISecureTransferClient?
 
-private fun ClientProvider.require(): ISecureTransferClient = this() ?: throw HostError.NotConnected()
+private fun ClientProvider.require(deviceId: String): ISecureTransferClient = this(deviceId) ?: throw HostError.NotConnected()
 
 class SdkRemoteFileRepository(private val client: ClientProvider) : RemoteFileRepository {
 
-    override suspend fun list(path: String): Result<List<RemoteFile>> = sdkResult {
-        client.require().listRemoteFiles(path).map { it.toDomain(path) }
+    override suspend fun list(deviceId: String, path: String): Result<List<RemoteFile>> = sdkResult {
+        client.require(deviceId).listRemoteFiles(path).map { it.toDomain(path) }
     }
 
-    override suspend fun createFolder(path: String): Result<Unit> = sdkResult {
-        client.require().createFolder(path).orFail("create folder")
+    override suspend fun createFolder(deviceId: String, path: String): Result<Unit> = sdkResult {
+        client.require(deviceId).createFolder(path).orFail("create folder")
     }
 
-    override suspend fun rename(path: String, newName: String): Result<Unit> = sdkResult {
-        client.require().renameFile(path, newName).orFail("rename")
+    override suspend fun rename(deviceId: String, path: String, newName: String): Result<Unit> = sdkResult {
+        client.require(deviceId).renameFile(path, newName).orFail("rename")
     }
 
-    override suspend fun delete(path: String): Result<Unit> = sdkResult {
-        client.require().deleteFile(path).orFail("delete")
+    override suspend fun delete(deviceId: String, path: String): Result<Unit> = sdkResult {
+        client.require(deviceId).deleteFile(path).orFail("delete")
     }
 }
 
@@ -49,21 +50,23 @@ internal fun SdkRemoteFile.toDomain(parent: String) = RemoteFile(
 
 class SdkFileTransferRepository(private val client: ClientProvider) : FileTransferRepository {
 
-    // The SDK reports a cancelled transfer as a plain false.
-    @Volatile
-    private var cancelRequested = false
+    // The SDK reports a cancelled transfer as a plain false. Devices transfer in parallel, so track each one.
+    private val cancelRequested = ConcurrentHashMap.newKeySet<String>()
 
-    override suspend fun execute(request: TransferRequest, onProgress: (TransferProgress) -> Unit): Result<Unit> =
-        sdkResult {
-            cancelRequested = false
-            val succeeded = client.require().run(request) { done, total -> onProgress(TransferProgress(done, total)) }
-            if (!succeeded && cancelRequested) throw HostError.TransferCancelled()
-            succeeded.orFail("transfer ${request.displayName}")
-        }
+    override suspend fun execute(
+        deviceId: String,
+        request: TransferRequest,
+        onProgress: (TransferProgress) -> Unit,
+    ): Result<Unit> = sdkResult {
+        cancelRequested.remove(deviceId)
+        val succeeded = client.require(deviceId).run(request) { done, total -> onProgress(TransferProgress(done, total)) }
+        if (!succeeded && cancelRequested.remove(deviceId)) throw HostError.TransferCancelled()
+        succeeded.orFail("transfer ${request.displayName}")
+    }
 
-    override fun cancelActive() {
-        cancelRequested = true
-        client()?.cancelTransfer()
+    override fun cancelActive(deviceId: String) {
+        cancelRequested.add(deviceId)
+        client(deviceId)?.cancelTransfer()
     }
 
     private suspend fun ISecureTransferClient.run(
@@ -111,16 +114,16 @@ class SdkDeviceCommandRepository(private val client: ClientProvider) : DeviceCom
         )
     }
 
-    override suspend fun sendDeviceId(deviceId: String): Result<Unit> = sdkResult {
-        client.require().sendDeviceId(deviceId).orFail("send device ID")
+    override suspend fun sendDeviceId(deviceId: String, value: String): Result<Unit> = sdkResult {
+        client.require(deviceId).sendDeviceId(value).orFail("send device ID")
     }
 
-    override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): Result<ByteArray> = sdkResult {
+    override suspend fun executeCustomCommand(deviceId: String, commandId: Byte, payload: ByteArray): Result<ByteArray> = sdkResult {
         if (commandId in reservedCommandIds) {
             throw HostError.InvalidInput("Command ID $commandId is reserved for a built-in SDK operation.")
         }
         // Without a handler on the device no reply ever arrives, so don't wait forever.
-        withTimeoutOrNull(COMMAND_TIMEOUT_MS.milliseconds) { client.require().executeCustomCommand(commandId, payload) }
+        withTimeoutOrNull(COMMAND_TIMEOUT_MS.milliseconds) { client.require(deviceId).executeCustomCommand(commandId, payload) }
             ?: throw HostError.OperationFailed("custom command")
     }
 

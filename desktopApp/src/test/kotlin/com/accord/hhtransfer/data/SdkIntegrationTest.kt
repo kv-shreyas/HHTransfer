@@ -30,6 +30,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.milliseconds
 
 /** In-memory cable that lets two real SDK channels talk without USB hardware. */
 private class LoopbackTransport(
@@ -106,7 +107,7 @@ class SdkIntegrationTest {
         val client = SecureQtSdk.createChannel(LoopbackTransport(toClient, toHost))
         val message = "secure payload".encodeToByteArray()
 
-        withTimeout(30_000) {
+        withTimeout(30_000.milliseconds) {
             val clientHandshake = async { client.performHandshake(false) }
             assertTrue(host.performHandshake(true), "host handshake")
             assertTrue(clientHandshake.await(), "client handshake")
@@ -118,32 +119,46 @@ class SdkIntegrationTest {
         }
     }
 
+    private fun SdkConnectionRepository.connectionOf(id: String) = devices.value.firstOrNull { it.id == id }?.connection
+
     @Test
     fun connectionFollowsADeviceThatConnectsByItself() = withConnection { repository ->
         repository.onSessionsChanged(state("a", DesktopSessionStatus.Connecting))
-        assertEquals(ConnectionState.Connecting, repository.state.value)
+        assertEquals(ConnectionState.Connecting, repository.connectionOf("a"))
         repository.onSessionsChanged(state("a", DesktopSessionStatus.Ready))
-        assertEquals(ConnectionState.Connected("a"), repository.state.value)
+        assertEquals(ConnectionState.Connected, repository.connectionOf("a"))
     }
 
     @Test
-    fun unpluggingTheConnectedDeviceReportsLostAndStaysThatWay() = withConnection { repository ->
-        repository.onSessionsChanged(state("a", DesktopSessionStatus.Ready))
-        repository.onSessionsChanged(emptyMap())
-        assertIs<HostError.ConnectionLost>(assertIs<ConnectionState.Failed>(repository.state.value).error)
-        repository.onSessionsChanged(state("b", DesktopSessionStatus.Disconnected))
-        assertIs<ConnectionState.Failed>(repository.state.value)
+    fun everyDeviceKeepsItsOwnConnectionState() = withConnection { repository ->
+        repository.onSessionsChanged(
+            state("a", DesktopSessionStatus.Ready) +
+                state("b", DesktopSessionStatus.Connecting) +
+                state("c", DesktopSessionStatus.Disconnected),
+        )
+        assertEquals(listOf("a", "b", "c"), repository.devices.value.map { it.id })
+        assertEquals(ConnectionState.Connected, repository.connectionOf("a"))
+        assertEquals(ConnectionState.Connecting, repository.connectionOf("b"))
+        assertEquals(ConnectionState.Disconnected, repository.connectionOf("c"))
+    }
+
+    @Test
+    fun anUnpluggedDeviceLeavesTheListWithoutAffectingOthers() = withConnection { repository ->
+        repository.onSessionsChanged(state("a", DesktopSessionStatus.Ready) + state("b", DesktopSessionStatus.Ready))
+        repository.onSessionsChanged(state("b", DesktopSessionStatus.Ready))
+        assertEquals(listOf("b"), repository.devices.value.map { it.id })
+        assertEquals(ConnectionState.Connected, repository.connectionOf("b"))
     }
 
     @Test
     fun failedAndClosedSessionsAreReported() = withConnection { repository ->
         repository.onSessionsChanged(state("a", DesktopSessionStatus.Connecting))
         repository.onSessionsChanged(state("a", DesktopSessionStatus.Error("no handshake")))
-        assertIs<HostError.ConnectionFailed>(assertIs<ConnectionState.Failed>(repository.state.value).error)
+        assertIs<HostError.ConnectionFailed>(assertIs<ConnectionState.Failed>(repository.connectionOf("a")).error)
 
         repository.onSessionsChanged(state("a", DesktopSessionStatus.Ready))
         repository.onSessionsChanged(state("a", DesktopSessionStatus.Disconnected))
-        assertEquals(ConnectionState.Disconnected, repository.state.value)
+        assertEquals(ConnectionState.Disconnected, repository.connectionOf("a"))
     }
 
     @Test
@@ -153,18 +168,28 @@ class SdkIntegrationTest {
         val repository = SdkFileTransferRepository { client }
         val request = TransferRequest.SendFile(local.path, "/sdcard/maps", "city.map")
 
-        assertTrue(repository.execute(request) {}.isFailure, "nothing saved")
+        assertTrue(repository.execute("a", request) {}.isFailure, "nothing saved")
         client.listing = listOf(SdkRemoteFile("city.map", false, 2, 0))
-        assertTrue(repository.execute(request) {}.isFailure, "wrong size")
+        assertTrue(repository.execute("a", request) {}.isFailure, "wrong size")
         client.listing = listOf(SdkRemoteFile("city.map", false, local.length(), 0))
-        assertTrue(repository.execute(request) {}.isSuccess, "saved")
+        assertTrue(repository.execute("a", request) {}.isSuccess, "saved")
+    }
+
+    @Test
+    fun eachRequestUsesTheClientOfItsOwnDevice() = runBlocking<Unit> {
+        val clients = mapOf("a" to FakeClient(), "b" to FakeClient())
+        val repository = SdkFileTransferRepository { clients[it] }
+        repository.execute("b", TransferRequest.SendDirectory("/local/photos", "/sdcard", "photos")) {}
+        assertEquals(null, clients.getValue("a").directorySentTo)
+        assertEquals("/sdcard", clients.getValue("b").directorySentTo)
+        assertIs<HostError.NotConnected>(repository.execute("c", TransferRequest.SendFile("/l/a", "/r", "a")) {}.exceptionOrNull())
     }
 
     @Test
     fun sendDirectoryPassesTheParentBecauseTheSdkAddsTheFolderName() = runBlocking<Unit> {
         val client = FakeClient()
         val request = TransferRequest.SendDirectory("/local/photos", "/sdcard", "photos")
-        SdkFileTransferRepository { client }.execute(request) {}
+        SdkFileTransferRepository { client }.execute("a", request) {}
         assertEquals("/sdcard", client.directorySentTo)
     }
 
@@ -172,15 +197,26 @@ class SdkIntegrationTest {
     fun fetchedFileIsSavedUnderTheChosenName() = runBlocking<Unit> {
         val chosen = tempFile("chosen.txt", "old")
         val request = TransferRequest.FetchFile("/sdcard/report.txt", chosen.path, "report.txt")
-        assertTrue(SdkFileTransferRepository { FakeClient() }.execute(request) {}.isSuccess)
+        assertTrue(SdkFileTransferRepository { FakeClient() }.execute("a", request) {}.isSuccess)
         assertEquals("remote", chosen.readText())
         assertFalse(File(chosen.parentFile, "report.txt").exists())
     }
 
     @Test
+    fun cancellingOneDeviceDoesNotMarkAnotherDevicesFailureAsCancelled() = runBlocking<Unit> {
+        val failing = object : FakeClient() {
+            override suspend fun sendDirectory(localDir: File, remotePath: String, onProgress: ((Long, Long) -> Unit)?) = false
+        }
+        val repository = SdkFileTransferRepository { failing }
+        repository.cancelActive("a")
+        val error = repository.execute("b", TransferRequest.SendDirectory("/l/p", "/r", "p")) {}.exceptionOrNull()
+        assertIs<HostError.OperationFailed>(error)
+    }
+
+    @Test
     fun operationsFailCleanlyWhenNothingIsConnected() = runBlocking<Unit> {
         val request = TransferRequest.SendFile("/l/a", "/r", "a")
-        val error = SdkFileTransferRepository { null }.execute(request) {}.exceptionOrNull()
+        val error = SdkFileTransferRepository { null }.execute("a", request) {}.exceptionOrNull()
         assertIs<HostError.NotConnected>(error)
     }
 
@@ -189,7 +225,7 @@ class SdkIntegrationTest {
         val client = object : FakeClient() {
             override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? = awaitCancellation()
         }
-        val result = SdkDeviceCommandRepository { client }.executeCustomCommand(0x40, ByteArray(0))
+        val result = SdkDeviceCommandRepository { client }.executeCustomCommand("a", 0x40, ByteArray(0))
         assertIs<HostError.OperationFailed>(result.exceptionOrNull())
     }
 

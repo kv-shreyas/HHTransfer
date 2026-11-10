@@ -34,6 +34,7 @@ fun main() {
                 fileBrowserViewModel = koin.get(),
                 transferViewModel = koin.get(),
                 commandViewModel = koin.get(),
+                smartNavViewModel = koin.get(),
                 formatter = koin.get(),
             )
         }

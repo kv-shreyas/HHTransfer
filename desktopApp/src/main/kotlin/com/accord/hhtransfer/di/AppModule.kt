@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.di
 
+import com.accord.hhtransfer.data.repository.FileLocalWorkspaceRepository
 import com.accord.hhtransfer.data.repository.SdkConnectionRepository
 import com.accord.hhtransfer.data.repository.SdkDeviceCommandRepository
 import com.accord.hhtransfer.data.repository.SdkFileTransferRepository
@@ -7,8 +8,11 @@ import com.accord.hhtransfer.data.repository.SdkRemoteFileRepository
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.repository.DeviceCommandRepository
 import com.accord.hhtransfer.domain.repository.FileTransferRepository
+import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
+import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.CreateRemoteFolderUseCase
+import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
 import com.accord.hhtransfer.domain.usecase.ListRemoteFilesUseCase
 import com.accord.hhtransfer.domain.usecase.RenameRemoteFileUseCase
 import com.accord.hhtransfer.domain.usecase.SendDeviceIdUseCase
@@ -19,6 +23,7 @@ import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
+import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.example.secureqt.sdk.SecureQtSdk
 import com.example.secureqt.sdk.createDesktopSessionManager
@@ -26,6 +31,7 @@ import com.example.secureqt.sdk.host.DesktopSessionState
 import com.example.secureqt.sdk.host.DesktopUsbDeviceManager
 import com.example.secureqt.sdk.host.DesktopUsbSession
 import com.example.secureqt.sdk.host.DesktopUsbSessionManager
+import java.io.File
 import org.koin.core.module.dsl.bind as bindAs
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
@@ -35,6 +41,7 @@ import org.koin.dsl.module
 typealias HostSessions = DesktopUsbSessionManager<DesktopUsbSession, DesktopSessionState>
 
 private const val DEFAULT_REMOTE_PATH = "/sdcard"
+private val DEFAULT_SMARTNAV_WORKSPACE = File(System.getProperty("user.home"), "Downloads/SmartNavStaging").path
 
 private val usbModule = module {
     single { DesktopUsbDeviceManager() }
@@ -43,9 +50,10 @@ private val usbModule = module {
 
 private val repositoryModule = module {
     single { SdkConnectionRepository(get()) } bind ConnectionRepository::class
-    single<RemoteFileRepository> { SdkRemoteFileRepository { get<SdkConnectionRepository>().activeClient } }
-    single<FileTransferRepository> { SdkFileTransferRepository { get<SdkConnectionRepository>().activeClient } }
-    single<DeviceCommandRepository> { SdkDeviceCommandRepository { get<SdkConnectionRepository>().activeClient } }
+    single<RemoteFileRepository> { SdkRemoteFileRepository(get<SdkConnectionRepository>()::client) }
+    single<FileTransferRepository> { SdkFileTransferRepository(get<SdkConnectionRepository>()::client) }
+    single<DeviceCommandRepository> { SdkDeviceCommandRepository(get<SdkConnectionRepository>()::client) }
+    singleOf(::FileLocalWorkspaceRepository) { bindAs<LocalWorkspaceRepository>() }
 }
 
 private val platformModule = module {
@@ -58,14 +66,20 @@ private val useCaseModule = module {
     factoryOf(::CreateRemoteFolderUseCase)
     factoryOf(::RenameRemoteFileUseCase)
     factoryOf(::SendDeviceIdUseCase)
+    factoryOf(::FindRemoteConflictsUseCase)
+    factoryOf(::CalculateRemoteStorageUseCase)
 }
 
 // Singles, because each screen's state must survive switching between sidebar destinations.
 private val viewModelModule = module {
     singleOf(::ConnectionViewModel)
     single { FileBrowserViewModel(DEFAULT_REMOTE_PATH, get(), get(), get(), get()) }
-    singleOf(::TransferViewModel)
+    single {
+        val connections = get<ConnectionRepository>()
+        TransferViewModel(get(), get()) { id -> connections.devices.value.firstOrNull { it.id == id }?.name ?: id }
+    }
     singleOf(::CommandViewModel)
+    single { SmartNavViewModel(DEFAULT_SMARTNAV_WORKSPACE, get(), get(), get(), get(), get<TransferViewModel>(), get()) }
 }
 
 val appModules = listOf(usbModule, repositoryModule, platformModule, useCaseModule, viewModelModule)

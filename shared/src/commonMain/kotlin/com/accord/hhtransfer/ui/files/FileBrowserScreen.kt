@@ -68,6 +68,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.domain.model.RemoteFile
+import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
@@ -88,12 +89,12 @@ fun FileBrowserScreen(
     viewModel: FileBrowserViewModel,
     transferViewModel: TransferViewModel,
     formatter: DisplayFormatter,
-    enabled: Boolean,
+    device: UsbDevice?,
 ) {
     val state by viewModel.state.collectAsState()
     var dialog by remember { mutableStateOf<FileDialog?>(null) }
 
-    if (!enabled) {
+    if (device == null) {
         EmptyState(
             Icons.Outlined.Usb,
             "No device connected",
@@ -103,13 +104,13 @@ fun FileBrowserScreen(
     }
 
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenHeader("Files") {
+        ScreenHeader("Files", device.name) {
             TooltipIconButton(Icons.Outlined.CreateNewFolder, "New folder", { dialog = FileDialog.NewFolder })
-            FilledTonalButton({ transferViewModel.sendDirectory(state.currentPath) }) {
+            FilledTonalButton({ transferViewModel.sendDirectory(device.id, state.currentPath) }) {
                 ButtonIcon(Icons.Outlined.Upload)
                 Text("Send folder")
             }
-            Button({ transferViewModel.sendFile(state.currentPath) }) {
+            Button({ transferViewModel.sendFile(device.id, state.currentPath) }) {
                 ButtonIcon(Icons.Outlined.UploadFile)
                 Text("Send file")
             }
@@ -139,7 +140,7 @@ fun FileBrowserScreen(
                             formatter = formatter,
                             showDates = showDates,
                             onOpen = { viewModel.open(file.path) },
-                            onDownload = { transferViewModel.download(file) },
+                            onDownload = { transferViewModel.download(device.id, file) },
                             onRename = { dialog = FileDialog.Rename(file) },
                             onDelete = { dialog = FileDialog.Delete(file) },
                         )

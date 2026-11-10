@@ -33,7 +33,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -44,22 +43,23 @@ private fun file(name: String, directory: Boolean = false) = RemoteFile(name, "/
 private class FakeFiles : RemoteFileRepository {
     var listing: Result<List<RemoteFile>> = Result.success(emptyList())
     val calls = mutableListOf<String>()
-    override suspend fun list(path: String) = listing.also { calls += "list $path" }
-    override suspend fun createFolder(path: String) = Result.success(Unit).also { calls += "mkdir $path" }
-    override suspend fun rename(path: String, newName: String) = Result.success(Unit).also { calls += "rename $path $newName" }
-    override suspend fun delete(path: String) = Result.success(Unit).also { calls += "delete $path" }
+    override suspend fun list(deviceId: String, path: String) = listing.also { calls += "list $deviceId $path" }
+    override suspend fun createFolder(deviceId: String, path: String) = Result.success(Unit).also { calls += "mkdir $deviceId $path" }
+    override suspend fun rename(deviceId: String, path: String, newName: String) =
+        Result.success(Unit).also { calls += "rename $deviceId $path $newName" }
+    override suspend fun delete(deviceId: String, path: String) = Result.success(Unit).also { calls += "delete $deviceId $path" }
 }
 
 private class FakeTransfers : FileTransferRepository {
     val gates = mutableMapOf<String, CompletableDeferred<Result<Unit>>>()
     val executed = mutableListOf<String>()
-    var cancelled = 0
-    override suspend fun execute(request: TransferRequest, onProgress: (TransferProgress) -> Unit): Result<Unit> {
+    val cancelled = mutableListOf<String>()
+    override suspend fun execute(deviceId: String, request: TransferRequest, onProgress: (TransferProgress) -> Unit): Result<Unit> {
         executed += request.displayName
         onProgress(TransferProgress(5, 10))
         return gates.getOrPut(request.displayName) { CompletableDeferred() }.await()
     }
-    override fun cancelActive() { cancelled++ }
+    override fun cancelActive(deviceId: String) { cancelled += deviceId }
 }
 
 private class FakePicker : LocalPathPicker {
@@ -68,21 +68,31 @@ private class FakePicker : LocalPathPicker {
     override suspend fun pickSaveLocation(suggestedName: String) = LocalPath("/local/$suggestedName", suggestedName)
 }
 
+/** Connection repository whose device list each test sets. */
+private class FakeConnections(devices: List<UsbDevice> = emptyList()) : ConnectionRepository {
+    override val devices = MutableStateFlow(devices)
+    override suspend fun connect(deviceId: String) = Result.success(Unit)
+    override suspend fun disconnect(deviceId: String) = Unit
+}
+
+private fun phone(id: String, connected: Boolean = false) =
+    UsbDevice(id, "Phone $id", false, if (connected) ConnectionState.Connected else ConnectionState.Disconnected)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class PresentationTest {
     @BeforeTest fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
-    private fun browser(files: FakeFiles) = FileBrowserViewModel(
+    private fun browser(files: FakeFiles, deviceId: String? = "a") = FileBrowserViewModel(
         "/root",
         files,
         ListRemoteFilesUseCase(files),
         CreateRemoteFolderUseCase(files),
         RenameRemoteFileUseCase(files),
-    )
+    ).apply { showDevice(deviceId) }
 
     private fun transfers(fake: FakeTransfers) =
-        TransferViewModel(fake, FakePicker())
+        TransferViewModel(fake, FakePicker()) { "Phone $it" }
 
     private fun send(name: String) = TransferRequest.SendFile("/l/$name", "/r", name)
 
@@ -92,7 +102,6 @@ class PresentationTest {
             listing = Result.success(listOf(file("b.txt"), file("z", true), file("A.txt")))
         }
         val viewModel = browser(files)
-        viewModel.refresh()
         assertEquals(listOf("z", "A.txt", "b.txt"), viewModel.state.value.files.map { it.name })
     }
 
@@ -109,6 +118,7 @@ class PresentationTest {
     fun invalidNamesNeverReachTheDevice() = runTest {
         val files = FakeFiles()
         val viewModel = browser(files)
+        files.calls.clear()
         listOf("../evil", "a/b", "..", " ").forEach(viewModel::createFolder)
         assertTrue(files.calls.isEmpty(), "calls: ${files.calls}")
         assertTrue(viewModel.state.value.message!!.contains("not a valid"))
@@ -118,9 +128,26 @@ class PresentationTest {
     fun validMutationRefreshesListing() = runTest {
         val files = FakeFiles()
         val viewModel = browser(files)
+        files.calls.clear()
         viewModel.createFolder("docs")
         viewModel.delete(file("old"))
-        assertEquals(listOf("mkdir /root/docs", "list /root", "delete /root/old", "list /root"), files.calls)
+        assertEquals(listOf("mkdir a /root/docs", "list a /root", "delete a /root/old", "list a /root"), files.calls)
+    }
+
+    @Test
+    fun browserTalksOnlyToTheShownDeviceAndRemembersEachOnesFolder() = runTest {
+        val files = FakeFiles()
+        val viewModel = browser(files, deviceId = null)
+        viewModel.refresh()
+        assertTrue(files.calls.isEmpty(), "nothing shown, so nothing listed")
+
+        viewModel.showDevice("a")
+        viewModel.open("/root/maps")
+        viewModel.showDevice("b")
+        assertEquals("/root", viewModel.state.value.currentPath)
+        viewModel.showDevice("a")
+        assertEquals("/root/maps", viewModel.state.value.currentPath)
+        assertEquals(listOf("list a /root", "list a /root/maps", "list b /root", "list a /root/maps"), files.calls)
     }
 
     @Test
@@ -131,11 +158,11 @@ class PresentationTest {
     }
 
     @Test
-    fun transfersRunOneAtATimeInOrder() = runTest {
+    fun transfersToOneDeviceRunOneAtATimeInOrder() = runTest {
         val fake = FakeTransfers()
         val viewModel = transfers(fake)
-        viewModel.enqueue(send("one"))
-        viewModel.enqueue(send("two"))
+        viewModel.enqueue("a", send("one"))
+        viewModel.enqueue("a", send("two"))
         assertEquals(listOf("one"), fake.executed)
         assertEquals(TransferStatus.Queued, viewModel.items.value[1].status)
         assertIs<TransferStatus.Running>(viewModel.items.value[0].status)
@@ -146,71 +173,97 @@ class PresentationTest {
     }
 
     @Test
+    fun differentDevicesTransferInParallel() = runTest {
+        val fake = FakeTransfers()
+        val viewModel = transfers(fake)
+        viewModel.enqueue("a", send("one"))
+        viewModel.enqueue("b", send("two"))
+        assertEquals(listOf("one", "two"), fake.executed)
+        assertTrue(viewModel.items.value.all { it.status is TransferStatus.Running })
+        assertEquals(listOf("Phone a", "Phone b"), viewModel.items.value.map { it.deviceName })
+    }
+
+    @Test
     fun cancellingAQueuedTransferSkipsItWithoutTouchingTheActiveOne() = runTest {
         val fake = FakeTransfers()
         val viewModel = transfers(fake)
-        viewModel.enqueue(send("one"))
-        viewModel.enqueue(send("two"))
+        viewModel.enqueue("a", send("one"))
+        viewModel.enqueue("a", send("two"))
         viewModel.cancel(1)
-        assertEquals(0, fake.cancelled)
+        assertTrue(fake.cancelled.isEmpty())
         fake.gates.getValue("one").complete(Result.success(Unit))
         assertEquals(listOf("one"), fake.executed)
         assertEquals(TransferStatus.Cancelled, viewModel.items.value[1].status)
     }
 
     @Test
-    fun cancellingTheRunningTransferReportsCancelledNotFailed() = runTest {
+    fun cancellingARunningTransferCancelsOnlyItsDevice() = runTest {
         val fake = FakeTransfers()
         val viewModel = transfers(fake)
-        viewModel.enqueue(send("one"))
-        viewModel.cancel(0)
-        assertEquals(1, fake.cancelled)
-        fake.gates.getValue("one").complete(Result.failure(HostError.TransferCancelled()))
-        assertEquals(TransferStatus.Cancelled, viewModel.items.value[0].status)
+        viewModel.enqueue("a", send("one"))
+        viewModel.enqueue("b", send("two"))
+        viewModel.cancel(1)
+        assertEquals(listOf("b"), fake.cancelled)
+        fake.gates.getValue("two").complete(Result.failure(HostError.TransferCancelled()))
+        assertEquals(TransferStatus.Cancelled, viewModel.items.value[1].status)
+        assertIs<TransferStatus.Running>(viewModel.items.value[0].status)
     }
 
     @Test
-    fun sendingAFolderTargetsTheCurrentRemoteDirectory() = runTest {
+    fun sendingAFolderTargetsTheChosenDeviceAndDirectory() = runTest {
         val fake = FakeTransfers()
         val viewModel = transfers(fake)
-        viewModel.sendDirectory("/root")
-        val request = viewModel.items.value.single().request
-        assertEquals(TransferRequest.SendDirectory("/local/photos", "/root", "photos"), request)
+        viewModel.sendDirectory("a", "/root")
+        val item = viewModel.items.value.single()
+        assertEquals("a", item.deviceId)
+        assertEquals(TransferRequest.SendDirectory("/local/photos", "/root", "photos"), item.request)
     }
 
     @Test
     fun aSingleDeviceIsSelectedAutomatically() = runTest {
-        val phone = UsbDevice("usb-1", "Phone", false)
-        val connection = object : ConnectionRepository {
-            override val state = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
-            override suspend fun connect(deviceId: String) = Result.success(Unit)
-            override suspend fun disconnect() = Unit
-            override fun observeDevices() = flowOf(listOf(phone))
-        }
-        val viewModel = ConnectionViewModel(connection)
+        val viewModel = ConnectionViewModel(FakeConnections(listOf(phone("usb-1"))))
         assertEquals("usb-1", viewModel.state.value.selectedDeviceId)
+        assertEquals(null, viewModel.state.value.activeDevice)
+    }
+
+    @Test
+    fun selectionMovesToAConnectedDeviceAndStaysPutAfterThat() = runTest {
+        val connections = FakeConnections(listOf(phone("a"), phone("b")))
+        val viewModel = ConnectionViewModel(connections)
+        assertEquals(null, viewModel.state.value.selectedDeviceId)
+
+        connections.devices.value = listOf(phone("a"), phone("b", connected = true))
+        assertEquals("b", viewModel.state.value.activeDevice?.id)
+
+        connections.devices.value = listOf(phone("a", connected = true), phone("b", connected = true))
+        assertEquals("b", viewModel.state.value.activeDevice?.id, "a second connection doesn't steal the selection")
+        assertEquals(2, viewModel.state.value.connectedDevices.size)
+
+        connections.devices.value = listOf(phone("a", connected = true))
+        assertEquals("a", viewModel.state.value.activeDevice?.id, "unplugging the selected phone moves to another")
     }
 
     @Test
     fun customCommandParsesHexAndRejectsBadInput() = runTest {
-        var received: Pair<Byte, ByteArray>? = null
+        var received: Triple<String, Byte, ByteArray>? = null
         val fake = object : DeviceCommandRepository {
-            override suspend fun sendDeviceId(deviceId: String) = Result.success(Unit)
-            override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): Result<ByteArray> {
-                received = commandId to payload
+            override suspend fun sendDeviceId(deviceId: String, value: String) = Result.success(Unit)
+            override suspend fun executeCustomCommand(deviceId: String, commandId: Byte, payload: ByteArray): Result<ByteArray> {
+                received = Triple(deviceId, commandId, payload)
                 return Result.success(byteArrayOf(0x4F, 0x4B))
             }
         }
         val viewModel = CommandViewModel(SendDeviceIdUseCase(fake), fake)
 
-        viewModel.submitCustomCommand("zz", "")
+        viewModel.submitCustomCommand("a", "zz", "")
         assertEquals(null, received)
-        viewModel.submitCustomCommand("40", "0A1")
+        viewModel.submitCustomCommand("a", "40", "0A1")
         assertEquals(null, received)
 
-        viewModel.submitCustomCommand("0xF0", "0A 1B")
-        assertEquals(0xF0.toByte(), received!!.first)
-        assertContentEquals(byteArrayOf(0x0A, 0x1B), received.second)
+        viewModel.submitCustomCommand("b", "0xF0", "0A 1B")
+        assertEquals("b", received!!.first)
+        assertEquals(0xF0.toByte(), received.second)
+        assertContentEquals(byteArrayOf(0x0A, 0x1B), received.third)
         assertEquals("4F 4B", viewModel.state.value.responseHex)
         assertEquals("OK", viewModel.state.value.responseText)
     }
