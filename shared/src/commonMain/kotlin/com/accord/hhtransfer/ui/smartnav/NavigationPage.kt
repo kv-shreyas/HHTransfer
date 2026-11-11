@@ -229,6 +229,7 @@ private fun ListPanel(
                             selected = waypoint.id == editingWaypoint,
                             checked = waypoint.id in state.checkedWaypoints,
                             onCheck = { viewModel.toggleWaypointChecked(waypoint.id) },
+                            onDelete = { viewModel.askDeleteWaypoint(waypoint.id) },
                         ) {
                             viewModel.editWaypoint(waypoint.id)
                             focusOn(waypoint)
@@ -240,7 +241,13 @@ private fun ListPanel(
                 if (shown.isEmpty()) EmptyList(if (state.routes.isEmpty()) "No routes yet." else "No routes match.")
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(shown, key = { it.id }) { route ->
-                        RouteRow(route, selected = route.id == editingRoute, checked = route.id in state.checkedRoutes, onCheck = { viewModel.toggleRouteChecked(route.id) }) {
+                        RouteRow(
+                            route,
+                            selected = route.id == editingRoute,
+                            checked = route.id in state.checkedRoutes,
+                            onCheck = { viewModel.toggleRouteChecked(route.id) },
+                            onDelete = { viewModel.askDeleteRoute(route.id) },
+                        ) {
                             viewModel.editRoute(route.id)
                             focusOnRoute(route)
                         }
@@ -261,7 +268,7 @@ private fun ListPanel(
     }
 }
 
-/** How many items are ticked for pushing, across both tabs, with select all and clear. */
+/** How many items are ticked for pushing or deleting, across both tabs, with select all, clear and delete. */
 @Composable
 private fun SelectionBar(state: NavigationUiState, viewModel: NavigationDataViewModel) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -270,7 +277,7 @@ private fun SelectionBar(state: NavigationUiState, viewModel: NavigationDataView
             state.checkedRoutes.size.takeIf { it > 0 }?.let { plural(it, "route") },
         ).joinToString(", ")
         Text(
-            if (ticked.isEmpty()) "Tick items to push only those" else "$ticked ticked",
+            if (ticked.isEmpty()) "Tick items to push or delete" else "$ticked ticked",
             style = MaterialTheme.typography.bodySmall,
             color = if (ticked.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else HHTheme.colors.info.content,
             modifier = Modifier.weight(1f),
@@ -278,6 +285,13 @@ private fun SelectionBar(state: NavigationUiState, viewModel: NavigationDataView
         val shown = if (state.tab == NavigationTab.Waypoints) state.visibleWaypoints.isNotEmpty() else state.visibleRoutes.isNotEmpty()
         TextAction("Select all", viewModel::checkAllShown, enabled = shown)
         TextAction("Clear", viewModel::clearChecked, enabled = state.checkedCount > 0)
+        TooltipIconButton(
+            Icons.Outlined.DeleteOutline,
+            "Delete the ticked items from the workspace",
+            viewModel::askDeleteChecked,
+            enabled = state.checkedCount > 0 && !state.isBusy,
+            tint = if (state.checkedCount > 0) HHTheme.colors.danger.content else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -302,7 +316,7 @@ private fun CategoryFilter(selected: WaypointCategory?, onSelect: (WaypointCateg
 }
 
 @Composable
-private fun WaypointRow(waypoint: Waypoint, routes: Int, selected: Boolean, checked: Boolean, onCheck: () -> Unit, onClick: () -> Unit) {
+private fun WaypointRow(waypoint: Waypoint, routes: Int, selected: Boolean, checked: Boolean, onCheck: () -> Unit, onDelete: () -> Unit, onClick: () -> Unit) {
     ListRow(selected, onClick) {
         Checkbox(checked, onCheckedChange = { onCheck() }, modifier = Modifier.size(28.dp))
         SymbolTile(waypoint.subCategory, waypoint.category)
@@ -311,11 +325,12 @@ private fun WaypointRow(waypoint: Waypoint, routes: Int, selected: Boolean, chec
             RowDetail("${formatLatitude(waypoint.latitude)}  ${formatLongitude(waypoint.longitude)}")
         }
         if (routes > 0) Pill(if (routes == 1) "1 route" else "$routes routes", HHTheme.colors.neutral)
+        DeleteRowButton("Delete ${waypoint.name} from the workspace", onDelete)
     }
 }
 
 @Composable
-private fun RouteRow(route: NavRoute, selected: Boolean, checked: Boolean, onCheck: () -> Unit, onClick: () -> Unit) {
+private fun RouteRow(route: NavRoute, selected: Boolean, checked: Boolean, onCheck: () -> Unit, onDelete: () -> Unit, onClick: () -> Unit) {
     ListRow(selected, onClick) {
         Checkbox(checked, onCheckedChange = { onCheck() }, modifier = Modifier.size(28.dp))
         Box(Modifier.size(32.dp).background(HHTheme.colors.info.container, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
@@ -325,8 +340,13 @@ private fun RouteRow(route: NavRoute, selected: Boolean, checked: Boolean, onChe
             RowTitle(route.name, selected)
             RowDetail("${plural(route.waypointIds.size, "point")} · ${distance(route.distanceMeters)}")
         }
+        DeleteRowButton("Delete ${route.name} from the workspace", onDelete)
     }
 }
+
+@Composable
+private fun DeleteRowButton(label: String, onDelete: () -> Unit) =
+    TooltipIconButton(Icons.Outlined.DeleteOutline, label, onDelete, tint = HHTheme.colors.danger.content)
 
 @Composable
 private fun ListRow(selected: Boolean, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
@@ -800,6 +820,20 @@ private fun Confirmation(confirmation: NavigationConfirmation, viewModel: Naviga
             title = "Delete ${confirmation.route.name}?",
             body = "Its ${plural(confirmation.route.waypointIds.size, "waypoint")} stay; only the route goes.",
             confirmLabel = "Delete",
+            destructive = true,
+            icon = Icons.Outlined.DeleteOutline,
+            onResult = viewModel::confirm,
+        )
+        is NavigationConfirmation.DeleteChecked -> ConfirmDialog(
+            title = "Delete ${plural(confirmation.count, "item")} from the workspace?",
+            body = buildString {
+                append("They're removed from the workspace's database. The phones keep theirs until you push everything to them.")
+                if (confirmation.routes.isNotEmpty() && confirmation.waypoints.isEmpty()) append(" The routes' waypoints stay.")
+                if (confirmation.removedRoutes.isNotEmpty()) append(" Routes left with fewer than two points are deleted too.")
+            },
+            details = confirmation.routes.map { "Route: ${it.name}" } + confirmation.waypoints.map { "Waypoint: ${it.name}" } +
+                confirmation.removedRoutes.map { "Route deleted (too few points left): $it" } + confirmation.shortenedRoutes.map { "Route shortened: $it" },
+            confirmLabel = "Delete ${confirmation.count}",
             destructive = true,
             icon = Icons.Outlined.DeleteOutline,
             onResult = viewModel::confirm,

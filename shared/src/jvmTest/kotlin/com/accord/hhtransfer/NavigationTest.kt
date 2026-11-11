@@ -329,6 +329,57 @@ class NavigationTest {
     }
 
     @Test
+    fun deletingTickedItemsAsksFirstThenDeletesRoutesBeforeWaypoints() = runTest {
+        val database = FakeDatabase(sample)
+        val vm = viewModel(database)
+        vm.askDeleteChecked()
+        assertNull(vm.state.value.confirmation, "nothing ticked, nothing to ask")
+
+        vm.toggleWaypointChecked(fort.id)
+        vm.toggleRouteChecked(tour.id)
+        vm.askDeleteChecked()
+        val ask = assertIs<NavigationConfirmation.DeleteChecked>(vm.state.value.confirmation)
+        assertEquals(listOf("Red Fort"), ask.waypoints.map { it.name })
+        assertEquals(listOf("Tour"), ask.routes.map { it.name })
+        // Tour is going anyway; Pair keeps only India Gate, so it goes too.
+        assertEquals(listOf("Pair"), ask.removedRoutes)
+        assertEquals(emptyList(), ask.shortenedRoutes)
+        assertTrue(database.calls.isEmpty(), "nothing happens before the answer")
+
+        vm.confirm(true)
+        assertEquals(listOf("deleteRoutes [10]", "deleteWaypoints [2]"), database.calls)
+        assertTrue(vm.state.value.checkedWaypoints.isEmpty() && vm.state.value.checkedRoutes.isEmpty())
+        assertTrue(vm.state.value.message!!.startsWith("Deleted 1 waypoint and 1 route from the workspace"))
+    }
+
+    @Test
+    fun cancellingABulkDeleteKeepsEverythingTicked() = runTest {
+        val database = FakeDatabase(sample)
+        val vm = viewModel(database)
+        vm.selectTab(NavigationTab.Routes)
+        vm.checkAllShown()
+        vm.askDeleteChecked()
+        val ask = assertIs<NavigationConfirmation.DeleteChecked>(vm.state.value.confirmation)
+        assertEquals(2, ask.count)
+        vm.confirm(false)
+        assertTrue(database.calls.isEmpty())
+        assertEquals(setOf(tour.id, pair.id), vm.state.value.checkedRoutes)
+    }
+
+    @Test
+    fun deletingOnlyWaypointsSaysWhichRoutesAreShortened() = runTest {
+        val database = FakeDatabase(sample)
+        val vm = viewModel(database)
+        vm.toggleWaypointChecked(tower.id)
+        vm.askDeleteChecked()
+        val ask = assertIs<NavigationConfirmation.DeleteChecked>(vm.state.value.confirmation)
+        assertEquals(listOf("Tour"), ask.shortenedRoutes)
+        assertEquals(emptyList(), ask.removedRoutes)
+        vm.confirm(true)
+        assertEquals(listOf("deleteWaypoints [3]"), database.calls)
+    }
+
+    @Test
     fun pushingAsksFirstThenReportsEachPhone() = runTest {
         val phone = FakePhone()
         val vm = viewModel(FakeDatabase(sample), phone)

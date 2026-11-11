@@ -78,6 +78,19 @@ sealed interface NavigationConfirmation {
     /** [shortenedRoutes] lose a point; [removedRoutes] would have fewer than two left, so they go too. */
     data class DeleteWaypoint(val waypoint: Waypoint, val shortenedRoutes: List<String>, val removedRoutes: List<String>) : NavigationConfirmation
     data class DeleteRoute(val route: NavRoute) : NavigationConfirmation
+
+    /**
+     * Deleting everything ticked. [shortenedRoutes] and [removedRoutes] are routes not ticked themselves
+     * that lose ticked waypoints; those left with fewer than two points go too.
+     */
+    data class DeleteChecked(
+        val waypoints: List<Waypoint>,
+        val routes: List<NavRoute>,
+        val shortenedRoutes: List<String>,
+        val removedRoutes: List<String>,
+    ) : NavigationConfirmation {
+        val count: Int get() = waypoints.size + routes.size
+    }
     data class ReplaceFromDevice(val device: UsbDevice) : NavigationConfirmation
     data class PushToDevices(val devices: List<UsbDevice>) : NavigationConfirmation
 
@@ -349,6 +362,22 @@ class NavigationDataViewModel(
         _state.update { it.copy(confirmation = NavigationConfirmation.DeleteRoute(route)) }
     }
 
+    /** Asks before deleting every ticked waypoint and route from the workspace's database. */
+    fun askDeleteChecked() {
+        val state = _state.value
+        val data = state.data ?: return
+        if (state.checkedCount == 0) return
+        val waypoints = data.waypoints.filter { it.id in state.checkedWaypoints }
+        val routes = data.routes.filter { it.id in state.checkedRoutes }
+        val goneIds = waypoints.map { it.id }.toSet()
+        val (removed, shortened) = data.routes
+            .filter { it.id !in state.checkedRoutes && it.waypointIds.any(goneIds::contains) }
+            .partition { route -> route.waypointIds.count { it !in goneIds } < NavigationRules.MIN_ROUTE_POINTS }
+        _state.update {
+            it.copy(confirmation = NavigationConfirmation.DeleteChecked(waypoints, routes, shortened.map { r -> r.name }, removed.map { r -> r.name }))
+        }
+    }
+
     fun closeEditor() = _state.update { it.copy(editor = null) }
 
     // ---- Database and devices
@@ -420,9 +449,42 @@ class NavigationDataViewModel(
                     _state.update { s -> s.copy(editor = null, selectedRouteId = null, message = "${confirmation.route.name} deleted.") }
                 }
             }
+            is NavigationConfirmation.DeleteChecked -> deleteChecked(confirmation)
             is NavigationConfirmation.ReplaceFromDevice -> pullFrom(confirmation.device)
             is NavigationConfirmation.PushToDevices -> pushTo(confirmation.devices)
             is NavigationConfirmation.PushSelected -> pushSelectedTo(confirmation.devices)
+        }
+    }
+
+    /** Routes go first, so a ticked route isn't re-measured only to be deleted after. */
+    private fun deleteChecked(confirmation: NavigationConfirmation.DeleteChecked) {
+        val routeIds = confirmation.routes.map { it.id }
+        val waypointIds = confirmation.waypoints.map { it.id }
+        viewModelScope.launch {
+            busy {
+                val path = _state.value.dbPath
+                val routes = if (routeIds.isEmpty()) Result.success(Unit) else repository.deleteRoutes(path, routeIds)
+                if (routes.isFailure || waypointIds.isEmpty()) routes else repository.deleteWaypoints(path, waypointIds)
+            }?.let {
+                val what = listOfNotNull(
+                    confirmation.waypoints.size.takeIf { it > 0 }?.let { n -> if (n == 1) "1 waypoint" else "$n waypoints" },
+                    confirmation.routes.size.takeIf { it > 0 }?.let { n -> if (n == 1) "1 route" else "$n routes" },
+                ).joinToString(" and ")
+                _state.update { s ->
+                    // The item being edited may be gone: deleted, or a route left with too few points.
+                    val editedGone = when (val editor = s.editor) {
+                        is NavigationEditor.EditWaypoint -> !editor.draft.isNew && (editor.draft.id in waypointIds || s.data?.waypoint(editor.draft.id) == null)
+                        is NavigationEditor.EditRoute -> !editor.draft.isNew && (editor.draft.id in routeIds || s.routes.none { r -> r.id == editor.draft.id })
+                        null -> false
+                    }
+                    s.copy(
+                        editor = if (editedGone) null else s.editor,
+                        checkedWaypoints = s.checkedWaypoints - waypointIds.toSet(),
+                        checkedRoutes = s.checkedRoutes - routeIds.toSet(),
+                        message = "Deleted $what from the workspace. Push to devices to remove them from the phones too.",
+                    )
+                }
+            }
         }
     }
 
