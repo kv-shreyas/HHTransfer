@@ -1,6 +1,16 @@
 package com.accord.hhtransfer.ui
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,12 +26,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.KeyboardDoubleArrowLeft
+import androidx.compose.material.icons.outlined.KeyboardDoubleArrowRight
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.SwitchLeft
+import androidx.compose.material.icons.outlined.SwitchRight
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
@@ -33,13 +50,21 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.presentation.command.CommandViewModel
+import com.accord.hhtransfer.domain.model.ConnectionState
+import com.accord.hhtransfer.presentation.connection.ConnectionUiState
 import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
@@ -50,6 +75,10 @@ import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.ui.command.CommandScreen
 import com.accord.hhtransfer.ui.connection.ConnectionPanel
+import com.accord.hhtransfer.ui.dock.DockSide
+import com.accord.hhtransfer.ui.dock.SidebarLayout
+import com.accord.hhtransfer.ui.dock.SidebarLayoutStore
+import com.accord.hhtransfer.ui.dock.horizontalResizeCursor
 import com.accord.hhtransfer.ui.files.FileBrowserScreen
 import com.accord.hhtransfer.ui.smartnav.SmartNavScreen
 import com.accord.hhtransfer.ui.theme.HHTransferTheme
@@ -81,6 +110,11 @@ fun App(
     val activeDevice = connection.activeDevice
     val activeTransfers = transfers.count { !it.status.isFinished }
     var destination by remember { mutableStateOf(Destination.Files) }
+    var layout by remember { mutableStateOf(SidebarLayoutStore.load()) }
+    fun changeLayout(next: SidebarLayout, persist: Boolean = true) {
+        layout = next
+        if (persist) SidebarLayoutStore.save(next)
+    }
 
     LaunchedEffect(activeDevice?.id) {
         fileBrowserViewModel.showDevice(activeDevice?.id)
@@ -94,16 +128,29 @@ fun App(
     HHTransferTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Row {
-                Sidebar(destination, activeTransfers, onNavigate = { destination = it }) {
-                    ConnectionPanel(
-                        state = connection,
+                val sidebar: @Composable () -> Unit = {
+                    DockedSidebar(
+                        layout = layout,
+                        onLayoutChange = { changeLayout(it) },
+                        onResize = { changeLayout(it, persist = false) },
+                        onResizeDone = { SidebarLayoutStore.save(layout) },
+                        selected = destination,
+                        activeTransfers = activeTransfers,
+                        connection = connection,
+                        onNavigate = { destination = it },
                         onSelectDevice = connectionViewModel::selectDevice,
-                        onConnect = connectionViewModel::connect,
-                        onConnectAll = connectionViewModel::connectAll,
-                        onDisconnect = connectionViewModel::disconnect,
-                        modifier = Modifier.weight(1f),
-                    )
+                    ) {
+                        ConnectionPanel(
+                            state = connection,
+                            onSelectDevice = connectionViewModel::selectDevice,
+                            onConnect = connectionViewModel::connect,
+                            onConnectAll = connectionViewModel::connectAll,
+                            onDisconnect = connectionViewModel::disconnect,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
+                if (layout.side == DockSide.Left) sidebar()
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     when (destination) {
                         Destination.Files -> FileBrowserScreen(
@@ -125,6 +172,167 @@ fun App(
                         )
                     }
                 }
+                if (layout.side == DockSide.Right) sidebar()
+            }
+        }
+    }
+}
+
+/**
+ * The sidebar, dockable: on the left or right edge, expanded or collapsed to an icon rail, and
+ * resizable by dragging its inner edge. The layout is kept between runs.
+ */
+@Composable
+private fun DockedSidebar(
+    layout: SidebarLayout,
+    onLayoutChange: (SidebarLayout) -> Unit,
+    /** Called while the edge is dragged; [onResizeDone] when let go, to keep the final width. */
+    onResize: (SidebarLayout) -> Unit,
+    onResizeDone: () -> Unit,
+    selected: Destination,
+    activeTransfers: Int,
+    connection: ConnectionUiState,
+    onNavigate: (Destination) -> Unit,
+    onSelectDevice: (String) -> Unit,
+    devices: @Composable ColumnScope.() -> Unit,
+) {
+    var dragging by remember { mutableStateOf(false) }
+    val targetWidth = if (layout.collapsed) SidebarLayout.RAIL_WIDTH_DP.dp else layout.widthDp.dp
+    // Follow the pointer exactly while dragging; slide when collapsing or expanding.
+    val width by animateDpAsState(targetWidth, if (dragging) snap() else tween(180), label = "sidebarWidth")
+    val density = LocalDensity.current
+    val currentLayout by rememberUpdatedState(layout)
+    val dragState = rememberDraggableState { deltaPx ->
+        onResize(currentLayout.resizedBy(with(density) { deltaPx.toDp().value }))
+    }
+
+    Box(Modifier.width(width).fillMaxHeight().background(SidebarColors.background)) {
+        if (layout.collapsed) {
+            SidebarRail(layout, onLayoutChange, selected, activeTransfers, connection, onNavigate, onSelectDevice)
+        } else {
+            Sidebar(layout, onLayoutChange, selected, activeTransfers, onNavigate, devices)
+        }
+        // The inner edge: drag it to resize; the cursor changes over it.
+        if (!layout.collapsed) {
+            Box(
+                Modifier.align(if (layout.side == DockSide.Left) Alignment.CenterEnd else Alignment.CenterStart)
+                    .width(6.dp).fillMaxHeight()
+                    .horizontalResizeCursor()
+                    .semantics { contentDescription = "Resize sidebar" }
+                    .draggable(
+                        dragState,
+                        Orientation.Horizontal,
+                        onDragStarted = { dragging = true },
+                        onDragStopped = {
+                            dragging = false
+                            onResizeDone()
+                        },
+                    ),
+            )
+        }
+    }
+}
+
+/** The dock controls: collapse towards the docked edge, and move to the other edge. */
+@Composable
+private fun DockButtons(layout: SidebarLayout, onLayoutChange: (SidebarLayout) -> Unit, vertical: Boolean) {
+    val collapseIcon = when {
+        // Collapsing points at the docked edge; expanding points away from it.
+        layout.collapsed == (layout.side == DockSide.Left) -> Icons.Outlined.KeyboardDoubleArrowRight
+        else -> Icons.Outlined.KeyboardDoubleArrowLeft
+    }
+    val moveIcon = if (layout.side == DockSide.Left) Icons.Outlined.SwitchRight else Icons.Outlined.SwitchLeft
+    val buttons: @Composable () -> Unit = {
+        SidebarIconButton(collapseIcon, if (layout.collapsed) "Expand sidebar" else "Collapse sidebar") { onLayoutChange(layout.toggledCollapsed()) }
+        SidebarIconButton(moveIcon, if (layout.side == DockSide.Left) "Dock sidebar on the right" else "Dock sidebar on the left") {
+            onLayoutChange(layout.movedToOtherSide())
+        }
+    }
+    if (vertical) Column(horizontalAlignment = Alignment.CenterHorizontally) { buttons() } else Row { buttons() }
+}
+
+@Composable
+private fun SidebarIconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+    IconButton(
+        onClick,
+        modifier = Modifier.size(30.dp),
+        colors = IconButtonDefaults.iconButtonColors(contentColor = SidebarColors.textMuted),
+    ) {
+        Icon(icon, contentDescription = description, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun SidebarLogo() {
+    Box(Modifier.size(32.dp).background(SidebarColors.logo, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+        Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = SidebarColors.textStrong, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** The collapsed sidebar: logo, page icons and a dot per phone; the dock controls stay at hand. */
+@Composable
+private fun SidebarRail(
+    layout: SidebarLayout,
+    onLayoutChange: (SidebarLayout) -> Unit,
+    selected: Destination,
+    activeTransfers: Int,
+    connection: ConnectionUiState,
+    onNavigate: (Destination) -> Unit,
+    onSelectDevice: (String) -> Unit,
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        SidebarLogo()
+        DockButtons(layout, onLayoutChange, vertical = true)
+        HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = SidebarColors.divider)
+        Destination.entries.forEach { item ->
+            val isSelected = item == selected
+            Box {
+                IconButton(
+                    onClick = { onNavigate(item) },
+                    modifier = Modifier.size(40.dp).clip(MaterialTheme.shapes.small)
+                        .background(if (isSelected) SidebarColors.activeItem else Color.Transparent),
+                    colors = IconButtonDefaults.iconButtonColors(contentColor = if (isSelected) SidebarColors.activeIcon else SidebarColors.text),
+                ) {
+                    Icon(item.icon, contentDescription = item.title, modifier = Modifier.size(20.dp))
+                }
+                if (item == Destination.Transfers && activeTransfers > 0) {
+                    Text(
+                        "$activeTransfers",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SidebarColors.textStrong,
+                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp)
+                            .background(SidebarColors.logo, CircleShape).padding(horizontal = 5.dp),
+                    )
+                }
+            }
+        }
+        HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = SidebarColors.divider)
+        // One button per phone: picks the active phone; a green dot when its secure link is up.
+        connection.devices.forEach { device ->
+            val isSelected = device.id == connection.selectedDeviceId
+            val status = when {
+                device.isConnected -> "connected"
+                device.connection == ConnectionState.Connecting -> "connecting"
+                else -> "not connected"
+            }
+            Box {
+                IconButton(
+                    onClick = { onSelectDevice(device.id) },
+                    modifier = Modifier.size(40.dp).clip(MaterialTheme.shapes.small)
+                        .background(if (isSelected) SidebarColors.activeItem else Color.Transparent),
+                    colors = IconButtonDefaults.iconButtonColors(contentColor = if (isSelected) SidebarColors.textStrong else SidebarColors.text),
+                ) {
+                    Icon(Icons.Outlined.PhoneAndroid, contentDescription = "${device.label}, $status", modifier = Modifier.size(20.dp))
+                }
+                Box(
+                    Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp, y = (-6).dp).size(9.dp)
+                        .background(SidebarColors.background, CircleShape).padding(1.5.dp)
+                        .background(if (device.isConnected) SidebarColors.online else SidebarColors.textMuted, CircleShape),
+                )
             }
         }
     }
@@ -133,29 +341,32 @@ fun App(
 /** The ink sidebar: dark in light and dark mode alike. */
 @Composable
 private fun Sidebar(
+    layout: SidebarLayout,
+    onLayoutChange: (SidebarLayout) -> Unit,
     selected: Destination,
     activeTransfers: Int,
     onNavigate: (Destination) -> Unit,
     devices: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        Modifier.width(248.dp).fillMaxHeight().background(SidebarColors.background).padding(horizontal = 12.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Row(
-            Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 18.dp),
+            Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(32.dp).background(SidebarColors.logo, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = SidebarColors.textStrong, modifier = Modifier.size(18.dp))
-            }
+            SidebarLogo()
             Column {
-                Text("HHTransfer", style = MaterialTheme.typography.titleMedium, color = SidebarColors.textStrong)
-                Text("Handheld provisioning", style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted)
+                Text("HHTransfer", style = MaterialTheme.typography.titleMedium, color = SidebarColors.textStrong, maxLines = 1)
+                Text("Handheld provisioning", style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted, maxLines = 1)
             }
         }
-        SidebarLabel("Workspace")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SidebarLabel("Workspace", Modifier.weight(1f))
+            Box(Modifier.padding(end = 4.dp)) { DockButtons(layout, onLayoutChange, vertical = false) }
+        }
         Destination.entries.forEach { item ->
             val isSelected = item == selected
             NavigationDrawerItem(
