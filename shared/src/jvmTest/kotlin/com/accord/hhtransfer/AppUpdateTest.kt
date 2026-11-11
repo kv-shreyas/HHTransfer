@@ -6,6 +6,7 @@ import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.InstallOutcome
 import com.accord.hhtransfer.domain.model.InstallResult
 import com.accord.hhtransfer.domain.model.InstalledApp
+import com.accord.hhtransfer.domain.model.LocalFile
 import com.accord.hhtransfer.domain.model.TransferProgress
 import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UpdateStep
@@ -15,6 +16,8 @@ import com.accord.hhtransfer.domain.repository.FileTransferRepository
 import com.accord.hhtransfer.domain.repository.FirmwareUpdateRepository
 import com.accord.hhtransfer.domain.usecase.UpdateFirmwareOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
+import com.accord.hhtransfer.presentation.port.LocalPath
+import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.accord.hhtransfer.presentation.updates.PendingUpdate
 import com.accord.hhtransfer.presentation.updates.PhoneUpdate
@@ -75,8 +78,20 @@ private class FakePhones(
     }
 }
 
-private fun viewModel(phones: FakePhones) =
-    AppUpdateViewModel(UpdateOnTheGoUseCase(phones, phones), UpdateFirmwareOnTheGoUseCase(phones, phones, phones), phones)
+/** Hands back [next] and remembers what it was asked for. */
+private class UpdateFilePicker(var next: LocalPath? = null) : LocalPathPicker {
+    var asked: Set<String>? = null
+    override suspend fun pickFile() = next
+    override suspend fun pickFile(title: String, extensions: Set<String>): LocalPath? {
+        asked = extensions
+        return next
+    }
+    override suspend fun pickDirectory() = null
+    override suspend fun pickSaveLocation(suggestedName: String) = null
+}
+
+private fun viewModel(phones: FakePhones, picker: LocalPathPicker = UpdateFilePicker()) =
+    AppUpdateViewModel(UpdateOnTheGoUseCase(phones, phones), UpdateFirmwareOnTheGoUseCase(phones, phones, phones), phones, picker)
 
 private fun phone(id: String) = UsbDevice(id, "Phone $id", isAccessoryMode = true)
 
@@ -193,5 +208,52 @@ class AppUpdateTest {
         assertEquals(PhoneUpdate.Updated("2.1.0"), vm.state.value.firmwareProgressOf("a"))
         assertEquals(PhoneUpdate.Failed("Battery is at 6%.", UpdateStage.Install), vm.state.value.firmwareProgressOf("b"))
         assertEquals(PhoneUpdate.Idle, vm.state.value.progressOf("a"), "the app update status is separate")
+    }
+
+    // ---- Choosing a file from this computer
+
+    @Test
+    fun aFileChosenFromThisComputerReplacesTheStagedOneAndGoesToThePhones() = runTest {
+        val phones = FakePhones(mutableMapOf("a" to InstalledApp(SMARTNAV, true, 321, "3.2.1")))
+        val picker = UpdateFilePicker(LocalPath("/home/me/Downloads/SmartNav-3.3.0.APK", "SmartNav-3.3.0.APK", 1_234))
+        val vm = viewModel(phones, picker)
+        val staged = LocalFile("updateApp", "smartnav_update.apk", "/ws/updateApp/smartnav_update.apk", 99)
+
+        vm.chooseFile(UpdateKind.App)
+        assertEquals(setOf("apk"), picker.asked, "the picker only offers APKs")
+        val chosen = vm.state.value.fileFor(UpdateKind.App, staged)
+        assertEquals("/home/me/Downloads/SmartNav-3.3.0.APK", chosen?.path)
+        assertEquals(1_234, chosen?.sizeBytes)
+        assertNull(vm.state.value.fileFor(UpdateKind.Firmware, null), "the firmware card keeps its own file")
+
+        vm.askUpdate(listOf(phone("a")), chosen!!.path)
+        vm.confirm(accept = true)
+        assertTrue("a send /home/me/Downloads/SmartNav-3.3.0.APK -> ${AppUpdateTarget.INBOX}/smartnav_update.apk" in phones.log)
+
+        vm.clearChosenFile(UpdateKind.App)
+        assertEquals(staged, vm.state.value.fileFor(UpdateKind.App, staged))
+    }
+
+    @Test
+    fun aFileOfTheWrongTypeIsRefusedAndTheStagedOneKept() = runTest {
+        val picker = UpdateFilePicker(LocalPath("/home/me/notes.txt", "notes.txt"))
+        val vm = viewModel(FakePhones(), picker)
+
+        vm.chooseFile(UpdateKind.Firmware)
+        assertEquals(setOf("bin"), picker.asked)
+        assertNull(vm.state.value.chosenFiles[UpdateKind.Firmware])
+        assertTrue(vm.state.value.pickErrors.getValue(UpdateKind.Firmware).contains(".bin"))
+
+        picker.next = LocalPath("/home/me/rx_2.1.bin", "rx_2.1.bin")
+        vm.chooseFile(UpdateKind.Firmware)
+        assertEquals("/home/me/rx_2.1.bin", vm.state.value.chosenFiles[UpdateKind.Firmware]?.path)
+        assertNull(vm.state.value.pickErrors[UpdateKind.Firmware], "a good pick clears the error")
+    }
+
+    @Test
+    fun anUpdateWithTheWrongFileTypeIsNeverAskedFor() = runTest {
+        val vm = viewModel(FakePhones())
+        vm.askFirmwareUpdate(listOf(phone("a")), "/home/me/app.apk")
+        assertNull(vm.state.value.confirm)
     }
 }

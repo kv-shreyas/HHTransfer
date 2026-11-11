@@ -6,11 +6,13 @@ import com.accord.hhtransfer.domain.logging.AppLogger
 import com.accord.hhtransfer.domain.logging.NoOpLogger
 import com.accord.hhtransfer.domain.model.AppUpdateTarget
 import com.accord.hhtransfer.domain.model.InstalledApp
+import com.accord.hhtransfer.domain.model.LocalFile
 import com.accord.hhtransfer.domain.model.UpdateStep
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.repository.AppInstallRepository
 import com.accord.hhtransfer.domain.usecase.UpdateFirmwareOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
+import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -57,7 +59,14 @@ sealed interface PhoneUpdate {
         }
 }
 
-enum class UpdateKind { App, Firmware }
+/** What each update installs, and the one file type it takes ([extension] has no dot). */
+enum class UpdateKind(val fileLabel: String, val extension: String) {
+    App("SmartNav APK", "apk"),
+    Firmware("Receiver firmware", "bin"),
+    ;
+
+    fun accepts(fileName: String): Boolean = fileName.endsWith(".$extension", ignoreCase = true)
+}
 
 /** An update waiting for the "are you sure" answer: what, where to, and from which file. */
 data class PendingUpdate(val kind: UpdateKind, val devices: List<UsbDevice>, val filePath: String)
@@ -68,6 +77,10 @@ data class AppUpdateUiState(
     val progress: Map<String, PhoneUpdate> = emptyMap(),
     val firmwareProgress: Map<String, PhoneUpdate> = emptyMap(),
     val confirm: PendingUpdate? = null,
+    /** A file picked from this computer, used instead of the staged one. */
+    val chosenFiles: Map<UpdateKind, LocalFile> = emptyMap(),
+    /** Why the last pick wasn't taken, until the next pick. */
+    val pickErrors: Map<UpdateKind, String> = emptyMap(),
 ) {
     /** One update at a time: the app and the receiver firmware share the phone's USB link and SmartNav. */
     val isBusy: Boolean get() = progress.values.any { it.isBusy } || firmwareProgress.values.any { it.isBusy }
@@ -75,6 +88,9 @@ data class AppUpdateUiState(
     fun progressOf(deviceId: String): PhoneUpdate = progress[deviceId] ?: PhoneUpdate.Idle
 
     fun firmwareProgressOf(deviceId: String): PhoneUpdate = firmwareProgress[deviceId] ?: PhoneUpdate.Idle
+
+    /** The file an update would use: the one chosen from this computer, otherwise the staged one. */
+    fun fileFor(kind: UpdateKind, staged: LocalFile?): LocalFile? = chosenFiles[kind] ?: staged
 }
 
 /**
@@ -86,6 +102,7 @@ class AppUpdateViewModel(
     private val updateApp: UpdateOnTheGoUseCase,
     private val updateFirmware: UpdateFirmwareOnTheGoUseCase,
     private val installs: AppInstallRepository,
+    private val picker: LocalPathPicker,
     private val logger: AppLogger = NoOpLogger,
 ) : ViewModel() {
 
@@ -118,12 +135,38 @@ class AppUpdateViewModel(
         }
     }
 
+    /** Lets the user pick a file of [kind]'s type from this computer to update with, instead of the staged one. */
+    fun chooseFile(kind: UpdateKind) {
+        if (_state.value.isBusy) return
+        viewModelScope.launch {
+            val picked = picker.pickFile("Choose ${kind.fileLabel}", setOf(kind.extension)) ?: return@launch
+            if (!kind.accepts(picked.name)) {
+                logger.w(TAG, "$kind file ${picked.path} refused: not a .${kind.extension} file")
+                _state.update { it.copy(pickErrors = it.pickErrors + (kind to "${picked.name} isn't a .${kind.extension} file. Choose a ${kind.fileLabel} (.${kind.extension}).")) }
+                return@launch
+            }
+            logger.i(TAG, "$kind file chosen from this computer: ${picked.path} (${picked.sizeBytes} bytes)")
+            val file = LocalFile(relativeDirectory = "", name = picked.name, path = picked.path, sizeBytes = picked.sizeBytes)
+            _state.update { it.copy(chosenFiles = it.chosenFiles + (kind to file), pickErrors = it.pickErrors - kind) }
+        }
+    }
+
+    /** Goes back to the staged file for [kind]. */
+    fun clearChosenFile(kind: UpdateKind) {
+        if (_state.value.isBusy) return
+        _state.update { it.copy(chosenFiles = it.chosenFiles - kind, pickErrors = it.pickErrors - kind) }
+    }
+
     fun askUpdate(devices: List<UsbDevice>, apkPath: String) = ask(UpdateKind.App, devices, apkPath)
 
     fun askFirmwareUpdate(devices: List<UsbDevice>, firmwarePath: String) = ask(UpdateKind.Firmware, devices, firmwarePath)
 
     private fun ask(kind: UpdateKind, devices: List<UsbDevice>, path: String) {
         if (devices.isEmpty()) return
+        if (!kind.accepts(path)) {
+            logger.w(TAG, "$kind update with $path refused: not a .${kind.extension} file")
+            return
+        }
         if (_state.value.isBusy) {
             logger.w(TAG, "$kind update for ${devices.ids()} ignored: another update is still running")
             return

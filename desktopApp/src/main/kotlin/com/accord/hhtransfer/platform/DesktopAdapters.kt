@@ -10,6 +10,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import javax.swing.JFileChooser
 import javax.swing.JOptionPane
+import javax.swing.filechooser.FileNameExtensionFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.swing.Swing
 import kotlinx.coroutines.withContext
@@ -18,6 +19,17 @@ class SwingLocalPathPicker : LocalPathPicker {
 
     override suspend fun pickFile() = choose { chooser ->
         chooser.fileSelectionMode = JFileChooser.FILES_ONLY
+        chooser.showOpenDialog(null)
+    }
+
+    override suspend fun pickFile(title: String, extensions: Set<String>) = choose { chooser ->
+        chooser.fileSelectionMode = JFileChooser.FILES_ONLY
+        chooser.dialogTitle = title
+        if (extensions.isNotEmpty()) {
+            val names = extensions.joinToString(", ") { "*.$it" }
+            chooser.fileFilter = FileNameExtensionFilter("$title ($names)", *extensions.toTypedArray())
+            chooser.isAcceptAllFileFilterUsed = false
+        }
         chooser.showOpenDialog(null)
     }
 
@@ -46,7 +58,7 @@ class SwingLocalPathPicker : LocalPathPicker {
     private suspend fun choose(show: (JFileChooser) -> Int): LocalPath? = withContext(Dispatchers.Swing) {
         val chooser = JFileChooser()
         if (show(chooser) == JFileChooser.APPROVE_OPTION) {
-            chooser.selectedFile.let { LocalPath(it.absolutePath, it.name) }
+            chooser.selectedFile.let { LocalPath(it.absolutePath, it.name, if (it.isFile) it.length() else 0) }
         } else {
             null
         }

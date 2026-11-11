@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.InstallMobile
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.PhoneAndroid
@@ -68,11 +69,14 @@ internal fun UpdateOnTheGoCards(
     formatter: DisplayFormatter,
 ) {
     val state by viewModel.state.collectAsState()
+    // A file chosen from this computer takes the place of the staged one.
+    val appFile = state.fileFor(UpdateKind.App, apk)
+    val firmwareFile = state.fileFor(UpdateKind.Firmware, firmware)
     // Ask the phones which SmartNav they have as soon as the cards show, and when phones change.
     LaunchedEffect(targets.map { it.id }) { viewModel.checkVersions(targets) }
 
     state.confirm?.let { pending ->
-        val file = if (pending.kind == UpdateKind.App) apk else firmware
+        val file = if (pending.kind == UpdateKind.App) appFile else firmwareFile
         val details = listOfNotNull(file?.let { "File: ${it.name} (${formatter.size(it.sizeBytes)})" }) + pending.devices.map { it.label }
         when (pending.kind) {
             UpdateKind.App -> ConfirmDialog(
@@ -102,9 +106,11 @@ internal fun UpdateOnTheGoCards(
             tone = HHTheme.colors.transferTile,
             title = "Update on the Go",
             description = "Installs the staged SmartNav app on every ticked phone at once. The SecureQT transfer app on each phone installs it, so SmartNav itself needs nothing.",
-            file = apk,
+            file = appFile,
+            fromComputer = UpdateKind.App in state.chosenFiles,
+            pickError = state.pickErrors[UpdateKind.App],
             fileIcon = Icons.Outlined.InstallMobile,
-            missing = "No SmartNav APK staged. Add one to the SmartNav app package above.",
+            missing = "No SmartNav APK staged. Add one to the SmartNav app package above, or choose an .apk from this computer.",
             targets = targets,
             phoneDetail = { device ->
                 val app = state.installed[device.id]
@@ -122,16 +128,20 @@ internal fun UpdateOnTheGoCards(
             formatter = formatter,
             onCheck = { viewModel.checkVersions(targets) },
             primaryLabel = if (targets.size == 1) "Update this phone" else "Update ${plural(targets.size, "phone")}",
-            onPrimary = { apk?.let { viewModel.askUpdate(targets, it.path) } },
+            onChooseFile = { viewModel.chooseFile(UpdateKind.App) },
+            onUseStaged = { viewModel.clearChosenFile(UpdateKind.App) },
+            onPrimary = { appFile?.let { viewModel.askUpdate(targets, it.path) } },
         )
         OnTheGoCard(
             icon = Icons.Outlined.Memory,
             tone = HHTheme.colors.mapsTile,
             title = "Firmware on the Go",
             description = "Flashes the staged receiver firmware on every ticked phone at once, with SmartNav's own firmware protocol, run by the SecureQT transfer app.",
-            file = firmware,
+            file = firmwareFile,
+            fromComputer = UpdateKind.Firmware in state.chosenFiles,
+            pickError = state.pickErrors[UpdateKind.Firmware],
             fileIcon = Icons.Outlined.Memory,
-            missing = "No receiver firmware staged. Add a .bin file to the Receiver firmware package above.",
+            missing = "No receiver firmware staged. Add a .bin file to the Receiver firmware package above, or choose one from this computer.",
             targets = targets,
             phoneDetail = { "GNSS receiver" },
             progressOf = state::firmwareProgressOf,
@@ -142,7 +152,9 @@ internal fun UpdateOnTheGoCards(
             formatter = formatter,
             onCheck = null,
             primaryLabel = if (targets.size == 1) "Update firmware" else "Update firmware on ${plural(targets.size, "phone")}",
-            onPrimary = { firmware?.let { viewModel.askFirmwareUpdate(targets, it.path) } },
+            onChooseFile = { viewModel.chooseFile(UpdateKind.Firmware) },
+            onUseStaged = { viewModel.clearChosenFile(UpdateKind.Firmware) },
+            onPrimary = { firmwareFile?.let { viewModel.askFirmwareUpdate(targets, it.path) } },
         )
     }
 }
@@ -154,6 +166,8 @@ private fun OnTheGoCard(
     title: String,
     description: String,
     file: LocalFile?,
+    fromComputer: Boolean,
+    pickError: String?,
     fileIcon: ImageVector,
     missing: String,
     targets: List<UsbDevice>,
@@ -166,6 +180,8 @@ private fun OnTheGoCard(
     formatter: DisplayFormatter,
     onCheck: (() -> Unit)?,
     primaryLabel: String,
+    onChooseFile: () -> Unit,
+    onUseStaged: () -> Unit,
     onPrimary: () -> Unit,
 ) {
     Surface(
@@ -198,11 +214,29 @@ private fun OnTheGoCard(
             ) {
                 Icon(fileIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 if (file != null) {
-                    Text(file.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text(formatter.size(file.sizeBytes), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.weight(1f)) {
+                        Text(file.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (fromComputer) {
+                            Text(file.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Pill(if (fromComputer) "From this computer" else "Staged", if (fromComputer) HHTheme.colors.info else HHTheme.colors.neutral)
+                    if (file.sizeBytes > 0) {
+                        Text(formatter.size(file.sizeBytes), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 } else {
                     Text(missing, style = MaterialTheme.typography.bodyMedium, color = HHTheme.colors.warning.content, modifier = Modifier.weight(1f))
                 }
+                if (fromComputer) SecondaryButton("Use staged", onUseStaged, enabled = !busy)
+                SecondaryButton("Choose file…", onChooseFile, enabled = !busy, icon = Icons.Outlined.FolderOpen)
+            }
+            if (pickError != null) {
+                Text(
+                    pickError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HHTheme.colors.danger.content,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
+                )
             }
 
             RunSummary(targets.map { progressOf(it.id) })
