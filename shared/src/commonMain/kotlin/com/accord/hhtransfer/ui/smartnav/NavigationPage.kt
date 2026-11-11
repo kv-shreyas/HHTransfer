@@ -112,6 +112,7 @@ import com.accord.hhtransfer.ui.smartnav.map.BlankMap
 import com.accord.hhtransfer.ui.smartnav.map.MapFocus
 import com.accord.hhtransfer.ui.smartnav.map.MapLine
 import com.accord.hhtransfer.ui.smartnav.map.MapMarker
+import com.accord.hhtransfer.ui.smartnav.map.BaseMapChooser
 import com.accord.hhtransfer.ui.smartnav.map.MapViewport
 import com.accord.hhtransfer.ui.smartnav.map.formatLatitude
 import com.accord.hhtransfer.ui.smartnav.map.formatLongitude
@@ -538,43 +539,6 @@ private fun MapHint(text: String) {
         shadowElevation = 2.dp,
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge, color = HHTheme.colors.info.content, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
-    }
-}
-
-/** Which map is drawn under the waypoints: any map in the workspace, or none. */
-@Composable
-private fun BaseMapChooser(maps: List<OfflineMapFile>, viewer: MapViewerUiState, mapViewer: MapViewerViewModel) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Surface(
-            onClick = { open = true },
-            shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            shadowElevation = 2.dp,
-        ) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Layers, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.secondary)
-                Text(
-                    when {
-                        viewer.isOpening -> "Opening ${viewer.file?.name}…"
-                        viewer.map != null -> viewer.map.file.name
-                        else -> "No base map"
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        }
-        DropdownMenu(open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("No base map") }, onClick = { open = false; mapViewer.close() })
-            maps.forEach { file ->
-                DropdownMenuItem(
-                    text = { Text(file.name) },
-                    leadingIcon = { Icon(Icons.Outlined.Map, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    onClick = { open = false; mapViewer.open(file) },
-                )
-            }
-        }
     }
 }
 

@@ -1,6 +1,9 @@
 package com.accord.hhtransfer.di
 
 import com.accord.hhtransfer.data.map.FileOfflineMapRepository
+import com.accord.hhtransfer.data.track.CachingTrackRepository
+import com.accord.hhtransfer.data.track.FileTrackRemover
+import com.accord.hhtransfer.data.track.FileTrackRepository
 import com.accord.hhtransfer.data.navigation.SqliteNavigationDataRepository
 import com.accord.hhtransfer.data.repository.FileLocalWorkspaceRepository
 import com.accord.hhtransfer.data.repository.SdkAppInstallRepository
@@ -18,6 +21,8 @@ import com.accord.hhtransfer.domain.repository.FirmwareUpdateRepository
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.repository.NavigationDataRepository
 import com.accord.hhtransfer.domain.repository.OfflineMapRepository
+import com.accord.hhtransfer.domain.repository.TrackFileRemover
+import com.accord.hhtransfer.domain.repository.TrackRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.CreateRemoteFolderUseCase
@@ -37,6 +42,11 @@ import com.accord.hhtransfer.presentation.command.CommandViewModel
 import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
+import com.accord.hhtransfer.presentation.tracks.TracksViewModel
+import com.accord.hhtransfer.domain.usecase.ListWorkspaceTracksUseCase
+import com.accord.hhtransfer.domain.usecase.LoadTrackUseCase
+import com.accord.hhtransfer.domain.usecase.PlanTrackFetchUseCase
+import com.accord.hhtransfer.domain.usecase.DeleteWorkspaceTracksUseCase
 import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
@@ -73,6 +83,8 @@ private val repositoryModule = module {
     single<DeviceCommandRepository> { SdkDeviceCommandRepository(get<SdkConnectionRepository>()::client) }
     singleOf(::FileLocalWorkspaceRepository) { bindAs<LocalWorkspaceRepository>() }
     singleOf(::FileOfflineMapRepository) { bindAs<OfflineMapRepository>() }
+    single<TrackRepository> { CachingTrackRepository(FileTrackRepository()) }
+    single<TrackFileRemover> { FileTrackRemover() }
     single<NavigationDataRepository> { SqliteNavigationDataRepository() }
     single<AppInstallRepository> { SdkAppInstallRepository(logger = get(), client = get<SdkConnectionRepository>()::client) }
     single<FirmwareUpdateRepository> { SdkFirmwareUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client) }
@@ -96,6 +108,10 @@ private val useCaseModule = module {
     factoryOf(::PushSelectedNavigationUseCase)
     factoryOf(::UpdateOnTheGoUseCase)
     factoryOf(::UpdateFirmwareOnTheGoUseCase)
+    factoryOf(::ListWorkspaceTracksUseCase)
+    factoryOf(::LoadTrackUseCase)
+    factoryOf(::PlanTrackFetchUseCase)
+    factoryOf(::DeleteWorkspaceTracksUseCase)
 }
 
 // Singles, because each screen's state must survive switching between sidebar destinations.
@@ -108,6 +124,7 @@ private val viewModelModule = module {
     }
     singleOf(::CommandViewModel)
     singleOf(::MapViewerViewModel)
+    single { TracksViewModel(get(), get(), get(), get(), get<TransferViewModel>(), get()) }
     singleOf(::AppUpdateViewModel)
     single { NavigationDataViewModel(get(), get(), get(), get(), get()) { System.currentTimeMillis() } }
     single { SmartNavViewModel(DEFAULT_SMARTNAV_WORKSPACE, get(), get(), get(), get(), get<TransferViewModel>(), get()) }

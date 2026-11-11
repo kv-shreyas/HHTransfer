@@ -113,7 +113,8 @@ private const val MARKER_HIT_DP = 18
  * A slippy map of one offline map: drag to move, scroll or double-click to zoom. Tiles load nearest
  * the centre first, and while a tile loads the closest zoomed-out tile already loaded stands in for it.
  *
- * [markers] and [lines] are drawn over it. A click on a marker goes to [onMarkerClick], anywhere else
+ * [markers] and [lines] are drawn over it, with [overlay] between them for features that draw their
+ * own. A click on a marker goes to [onMarkerClick], anywhere else
  * to [onMapClick]; dragging a draggable marker reports where it is dropped through [onMarkerDrag].
  */
 @Composable
@@ -128,6 +129,7 @@ internal fun MapViewport(
     onMarkerDrag: ((String, GeoPoint) -> Unit)? = null,
     showMapArea: Boolean = true,
     attribution: Boolean = true,
+    overlay: MapOverlay? = null,
 ) {
     val info = map.info
     val textMeasurer = rememberTextMeasurer()
@@ -254,6 +256,7 @@ internal fun MapViewport(
                 )
             }
             lines.forEach { drawLine(current, it, tilePx) }
+            overlay?.invoke(this, current.projection(tilePx, size.width, size.height))
             markers.forEach { drawMarker(current, it, tilePx, textMeasurer) }
         }
 

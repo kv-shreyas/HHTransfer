@@ -11,6 +11,8 @@ import com.accord.hhtransfer.domain.model.NavigationData
 import com.accord.hhtransfer.domain.model.RouteStop
 import com.accord.hhtransfer.domain.model.OfflineMap
 import com.accord.hhtransfer.domain.model.OfflineMapFile
+import com.accord.hhtransfer.domain.model.Track
+import com.accord.hhtransfer.domain.model.TrackFile
 import com.accord.hhtransfer.domain.model.RemoteFile
 import com.accord.hhtransfer.domain.model.TransferProgress
 import com.accord.hhtransfer.domain.model.TransferRequest
@@ -67,6 +69,17 @@ interface LocalWorkspaceRepository {
 /** Opens offline map files on this computer for previewing. */
 interface OfflineMapRepository {
     suspend fun open(file: OfflineMapFile): Result<OfflineMap>
+}
+
+/** Reads SmartNav track logs (`.atf`) on this computer. */
+interface TrackRepository {
+    suspend fun read(file: TrackFile): Result<Track>
+}
+
+/** Deletes SmartNav track logs on this computer, with anything SmartNav keeps alongside them. */
+interface TrackFileRemover {
+    /** Deleting a file that is already gone succeeds. */
+    suspend fun delete(file: TrackFile): Result<Unit>
 }
 
 /**

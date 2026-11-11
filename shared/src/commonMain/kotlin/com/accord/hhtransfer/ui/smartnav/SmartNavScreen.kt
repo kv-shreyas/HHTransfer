@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
+import com.accord.hhtransfer.presentation.tracks.TracksViewModel
+import com.accord.hhtransfer.ui.tracks.TracksPage
 import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
@@ -64,7 +66,8 @@ internal enum class SmartNavPage(val title: String) {
     Credentials("Credentials"),
     Logs("Logs & storage"),
     MapPreview("Map preview"),
-    Navigation("Waypoints & routes");
+    Navigation("Waypoints & routes"),
+    Tracks("Track replay");
 
     /** The page one level up: maps and credentials open from File transfer, map preview from Maps. */
     val parent: SmartNavPage? get() = when (this) {
@@ -80,6 +83,7 @@ internal enum class SmartNavPage(val title: String) {
 fun SmartNavScreen(
     viewModel: SmartNavViewModel,
     mapViewer: MapViewerViewModel,
+    tracks: TracksViewModel,
     navigation: NavigationDataViewModel,
     appUpdates: AppUpdateViewModel,
     formatter: DisplayFormatter,
@@ -93,9 +97,12 @@ fun SmartNavScreen(
     val back = { page = page.parent ?: SmartNavPage.Overview }
     val mapViewerState by mapViewer.state.collectAsState()
     val navigationState by navigation.state.collectAsState()
+    val tracksState by tracks.state.collectAsState()
 
     // Files may have been added to the workspace on disk while another screen was open.
     LaunchedEffect(page) { viewModel.reloadWorkspace() }
+    // The overview's Track replay card shows how many tracks the workspace has.
+    LaunchedEffect(page, state.workspacePath) { if (page == SmartNavPage.Overview) tracks.refresh(state.workspacePath) }
     LaunchedEffect(page, state.workspacePath) {
         if (page == SmartNavPage.Navigation || page == SmartNavPage.Overview) navigation.load(state.workspacePath)
     }
@@ -107,6 +114,10 @@ fun SmartNavScreen(
         // The map needs the whole area, so it doesn't sit in the scrolling page column.
         if (page == SmartNavPage.MapPreview) {
             MapPreviewPage(state.offlineMaps, mapViewerState, mapViewer, formatter, Modifier.weight(1f))
+            return@Column
+        }
+        if (page == SmartNavPage.Tracks) {
+            TracksPage(tracks, state.workspacePath, state.targets, state.offlineMaps, mapViewerState, mapViewer, formatter, Modifier.weight(1f))
             return@Column
         }
         if (page == SmartNavPage.Navigation) {
@@ -124,8 +135,8 @@ fun SmartNavScreen(
                 val backLabel = page.parent?.takeIf { it != SmartNavPage.Overview }?.title ?: "Overview"
                 CompositionLocalProvider(LocalBackLabel provides backLabel) {
                 when (page) {
-                    SmartNavPage.Overview -> OverviewPage(state, viewModel, formatter, open, onOpenTransfers, navigationState)
-                    SmartNavPage.MapPreview, SmartNavPage.Navigation -> Unit
+                    SmartNavPage.Overview -> OverviewPage(state, viewModel, formatter, open, onOpenTransfers, navigationState, tracksState)
+                    SmartNavPage.MapPreview, SmartNavPage.Navigation, SmartNavPage.Tracks -> Unit
                     SmartNavPage.Transfer -> TransferPage(
                         state, viewModel, formatter, back,
                         onOpenClone = { open(SmartNavPage.Clone) },

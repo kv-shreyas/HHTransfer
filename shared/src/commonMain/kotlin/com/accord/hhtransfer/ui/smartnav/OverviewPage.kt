@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.AddLocationAlt
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.TravelExplore
@@ -51,6 +52,8 @@ import androidx.compose.ui.unit.sp
 import com.accord.hhtransfer.domain.model.SmartNavPackage
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.presentation.navigation.NavigationUiState
+import com.accord.hhtransfer.presentation.tracks.TrackFetchState
+import com.accord.hhtransfer.presentation.tracks.TracksUiState
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
@@ -74,6 +77,7 @@ internal fun OverviewPage(
     open: (SmartNavPage) -> Unit,
     onOpenTransfers: () -> Unit,
     navigation: NavigationUiState,
+    tracks: TracksUiState,
 ) {
     Banner(state, viewModel)
 
@@ -114,6 +118,19 @@ internal fun OverviewPage(
                         },
                         status = { if (navigation.isPushing) Pill("Pushing", HHTheme.colors.info, dot = true) },
                     ) { open(SmartNavPage.Navigation) }
+                },
+                {
+                    ActionCard(
+                        Icons.Outlined.Route, HHTheme.colors.transferTile, "Track replay",
+                        "Fetch the phones' track logs, then view and replay them on a map.",
+                        summary = tracks.workspaceTracks.size.let { if (it == 0) "No tracks fetched yet" else "${plural(it, "track")} in the workspace" },
+                        status = {
+                            when {
+                                tracks.fetch is TrackFetchState.Running -> Pill("Fetching", HHTheme.colors.info, dot = true)
+                                tracks.replay?.playing == true -> Pill("Replaying", HHTheme.colors.info, dot = true)
+                            }
+                        },
+                    ) { open(SmartNavPage.Tracks) }
                 },
             )
         }

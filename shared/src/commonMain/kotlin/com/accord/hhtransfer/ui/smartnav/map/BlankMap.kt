@@ -22,15 +22,15 @@ internal class BlankMap(area: GeoBounds?) : OfflineMap {
     companion object {
         private val INDIA = GeoBounds(6.0, 67.5, 37.5, 98.0)
 
-        /** The area around [points], with a margin, so none sits on the edge. */
-        fun areaAround(points: List<GeoPoint>, margin: Double = 0.15): GeoBounds? {
+        /** The area around [points], with a margin of at least [minPad] degrees, so none sits on the edge. */
+        fun areaAround(points: List<GeoPoint>, margin: Double = 0.15, minPad: Double = 0.01): GeoBounds? {
             if (points.isEmpty()) return null
             val south = points.minOf { it.latitude }
             val north = points.maxOf { it.latitude }
             val west = points.minOf { it.longitude }
             val east = points.maxOf { it.longitude }
-            val padLat = maxOf((north - south) * margin, 0.01)
-            val padLon = maxOf((east - west) * margin, 0.01)
+            val padLat = maxOf((north - south) * margin, minPad)
+            val padLon = maxOf((east - west) * margin, minPad)
             return GeoBounds((south - padLat).coerceAtLeast(-85.0), (west - padLon).coerceAtLeast(-180.0), (north + padLat).coerceAtMost(85.0), (east + padLon).coerceAtMost(180.0))
         }
     }
