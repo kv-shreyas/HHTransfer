@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
 import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
+import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.smartnav.SmartNavConfirmation
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
@@ -56,6 +58,7 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 internal enum class SmartNavPage(val title: String) {
     Overview("Overview"),
     Transfer("File transfer"),
+    Clone("Clone to device"),
     Maps("Maps"),
     Updates("App & firmware updates"),
     Credentials("Credentials"),
@@ -63,9 +66,10 @@ internal enum class SmartNavPage(val title: String) {
     MapPreview("Map preview"),
     Navigation("Waypoints & routes");
 
-    /** The page one level up: map preview opens from Maps, everything else from the overview. */
+    /** The page one level up: maps and credentials open from File transfer, map preview from Maps. */
     val parent: SmartNavPage? get() = when (this) {
         Overview -> null
+        Clone, Maps, Credentials -> Transfer
         MapPreview -> Maps
         else -> Overview
     }
@@ -77,6 +81,7 @@ fun SmartNavScreen(
     viewModel: SmartNavViewModel,
     mapViewer: MapViewerViewModel,
     navigation: NavigationDataViewModel,
+    appUpdates: AppUpdateViewModel,
     formatter: DisplayFormatter,
     activeTransfers: Int,
     onOpenTransfers: () -> Unit,
@@ -84,7 +89,8 @@ fun SmartNavScreen(
     val state by viewModel.state.collectAsState()
     var page by remember { mutableStateOf(SmartNavPage.Overview) }
     val open: (SmartNavPage) -> Unit = { page = it }
-    val back = { page = SmartNavPage.Overview }
+    // Back goes one level up, so Maps and Credentials return to File transfer.
+    val back = { page = page.parent ?: SmartNavPage.Overview }
     val mapViewerState by mapViewer.state.collectAsState()
     val navigationState by navigation.state.collectAsState()
 
@@ -115,14 +121,23 @@ fun SmartNavScreen(
                 state.error?.let { ErrorBanner(it, onDismiss = viewModel::dismissMessage) }
                 state.message?.let { Message(it, viewModel::dismissMessage) }
                 if (state.isWorking) LinearProgressIndicator(Modifier.fillMaxWidth())
+                val backLabel = page.parent?.takeIf { it != SmartNavPage.Overview }?.title ?: "Overview"
+                CompositionLocalProvider(LocalBackLabel provides backLabel) {
                 when (page) {
                     SmartNavPage.Overview -> OverviewPage(state, viewModel, formatter, open, onOpenTransfers, navigationState)
                     SmartNavPage.MapPreview, SmartNavPage.Navigation -> Unit
-                    SmartNavPage.Transfer -> TransferPage(state, viewModel, back)
+                    SmartNavPage.Transfer -> TransferPage(
+                        state, viewModel, formatter, back,
+                        onOpenClone = { open(SmartNavPage.Clone) },
+                        onOpenMaps = { open(SmartNavPage.Maps) },
+                        onOpenCredentials = { open(SmartNavPage.Credentials) },
+                    )
                     SmartNavPage.Maps -> MapsPage(state, viewModel, formatter, back) { open(SmartNavPage.MapPreview) }
-                    SmartNavPage.Updates -> UpdatesPage(state, viewModel, back)
+                    SmartNavPage.Clone -> ClonePage(state, viewModel, back)
+                    SmartNavPage.Updates -> UpdatesPage(state, viewModel, appUpdates, formatter, back)
                     SmartNavPage.Credentials -> CredentialsPage(state, viewModel, back)
                     SmartNavPage.Logs -> LogsPage(state, viewModel, formatter, back)
+                }
                 }
             }
         }

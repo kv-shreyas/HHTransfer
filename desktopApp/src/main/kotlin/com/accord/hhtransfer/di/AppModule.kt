@@ -3,13 +3,18 @@ package com.accord.hhtransfer.di
 import com.accord.hhtransfer.data.map.FileOfflineMapRepository
 import com.accord.hhtransfer.data.navigation.SqliteNavigationDataRepository
 import com.accord.hhtransfer.data.repository.FileLocalWorkspaceRepository
+import com.accord.hhtransfer.data.repository.SdkAppInstallRepository
+import com.accord.hhtransfer.data.repository.SdkFirmwareUpdateRepository
 import com.accord.hhtransfer.data.repository.SdkConnectionRepository
 import com.accord.hhtransfer.data.repository.SdkDeviceCommandRepository
 import com.accord.hhtransfer.data.repository.SdkFileTransferRepository
 import com.accord.hhtransfer.data.repository.SdkRemoteFileRepository
+import com.accord.hhtransfer.domain.logging.AppLogger
+import com.accord.hhtransfer.domain.repository.AppInstallRepository
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.repository.DeviceCommandRepository
 import com.accord.hhtransfer.domain.repository.FileTransferRepository
+import com.accord.hhtransfer.domain.repository.FirmwareUpdateRepository
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.repository.NavigationDataRepository
 import com.accord.hhtransfer.domain.repository.OfflineMapRepository
@@ -23,6 +28,9 @@ import com.accord.hhtransfer.domain.usecase.PushNavigationDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.PushSelectedNavigationUseCase
 import com.accord.hhtransfer.domain.usecase.RenameRemoteFileUseCase
 import com.accord.hhtransfer.domain.usecase.SendDeviceIdUseCase
+import com.accord.hhtransfer.domain.usecase.UpdateFirmwareOnTheGoUseCase
+import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
+import com.accord.hhtransfer.platform.FileAppLogger
 import com.accord.hhtransfer.platform.SdkDisplayFormatter
 import com.accord.hhtransfer.platform.SwingLocalPathPicker
 import com.accord.hhtransfer.presentation.command.CommandViewModel
@@ -34,6 +42,7 @@ import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
+import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.example.secureqt.sdk.SecureQtSdk
 import com.example.secureqt.sdk.createDesktopSessionManager
 import com.example.secureqt.sdk.host.DesktopSessionState
@@ -65,9 +74,12 @@ private val repositoryModule = module {
     singleOf(::FileLocalWorkspaceRepository) { bindAs<LocalWorkspaceRepository>() }
     singleOf(::FileOfflineMapRepository) { bindAs<OfflineMapRepository>() }
     single<NavigationDataRepository> { SqliteNavigationDataRepository() }
+    single<AppInstallRepository> { SdkAppInstallRepository(logger = get(), client = get<SdkConnectionRepository>()::client) }
+    single<FirmwareUpdateRepository> { SdkFirmwareUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client) }
 }
 
 private val platformModule = module {
+    single { FileAppLogger() } bind AppLogger::class
     singleOf(::SdkDisplayFormatter) { bindAs<DisplayFormatter>() }
     singleOf(::SwingLocalPathPicker) { bindAs<LocalPathPicker>() }
 }
@@ -82,6 +94,8 @@ private val useCaseModule = module {
     factoryOf(::PushNavigationDatabaseUseCase)
     factoryOf(::PullNavigationDatabaseUseCase)
     factoryOf(::PushSelectedNavigationUseCase)
+    factoryOf(::UpdateOnTheGoUseCase)
+    factoryOf(::UpdateFirmwareOnTheGoUseCase)
 }
 
 // Singles, because each screen's state must survive switching between sidebar destinations.
@@ -94,6 +108,7 @@ private val viewModelModule = module {
     }
     singleOf(::CommandViewModel)
     singleOf(::MapViewerViewModel)
+    singleOf(::AppUpdateViewModel)
     single { NavigationDataViewModel(get(), get(), get(), get(), get()) { System.currentTimeMillis() } }
     single { SmartNavViewModel(DEFAULT_SMARTNAV_WORKSPACE, get(), get(), get(), get(), get<TransferViewModel>(), get()) }
 }

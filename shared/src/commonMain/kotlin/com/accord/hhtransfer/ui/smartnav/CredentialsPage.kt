@@ -40,6 +40,12 @@ internal fun CredentialsPage(state: SmartNavUiState, viewModel: SmartNavViewMode
         "Each value is written as a text file in ${displayPath(SmartNavCredential.REMOTE_DIRECTORY)}.",
         onOverview,
     )
+    CredentialsEditor(state, viewModel)
+}
+
+/** The defaults warning and the four password fields, each writable on its own or all at once. */
+@Composable
+internal fun CredentialsEditor(state: SmartNavUiState, viewModel: SmartNavViewModel) {
     val defaults = SmartNavCredential.entries.count { state.credentials[it] == it.defaultValue }
     if (defaults > 0) {
         InfoCallout(
@@ -73,7 +79,7 @@ internal fun CredentialsPage(state: SmartNavUiState, viewModel: SmartNavViewMode
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Muted("If a password file already exists on the device, you are asked before it is replaced.", Modifier.weight(1f))
             PrimaryButton(
-                "Write all 4 to ${plural(targets, "device")}",
+                "Write all 4 to ${plural(targets, "phone")}",
                 { viewModel.uploadCredentials() },
                 enabled = enabled,
                 icon = Icons.Outlined.Edit,

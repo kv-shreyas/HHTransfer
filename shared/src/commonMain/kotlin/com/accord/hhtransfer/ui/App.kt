@@ -44,6 +44,7 @@ import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
 import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
+import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
@@ -71,6 +72,7 @@ fun App(
     smartNavViewModel: SmartNavViewModel,
     mapViewerViewModel: MapViewerViewModel,
     navigationViewModel: NavigationDataViewModel,
+    appUpdateViewModel: AppUpdateViewModel,
     formatter: DisplayFormatter,
 ) {
     val connection by connectionViewModel.state.collectAsState()
@@ -116,6 +118,7 @@ fun App(
                             smartNavViewModel,
                             mapViewerViewModel,
                             navigationViewModel,
+                            appUpdateViewModel,
                             formatter,
                             activeTransfers = activeTransfers,
                             onOpenTransfers = { destination = Destination.Transfers },

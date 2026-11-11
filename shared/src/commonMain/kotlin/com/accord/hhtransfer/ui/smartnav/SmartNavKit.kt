@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -121,7 +122,10 @@ internal fun Tile(icon: ImageVector, tone: Tone, size: Dp = 44.dp) {
     }
 }
 
-/** A task screen's title row, with its category tile and a button back to the overview. */
+/** What a page's back button says: the page one level up. Set by SmartNavScreen. */
+internal val LocalBackLabel = staticCompositionLocalOf { "Overview" }
+
+/** A task screen's title row, with its category tile and a button back to the page above it. */
 @Composable
 internal fun PageHeading(icon: ImageVector, tone: Tone, title: String, subtitle: String, onOverview: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -130,7 +134,7 @@ internal fun PageHeading(icon: ImageVector, tone: Tone, title: String, subtitle:
             Text(title, style = MaterialTheme.typography.headlineSmall)
             Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        SecondaryButton("Overview", onOverview, icon = Icons.AutoMirrored.Outlined.ArrowBack)
+        SecondaryButton(LocalBackLabel.current, onOverview, icon = Icons.AutoMirrored.Outlined.ArrowBack)
     }
 }
 

@@ -1,5 +1,8 @@
 package com.accord.hhtransfer.domain.repository
 
+import com.accord.hhtransfer.domain.model.FirmwareOutcome
+import com.accord.hhtransfer.domain.model.InstallOutcome
+import com.accord.hhtransfer.domain.model.InstalledApp
 import com.accord.hhtransfer.domain.model.LocalFolder
 import com.accord.hhtransfer.domain.model.MergeSummary
 import com.accord.hhtransfer.domain.model.NavRoute
@@ -102,4 +105,22 @@ interface NavigationDataRepository {
      * else is added. A route brings its waypoints with it.
      */
     suspend fun mergeInto(sourcePath: String, targetPath: String, waypointIds: Collection<Long>, routeIds: Collection<Long>): Result<MergeSummary>
+}
+
+/**
+ * Asks the SecureQT transfer app on a phone about installed apps, and to install one from an APK
+ * already sent to it, with no prompt on the phone.
+ */
+interface AppInstallRepository {
+    suspend fun installedApp(deviceId: String, packageName: String): Result<InstalledApp>
+
+    suspend fun install(deviceId: String, apkPath: String, packageName: String): Result<InstallOutcome>
+}
+
+/**
+ * Asks the SecureQT transfer app on a phone to update the GNSS receiver firmware from a file already
+ * sent to it, using SmartNav's own firmware protocol, with no taps on the phone.
+ */
+interface FirmwareUpdateRepository {
+    suspend fun updateFirmware(deviceId: String, firmwarePath: String): Result<FirmwareOutcome>
 }

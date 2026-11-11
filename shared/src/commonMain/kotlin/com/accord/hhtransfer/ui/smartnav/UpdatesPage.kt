@@ -26,19 +26,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.accord.hhtransfer.domain.model.AppUpdateTarget
 import com.accord.hhtransfer.domain.model.SmartNavPackage
+import com.accord.hhtransfer.presentation.port.DisplayFormatter
+import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.ui.theme.HHTheme
 
 @Composable
-internal fun UpdatesPage(state: SmartNavUiState, viewModel: SmartNavViewModel, onOverview: () -> Unit) {
+internal fun UpdatesPage(
+    state: SmartNavUiState,
+    viewModel: SmartNavViewModel,
+    appUpdates: AppUpdateViewModel,
+    formatter: DisplayFormatter,
+    onOverview: () -> Unit,
+) {
     PageHeading(
         Icons.Outlined.Inventory2, HHTheme.colors.updatesTile, "App & firmware updates",
         "Push update packages from your workspace to the handheld. Choose which ones to send this time.",
         onOverview,
     )
-    InfoCallout("Pushing copies each package to its folder on the device. Installing it is done on the handheld afterwards.")
+    InfoCallout(
+        "Pushing copies each package to its folder on the phone, to install there later. " +
+            "Update on the Go and Firmware on the Go below also install the SmartNav app and receiver firmware, with no taps on the phone.",
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SmartNavPackage.entries.forEach { pkg ->
@@ -68,6 +80,18 @@ internal fun UpdatesPage(state: SmartNavUiState, viewModel: SmartNavViewModel, o
             )
         }
     }
+
+    // The staged SmartNav APK (the usual name first) and receiver firmware (.bin).
+    fun staged(pkg: SmartNavPackage, extension: String) =
+        state.folders.firstOrNull { it.name == pkg.folderName }?.contentFiles.orEmpty().filter { it.name.endsWith(extension, ignoreCase = true) }
+    val apks = staged(SmartNavPackage.App, ".apk")
+    UpdateOnTheGoCards(
+        apk = apks.firstOrNull { it.name == AppUpdateTarget.APK_NAME } ?: apks.firstOrNull(),
+        firmware = staged(SmartNavPackage.Firmware, ".bin").firstOrNull(),
+        targets = state.targets,
+        viewModel = appUpdates,
+        formatter = formatter,
+    )
 }
 
 @Composable

@@ -1,6 +1,11 @@
 package com.accord.hhtransfer.data
 
 import com.accord.hhtransfer.data.repository.SdkConnectionRepository
+import java.nio.ByteBuffer
+import com.accord.hhtransfer.domain.model.InstalledApp
+import com.accord.hhtransfer.domain.model.InstallResult
+import com.accord.hhtransfer.data.repository.SdkAppInstallRepository
+import com.accord.hhtransfer.data.repository.SdkFirmwareUpdateRepository
 import com.accord.hhtransfer.data.repository.SdkDeviceCommandRepository
 import com.accord.hhtransfer.data.repository.SdkFileTransferRepository
 import com.accord.hhtransfer.data.repository.toDomain
@@ -263,5 +268,83 @@ class SdkIntegrationTest {
         assertEquals("1m 30s", formatter.duration(90_000))
         assertEquals("1.5 KB", formatter.size(1536))
         assertEquals("Unknown date", formatter.date(0))
+    }
+
+    // ---- Update on the Go: the transfer app's package commands, byte for byte
+
+    private fun str(value: String): ByteArray = value.toByteArray().let { ByteBuffer.allocate(4 + it.size).putInt(it.size).put(it).array() }
+
+    private fun packageBlock(installed: Boolean, code: Long, name: String, pkg: String) =
+        ByteBuffer.allocate(1 + 8).put(if (installed) 1 else 0).putLong(code).array() + str(name) + str(pkg)
+
+    @Test
+    fun packageInfoAndInstallUseTheTransferAppsWireFormat() = runBlocking<Unit> {
+        val sent = mutableListOf<Pair<Byte, ByteArray>>()
+        val client = object : FakeClient() {
+            override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? {
+                sent += commandId to payload
+                return when (commandId) {
+                    0x12.toByte() -> packageBlock(true, 321, "3.2.1", "com.example.smartnav_v3")
+                    0x13.toByte() -> byteArrayOf(0) + str("Installed 3.3.0.") + packageBlock(true, 330, "3.3.0", "com.example.smartnav_v3")
+                    else -> null
+                }
+            }
+        }
+        val repository = SdkAppInstallRepository { client }
+
+        val app = repository.installedApp("a", "com.example.smartnav_v3").getOrThrow()
+        assertEquals(InstalledApp("com.example.smartnav_v3", true, 321, "3.2.1"), app)
+        assertContentEquals(str("com.example.smartnav_v3"), sent[0].second)
+
+        val outcome = repository.install("a", "/sdcard/x/smartnav_update.apk", "com.example.smartnav_v3").getOrThrow()
+        assertEquals(InstallResult.Installed, outcome.result)
+        assertEquals("Installed 3.3.0.", outcome.message)
+        assertEquals(330, outcome.app.versionCode)
+        assertContentEquals(str("/sdcard/x/smartnav_update.apk") + str("com.example.smartnav_v3"), sent[1].second)
+    }
+
+    @Test
+    fun aTransferAppThatDoesNotKnowTheCommandIsReportedAsTooOld() = runBlocking<Unit> {
+        // An older transfer app skips unknown commands and never answers.
+        val old = object : FakeClient() {
+            override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? = awaitCancellation()
+        }
+        val error = SdkAppInstallRepository { old }.installedApp("a", "com.example.smartnav_v3").exceptionOrNull()
+        assertIs<HostError.InvalidInput>(error)
+        assertTrue(error.message!!.contains("doesn't support Update on the Go"))
+    }
+
+    @Test
+    fun aRefusedInstallCarriesThePhonesReason() = runBlocking<Unit> {
+        val client = object : FakeClient() {
+            override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? =
+                byteArrayOf(1) + str("older than the installed 3.3.0") + packageBlock(true, 330, "3.3.0", "com.example.smartnav_v3")
+        }
+        val outcome = SdkAppInstallRepository { client }.install("a", "/p.apk", "com.example.smartnav_v3").getOrThrow()
+        assertEquals(InstallResult.Rejected, outcome.result)
+        assertEquals("older than the installed 3.3.0", outcome.message)
+    }
+
+    @Test
+    fun theFirmwareCommandSendsThePathAndReadsTheTransferAppsReply() = runBlocking<Unit> {
+        var sent: Pair<Byte, ByteArray>? = null
+        val client = object : FakeClient() {
+            override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? {
+                sent = commandId to payload
+                return byteArrayOf(0) + str("Receiver firmware updated to 2.1.0.") + str("2.1.0")
+            }
+        }
+        val outcome = SdkFirmwareUpdateRepository { client }.updateFirmware("a", "/sdcard/x/receiver_firmware.bin").getOrThrow()
+        assertEquals(0x14.toByte(), sent!!.first)
+        assertContentEquals(str("/sdcard/x/receiver_firmware.bin"), sent!!.second)
+        assertTrue(outcome.updated)
+        assertEquals("2.1.0", outcome.firmwareVersion)
+
+        val refused = object : FakeClient() {
+            override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? = byteArrayOf(1) + str("Battery is at 6%.") + str("")
+        }
+        val outcome2 = SdkFirmwareUpdateRepository { refused }.updateFirmware("a", "/f.bin").getOrThrow()
+        assertTrue(outcome2.rejected && !outcome2.updated)
+        assertEquals("Battery is at 6%.", outcome2.message)
     }
 }

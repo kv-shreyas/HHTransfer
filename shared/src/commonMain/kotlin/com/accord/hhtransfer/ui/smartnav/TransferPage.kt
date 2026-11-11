@@ -20,7 +20,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Upload
@@ -40,6 +43,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.domain.model.LocalFolder
 import com.accord.hhtransfer.domain.model.SmartNavLayout
+import com.accord.hhtransfer.presentation.port.DisplayFormatter
+import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.ui.components.TooltipIconButton
@@ -47,7 +52,15 @@ import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 
 @Composable
-internal fun TransferPage(state: SmartNavUiState, viewModel: SmartNavViewModel, onOverview: () -> Unit) {
+internal fun TransferPage(
+    state: SmartNavUiState,
+    viewModel: SmartNavViewModel,
+    formatter: DisplayFormatter,
+    onOverview: () -> Unit,
+    onOpenClone: () -> Unit,
+    onOpenMaps: () -> Unit,
+    onOpenCredentials: () -> Unit,
+) {
     PageHeading(
         Icons.Outlined.SwapHoriz, HHTheme.colors.transferTile, "File transfer",
         "Mirror your workspace onto the device. Base folders go to the SmartNav root; update folders go to ${SmartNavLayout.SDCARD_ROOT}.",
@@ -87,11 +100,61 @@ internal fun TransferPage(state: SmartNavUiState, viewModel: SmartNavViewModel, 
         }
     }
 
+    // What a phone gets from here: its folders first, then maps and passwords. Each card opens its own page.
+    Section("Step 2 · Set up the phone", "Clone the base folders first, then add maps and change the passwords. Each opens its own page.") {
+        Columns(minWidth = 260, balanced = true) {
+            listOf<@Composable () -> Unit>(
+                {
+                    val folders = state.cloneableFolders
+                    ActionCard(
+                        Icons.AutoMirrored.Outlined.DriveFileMove, HHTheme.colors.transferTile, "Clone to device",
+                        "Copy the base folders from the workspace onto the phone.",
+                        summary = "${plural(folders.size, "folder")} · ${plural(folders.sumOf { it.contentFiles.size }, "file")}",
+                        status = { TaskPill(state.task(SmartNavTask.Clone), "Cloned") },
+                        onClick = onOpenClone,
+                    )
+                },
+                {
+                    val sets = state.mapSets
+                    ActionCard(
+                        Icons.Outlined.Map, HHTheme.colors.mapsTile, "Maps",
+                        "Upload vector and raster maps, and see what's already on the phone.",
+                        summary = "${plural(sets.size, "map set")} · ${formatter.size(sets.sumOf { it.sizeBytes })}",
+                        status = { TaskPill(state.task(SmartNavTask.Maps), "Uploaded") },
+                        onClick = onOpenMaps,
+                    )
+                },
+                {
+                    val defaults = state.credentialsAreDefaults
+                    ActionCard(
+                        Icons.Outlined.Key, HHTheme.colors.credentialsTile, "Credentials",
+                        "Change the four device passwords and write them to the phone.",
+                        summary = if (defaults) "Default passwords in use" else "Passwords changed",
+                        status = {
+                            if (defaults) Pill("Defaults", HHTheme.colors.warning, dot = true) else TaskPill(state.task(SmartNavTask.Credentials), "Written")
+                        },
+                        onClick = onOpenCredentials,
+                    )
+                },
+            )
+        }
+    }
+}
+
+/** Step 2 of File transfer on its own page: pick the workspace folders and copy them to the phones. */
+@Composable
+internal fun ClonePage(state: SmartNavUiState, viewModel: SmartNavViewModel, onBack: () -> Unit) {
+    PageHeading(
+        Icons.AutoMirrored.Outlined.DriveFileMove, HHTheme.colors.transferTile, "Clone to device",
+        "Copy the base folders from your workspace. SmartNav folders go to its root; update folders go to ${SmartNavLayout.SDCARD_ROOT}.",
+        onBack,
+    )
+
     Card(Modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
         Column {
             Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp), verticalAlignment = Alignment.Top) {
                 Box(Modifier.weight(1f)) {
-                    StepHeader(done = false, number = 2, "Step 2 · Clone to device", "Choose the folders to copy. Existing files are checked first, and you decide whether to skip or replace them.")
+                    CardHeader("Folders to clone", "Existing files on the phone are checked first, and you decide whether to skip or replace them.")
                 }
                 TextAction("Select all", viewModel::selectAllFolders, enabled = state.cloneableFolders.isNotEmpty())
                 TextAction("Clear", viewModel::clearFolderSelection, enabled = state.selectedFolders.isNotEmpty())

@@ -7,6 +7,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.accord.hhtransfer.di.HostSessions
 import com.accord.hhtransfer.di.appModules
+import com.accord.hhtransfer.platform.FileAppLogger
 import com.accord.hhtransfer.ui.App
 import com.example.secureqt.sdk.host.DesktopUsbDeviceManager
 import java.awt.Dimension
@@ -15,6 +16,7 @@ import org.koin.core.context.stopKoin
 
 fun main() {
     val koin = startKoin { modules(appModules) }.koin
+    koin.get<FileAppLogger>().let { it.i("HHTransfer", "Started; logging to ${it.currentFile.absolutePath}") }
     koin.get<HostSessions>().startPolling()
 
     application {
@@ -37,6 +39,7 @@ fun main() {
                 smartNavViewModel = koin.get(),
                 mapViewerViewModel = koin.get(),
                 navigationViewModel = koin.get(),
+                appUpdateViewModel = koin.get(),
                 formatter = koin.get(),
             )
         }
