@@ -3,6 +3,7 @@ package com.accord.hhtransfer.data
 import com.accord.hhtransfer.data.repository.SdkConnectionRepository
 import java.nio.ByteBuffer
 import com.accord.hhtransfer.domain.model.InstalledApp
+import com.accord.hhtransfer.domain.model.FirmwareProgress
 import com.accord.hhtransfer.domain.model.InstallResult
 import com.accord.hhtransfer.data.repository.SdkAppInstallRepository
 import com.accord.hhtransfer.data.repository.SdkFirmwareUpdateRepository
@@ -325,25 +326,91 @@ class SdkIntegrationTest {
         assertEquals("older than the installed 3.3.0", outcome.message)
     }
 
+    private val fastFirmware = SdkFirmwareUpdateRepository.Timing(commandTimeoutMs = 200, pollIntervalMs = 1, overallTimeoutMs = 5_000, missedPollsAllowed = 2)
+
+    private fun status(phase: Int, result: Int, percent: Int, step: String, message: String = "", version: String = ""): ByteArray =
+        byteArrayOf(phase.toByte(), result.toByte()) + ByteBuffer.allocate(4).putInt(percent).array() + str(step) + str(message) + str(version)
+
     @Test
-    fun theFirmwareCommandSendsThePathAndReadsTheTransferAppsReply() = runBlocking<Unit> {
-        var sent: Pair<Byte, ByteArray>? = null
+    fun theFirmwareUpdateIsStartedThenPolledAndEveryStepAndPercentageIsPassedOn() = runBlocking<Unit> {
+        val sent = mutableListOf<Byte>()
+        var startPayload: ByteArray? = null
+        val statuses = ArrayDeque(
+            listOf(
+                status(1, 2, 0, "PREPARING"),
+                status(1, 2, 10, "VALIDATING_FILE"),
+                status(1, 2, 10, "VALIDATING_FILE"),
+                status(1, 2, 55, "TRANSFERRING_DATA"),
+                status(2, 0, 100, "SUCCESS", "Receiver firmware updated to 70.0.1.", "70.0.1"),
+            ),
+        )
         val client = object : FakeClient() {
             override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? {
-                sent = commandId to payload
+                sent += commandId
+                return when (commandId) {
+                    0x15.toByte() -> { startPayload = payload; byteArrayOf(0) + str("Receiver firmware update started.") }
+                    0x16.toByte() -> statuses.removeFirst()
+                    else -> error("unexpected command $commandId")
+                }
+            }
+        }
+        val progress = mutableListOf<FirmwareProgress>()
+        val outcome = SdkFirmwareUpdateRepository(client = { client }, timing = fastFirmware)
+            .updateFirmware("a", "/sdcard/x/receiver_firmware.bin") { progress += it }.getOrThrow()
+
+        assertEquals(listOf<Byte>(0x15, 0x16, 0x16, 0x16, 0x16, 0x16), sent, "0x14 isn't used when the phone knows 0x15")
+        assertContentEquals(str("/sdcard/x/receiver_firmware.bin"), startPayload)
+        assertEquals(listOf(0, 10, 55, 100), progress.map { it.percent }, "repeats aren't passed on")
+        assertEquals("Writing the firmware", progress[2].label)
+        assertTrue(outcome.updated)
+        assertEquals("Receiver firmware updated to 70.0.1.", outcome.message)
+    }
+
+    @Test
+    fun aFirmwareUpdateThePhoneRefusesToStartIsRejectedWithItsReason() = runBlocking<Unit> {
+        val client = object : FakeClient() {
+            override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? =
+                byteArrayOf(2) + str("The firmware file isn't on the phone (/f.bin).")
+        }
+        val outcome = SdkFirmwareUpdateRepository(client = { client }, timing = fastFirmware).updateFirmware("a", "/f.bin").getOrThrow()
+        assertTrue(outcome.rejected && !outcome.updated)
+        assertEquals("The firmware file isn't on the phone (/f.bin).", outcome.message)
+    }
+
+    @Test
+    fun aPhoneThatStopsAnsweringMidFlashFailsTheUpdate() = runBlocking<Unit> {
+        val client = object : FakeClient() {
+            override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? =
+                if (commandId == 0x15.toByte()) byteArrayOf(0) + str("started") else awaitCancellation()
+        }
+        val result = SdkFirmwareUpdateRepository(client = { client }, timing = fastFirmware).updateFirmware("a", "/f.bin")
+        assertIs<HostError.OperationFailed>(result.exceptionOrNull())
+    }
+
+    @Test
+    fun anOlderTransferAppThatIgnores0x15GetsTheUpdateWith0x14() = runBlocking<Unit> {
+        val sent = mutableListOf<Pair<Byte, ByteArray>>()
+        val client = object : FakeClient() {
+            override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? {
+                sent += commandId to payload
+                if (commandId == 0x15.toByte()) awaitCancellation()
                 return byteArrayOf(0) + str("Receiver firmware updated to 2.1.0.") + str("2.1.0")
             }
         }
-        val outcome = SdkFirmwareUpdateRepository { client }.updateFirmware("a", "/sdcard/x/receiver_firmware.bin").getOrThrow()
-        assertEquals(0x14.toByte(), sent!!.first)
-        assertContentEquals(str("/sdcard/x/receiver_firmware.bin"), sent!!.second)
+        val progress = mutableListOf<FirmwareProgress>()
+        val outcome = SdkFirmwareUpdateRepository(client = { client }, timing = fastFirmware)
+            .updateFirmware("a", "/sdcard/x/receiver_firmware.bin") { progress += it }.getOrThrow()
+        assertEquals(listOf<Byte>(0x15, 0x14), sent.map { it.first })
+        assertContentEquals(str("/sdcard/x/receiver_firmware.bin"), sent[1].second)
         assertTrue(outcome.updated)
         assertEquals("2.1.0", outcome.firmwareVersion)
+        assertTrue(progress.isEmpty(), "an older transfer app reports no progress")
 
         val refused = object : FakeClient() {
-            override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? = byteArrayOf(1) + str("Battery is at 6%.") + str("")
+            override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? =
+                if (commandId == 0x15.toByte()) awaitCancellation() else byteArrayOf(1) + str("Battery is at 6%.") + str("")
         }
-        val outcome2 = SdkFirmwareUpdateRepository { refused }.updateFirmware("a", "/f.bin").getOrThrow()
+        val outcome2 = SdkFirmwareUpdateRepository(client = { refused }, timing = fastFirmware).updateFirmware("a", "/f.bin").getOrThrow()
         assertTrue(outcome2.rejected && !outcome2.updated)
         assertEquals("Battery is at 6%.", outcome2.message)
     }

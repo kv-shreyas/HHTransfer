@@ -2,6 +2,7 @@ package com.accord.hhtransfer
 
 import com.accord.hhtransfer.domain.model.AppUpdateTarget
 import com.accord.hhtransfer.domain.model.FirmwareOutcome
+import com.accord.hhtransfer.domain.model.FirmwareProgress
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.InstallOutcome
 import com.accord.hhtransfer.domain.model.InstallResult
@@ -48,6 +49,9 @@ private class FakePhones(
 ) : AppInstallRepository, FileTransferRepository, FirmwareUpdateRepository {
     val log = mutableListOf<String>()
 
+    /** Called while a flash is reporting progress, so a test can look at the state mid-flash. */
+    var flashProgressSeen: (() -> Unit)? = null
+
     override suspend fun installedApp(deviceId: String, packageName: String): Result<InstalledApp> {
         log += "$deviceId info"
         if (deviceId in unsupported) return Result.failure(HostError.InvalidInput("The SecureQT transfer app on this phone doesn't support Update on the Go."))
@@ -71,8 +75,10 @@ private class FakePhones(
 
     override fun cancelActive(deviceId: String) = Unit
 
-    override suspend fun updateFirmware(deviceId: String, firmwarePath: String): Result<FirmwareOutcome> {
+    override suspend fun updateFirmware(deviceId: String, firmwarePath: String, onProgress: (FirmwareProgress) -> Unit): Result<FirmwareOutcome> {
         log += "$deviceId flash $firmwarePath"
+        onProgress(FirmwareProgress("TRANSFERRING_DATA", 60))
+        flashProgressSeen?.invoke()
         firmwareRefusal[deviceId]?.let { return Result.success(FirmwareOutcome(updated = false, rejected = true, message = it, firmwareVersion = "2.1.0")) }
         return Result.success(FirmwareOutcome(updated = true, rejected = false, message = "Receiver firmware updated to 2.1.0.", firmwareVersion = "2.1.0"))
     }
@@ -255,5 +261,29 @@ class AppUpdateTest {
         val vm = viewModel(FakePhones())
         vm.askFirmwareUpdate(listOf(phone("a")), "/home/me/app.apk")
         assertNull(vm.state.value.confirm)
+    }
+
+    // ---- Firmware flash progress
+
+    @Test
+    fun theFlashReportsThePhonesStepAndPercentage() = runTest {
+        val phones = FakePhones(mutableMapOf("a" to InstalledApp(SMARTNAV, true, 321, "3.2.1")))
+        val steps = mutableListOf<UpdateStep>()
+        UpdateFirmwareOnTheGoUseCase(phones, phones, phones)("a", "/f.bin") { steps += it }.getOrThrow()
+        assertEquals(UpdateStep.Flashing(60, "Writing the firmware"), steps.last())
+
+        val vm = viewModel(phones)
+        var midFlash: PhoneUpdate? = null
+        phones.flashProgressSeen = { midFlash = vm.state.value.firmwareProgressOf("a") }
+        vm.askFirmwareUpdate(listOf(phone("a")), "/f.bin")
+        vm.confirm(accept = true)
+        assertEquals(PhoneUpdate.Installing(60, "Writing the firmware"), midFlash)
+        assertEquals(UpdateStage.Install, midFlash?.stage)
+    }
+
+    @Test
+    fun unknownPhoneStepsStillGetAReadableLabel() {
+        assertEquals("Writing the firmware", FirmwareProgress("TRANSFERRING_DATA", 1).label)
+        assertEquals("Some new step", FirmwareProgress("SOME_NEW_STEP", 1).label)
     }
 }

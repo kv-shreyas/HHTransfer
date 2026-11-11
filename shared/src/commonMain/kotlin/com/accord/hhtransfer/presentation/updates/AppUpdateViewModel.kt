@@ -39,8 +39,11 @@ sealed interface PhoneUpdate {
         val fraction: Float? get() = totalBytes.takeIf { it > 0 }?.let { (sentBytes.toFloat() / it).coerceIn(0f, 1f) }
     }
 
-    /** Android installing the app, or the receiver being flashed. */
-    data object Installing : PhoneUpdate
+    /**
+     * Android installing the app, or the receiver being flashed. [percent] and [detail] are the
+     * phone's own progress, when it reports one (receiver firmware with a current transfer app).
+     */
+    data class Installing(val percent: Int? = null, val detail: String? = null) : PhoneUpdate
     data class Updated(val versionName: String) : PhoneUpdate
 
     /** [at] is the step that failed, or null when it wasn't part of an update (a version check). */
@@ -53,7 +56,7 @@ sealed interface PhoneUpdate {
         get() = when (this) {
             Checking -> UpdateStage.Check
             is Uploading -> UpdateStage.Send
-            Installing -> UpdateStage.Install
+            is Installing -> UpdateStage.Install
             is Failed -> at
             else -> null
         }
@@ -233,7 +236,8 @@ class AppUpdateViewModel(
     private fun UpdateStep.toPhoneUpdate(): PhoneUpdate = when (this) {
         UpdateStep.Checking -> PhoneUpdate.Checking
         is UpdateStep.Uploading -> PhoneUpdate.Uploading(sentBytes, totalBytes)
-        UpdateStep.Installing -> PhoneUpdate.Installing
+        UpdateStep.Installing -> PhoneUpdate.Installing()
+        is UpdateStep.Flashing -> PhoneUpdate.Installing(percent.coerceIn(0, 100), label)
     }
 
     private fun setApp(devices: List<UsbDevice>, status: PhoneUpdate) =

@@ -1,6 +1,7 @@
 package com.accord.hhtransfer.domain.repository
 
 import com.accord.hhtransfer.domain.model.FirmwareOutcome
+import com.accord.hhtransfer.domain.model.FirmwareProgress
 import com.accord.hhtransfer.domain.model.InstallOutcome
 import com.accord.hhtransfer.domain.model.InstalledApp
 import com.accord.hhtransfer.domain.model.LocalFolder
@@ -122,5 +123,6 @@ interface AppInstallRepository {
  * sent to it, using SmartNav's own firmware protocol, with no taps on the phone.
  */
 interface FirmwareUpdateRepository {
-    suspend fun updateFirmware(deviceId: String, firmwarePath: String): Result<FirmwareOutcome>
+    /** [onProgress] is called as the phone reports each step and percentage, when its transfer app can. */
+    suspend fun updateFirmware(deviceId: String, firmwarePath: String, onProgress: (FirmwareProgress) -> Unit = {}): Result<FirmwareOutcome>
 }

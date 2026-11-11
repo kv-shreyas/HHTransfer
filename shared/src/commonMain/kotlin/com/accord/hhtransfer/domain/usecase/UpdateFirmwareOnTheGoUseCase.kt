@@ -52,7 +52,9 @@ class UpdateFirmwareOnTheGoUseCase(
         onStep(UpdateStep.Installing)
         logger.i(TAG, "[$deviceId] [3/3] Asking the phone to flash the receiver (can take several minutes)")
         val flashStarted = TimeSource.Monotonic.markNow()
-        val outcome = firmware.updateFirmware(deviceId, remote).getOrElse { return fail("flash", it) }
+        val outcome = firmware.updateFirmware(deviceId, remote) { progress ->
+            onStep(UpdateStep.Flashing(progress.percent, progress.label))
+        }.getOrElse { return fail("flash", it) }
         val result = when {
             outcome.updated -> "UPDATED"
             outcome.rejected -> "REJECTED"

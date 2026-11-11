@@ -304,7 +304,7 @@ private fun RunSummary(statuses: List<PhoneUpdate>) {
 private fun PhoneUpdate.overallFraction(): Float = when (this) {
     PhoneUpdate.Checking -> 0.05f
     is PhoneUpdate.Uploading -> 0.05f + 0.75f * (fraction ?: 0f)
-    PhoneUpdate.Installing -> 0.85f
+    is PhoneUpdate.Installing -> 0.8f + 0.2f * ((percent ?: 25) / 100f)
     is PhoneUpdate.Updated, is PhoneUpdate.Failed -> 1f
     else -> 0f
 }
@@ -332,7 +332,11 @@ private fun PhoneRow(
                     PhoneUpdate.ReadingVersion -> Pill("Reading version…", HHTheme.colors.neutral, dot = true)
                     PhoneUpdate.Checking -> Pill("Checking…", HHTheme.colors.neutral, dot = true)
                     is PhoneUpdate.Uploading -> Pill(progress.fraction?.let { "Sending ${(it * 100).toInt()}%" } ?: "Sending…", HHTheme.colors.info, dot = true)
-                    PhoneUpdate.Installing -> Pill(workingLabel, HHTheme.colors.info, dot = true)
+                    is PhoneUpdate.Installing -> Pill(
+                        progress.percent?.let { "${workingLabel.removeSuffix("…")} $it%" } ?: workingLabel,
+                        HHTheme.colors.info,
+                        dot = true,
+                    )
                     is PhoneUpdate.Updated -> Pill(
                         if (progress.versionName.isEmpty()) "Updated" else "Updated to ${progress.versionName}",
                         HHTheme.colors.success,
@@ -358,10 +362,7 @@ private fun PhoneRow(
                 when (progress) {
                     PhoneUpdate.Checking -> StatusLine("Asking the SecureQT transfer app on the phone", elapsed = null)
                     is PhoneUpdate.Uploading -> UploadStatus(progress, formatter)
-                    PhoneUpdate.Installing -> {
-                        LinearProgressIndicator(Modifier.fillMaxWidth().height(4.dp))
-                        StatusLine(installHint, elapsed = formatter.duration(rememberElapsedMillis(UpdateStage.Install)))
-                    }
+                    is PhoneUpdate.Installing -> InstallStatus(progress, installHint, formatter)
                     else -> Unit
                 }
             }
@@ -399,6 +400,20 @@ private fun UploadStatus(progress: PhoneUpdate.Uploading, formatter: DisplayForm
         "Starting the transfer"
     }
     StatusLine(text, elapsed = formatter.duration(elapsedMs))
+}
+
+/** Installing or flashing: the phone's own percentage and step when it reports them, otherwise a moving bar. */
+@Composable
+private fun InstallStatus(progress: PhoneUpdate.Installing, hint: String, formatter: DisplayFormatter) {
+    val elapsed = formatter.duration(rememberElapsedMillis(UpdateStage.Install))
+    val percent = progress.percent
+    if (percent != null) {
+        LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth().height(4.dp), drawStopIndicator = {})
+        StatusLine("${progress.detail ?: hint} · $percent%", elapsed = elapsed)
+    } else {
+        LinearProgressIndicator(Modifier.fillMaxWidth().height(4.dp))
+        StatusLine(hint, elapsed = elapsed)
+    }
 }
 
 @Composable
