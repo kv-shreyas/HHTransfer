@@ -37,6 +37,10 @@ compose.desktop {
             packageName = "com.accord.hhtransfer"
             packageVersion = "1.0.0"
             modules("java.instrument", "jdk.unsupported")
+
+            buildTypes.release.proguard {
+                isEnabled.set(false)
+            }
         }
     }
 }
