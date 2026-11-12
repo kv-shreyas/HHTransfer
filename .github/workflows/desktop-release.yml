@@ -8,7 +8,7 @@ on:
 
 jobs:
   build-windows:
-    name: Build Windows MSI
+    name: Build Windows MSI & EXE
     runs-on: windows-latest
     steps:
       - name: Checkout Repository
@@ -21,24 +21,28 @@ jobs:
           java-version: '21'
           cache: 'gradle'
 
-      - name: Build Windows MSI Installer
-        run: ./gradlew.bat :desktopApp:packageReleaseMsi
+      - name: Build Windows Installers (MSI & EXE)
+        run: ./gradlew.bat :desktopApp:packageReleaseMsi :desktopApp:packageReleaseExe
 
-      - name: Rename Windows Installer file
+      - name: Rename Windows Installer files
         run: |
-          if [ -d "desktopApp/build/compose/binaries/main-release/msi" ]; then
-            cd desktopApp/build/compose/binaries/main-release/msi
-          elif [ -d "desktopApp/build/compose/binaries/main/msi" ]; then
-            cd desktopApp/build/compose/binaries/main/msi
-          fi
-          mv *.msi HHTransfer-Setup.msi
+          for dir in desktopApp/build/compose/binaries/main-release desktopApp/build/compose/binaries/main; do
+            if [ -d "$dir/msi" ]; then
+              (cd "$dir/msi" && mv *.msi HHTransfer-Setup.msi)
+            fi
+            if [ -d "$dir/exe" ]; then
+              (cd "$dir/exe" && mv *.exe HHTransfer-Setup.exe)
+            fi
+          done
         shell: bash
 
-      - name: Upload Windows Installer Artifact
+      - name: Upload Windows Installers Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HHTransfer-Windows-MSI
-          path: desktopApp/build/compose/binaries/**/msi/HHTransfer-Setup.msi
+          name: HHTransfer-Windows
+          path: |
+            desktopApp/build/compose/binaries/**/msi/HHTransfer-Setup.msi
+            desktopApp/build/compose/binaries/**/exe/HHTransfer-Setup.exe
           retention-days: 7
 
   publish-release:
@@ -51,7 +55,7 @@ jobs:
       - name: Download Windows Artifact
         uses: actions/download-artifact@v4
         with:
-          name: HHTransfer-Windows-MSI
+          name: HHTransfer-Windows
           path: ./artifacts/windows
 
       - name: Create GitHub Release
@@ -60,5 +64,6 @@ jobs:
         with:
           files: |
             ./artifacts/windows/**/HHTransfer-Setup.msi
+            ./artifacts/windows/**/HHTransfer-Setup.exe
           draft: false
           prerelease: false

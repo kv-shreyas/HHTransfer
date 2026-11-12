@@ -33,7 +33,7 @@ compose.desktop {
         mainClass = "com.accord.hhtransfer.MainKt"
 
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
+            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb)
             packageName = "HHTransfer"
             packageVersion = "1.0.0"
             includeAllModules = true
