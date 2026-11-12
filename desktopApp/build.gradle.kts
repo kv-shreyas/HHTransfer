@@ -34,9 +34,10 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "com.accord.hhtransfer"
+            packageName = "HHTransfer"
             packageVersion = "1.0.0"
-            modules("java.instrument", "jdk.unsupported")
+            includeAllModules = true
+            modules("java.sql", "java.instrument", "jdk.unsupported")
 
             buildTypes.release.proguard {
                 isEnabled.set(false)
