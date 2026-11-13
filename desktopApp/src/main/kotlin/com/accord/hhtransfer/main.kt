@@ -20,13 +20,14 @@ fun main() {
     koin.get<HostSessions>().startPolling()
 
     application {
+        fun exit() {
+            koin.get<HostSessions>().close()
+            koin.get<DesktopUsbDeviceManager>().cleanup()
+            stopKoin()
+            exitApplication()
+        }
         Window(
-            onCloseRequest = {
-                koin.get<HostSessions>().close()
-                koin.get<DesktopUsbDeviceManager>().cleanup()
-                stopKoin()
-                exitApplication()
-            },
+            onCloseRequest = ::exit,
             title = "HHTransfer",
             state = rememberWindowState(size = DpSize(1180.dp, 760.dp)),
         ) {
@@ -41,7 +42,9 @@ fun main() {
                 tracksViewModel = koin.get(),
                 navigationViewModel = koin.get(),
                 appUpdateViewModel = koin.get(),
+                settingsViewModel = koin.get(),
                 formatter = koin.get(),
+                onExit = ::exit,
             )
         }
     }

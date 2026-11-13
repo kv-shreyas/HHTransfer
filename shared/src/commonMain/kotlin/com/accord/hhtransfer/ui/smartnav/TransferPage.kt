@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.Checkbox
@@ -60,6 +61,7 @@ internal fun TransferPage(
     onOpenClone: () -> Unit,
     onOpenMaps: () -> Unit,
     onOpenCredentials: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     PageHeading(
         Icons.Outlined.SwapHoriz, HHTheme.colors.transferTile, "File transfer",
@@ -68,8 +70,9 @@ internal fun TransferPage(
     )
 
     Card(Modifier.fillMaxWidth()) {
-        StepHeader(done = state.baseStructureReady, number = 1, "Step 1 · Local workspace", "The folder on this computer that mirrors the SmartNav root. Generate it once, then add maps and updates to it.")
+        StepHeader(done = state.baseStructureReady, number = 1, "Step 1 · Local workspace", "The folder on this computer that mirrors the SmartNav root. Choose it and generate its base structure in Settings, then add maps and updates to it.")
         Column(Modifier.padding(start = 38.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // The workspace is chosen and generated in Settings only; here it is shown, and can be rescanned.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = state.workspacePath,
@@ -81,10 +84,9 @@ internal fun TransferPage(
                     shape = MaterialTheme.shapes.small,
                     modifier = Modifier.weight(1f),
                 )
-                SecondaryButton("Choose…", viewModel::chooseWorkspace)
-                SecondaryButton("Generate base structure", viewModel::generateBaseStructure, enabled = !state.isWorking)
                 TooltipIconButton(Icons.Outlined.Refresh, "Rescan workspace", { viewModel.reloadWorkspace() })
             }
+            SecondaryButton("Workspace settings", onOpenSettings, icon = Icons.Outlined.Settings)
             val files = state.folders.sumOf { it.contentFiles.size }
             if (state.baseStructureReady) {
                 Text(

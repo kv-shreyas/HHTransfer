@@ -5,6 +5,7 @@ import com.accord.hhtransfer.presentation.command.CommandViewModel
 import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
+import com.accord.hhtransfer.presentation.settings.SettingsViewModel
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.example.secureqt.sdk.host.DesktopUsbDeviceManager
@@ -23,6 +24,7 @@ class AppModuleTest {
             koin.get<TransferViewModel>()
             koin.get<CommandViewModel>()
             koin.get<SmartNavViewModel>()
+            koin.get<SettingsViewModel>()
             koin.get<DisplayFormatter>()
             assertEquals("/sdcard", koin.get<FileBrowserViewModel>().state.value.currentPath)
             koin.get<ConnectionRepository>()

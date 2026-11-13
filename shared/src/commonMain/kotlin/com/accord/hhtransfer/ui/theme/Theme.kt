@@ -2,6 +2,7 @@ package com.accord.hhtransfer.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -17,6 +18,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.accord.hhtransfer.domain.model.AccentColor
 
 // "Field Console" design system: calm grey canvas, white cards, one cobalt accent.
 // Tertiary is the success colour, since Material 3 has no success role of its own.
@@ -189,11 +191,68 @@ private val AppTypography = Typography(
 /** Monospace style for hex values, paths and other machine-readable text. */
 val CodeTextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp)
 
+/** The four colours an accent sets: [primary] and what sits on it, and its pale [container] pair. */
+@Immutable
+private data class AccentTones(val primary: Color, val onPrimary: Color, val container: Color, val onContainer: Color)
+
+private data class AccentPalette(val light: AccentTones, val dark: AccentTones)
+
+// Cobalt is the design's own accent. The others keep its contrast: text on each container stays readable.
+private val AccentPalettes = mapOf(
+    AccentColor.Cobalt to AccentPalette(
+        AccentTones(Color(0xFF2453C4), Color(0xFFFFFFFF), Color(0xFFEAF0FD), Color(0xFF1C42A0)),
+        AccentTones(Color(0xFF8DB0FF), Color(0xFF0B2466), Color(0xFF1D2B4D), Color(0xFFDCE6FB)),
+    ),
+    AccentColor.Teal to AccentPalette(
+        AccentTones(Color(0xFF0E6D80), Color(0xFFFFFFFF), Color(0xFFE3F5F7), Color(0xFF0B5566)),
+        AccentTones(Color(0xFF67D4E4), Color(0xFF00363F), Color(0xFF0E3239), Color(0xFFCDF3F8)),
+    ),
+    AccentColor.Violet to AccentPalette(
+        AccentTones(Color(0xFF5B3AB8), Color(0xFFFFFFFF), Color(0xFFF1EDFC), Color(0xFF46289A)),
+        AccentTones(Color(0xFFBBA6F5), Color(0xFF2A1466), Color(0xFF2A2150), Color(0xFFE9E1FD)),
+    ),
+    AccentColor.Magenta to AccentPalette(
+        AccentTones(Color(0xFFB0185A), Color(0xFFFFFFFF), Color(0xFFFDEEF5), Color(0xFF8F1449)),
+        AccentTones(Color(0xFFF9A8D4), Color(0xFF500724), Color(0xFF4A1430), Color(0xFFFCE7F3)),
+    ),
+    AccentColor.Orange to AccentPalette(
+        AccentTones(Color(0xFFB93D0A), Color(0xFFFFFFFF), Color(0xFFFFF1E8), Color(0xFF8F3008)),
+        AccentTones(Color(0xFFFDBA74), Color(0xFF4A1D04), Color(0xFF3D2412), Color(0xFFFFE7D4)),
+    ),
+    AccentColor.Slate to AccentPalette(
+        AccentTones(Color(0xFF475467), Color(0xFFFFFFFF), Color(0xFFEEF1F5), Color(0xFF344054)),
+        AccentTones(Color(0xFFC9D1E0), Color(0xFF1F2A40), Color(0xFF24324F), Color(0xFFE4E9F2)),
+    ),
+)
+
+private fun AccentColor.tones(darkTheme: Boolean): AccentTones =
+    AccentPalettes.getValue(this).let { if (darkTheme) it.dark else it.light }
+
+/** The colour that stands for this accent, for swatches. */
+fun AccentColor.swatch(darkTheme: Boolean): Color = tones(darkTheme).primary
+
+/** The colour to draw on [swatch], such as a check mark. */
+fun AccentColor.onSwatch(darkTheme: Boolean): Color = tones(darkTheme).onPrimary
+
+private fun ColorScheme.withAccent(tones: AccentTones) = copy(
+    primary = tones.primary,
+    onPrimary = tones.onPrimary,
+    primaryContainer = tones.container,
+    onPrimaryContainer = tones.onContainer,
+    surfaceTint = tones.primary,
+    inversePrimary = tones.container,
+)
+
 @Composable
-fun HHTransferTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun HHTransferTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    accent: AccentColor = AccentColor.Cobalt,
+    content: @Composable () -> Unit,
+) {
+    val base = if (darkTheme) DarkColors else LightColors
     CompositionLocalProvider(LocalHHColors provides if (darkTheme) DarkExtended else LightExtended) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkColors else LightColors,
+            colorScheme = base.withAccent(accent.tones(darkTheme)),
             shapes = AppShapes,
             typography = AppTypography,
             content = content,

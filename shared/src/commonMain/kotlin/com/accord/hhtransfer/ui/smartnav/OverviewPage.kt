@@ -78,8 +78,9 @@ internal fun OverviewPage(
     onOpenTransfers: () -> Unit,
     navigation: NavigationUiState,
     tracks: TracksUiState,
+    onOpenSettings: () -> Unit,
 ) {
-    Banner(state, viewModel)
+    Banner(state, viewModel, onOpenSettings)
 
     Section("Prepare the phones", "Run them in any order. Each one goes to every ticked phone.") {
         Columns(minWidth = 230, balanced = true) {
@@ -164,9 +165,9 @@ internal fun OverviewPage(
 
 /** Dark, in the sidebar's ink, so "where from" and "where to" read as the frame for everything below. */
 @Composable
-private fun Banner(state: SmartNavUiState, viewModel: SmartNavViewModel) {
+private fun Banner(state: SmartNavUiState, viewModel: SmartNavViewModel, onOpenSettings: () -> Unit) {
     InkPanel(
-        main = { modifier -> Intro(state, viewModel, modifier) },
+        main = { modifier -> Intro(state, onOpenSettings, modifier) },
         side = { modifier -> Phones(state, viewModel, modifier) },
     )
 }
@@ -198,7 +199,8 @@ internal fun InkPanel(main: @Composable (Modifier) -> Unit, side: @Composable (M
 }
 
 @Composable
-private fun Intro(state: SmartNavUiState, viewModel: SmartNavViewModel, modifier: Modifier) {
+// The workspace is chosen in Settings; this only shows which one is in use.
+private fun Intro(state: SmartNavUiState, onOpenSettings: () -> Unit, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("SMARTNAV HANDHELD", style = MaterialTheme.typography.labelSmall, color = SidebarColors.activeIcon)
         Text("Get your handhelds ready", style = MaterialTheme.typography.headlineMedium, color = SidebarColors.textStrong)
@@ -220,7 +222,7 @@ private fun Intro(state: SmartNavUiState, viewModel: SmartNavViewModel, modifier
                 Text(path.substringAfterLast('/').ifEmpty { path }, style = MaterialTheme.typography.titleSmall, color = SidebarColors.textStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(path.substringBeforeLast('/', ""), style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            TextButton(viewModel::chooseWorkspace, contentPadding = PaddingValues(horizontal = 10.dp)) {
+            TextButton(onOpenSettings, contentPadding = PaddingValues(horizontal = 10.dp)) {
                 Text("Change", color = SidebarColors.link, fontWeight = FontWeight.SemiBold)
             }
         }
