@@ -46,7 +46,7 @@ sealed interface PendingCopy {
 }
 
 data class DeviceFilesUiState(
-    val workspacePath: String = "",
+    val workDirectory: String = "",
     val devices: List<UsbDevice> = emptyList(),
     /** Every phone seen this session by id, so a disconnected one can still be named. */
     val labels: Map<String, String> = emptyMap(),
@@ -64,8 +64,8 @@ data class DeviceFilesUiState(
     val message: String? = null,
     val error: String? = null,
 ) {
-    /** The top of what can be browsed: the workspace, or SmartNav's folder on the phone. */
-    val root: String get() = if (source == DataSource.Desktop) workspacePath.trimEnd('/') else SmartNavLayout.APP_ROOT
+    /** The top of what can be browsed: the work directory, or SmartNav's folder on the phone. */
+    val root: String get() = if (source == DataSource.Desktop) workDirectory.trimEnd('/') else SmartNavLayout.APP_ROOT
 
     val phone: UsbDevice? get() = (source as? DataSource.Phone)?.let { s -> devices.firstOrNull { it.id == s.deviceId } }
 
@@ -82,7 +82,7 @@ data class DeviceFilesUiState(
     /** Labels and paths from the root down to [currentPath]. */
     val breadcrumb: List<Pair<String, String>>
         get() {
-            val top = (if (source == DataSource.Desktop) "Workspace" else "SmartNavV3") to root
+            val top = (if (source == DataSource.Desktop) "Work directory" else "SmartNavV3") to root
             var path = root
             return listOf(top) + relativePath.split('/').filter { it.isNotEmpty() }.map { part ->
                 path = RemotePath.join(path, part)
@@ -94,9 +94,9 @@ data class DeviceFilesUiState(
 }
 
 /**
- * Device management's files half: the SmartNav folder on a phone, or the workspace that mirrors it,
+ * Device management's files half: the SmartNav folder on a phone, or this computer's work directory,
  * with the usual folder chores on either side. Copies between them keep the same place in the
- * tree, so a file sent from workspace/maps/vector lands in SmartNavV3/maps/vector, and back.
+ * tree, so a file sent from work directory/maps/vector lands in SmartNavV3/maps/vector, and back.
  * Copies to and from a phone go through the transfer queue, so they show on the Transfers screen.
  */
 class DeviceFilesViewModel(
@@ -116,9 +116,9 @@ class DeviceFilesViewModel(
         viewModelScope.launch { transfers.items.collect(::onTransfersChanged) }
     }
 
-    fun setWorkspace(path: String) {
-        if (path == _state.value.workspacePath) return
-        _state.update { it.copy(workspacePath = path) }
+    fun setWorkDirectory(path: String) {
+        if (path == _state.value.workDirectory) return
+        _state.update { it.copy(workDirectory = path) }
         if (_state.value.source == DataSource.Desktop) openSource(DataSource.Desktop)
     }
 
@@ -337,7 +337,7 @@ class DeviceFilesViewModel(
 
     // ---- Copying between this computer and a phone, to the same place in the tree
 
-    /** Sends the ticked workspace items to [deviceId], each into the same folder under SmartNavV3. */
+    /** Sends the ticked work directory items to [deviceId], each into the same folder under SmartNavV3. */
     fun sendCheckedToPhone(deviceId: String) {
         val state = _state.value
         if (state.source != DataSource.Desktop) return
@@ -363,12 +363,12 @@ class DeviceFilesViewModel(
         }
     }
 
-    /** Copies the ticked phone items into the same folder of the workspace. */
+    /** Copies the ticked phone items into the same folder of the work directory. */
     fun fetchCheckedToDesktop() {
         val state = _state.value
         val source = state.source as? DataSource.Phone ?: return
         val entries = state.checkedEntries.ifEmpty { return }
-        val localDirectory = listOf(state.workspacePath.trimEnd('/'), state.relativePath).filter { it.isNotEmpty() }.joinToString("/")
+        val localDirectory = listOf(state.workDirectory.trimEnd('/'), state.relativePath).filter { it.isNotEmpty() }.joinToString("/")
         val requests = entries.map { entry ->
             if (entry.isDirectory) {
                 TransferRequest.FetchDirectory(entry.path, localDirectory, entry.name)
@@ -380,14 +380,14 @@ class DeviceFilesViewModel(
             val existing = localFiles.list(localDirectory).getOrDefault(emptyList()).map { it.name }.toSet()
             confirmOrRun(
                 entries.map { it.name }.filter { it in existing }, localDirectory,
-                PendingCopy.Transfer(source.deviceId, requests, "Copying ${plural(entries.size, "item")} to the workspace."),
+                PendingCopy.Transfer(source.deviceId, requests, "Copying ${plural(entries.size, "item")} to this computer."),
                 checkExisting = false,
             )
         }
     }
 
     /**
-     * The phone folder that mirrors a workspace folder. The SmartNav updater reads updateApp and
+     * The phone folder that mirrors a work directory folder. The SmartNav updater reads updateApp and
      * updateOs from /sdcard, so those two go there; everything else goes under SmartNavV3.
      */
     private fun phoneDirectoryFor(relativePath: String): String {

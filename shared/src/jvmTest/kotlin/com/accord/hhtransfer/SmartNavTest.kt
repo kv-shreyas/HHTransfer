@@ -40,6 +40,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -157,6 +158,16 @@ class SmartNavTest {
         assertEquals("/sdcard", SmartNavLayout.remoteParentFor("updateApp"))
         assertEquals("/sdcard", SmartNavLayout.remoteParentFor("updateOs"))
         assertEquals(ROOT, SmartNavLayout.remoteParentFor("maps"))
+    }
+
+    @Test
+    fun stagingIsOnlyForCloneSoTheDatabaseAndTracksAreNeverCloned() {
+        assertTrue(SmartNavLayout.baseFiles.none { it.relativePath.startsWith("database/") }, "the database lives in the work directory")
+        val state = SmartNavUiState(
+            workspacePath = "/ws",
+            folders = listOf(mapsFolder, LocalFolder("database", "/ws/database", emptyList()), LocalFolder("tracks", "/ws/tracks", emptyList())),
+        )
+        assertEquals(listOf("maps"), state.cloneableFolders.map { it.name })
     }
 
     @Test

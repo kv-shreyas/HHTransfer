@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav.map
 
+import com.accord.hhtransfer.ui.theme.cardBorder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,7 +37,7 @@ internal fun BaseMapChooser(maps: List<OfflineMapFile>, viewer: MapViewerUiState
             onClick = { open = true },
             shape = MaterialTheme.shapes.small,
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            border = cardBorder(),
             shadowElevation = 2.dp,
         ) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

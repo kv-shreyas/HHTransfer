@@ -22,6 +22,7 @@ class PreferencesSettingsRepository(
                 themeMode = ThemeMode.entries.firstOrNull { it.name == node.get(THEME, null) } ?: defaults.themeMode,
                 accent = AccentColor.entries.firstOrNull { it.name == node.get(ACCENT, null) } ?: defaults.accent,
                 workspacePath = node.get(WORKSPACE, null)?.takeIf { it.isNotBlank() },
+                workDirectory = node.get(WORK_DIRECTORY, null)?.takeIf { it.isNotBlank() },
             )
         }.getOrDefault(defaults)
     }
@@ -32,6 +33,7 @@ class PreferencesSettingsRepository(
             node.put(THEME, settings.themeMode.name)
             node.put(ACCENT, settings.accent.name)
             settings.workspacePath?.let { node.put(WORKSPACE, it) } ?: node.remove(WORKSPACE)
+            settings.workDirectory?.let { node.put(WORK_DIRECTORY, it) } ?: node.remove(WORK_DIRECTORY)
             node.flush()
         }
     }
@@ -41,5 +43,6 @@ class PreferencesSettingsRepository(
         const val THEME = "themeMode"
         const val ACCENT = "accent"
         const val WORKSPACE = "workspacePath"
+        const val WORK_DIRECTORY = "workDirectory"
     }
 }

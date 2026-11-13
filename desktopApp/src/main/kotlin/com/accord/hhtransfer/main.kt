@@ -7,7 +7,10 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.accord.hhtransfer.di.HostSessions
 import com.accord.hhtransfer.di.appModules
+import com.accord.hhtransfer.di.DEFAULT_SMARTNAV_WORKSPACE
+import com.accord.hhtransfer.di.DEFAULT_WORK_DIRECTORY
 import com.accord.hhtransfer.platform.FileAppLogger
+import com.accord.hhtransfer.platform.WorkDirectorySetup
 import com.accord.hhtransfer.ui.App
 import com.example.secureqt.sdk.host.DesktopUsbDeviceManager
 import java.awt.Dimension
@@ -17,6 +20,7 @@ import org.koin.core.context.stopKoin
 fun main() {
     val koin = startKoin { modules(appModules) }.koin
     koin.get<FileAppLogger>().let { it.i("HHTransfer", "Started; logging to ${it.currentFile.absolutePath}") }
+    WorkDirectorySetup.prepare(koin.get(), DEFAULT_SMARTNAV_WORKSPACE, DEFAULT_WORK_DIRECTORY, koin.get<FileAppLogger>())
     koin.get<HostSessions>().startPolling()
 
     application {

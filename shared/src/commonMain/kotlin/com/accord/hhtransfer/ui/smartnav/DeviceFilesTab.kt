@@ -82,7 +82,7 @@ internal fun FilesTab(state: DeviceFilesUiState, viewModel: DeviceFilesViewModel
                 Muted("${state.phoneLabel} is disconnected, so its files were cleared. They are listed again when it reconnects.")
             }
             state.entries.isEmpty() && !state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Muted(if (state.source == DataSource.Desktop && state.relativePath.isEmpty()) "The workspace is empty. Generate its base structure in Settings." else "This folder is empty.")
+                Muted(if (state.source == DataSource.Desktop && state.relativePath.isEmpty()) "The work directory is empty. What you save to this computer appears here." else "This folder is empty.")
             }
             else -> LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(state.entries, key = { it.path }) { entry ->
@@ -140,7 +140,7 @@ private fun SelectionBar(state: DeviceFilesUiState, viewModel: DeviceFilesViewMo
         if (state.source == DataSource.Desktop) {
             SendToPhoneButton(state, viewModel)
         } else {
-            SecondaryButton("Copy to workspace", viewModel::fetchCheckedToDesktop, enabled = !state.isWorking, icon = Icons.Outlined.Download)
+            SecondaryButton("Copy to this computer", viewModel::fetchCheckedToDesktop, enabled = !state.isWorking, icon = Icons.Outlined.Download)
         }
         SecondaryButton("Delete", { viewModel.askDelete() }, enabled = !state.isWorking, icon = Icons.Outlined.DeleteOutline)
         TextAction("Clear", viewModel::clearChecked)

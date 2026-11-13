@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.ui.theme.cardBorder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -97,7 +98,7 @@ internal fun MapPreviewPage(
                     modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
                     shape = MaterialTheme.shapes.small,
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    border = cardBorder(),
                     shadowElevation = 2.dp,
                 ) {
                     TooltipIconButton(Icons.Outlined.ViewSidebar, "Show the list of maps", { panelOpen = true })

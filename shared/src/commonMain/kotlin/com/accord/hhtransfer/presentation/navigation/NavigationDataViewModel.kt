@@ -111,7 +111,7 @@ sealed interface DeviceSync {
 
 data class NavigationUiState(
     val dbPath: String = "",
-    /** Null until loaded; empty data with [hasDatabase] false when the workspace has no smartnav.db. */
+    /** Null until loaded; empty data with [hasDatabase] false when the work directory has no smartnav.db. */
     val data: NavigationData? = null,
     val hasDatabase: Boolean = false,
     val isLoading: Boolean = false,
@@ -157,7 +157,7 @@ data class NavigationUiState(
 }
 
 /**
- * Waypoints and routes in the workspace's master smartnav.db. Edits are saved straight into it;
+ * Waypoints and routes in the work directory's master smartnav.db. Edits are saved straight into it;
  * pushing replaces the database on the target phones with it. The desktop copy is the master.
  */
 class NavigationDataViewModel(
@@ -172,9 +172,9 @@ class NavigationDataViewModel(
     private val _state = MutableStateFlow(NavigationUiState())
     val state: StateFlow<NavigationUiState> = _state.asStateFlow()
 
-    /** Loads the master database of a workspace: workspace/database/smartnav.db. */
-    fun load(workspacePath: String) {
-        val dbPath = "${workspacePath.trimEnd('/')}/${SmartNavDatabase.WORKSPACE_DIR}/${SmartNavDatabase.FILE_NAME}"
+    /** Loads the master database in the work directory: work directory/database/smartnav.db. */
+    fun load(workDirectory: String) {
+        val dbPath = "${workDirectory.trimEnd('/')}/${SmartNavDatabase.WORKSPACE_DIR}/${SmartNavDatabase.FILE_NAME}"
         _state.update { it.copy(dbPath = dbPath, isLoading = true) }
         viewModelScope.launch { reload() }
     }
@@ -362,7 +362,7 @@ class NavigationDataViewModel(
         _state.update { it.copy(confirmation = NavigationConfirmation.DeleteRoute(route)) }
     }
 
-    /** Asks before deleting every ticked waypoint and route from the workspace's database. */
+    /** Asks before deleting every ticked waypoint and route from this computer's database. */
     fun askDeleteChecked() {
         val state = _state.value
         val data = state.data ?: return
@@ -386,7 +386,7 @@ class NavigationDataViewModel(
         viewModelScope.launch {
             _state.update { it.copy(isBusy = true) }
             repository.createEmpty(_state.value.dbPath)
-                .onSuccess { _state.update { it.copy(isBusy = false, message = "Created an empty SmartNav database in the workspace.") } }
+                .onSuccess { _state.update { it.copy(isBusy = false, message = "Created an empty SmartNav database in the work directory.") } }
                 .onFailure { error -> _state.update { it.copy(isBusy = false, error = error.message) } }
             reload()
         }
@@ -397,12 +397,12 @@ class NavigationDataViewModel(
         viewModelScope.launch {
             val picked = pathPicker.pickFile() ?: return@launch
             busy { repository.importDatabase(picked.path, _state.value.dbPath, deleteSource = false) }?.let {
-                _state.update { it.copy(message = "${picked.name} is now the workspace's database.") }
+                _state.update { it.copy(message = "${picked.name} is now this computer's database.") }
             }
         }
     }
 
-    /** Copies a phone's database into the workspace; asks first when that would replace one. */
+    /** Copies a phone's database to this computer; asks first when that would replace one. */
     fun askPull(device: UsbDevice) {
         if (_state.value.hasDatabase) {
             _state.update { it.copy(confirmation = NavigationConfirmation.ReplaceFromDevice(device)) }
@@ -481,7 +481,7 @@ class NavigationDataViewModel(
                         editor = if (editedGone) null else s.editor,
                         checkedWaypoints = s.checkedWaypoints - waypointIds.toSet(),
                         checkedRoutes = s.checkedRoutes - routeIds.toSet(),
-                        message = "Deleted $what from the workspace. Push to devices to remove them from the phones too.",
+                        message = "Deleted $what from this computer. Push to devices to remove them from the phones too.",
                     )
                 }
             }
@@ -492,7 +492,7 @@ class NavigationDataViewModel(
         viewModelScope.launch {
             _state.update { it.copy(isBusy = true, editor = null, message = null, error = null) }
             pull(device.id, _state.value.dbPath)
-                .onSuccess { _state.update { it.copy(isBusy = false, message = "Copied the database from ${device.label}. The previous workspace copy is in database/backups.") } }
+                .onSuccess { _state.update { it.copy(isBusy = false, message = "Copied the database from ${device.label}. The previous copy is in database/backups.") } }
                 .onFailure { error -> _state.update { it.copy(isBusy = false, error = "Couldn't copy the database from ${device.label}: ${error.message}") } }
             reload()
         }

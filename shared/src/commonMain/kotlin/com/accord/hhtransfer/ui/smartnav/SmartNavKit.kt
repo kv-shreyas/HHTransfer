@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.ui.theme.cardBorder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -67,7 +68,7 @@ internal fun Card(
         modifier = modifier,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         shape = MaterialTheme.shapes.medium,
-        border = border ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = border ?: cardBorder(),
         shadowElevation = 1.dp,
     ) {
         Column(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
@@ -273,7 +274,7 @@ internal fun ConflictDialog(
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    border = cardBorder(),
                     modifier = Modifier.padding(horizontal = 22.dp).fillMaxWidth(),
                 ) {
                     SelectionContainer {
@@ -345,7 +346,7 @@ internal fun ConfirmDialog(
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        border = cardBorder(),
                         modifier = Modifier.padding(horizontal = 22.dp).fillMaxWidth(),
                     ) {
                         Column(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)) {

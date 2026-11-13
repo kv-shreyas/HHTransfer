@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.tracks
 
+import com.accord.hhtransfer.ui.theme.cardBorder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -95,12 +96,12 @@ private const val TRACK_MIN_PAD = 0.0005
 
 /**
  * SmartNav track logs, viewed and replayed over an offline map as SmartNav does. Tracks are fetched
- * from the ticked [phones] into the workspace's `tracks` folder, or opened from anywhere on disk.
+ * from the ticked [phones] into the work directory's `tracks` folder, or opened from anywhere on disk.
  */
 @Composable
 internal fun TracksPage(
     viewModel: TracksViewModel,
-    workspacePath: String,
+    workDirectory: String,
     phones: List<UsbDevice>,
     maps: List<OfflineMapFile>,
     viewer: MapViewerUiState,
@@ -108,7 +109,7 @@ internal fun TracksPage(
     formatter: DisplayFormatter,
     modifier: Modifier = Modifier,
 ) {
-    LaunchedEffect(workspacePath) { viewModel.refresh(workspacePath) }
+    LaunchedEffect(workDirectory) { viewModel.refresh(workDirectory) }
     val state by viewModel.state.collectAsState()
     state.pendingDelete.takeIf { it.isNotEmpty() }?.let { files -> DeleteDialog(files, formatter, viewModel::confirmDelete) }
     Row(modifier.fillMaxSize()) {
@@ -148,7 +149,7 @@ private fun TrackPanel(state: TracksUiState, viewModel: TracksViewModel, phones:
         val tracks = state.allTracks
         if (tracks.isEmpty()) {
             Muted(
-                "No SmartNav track logs (.atf) in the workspace's tracks folder yet. Fetch them from a phone, or use Open track… to view one from elsewhere.",
+                "No SmartNav track logs (.atf) in the work directory's tracks folder yet. Fetch them from a phone, or use Open track… to view one from elsewhere.",
                 Modifier.padding(20.dp),
             )
         } else {
@@ -170,7 +171,7 @@ private fun FetchStatus(fetch: TrackFetchState, phones: Int) {
     val (text, color) = when (fetch) {
         TrackFetchState.Idle -> (if (phones == 0) "Tick a connected phone on the overview to fetch its tracks." else null) to MaterialTheme.colorScheme.onSurfaceVariant
         is TrackFetchState.Running -> "Fetching tracks… ${fetch.done} of ${plural(fetch.total, "phone")} done." to HHTheme.colors.info.content
-        TrackFetchState.Done -> "Tracks fetched into the workspace's tracks folder." to HHTheme.colors.success.content
+        TrackFetchState.Done -> "Tracks fetched into the work directory's tracks folder." to HHTheme.colors.success.content
         is TrackFetchState.Failed -> "Couldn't fetch tracks from ${plural(fetch.failed, "phone")}. See Transfers for why." to HHTheme.colors.danger.content
     }
     if (text == null) return
@@ -230,7 +231,7 @@ private fun TrackRow(file: TrackFile, state: TracksUiState, viewModel: TracksVie
                 modifier = Modifier.semantics { contentDescription = "Show ${file.title} on the map" },
             )
             if (state.isInWorkspace(file)) {
-                TooltipIconButton(Icons.Outlined.Delete, "Delete from the workspace", { viewModel.askDelete(listOf(file)) }, tint = HHTheme.colors.danger.content)
+                TooltipIconButton(Icons.Outlined.Delete, "Delete from this computer", { viewModel.askDelete(listOf(file)) }, tint = HHTheme.colors.danger.content)
             } else {
                 TooltipIconButton(Icons.Outlined.Close, "Remove from the list (the file stays where it is)", { viewModel.removeFromList(file) })
             }
@@ -246,7 +247,7 @@ private fun TrackRow(file: TrackFile, state: TracksUiState, viewModel: TracksVie
 private fun DeleteDialog(files: List<TrackFile>, formatter: DisplayFormatter, onResult: (Boolean) -> Unit) {
     ConfirmDialog(
         title = if (files.size == 1) "Delete ${files.single().title}?" else "Delete ${plural(files.size, "track")}?",
-        body = "They are deleted from the workspace on this computer, with SmartNav's summary of each. " +
+        body = "They are deleted from the work directory on this computer, with SmartNav's summary of each. " +
             "The phones keep their own copies, so they can be fetched again.",
         confirmLabel = "Delete",
         onResult = onResult,
@@ -339,7 +340,7 @@ private fun ReplayBar(replay: ReplaySession, track: Track, viewModel: TracksView
         modifier = modifier.widthIn(max = 720.dp).fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = cardBorder(),
         shadowElevation = 4.dp,
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -121,7 +121,7 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 import org.jetbrains.compose.resources.painterResource
 
 /**
- * Create, edit and delete SmartNav waypoints and routes on a map, in the workspace's master
+ * Create, edit and delete SmartNav waypoints and routes on a map, in the work directory's master
  * smartnav.db, then push it to the target phones. Laid out like Map preview: list, map, editor.
  */
 @Composable
@@ -287,7 +287,7 @@ private fun SelectionBar(state: NavigationUiState, viewModel: NavigationDataView
         TextAction("Clear", viewModel::clearChecked, enabled = state.checkedCount > 0)
         TooltipIconButton(
             Icons.Outlined.DeleteOutline,
-            "Delete the ticked items from the workspace",
+            "Delete the ticked items from this computer",
             viewModel::askDeleteChecked,
             enabled = state.checkedCount > 0 && !state.isBusy,
             tint = if (state.checkedCount > 0) HHTheme.colors.danger.content else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -325,7 +325,7 @@ private fun WaypointRow(waypoint: Waypoint, routes: Int, selected: Boolean, chec
             RowDetail("${formatLatitude(waypoint.latitude)}  ${formatLongitude(waypoint.longitude)}")
         }
         if (routes > 0) Pill(if (routes == 1) "1 route" else "$routes routes", HHTheme.colors.neutral)
-        DeleteRowButton("Delete ${waypoint.name} from the workspace", onDelete)
+        DeleteRowButton("Delete ${waypoint.name} from this computer", onDelete)
     }
 }
 
@@ -340,7 +340,7 @@ private fun RouteRow(route: NavRoute, selected: Boolean, checked: Boolean, onChe
             RowTitle(route.name, selected)
             RowDetail("${plural(route.waypointIds.size, "point")} · ${distance(route.distanceMeters)}")
         }
-        DeleteRowButton("Delete ${route.name} from the workspace", onDelete)
+        DeleteRowButton("Delete ${route.name} from this computer", onDelete)
     }
 }
 
@@ -567,8 +567,8 @@ private fun NoDatabase(viewModel: NavigationDataViewModel, targets: List<UsbDevi
     Centered {
         Column(Modifier.widthIn(max = 460.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile(Icons.Outlined.Storage, HHTheme.colors.mapsTile, size = 48.dp)
-            Text("No SmartNav database in the workspace yet", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-            Muted("Waypoints and routes are kept in workspace/database/smartnav.db, the copy every phone gets. Start from a phone's database, a file, or an empty one.")
+            Text("No SmartNav database on this computer yet", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            Muted("Waypoints and routes are kept in the work directory's database/smartnav.db, the copy every phone gets. Start from a phone's database, a file, or an empty one.")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PullButton(targets, enabled = true, onPull = viewModel::askPull)
                 SecondaryButton("Use a file…", viewModel::importFromDisk, icon = Icons.Outlined.FolderOpen)
@@ -825,9 +825,9 @@ private fun Confirmation(confirmation: NavigationConfirmation, viewModel: Naviga
             onResult = viewModel::confirm,
         )
         is NavigationConfirmation.DeleteChecked -> ConfirmDialog(
-            title = "Delete ${plural(confirmation.count, "item")} from the workspace?",
+            title = "Delete ${plural(confirmation.count, "item")} from this computer?",
             body = buildString {
-                append("They're removed from the workspace's database. The phones keep theirs until you push everything to them.")
+                append("They're removed from this computer's database. The phones keep theirs until you push everything to them.")
                 if (confirmation.routes.isNotEmpty() && confirmation.waypoints.isEmpty()) append(" The routes' waypoints stay.")
                 if (confirmation.removedRoutes.isNotEmpty()) append(" Routes left with fewer than two points are deleted too.")
             },
@@ -839,7 +839,7 @@ private fun Confirmation(confirmation: NavigationConfirmation, viewModel: Naviga
             onResult = viewModel::confirm,
         )
         is NavigationConfirmation.ReplaceFromDevice -> ConfirmDialog(
-            title = "Replace the workspace's database?",
+            title = "Replace this computer's database?",
             body = "The waypoints and routes here are replaced with those on ${confirmation.device.label}. The current copy is kept in database/backups.",
             confirmLabel = "Copy from phone",
             icon = Icons.Outlined.Download,
@@ -857,7 +857,7 @@ private fun Confirmation(confirmation: NavigationConfirmation, viewModel: Naviga
         )
         is NavigationConfirmation.PushToDevices -> ConfirmDialog(
             title = "Replace everything on ${plural(confirmation.devices.size, "phone")}?",
-            body = "Each phone's waypoints and routes become exactly the workspace's. Anything added on a phone since its last copy is lost. " +
+            body = "Each phone's waypoints and routes become exactly this computer's. Anything added on a phone since its last copy is lost. " +
                 "SmartNav reloads the new database within a few seconds.",
             details = confirmation.devices.map { it.label },
             confirmLabel = "Push",

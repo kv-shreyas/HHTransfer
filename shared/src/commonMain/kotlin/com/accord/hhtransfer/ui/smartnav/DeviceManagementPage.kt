@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.ui.theme.cardBorder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -69,14 +70,14 @@ internal enum class DeviceManagementTab(val title: String) { Database("Database"
 private enum class DeviceScreen { Home, ThisComputer, ConnectedDevices }
 
 /**
- * Device management opens on two cards: This Computer (the workspace) and Connected devices (the
+ * Device management opens on two cards: This Computer (the work directory) and Connected devices (the
  * phones). Each opens a screen with SmartNav's database and folders, with add, edit and delete.
  */
 @Composable
 internal fun DeviceManagementPage(
     database: DeviceDatabaseViewModel,
     files: DeviceFilesViewModel,
-    workspacePath: String,
+    workDirectory: String,
     formatter: DisplayFormatter,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -86,9 +87,9 @@ internal fun DeviceManagementPage(
     var screen by remember { mutableStateOf(DeviceScreen.Home) }
     var tab by remember { mutableStateOf(DeviceManagementTab.Database) }
 
-    LaunchedEffect(workspacePath) {
-        database.setWorkspace(workspacePath)
-        files.setWorkspace(workspacePath)
+    LaunchedEffect(workDirectory) {
+        database.setWorkDirectory(workDirectory)
+        files.setWorkDirectory(workDirectory)
     }
     val selectSource: (DataSource) -> Unit = { source ->
         database.selectSource(source)
@@ -118,11 +119,11 @@ internal fun DeviceManagementPage(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             when (screen) {
-                DeviceScreen.Home -> Home(dbState, workspacePath, onBack, open)
+                DeviceScreen.Home -> Home(dbState, workDirectory, onBack, open)
                 DeviceScreen.ThisComputer -> CompositionLocalProvider(LocalBackLabel provides "Device management") {
                     PageHeading(
                         Icons.Outlined.Computer, HHTheme.colors.info, "This Computer",
-                        "The workspace's database and folders. Edits are saved here straight away.",
+                        "The work directory's database and folders. Edits are saved here straight away.",
                     ) { screen = DeviceScreen.Home }
                     ManagementTabs(tab, { tab = it }, dbState, fileState, database, files, formatter)
                 }
@@ -149,11 +150,11 @@ internal fun DeviceManagementPage(
 // ---- The two cards
 
 @Composable
-private fun Home(dbState: DeviceDatabaseUiState, workspacePath: String, onBack: () -> Unit, open: (DeviceScreen) -> Unit) {
+private fun Home(dbState: DeviceDatabaseUiState, workDirectory: String, onBack: () -> Unit, open: (DeviceScreen) -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         PageHeading(
             Icons.Outlined.PhonelinkSetup, HHTheme.colors.info, "Device management",
-            "SmartNav's database and folders: this computer's workspace, or what is on a connected phone.",
+            "SmartNav's database and folders: this computer's work directory, or what is on a connected phone.",
             onBack,
         )
         Columns(minWidth = 320, balanced = true) {
@@ -163,9 +164,9 @@ private fun Home(dbState: DeviceDatabaseUiState, workspacePath: String, onBack: 
                         icon = Icons.Outlined.Computer,
                         tone = HHTheme.colors.transferTile,
                         title = "This Computer",
-                        description = "The workspace on this computer: its smartnav.db with waypoints, routes and zones, and the folders that mirror the phone.",
-                        lines = listOf(workspacePath),
-                        action = "Open the workspace",
+                        description = "The work directory on this computer: its smartnav.db with waypoints, routes and zones, fetched tracks, and files saved from phones.",
+                        lines = listOf(workDirectory),
+                        action = "Open the work directory",
                     ) { open(DeviceScreen.ThisComputer) }
                 },
                 {
@@ -186,7 +187,7 @@ private fun Home(dbState: DeviceDatabaseUiState, workspacePath: String, onBack: 
         }
         InfoCallout(
             "A phone's data is fetched fresh each time it connects and is cleared when it is unplugged. " +
-                "To keep it, use Save to this computer on the phone's Database tab, or Copy to workspace on its Files tab.",
+                "To keep it, use Save to this computer on the phone's Database tab, or Copy to this computer on its Files tab.",
         )
     }
 }
@@ -207,7 +208,7 @@ private fun ManagementCard(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = cardBorder(),
         shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {

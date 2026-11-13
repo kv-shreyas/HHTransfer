@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.ui.theme.cardBorder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -113,8 +114,8 @@ internal fun DatabaseTab(state: DeviceDatabaseUiState, viewModel: DeviceDatabase
             state.isLoading && state.data == null -> Unit
             !state.hasDatabase && state.source == DataSource.Desktop -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(Modifier.widthIn(max = 420.dp).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("No database in the workspace", style = MaterialTheme.typography.titleMedium)
-                    Muted("Create an empty one here, or copy a phone's database to the workspace from Waypoints & routes.")
+                    Text("No database on this computer yet", style = MaterialTheme.typography.titleMedium)
+                    Muted("Create an empty one here, or save a phone's database to this computer from Connected devices.")
                     PrimaryButton("Create empty database", viewModel::createDesktopDatabase, enabled = !state.isBusy, icon = Icons.Outlined.Add)
                 }
             }
@@ -140,7 +141,7 @@ private fun SourceBar(state: DeviceDatabaseUiState, viewModel: DeviceDatabaseVie
         val phone = state.phone
         Column(Modifier.widthIn(min = 220.dp).weight(1f)) {
             Text(
-                state.busy ?: if (phone == null) "Workspace database" else "${phone.label} · fetched copy",
+                state.busy ?: if (phone == null) "This computer's database" else "${phone.label} · fetched copy",
                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
             )
             val copy = state.phoneCopy
@@ -454,7 +455,7 @@ private fun RouteFields(editor: RecordEditor.EditRoute, state: DeviceDatabaseUiS
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = cardBorder(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
@@ -537,7 +538,7 @@ private fun DatabaseConfirmationDialog(confirmation: DatabaseConfirmation, viewM
         )
         is DatabaseConfirmation.SaveToComputer -> ConfirmDialog(
             title = "Save to this computer?",
-            body = "${confirmation.device.label}'s database, with any edits made here, becomes the workspace's smartnav.db. The workspace database it replaces is kept in database/backups.",
+            body = "${confirmation.device.label}'s database, with any edits made here, becomes this computer's smartnav.db. The database it replaces is kept in database/backups.",
             confirmLabel = "Save to this computer",
             onResult = viewModel::resolveConfirmation,
         )

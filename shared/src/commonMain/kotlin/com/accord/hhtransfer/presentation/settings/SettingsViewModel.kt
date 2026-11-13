@@ -7,6 +7,7 @@ import com.accord.hhtransfer.domain.model.AppSettings
 import com.accord.hhtransfer.domain.model.ThemeMode
 import com.accord.hhtransfer.domain.repository.SettingsRepository
 import com.accord.hhtransfer.presentation.port.LocalFolderOpener
+import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,21 +22,31 @@ data class AppInfo(val name: String, val version: String)
 data class SettingsUiState(
     val settings: AppSettings,
     val app: AppInfo,
+    /** Where the work directory is when none has been chosen. */
+    val defaultWorkDirectory: String = "",
     val error: String? = null,
-)
+) {
+    /** The folder for this computer's own data: the chosen one, or the default. */
+    val workDirectory: String get() = settings.workDirectory ?: defaultWorkDirectory
+}
 
 /**
- * The Settings screen: appearance and app details. The workspace itself belongs to SmartNav; this
- * only remembers the one last chosen, read from [workspacePath], so the next run opens it again.
+ * The Settings screen: appearance, the two folders, and app details.
+ *
+ * The staging folder belongs to SmartNav's Clone; this only remembers the one last chosen, read from
+ * [workspacePath], so the next run opens it again. The work directory is chosen here, and every
+ * screen that keeps this computer's own data reads it from [SettingsUiState.workDirectory].
  */
 class SettingsViewModel(
     private val repository: SettingsRepository,
     private val folderOpener: LocalFolderOpener,
     app: AppInfo,
     workspacePath: Flow<String>,
+    private val pathPicker: LocalPathPicker? = null,
+    defaultWorkDirectory: String = "",
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(SettingsUiState(repository.load(), app))
+    private val _state = MutableStateFlow(SettingsUiState(repository.load(), app, defaultWorkDirectory))
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
     init {
@@ -49,6 +60,15 @@ class SettingsViewModel(
     fun setThemeMode(mode: ThemeMode) = change { it.copy(themeMode = mode) }
 
     fun setAccent(accent: AccentColor) = change { it.copy(accent = accent) }
+
+    /** Picks another work directory. What was in the old one stays there. */
+    fun chooseWorkDirectory() {
+        val picker = pathPicker ?: return
+        viewModelScope.launch {
+            val picked = picker.pickDirectory() ?: return@launch
+            change { it.copy(workDirectory = picked.path) }
+        }
+    }
 
     fun openFolder(path: String) {
         viewModelScope.launch {

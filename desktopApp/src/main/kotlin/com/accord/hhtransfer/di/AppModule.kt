@@ -83,7 +83,11 @@ import org.koin.dsl.module
 typealias HostSessions = DesktopUsbSessionManager<DesktopUsbSession, DesktopSessionState>
 
 private const val DEFAULT_REMOTE_PATH = "/sdcard"
-private val DEFAULT_SMARTNAV_WORKSPACE = File(System.getProperty("user.home"), "Downloads/SmartNavStaging").path
+/** The SmartNav staging folder: only what Clone sends to the phones. */
+internal val DEFAULT_SMARTNAV_WORKSPACE = File(System.getProperty("user.home"), "Downloads/SmartNavStaging").path
+
+/** The work directory: this computer's database, fetched tracks, and what Device management saves here. */
+internal val DEFAULT_WORK_DIRECTORY = File(System.getProperty("user.home"), "Documents/HHTransfer").path
 
 // What Device management fetches from phones. Temporary storage of its own, outside the workspace, so
 // nothing fetched becomes This Computer's data unless saved there on purpose; it is emptied at start.
@@ -168,7 +172,13 @@ private val viewModelModule = module {
         SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get())
     }
     // Remembers the workspace SmartNav last used, so the next run opens it again.
-    single { SettingsViewModel(get(), get(), APP_INFO, get<SmartNavViewModel>().state.map { it.workspacePath }) }
+    single {
+        SettingsViewModel(
+            repository = get(), folderOpener = get(), app = APP_INFO,
+            workspacePath = get<SmartNavViewModel>().state.map { it.workspacePath },
+            pathPicker = get(), defaultWorkDirectory = DEFAULT_WORK_DIRECTORY,
+        )
+    }
 }
 
 val appModules = listOf(usbModule, repositoryModule, platformModule, useCaseModule, viewModelModule)

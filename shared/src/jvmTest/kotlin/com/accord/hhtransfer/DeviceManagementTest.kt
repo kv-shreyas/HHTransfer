@@ -210,7 +210,7 @@ class DeviceManagementTest {
         val push = PushNavigationDatabaseUseCase(databases, phone, phone)
         return DeviceDatabaseViewModel(
             databases, databases, FetchDeviceDatabaseUseCase(phone, localFiles), SaveDeviceDatabaseUseCase(push), localFiles, phones, cache, now = { 42 },
-        ).also { it.setWorkspace(ws) }
+        ).also { it.setWorkDirectory(ws) }
     }
 
     @Test
@@ -341,7 +341,7 @@ class DeviceManagementTest {
 
     private val queue = QueueRecorder()
 
-    private fun filesViewModel() = DeviceFilesViewModel(localFiles, FolderReader(), phone, queue, NoPathPicker, phones).also { it.setWorkspace(ws) }
+    private fun filesViewModel() = DeviceFilesViewModel(localFiles, FolderReader(), phone, queue, NoPathPicker, phones).also { it.setWorkDirectory(ws) }
 
     @Test
     fun browsingStaysInsideTheRoot() {
@@ -352,7 +352,7 @@ class DeviceManagementTest {
         vm.goTo("/")
         assertEquals("/ws", vm.state.value.currentPath, "outside the workspace is refused")
         vm.open(vm.state.value.entries.single())
-        assertEquals(listOf("Workspace" to "/ws", "maps" to "/ws/maps"), vm.state.value.breadcrumb)
+        assertEquals(listOf("Work directory" to "/ws", "maps" to "/ws/maps"), vm.state.value.breadcrumb)
         vm.up()
         assertEquals("/ws", vm.state.value.currentPath)
 

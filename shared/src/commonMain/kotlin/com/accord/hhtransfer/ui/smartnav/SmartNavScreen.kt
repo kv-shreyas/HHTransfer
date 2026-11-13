@@ -110,8 +110,10 @@ fun SmartNavScreen(
     formatter: DisplayFormatter,
     activeTransfers: Int,
     onOpenTransfers: () -> Unit,
-    /** Opens the Settings screen, where the workspace is chosen. */
+    /** Opens the Settings screen, where both folders are chosen. */
     onOpenSettings: () -> Unit,
+    /** This computer's own data: the database, fetched tracks, and Device management's This Computer. */
+    workDirectory: String,
 ) {
     val state by viewModel.state.collectAsState()
     var page by remember { mutableStateOf(SmartNavPage.Overview) }
@@ -124,10 +126,10 @@ fun SmartNavScreen(
 
     // Files may have been added to the workspace on disk while another screen was open.
     LaunchedEffect(page) { viewModel.reloadWorkspace() }
-    // The overview's Track replay card shows how many tracks the workspace has.
-    LaunchedEffect(page, state.workspacePath) { if (page == SmartNavPage.Overview) tracks.refresh(state.workspacePath) }
-    LaunchedEffect(page, state.workspacePath) {
-        if (page == SmartNavPage.Navigation || page == SmartNavPage.Overview) navigation.load(state.workspacePath)
+    // The overview's Track replay card shows how many tracks the work directory has.
+    LaunchedEffect(page, workDirectory) { if (page == SmartNavPage.Overview) tracks.refresh(workDirectory) }
+    LaunchedEffect(page, workDirectory) {
+        if (page == SmartNavPage.Navigation || page == SmartNavPage.Overview) navigation.load(workDirectory)
     }
 
     state.confirmation?.let { Confirmation(it, viewModel) }
@@ -143,11 +145,11 @@ fun SmartNavScreen(
             return@Column
         }
         if (page == SmartNavPage.Tracks) {
-            TracksPage(tracks, state.workspacePath, state.targets, state.offlineMaps, mapViewerState, mapViewer, formatter, Modifier.weight(1f))
+            TracksPage(tracks, workDirectory, state.targets, state.offlineMaps, mapViewerState, mapViewer, formatter, Modifier.weight(1f))
             return@Column
         }
         if (page == SmartNavPage.DeviceManagement) {
-            DeviceManagementPage(deviceDatabase, deviceFiles, state.workspacePath, formatter, onBack = back, modifier = Modifier.weight(1f))
+            DeviceManagementPage(deviceDatabase, deviceFiles, workDirectory, formatter, onBack = back, modifier = Modifier.weight(1f))
             return@Column
         }
         if (page == SmartNavPage.Navigation) {

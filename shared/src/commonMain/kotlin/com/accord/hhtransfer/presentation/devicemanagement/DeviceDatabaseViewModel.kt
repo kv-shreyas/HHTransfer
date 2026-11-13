@@ -127,12 +127,12 @@ sealed interface DatabaseConfirmation {
     data class SaveToPhone(val device: UsbDevice) : DatabaseConfirmation
     /** Fetching again from the phone would throw away edits made to the fetched copy. */
     data class DiscardEdits(val device: UsbDevice) : DatabaseConfirmation
-    /** Makes the fetched copy the workspace's database; the one it replaces is kept as a backup. */
+    /** Makes the fetched copy this computer's database; the one it replaces is kept as a backup. */
     data class SaveToComputer(val device: UsbDevice) : DatabaseConfirmation
 }
 
 data class DeviceDatabaseUiState(
-    val workspacePath: String = "",
+    val workDirectory: String = "",
     /** Connected phones. */
     val devices: List<UsbDevice> = emptyList(),
     /** Every phone seen this session by id, so a disconnected one can still be named. */
@@ -141,7 +141,7 @@ data class DeviceDatabaseUiState(
     val dbPath: String = "",
     val data: NavigationData? = null,
     val extras: SmartNavExtras? = null,
-    /** False when the source has no database to show: none in the workspace, or the phone's not copied yet. */
+    /** False when the source has no database to show: none in the work directory, or the phone's not fetched yet. */
     val hasDatabase: Boolean = false,
     val isLoading: Boolean = false,
     /** What a long operation is doing, such as copying from the phone; null when idle. */
@@ -200,8 +200,8 @@ data class DeviceDatabaseUiState(
 /**
  * Device management's database half: everything in smartnav.db, on this computer or on a phone.
  *
- * The desktop source edits the workspace's master database directly. A phone can't be edited in
- * place, so its database is fetched into temporary storage ([cacheRoot], outside the workspace);
+ * The desktop source edits the work directory's master database directly. A phone can't be edited in
+ * place, so its database is fetched into temporary storage ([cacheRoot], outside the work directory);
  * edits go into that copy and are put back on the phone with Save to phone, using the same safe
  * swap as a push. Nothing fetched reaches This Computer's data unless Save to this computer is used.
  *
@@ -230,9 +230,9 @@ class DeviceDatabaseViewModel(
         }
     }
 
-    fun setWorkspace(path: String) {
-        if (path == _state.value.workspacePath) return
-        _state.update { it.copy(workspacePath = path) }
+    fun setWorkDirectory(path: String) {
+        if (path == _state.value.workDirectory) return
+        _state.update { it.copy(workDirectory = path) }
         if (_state.value.source == DataSource.Desktop) openSource(DataSource.Desktop)
     }
 
@@ -273,7 +273,7 @@ class DeviceDatabaseViewModel(
     }
 
     private fun openSource(source: DataSource) {
-        val workspace = _state.value.workspacePath
+        val workspace = _state.value.workDirectory
         val path = when (source) {
             DataSource.Desktop -> DeviceDataLayout.desktopDatabase(workspace)
             is DataSource.Phone -> DeviceDataLayout.phoneCopy(cacheRoot, source.deviceId)
@@ -304,7 +304,7 @@ class DeviceDatabaseViewModel(
         }
     }
 
-    /** Creates an empty database in the workspace, when it has none. */
+    /** Creates an empty database in the work directory, when it has none. */
     fun createDesktopDatabase() {
         if (_state.value.source != DataSource.Desktop) return
         runBusy("Creating the database…") {
@@ -335,18 +335,18 @@ class DeviceDatabaseViewModel(
             .onFailure { error -> _state.update { it.copy(error = error.message) } }
     }
 
-    /** Asks before making the fetched copy the workspace's database. */
+    /** Asks before making the fetched copy this computer's database. */
     fun saveToComputer() {
         val state = _state.value
         val device = state.phone ?: return
-        if (state.phoneCopy == null || state.workspacePath.isEmpty()) return
+        if (state.phoneCopy == null || state.workDirectory.isEmpty()) return
         _state.update { it.copy(confirmation = DatabaseConfirmation.SaveToComputer(device)) }
     }
 
     private fun doSaveToComputer(device: UsbDevice) = runBusy("Saving ${device.label}'s database to this computer…") {
-        val target = DeviceDataLayout.desktopDatabase(_state.value.workspacePath)
+        val target = DeviceDataLayout.desktopDatabase(_state.value.workDirectory)
         navigation.importDatabase(DeviceDataLayout.phoneCopy(cacheRoot, device.id), target, deleteSource = false)
-            .onSuccess { _state.update { it.copy(message = "Saved to this computer as the workspace database. The one it replaced is in database/backups.") } }
+            .onSuccess { _state.update { it.copy(message = "Saved to this computer. The one it replaced is in database/backups.") } }
             .onFailure { error -> _state.update { it.copy(error = error.message) } }
     }
 
