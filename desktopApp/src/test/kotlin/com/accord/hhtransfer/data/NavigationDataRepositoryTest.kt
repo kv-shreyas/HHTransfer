@@ -279,3 +279,23 @@ class LocalFileRepositoryTest {
         assertTrue(files.list(File(root, "missing").path).getOrThrow().isEmpty())
     }
 }
+
+class UsbPositionTest {
+    @Test
+    fun phonesAreNamedWithTheirBusAndPort() {
+        val direct = com.accord.hhtransfer.domain.model.UsbDevice("bus_1_port_3", "Phone 18d1:4ee7", false, busNumber = 1, portPath = "3")
+        assertEquals("Bus 1 · Port 3", direct.usbPosition)
+        assertEquals("Phone 18d1:4ee7 · Bus 1 · Port 3", direct.label)
+        val unknown = com.accord.hhtransfer.domain.model.UsbDevice("x", "Phone", false)
+        assertEquals("Phone", unknown.label)
+    }
+
+    @Test
+    fun aPhoneBehindAHubShowsTheWholePortChain() {
+        val sessions = com.accord.hhtransfer.data.repository.SdkConnectionRepository(
+            com.example.secureqt.sdk.SecureQtSdk.run { com.example.secureqt.sdk.host.DesktopUsbSessionManager<com.example.secureqt.sdk.host.DesktopUsbSession, com.example.secureqt.sdk.host.DesktopSessionState>(com.example.secureqt.sdk.host.DesktopUsbDeviceManager()) { error("unused") } },
+        )
+        assertEquals("1.4", sessions.portPath("bus_2_port_1.4", 4))
+        assertEquals("4", sessions.portPath("odd-id", 4))
+    }
+}

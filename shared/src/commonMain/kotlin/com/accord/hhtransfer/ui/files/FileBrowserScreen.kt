@@ -104,7 +104,7 @@ fun FileBrowserScreen(
     }
 
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenHeader("Files", device.name) {
+        ScreenHeader("Files", device.label) {
             TooltipIconButton(Icons.Outlined.CreateNewFolder, "New folder", { dialog = FileDialog.NewFolder })
             FilledTonalButton({ transferViewModel.sendDirectory(device.id, state.currentPath) }) {
                 ButtonIcon(Icons.Outlined.Upload)

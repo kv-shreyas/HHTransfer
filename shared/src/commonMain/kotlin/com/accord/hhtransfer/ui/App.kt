@@ -45,7 +45,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -296,6 +301,7 @@ private fun SidebarLogo() {
 }
 
 /** The collapsed sidebar: logo, page icons and a dot per phone; the dock controls stay at hand. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun SidebarRail(
     layout: SidebarLayout,
@@ -345,6 +351,12 @@ private fun SidebarRail(
                 device.connection == ConnectionState.Connecting -> "connecting"
                 else -> "not connected"
             }
+            // Hovering names the phone and where it is plugged in, as the expanded sidebar shows.
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Right),
+                tooltip = { PlainTooltip { Text("${device.label} · $status") } },
+                state = rememberTooltipState(),
+            ) {
             Box {
                 IconButton(
                     onClick = { onSelectDevice(device.id) },
@@ -359,6 +371,7 @@ private fun SidebarRail(
                         .background(SidebarColors.background, CircleShape).padding(1.5.dp)
                         .background(if (device.isConnected) SidebarColors.online else SidebarColors.textMuted, CircleShape),
                 )
+            }
             }
         }
     }

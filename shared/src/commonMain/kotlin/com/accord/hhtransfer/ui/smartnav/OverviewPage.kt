@@ -301,7 +301,7 @@ private fun PhoneChip(device: UsbDevice, ticked: Boolean, onToggle: () -> Unit) 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp).background(SidebarColors.online, CircleShape))
                 Text(
-                    listOfNotNull("Connected", device.location.takeIf { it.isNotEmpty() }).joinToString(" · "),
+                    listOfNotNull("Connected", device.usbPosition.takeIf { it.isNotEmpty() }).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = SidebarColors.textSubtle,
                 )
