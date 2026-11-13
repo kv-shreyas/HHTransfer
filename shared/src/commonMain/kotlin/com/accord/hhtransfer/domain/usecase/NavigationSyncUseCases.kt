@@ -10,7 +10,7 @@ import com.accord.hhtransfer.domain.repository.NavigationDataRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 
 /**
- * Puts the workspace's smartnav.db on a phone. The desktop is the master copy, so the phone's
+ * Puts the work directory's smartnav.db on a phone. The desktop is the master copy, so the phone's
  * database is replaced, never merged.
  *
  * SmartNav has its database open, so the file is never written in place: it is uploaded next to
@@ -54,7 +54,7 @@ class PushNavigationDatabaseUseCase(
     }
 }
 
-/** Makes a phone's smartnav.db the workspace's master copy, keeping a backup of the one it replaces. */
+/** Makes a phone's smartnav.db this computer's master copy, keeping a backup of the one it replaces. */
 class PullNavigationDatabaseUseCase(
     private val database: NavigationDataRepository,
     private val transfers: FileTransferRepository,

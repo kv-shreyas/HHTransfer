@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav.map
 
+import com.accord.hhtransfer.ui.theme.cardBorder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -427,7 +428,7 @@ private fun MapControlGroup(content: @Composable () -> Unit) {
     Surface(
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = cardBorder(),
         shadowElevation = 2.dp,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) { content() }
@@ -440,7 +441,7 @@ private fun MapLabel(text: String, modifier: Modifier, code: Boolean = true) {
         modifier = modifier,
         shape = MaterialTheme.shapes.extraSmall,
         color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.9f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = cardBorder(),
     ) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
             Text(

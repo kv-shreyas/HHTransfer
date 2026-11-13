@@ -1,6 +1,10 @@
 package com.accord.hhtransfer.domain.model
 
-/** Where the SmartNav app on the handheld expects its files. */
+/**
+ * Where the SmartNav app on the handheld expects its files, and the staging folder that mirrors them
+ * for Clone. The staging folder holds only what is sent to the phones; this computer's own data (the
+ * database, fetched tracks) lives in the work directory instead.
+ */
 object SmartNavLayout {
     const val SDCARD_ROOT = "/sdcard"
     const val APP_ROOT = "/sdcard/Android/data/com.example.smartnav_v3/files/SmartNavV3"
@@ -21,12 +25,18 @@ object SmartNavLayout {
     fun remoteParentFor(folderName: String): String =
         if (folderName in sdcardFolders) SDCARD_ROOT else APP_ROOT
 
-    /** What "Generate base structure" writes into the local workspace. */
+    /**
+     * Folders that belong to the work directory, not the staging folder. If an older version left
+     * them in staging, Clone never sends them.
+     */
+    val workDirectoryFolders: Set<String> = setOf("database", "tracks")
+
+    /** What "Generate base structure" writes into the staging folder. */
     val baseFiles: List<WorkspaceFile> =
         SmartNavCredential.entries.map { WorkspaceFile("$PASSWORD_DIR/${it.fileName}", it.defaultValue) } +
             listOf(
                 "IMEI", APP_UPDATE_DIR, OS_UPDATE_DIR, FIRMWARE_DIR,
-                "$MAPS_DIR/raster", "$MAPS_DIR/vector", "$MAPS_DIR/icons", "database",
+                "$MAPS_DIR/raster", "$MAPS_DIR/vector", "$MAPS_DIR/icons",
             ).map { WorkspaceFile("$it/$KEEP_FILE", "") }
 }
 

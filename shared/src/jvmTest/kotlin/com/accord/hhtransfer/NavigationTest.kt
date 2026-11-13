@@ -349,7 +349,7 @@ class NavigationTest {
         vm.confirm(true)
         assertEquals(listOf("deleteRoutes [10]", "deleteWaypoints [2]"), database.calls)
         assertTrue(vm.state.value.checkedWaypoints.isEmpty() && vm.state.value.checkedRoutes.isEmpty())
-        assertTrue(vm.state.value.message!!.startsWith("Deleted 1 waypoint and 1 route from the workspace"))
+        assertTrue(vm.state.value.message!!.startsWith("Deleted 1 waypoint and 1 route from this computer"))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.ui.theme.cardBorder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -125,7 +126,7 @@ internal fun OverviewPage(
                     ActionCard(
                         Icons.Outlined.Route, HHTheme.colors.transferTile, "Track replay",
                         "Fetch the phones' track logs, then view and replay them on a map.",
-                        summary = tracks.workspaceTracks.size.let { if (it == 0) "No tracks fetched yet" else "${plural(it, "track")} in the workspace" },
+                        summary = tracks.workspaceTracks.size.let { if (it == 0) "No tracks fetched yet" else "${plural(it, "track")} on this computer" },
                         status = {
                             when {
                                 tracks.fetch is TrackFetchState.Running -> Pill("Fetching", HHTheme.colors.info, dot = true)
@@ -212,7 +213,7 @@ private fun Intro(state: SmartNavUiState, onOpenSettings: () -> Unit, modifier: 
         Text("SMARTNAV HANDHELD", style = MaterialTheme.typography.labelSmall, color = SidebarColors.activeIcon)
         Text("Get your handhelds ready", style = MaterialTheme.typography.headlineMedium, color = SidebarColors.textStrong)
         Text(
-            "Stage everything in your workspace, then send it to every ticked phone at once.",
+            "Stage everything in your staging folder, then clone it to every ticked phone at once.",
             style = MaterialTheme.typography.bodyLarge,
             color = SidebarColors.textSubtle,
         )
@@ -256,7 +257,7 @@ private fun Phones(state: SmartNavUiState, viewModel: SmartNavViewModel, modifie
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text("No phones connected", style = MaterialTheme.typography.titleSmall, color = SidebarColors.textStrong)
-                Text("Connect them from the sidebar. You can prepare the workspace meanwhile.", style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted)
+                Text("Connect them from the sidebar. You can prepare the staging folder meanwhile.", style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted)
             }
         }
         devices.forEach { device -> PhoneChip(device, ticked = device.id in state.targetDeviceIds) { viewModel.toggleTarget(device.id) } }
@@ -350,7 +351,7 @@ internal fun ActionCard(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = cardBorder(),
         shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth().fillMaxHeight(),
     ) {
@@ -387,7 +388,7 @@ internal fun ToolCard(icon: ImageVector, tone: Tone, title: String, status: Stri
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = cardBorder(),
         shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth().fillMaxHeight(),
     ) {

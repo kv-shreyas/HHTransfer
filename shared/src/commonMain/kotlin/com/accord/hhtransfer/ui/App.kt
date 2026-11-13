@@ -199,6 +199,7 @@ fun App(
                             activeTransfers = activeTransfers,
                             onOpenTransfers = { destination = Destination.Transfers },
                             onOpenSettings = { destination = Destination.Settings },
+                            workDirectory = settings.workDirectory,
                         )
                         Destination.Settings -> SettingsScreen(settingsViewModel, smartNavViewModel, darkTheme, onExit)
                     }

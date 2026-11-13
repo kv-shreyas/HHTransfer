@@ -122,7 +122,7 @@ data class SmartNavUiState(
      * The folders File transfer can clone. smartnav.db is left out: SmartNav has it open, so it is only
      * ever swapped in whole, from Waypoints & routes, never written over in place.
      */
-    val cloneableFolders: List<LocalFolder> get() = folders.filterNot { it.name == SmartNavDatabase.WORKSPACE_DIR }
+    val cloneableFolders: List<LocalFolder> get() = folders.filterNot { it.name in SmartNavLayout.workDirectoryFolders }
 
     val foldersToClone: List<LocalFolder> get() = cloneableFolders.filter { it.name in selectedFolders }
     val targets: List<UsbDevice> get() = devices.filter { it.id in targetDeviceIds }

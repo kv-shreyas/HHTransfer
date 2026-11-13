@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.theme
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -25,34 +26,42 @@ import com.accord.hhtransfer.domain.model.AccentColor
 private val LightColors = lightColorScheme(
     primary = Color(0xFF2453C4),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFEAF0FD),
+    primaryContainer = Color(0xFFD9E4FB),
     onPrimaryContainer = Color(0xFF1C42A0),
     secondary = Color(0xFF344054),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFF2F4F7),
+    // Selected chips and segments, icon badges: must show on a white card.
+    secondaryContainer = Color(0xFFCDD5E0),
     onSecondaryContainer = Color(0xFF344054),
     tertiary = Color(0xFF067647),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFECFDF3),
+    tertiaryContainer = Color(0xFFD3F5E1),
     onTertiaryContainer = Color(0xFF067647),
     error = Color(0xFFB42318),
     onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFEF3F2),
+    errorContainer = Color(0xFFFDE0DD),
     onErrorContainer = Color(0xFFB42318),
-    background = Color(0xFFF5F6F8),
+    // A grey deep enough that white cards stand out from it on any screen.
+    background = Color(0xFFE2E7EE),
     onBackground = Color(0xFF101828),
-    surface = Color(0xFFF5F6F8),
+    surface = Color(0xFFE2E7EE),
     onSurface = Color(0xFF101828),
-    surfaceVariant = Color(0xFFF2F4F7),
-    onSurfaceVariant = Color(0xFF475467),
+    surfaceVariant = Color(0xFFD4DBE4),
+    // Secondary text: dark enough to read comfortably on the greys below.
+    onSurfaceVariant = Color(0xFF3D4A5C),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF8F9FB),
-    surfaceContainer = Color(0xFFF2F4F7),
+    // Each step below is visibly darker than the white cards (surfaceContainerLowest) it sits on.
+    // Bars and footers inside white cards.
+    surfaceContainerLow = Color(0xFFE0E5EC),
+    // Path boxes, dividers and menus inside white cards.
+    surfaceContainer = Color(0xFFD4DBE4),
     // Dialogs and menus use this, and the design draws them white.
     surfaceContainerHigh = Color(0xFFFFFFFF),
-    surfaceContainerHighest = Color(0xFFEEF1F5),
-    outline = Color(0xFFD0D5DD),
-    outlineVariant = Color(0xFFE4E7EC),
+    // The switch's off track and filled fields.
+    surfaceContainerHighest = Color(0xFFC7D0DB),
+    outline = Color(0xFFB4BDCA),
+    // Card borders: visible against both the page and the card.
+    outlineVariant = Color(0xFFB3BDCB),
 )
 
 private val DarkColors = darkColorScheme(
@@ -84,7 +93,8 @@ private val DarkColors = darkColorScheme(
     surfaceContainerHigh = Color(0xFF1F2A40),
     surfaceContainerHighest = Color(0xFF24324F),
     outline = Color(0xFF3A4A6B),
-    outlineVariant = Color(0xFF24324F),
+    // Card borders: clearly visible around cards on the dark canvas.
+    outlineVariant = Color(0xFF34466A),
 )
 
 /** A status or category colour pair: a pale [container] and the [content] drawn on it. */
@@ -108,16 +118,16 @@ data class HHColors(
 )
 
 private val LightExtended = HHColors(
-    success = Tone(Color(0xFFECFDF3), Color(0xFF067647)),
-    warning = Tone(Color(0xFFFFFAEB), Color(0xFFB54708)),
-    danger = Tone(Color(0xFFFEF3F2), Color(0xFFB42318)),
-    neutral = Tone(Color(0xFFF2F4F7), Color(0xFF344054)),
-    info = Tone(Color(0xFFEAF0FD), Color(0xFF1C42A0)),
-    transferTile = Tone(Color(0xFFEAF0FD), Color(0xFF2453C4)),
-    mapsTile = Tone(Color(0xFFE3F5F7), Color(0xFF0E6D80)),
-    updatesTile = Tone(Color(0xFFF1EDFC), Color(0xFF5B3AB8)),
-    credentialsTile = Tone(Color(0xFFFFF4E5), Color(0xFF9A4A06)),
-    logsTile = Tone(Color(0xFFF2F4F7), Color(0xFF344054)),
+    success = Tone(Color(0xFFD3F5E1), Color(0xFF067647)),
+    warning = Tone(Color(0xFFFDEFC7), Color(0xFFB54708)),
+    danger = Tone(Color(0xFFFDE0DD), Color(0xFFB42318)),
+    neutral = Tone(Color(0xFFDCE2EA), Color(0xFF344054)),
+    info = Tone(Color(0xFFD9E4FB), Color(0xFF1C42A0)),
+    transferTile = Tone(Color(0xFFD9E4FB), Color(0xFF2453C4)),
+    mapsTile = Tone(Color(0xFFCDEDF1), Color(0xFF0E6D80)),
+    updatesTile = Tone(Color(0xFFE2DAF9), Color(0xFF5B3AB8)),
+    credentialsTile = Tone(Color(0xFFFDE6C8), Color(0xFF9A4A06)),
+    logsTile = Tone(Color(0xFFDCE2EA), Color(0xFF344054)),
 )
 
 private val DarkExtended = HHColors(
@@ -190,6 +200,13 @@ private val AppTypography = Typography(
     labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.66.sp),
 )
 
+/** How thick every card's border is, so cards read as distinct panels on the page. */
+val CardBorderWidth = 1.5.dp
+
+/** The border every card and panel uses: [CardBorderWidth] in the outline colour for cards. */
+@Composable
+fun cardBorder(): BorderStroke = BorderStroke(CardBorderWidth, MaterialTheme.colorScheme.outlineVariant)
+
 /** Monospace style for hex values, paths and other machine-readable text. */
 val CodeTextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp)
 
@@ -209,32 +226,32 @@ private data class AccentPalette(val light: AccentTones, val dark: AccentTones, 
 // Cobalt is the design's own accent. The others keep its contrast: text on each container stays readable.
 private val AccentPalettes = mapOf(
     AccentColor.Cobalt to AccentPalette(
-        AccentTones(Color(0xFF2453C4), Color(0xFFFFFFFF), Color(0xFFEAF0FD), Color(0xFF1C42A0)),
+        AccentTones(Color(0xFF2453C4), Color(0xFFFFFFFF), Color(0xFFD9E4FB), Color(0xFF1C42A0)),
         AccentTones(Color(0xFF8DB0FF), Color(0xFF0B2466), Color(0xFF1D2B4D), Color(0xFFDCE6FB)),
         SidebarAccent(Color(0xFF3D6BF0), Color(0xFF8DB0FF), Color(0xFF1D2B4D), Color(0xFFA9BCFF), Color(0xFF2A3A5C)),
     ),
     AccentColor.Teal to AccentPalette(
-        AccentTones(Color(0xFF0E6D80), Color(0xFFFFFFFF), Color(0xFFE3F5F7), Color(0xFF0B5566)),
+        AccentTones(Color(0xFF0E6D80), Color(0xFFFFFFFF), Color(0xFFCDEDF1), Color(0xFF0B5566)),
         AccentTones(Color(0xFF67D4E4), Color(0xFF00363F), Color(0xFF0E3239), Color(0xFFCDF3F8)),
         SidebarAccent(Color(0xFF0B7A8E), Color(0xFF67D4E4), Color(0xFF0E3239), Color(0xFF8FE0EC), Color(0xFF1A4A52)),
     ),
     AccentColor.Violet to AccentPalette(
-        AccentTones(Color(0xFF5B3AB8), Color(0xFFFFFFFF), Color(0xFFF1EDFC), Color(0xFF46289A)),
+        AccentTones(Color(0xFF5B3AB8), Color(0xFFFFFFFF), Color(0xFFE2DAF9), Color(0xFF46289A)),
         AccentTones(Color(0xFFBBA6F5), Color(0xFF2A1466), Color(0xFF2A2150), Color(0xFFE9E1FD)),
         SidebarAccent(Color(0xFF7048E8), Color(0xFFBBA6F5), Color(0xFF2A2150), Color(0xFFCBBBF8), Color(0xFF3C3170)),
     ),
     AccentColor.Magenta to AccentPalette(
-        AccentTones(Color(0xFFB0185A), Color(0xFFFFFFFF), Color(0xFFFDEEF5), Color(0xFF8F1449)),
+        AccentTones(Color(0xFFB0185A), Color(0xFFFFFFFF), Color(0xFFF9D9E8), Color(0xFF8F1449)),
         AccentTones(Color(0xFFF9A8D4), Color(0xFF500724), Color(0xFF4A1430), Color(0xFFFCE7F3)),
         SidebarAccent(Color(0xFFC2246F), Color(0xFFF9A8D4), Color(0xFF4A1430), Color(0xFFFBBEDF), Color(0xFF652042)),
     ),
     AccentColor.Orange to AccentPalette(
-        AccentTones(Color(0xFFB93D0A), Color(0xFFFFFFFF), Color(0xFFFFF1E8), Color(0xFF8F3008)),
+        AccentTones(Color(0xFFB93D0A), Color(0xFFFFFFFF), Color(0xFFFDDFCB), Color(0xFF8F3008)),
         AccentTones(Color(0xFFFDBA74), Color(0xFF4A1D04), Color(0xFF3D2412), Color(0xFFFFE7D4)),
         SidebarAccent(Color(0xFFC2510F), Color(0xFFFDBA74), Color(0xFF3D2412), Color(0xFFFDCB98), Color(0xFF5A361C)),
     ),
     AccentColor.Slate to AccentPalette(
-        AccentTones(Color(0xFF475467), Color(0xFFFFFFFF), Color(0xFFEEF1F5), Color(0xFF344054)),
+        AccentTones(Color(0xFF475467), Color(0xFFFFFFFF), Color(0xFFDCE2EA), Color(0xFF344054)),
         AccentTones(Color(0xFFC9D1E0), Color(0xFF1F2A40), Color(0xFF24324F), Color(0xFFE4E9F2)),
         SidebarAccent(Color(0xFF5B6B82), Color(0xFFC9D1E0), Color(0xFF24324F), Color(0xFFD5DBE6), Color(0xFF34435F)),
     ),

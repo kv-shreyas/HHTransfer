@@ -70,7 +70,8 @@ import com.accord.hhtransfer.ui.theme.onSwatch
 import com.accord.hhtransfer.ui.theme.swatch
 
 /**
- * Appearance, the SmartNav workspace and app details. The workspace actions are SmartNav's own,
+ * Appearance, the two folders (SmartNav staging for Clone, and the work directory for this computer's
+ * own data) and app details. The staging actions are SmartNav's own,
  * so choosing a folder here or on the SmartNav screen is the same thing.
  */
 @Composable
@@ -87,8 +88,8 @@ fun SettingsScreen(
     (smartNav.confirmation as? SmartNavConfirmation.ReplaceLocalFiles)?.let { confirmation ->
         ConflictDialog(
             title = "Base files already exist",
-            intro = "The workspace already has these files.",
-            sections = mapOf("" to mapOf("Workspace" to confirmation.existing)),
+            intro = "The staging folder already has these files.",
+            sections = mapOf("" to mapOf("Staging folder" to confirmation.existing)),
             count = confirmation.existing.size,
             skipLabel = "Keep existing",
             skipHint = "Keep existing only adds the files that are missing.",
@@ -101,7 +102,12 @@ fun SettingsScreen(
         val twoColumns = maxWidth >= TWO_COLUMN_MIN_WIDTH
         val compact = maxWidth < COMPACT_MAX_WIDTH
         val appearance: @Composable () -> Unit = { AppearanceSection(state.settings, darkTheme, viewModel) }
-        val workspace: @Composable () -> Unit = { WorkspaceSection(smartNav, smartNavViewModel, onOpenFolder = { viewModel.openFolder(smartNav.workspacePath) }) }
+        val workspace: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                WorkspaceSection(smartNav, smartNavViewModel, onOpenFolder = { viewModel.openFolder(smartNav.workspacePath) })
+                WorkDirectorySection(state.workDirectory, viewModel)
+            }
+        }
         val about: @Composable () -> Unit = { AboutSection(state.app, onExit) }
 
         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
@@ -110,7 +116,7 @@ fun SettingsScreen(
                     .padding(horizontal = if (compact) 16.dp else 32.dp, vertical = if (compact) 16.dp else 28.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                ScreenHeader(title = "Settings", subtitle = "Appearance, workspace and app details")
+                ScreenHeader(title = "Settings", subtitle = "Appearance, folders and app details")
                 state.error?.let { ErrorBanner(it, onDismiss = viewModel::dismissError) }
                 if (twoColumns) {
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -156,11 +162,39 @@ private fun AppearanceSection(settings: AppSettings, darkTheme: Boolean, viewMod
     }
 }
 
-/** The only place the workspace is chosen or generated; SmartNav's pages show it and link here. */
+/**
+ * This computer's own data: the waypoints and routes database, fetched track logs, and what Device
+ * management saves to This Computer. Kept apart from the staging folder, which only holds what Clone sends.
+ */
+@Composable
+private fun WorkDirectorySection(path: String, viewModel: SettingsViewModel) {
+    Section("Work directory") {
+        SettingRow("This computer's data", "The SmartNav database (waypoints, routes, zones), fetched track logs, and anything saved to This Computer from a phone.") {
+            Pill("Used by Waypoints, Tracks, Device management", HHTheme.colors.info)
+        }
+        Text(
+            path,
+            style = CodeTextStyle,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.small)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        )
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecondaryButton("Choose…", viewModel::chooseWorkDirectory, icon = Icons.Outlined.DriveFolderUpload)
+            SecondaryButton("Open folder", { viewModel.openFolder(path) }, icon = Icons.Outlined.FolderOpen)
+        }
+        Muted("Choosing another folder doesn't move anything: what is in the current one stays there.")
+    }
+}
+
+/** The only place the staging folder is chosen or generated; SmartNav's pages show it and link here. */
 @Composable
 private fun WorkspaceSection(smartNav: SmartNavUiState, viewModel: SmartNavViewModel, onOpenFolder: () -> Unit) {
-    Section("Workspace") {
-        SettingRow("SmartNav workspace", "The folder SmartNav stages files in before they go to the phones.") {
+    Section("SmartNav staging") {
+        SettingRow("Staging folder for Clone", "Mirrors SmartNav's folders on the phone: base folders, maps, passwords and update packages that Clone sends to the phones.") {
             if (smartNav.baseStructureReady) {
                 Pill("Base structure ready", HHTheme.colors.success, dot = true)
             } else {

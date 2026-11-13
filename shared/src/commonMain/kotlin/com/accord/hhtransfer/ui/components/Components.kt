@@ -1,7 +1,9 @@
 package com.accord.hhtransfer.ui.components
 
+import com.accord.hhtransfer.ui.theme.cardBorder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,7 +87,8 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            IconBadge(icon, size = 56, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            // White with an outline, so it shows on the grey page and on a white card alike.
+            IconBadge(icon, size = 56, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, borderColor = MaterialTheme.colorScheme.outlineVariant)
             Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             Text(
                 body,
@@ -103,8 +106,13 @@ fun IconBadge(
     size: Int = 36,
     containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    borderColor: Color? = null,
 ) {
-    Box(Modifier.size(size.dp).background(containerColor, CircleShape), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.size(size.dp).background(containerColor, CircleShape)
+            .then(if (borderColor != null) Modifier.border(1.dp, borderColor, CircleShape) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
         Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size((size * 0.5f).dp))
     }
 }
@@ -153,7 +161,7 @@ fun SectionCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
         modifier = modifier,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = cardBorder(),
         content = content,
     )
 }

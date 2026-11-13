@@ -299,3 +299,65 @@ class UsbPositionTest {
         assertEquals("4", sessions.portPath("odd-id", 4))
     }
 }
+
+class WorkDirectorySetupTest {
+    private val root = createTempDirectory("hhtransfer-workdir").toFile()
+    private val staging = File(root, "SmartNavStaging")
+    private val work = File(root, "HHTransfer")
+    private val logger = object : com.accord.hhtransfer.domain.logging.AppLogger {
+        override fun d(tag: String, message: String) = Unit
+        override fun i(tag: String, message: String) = Unit
+        override fun w(tag: String, message: String, throwable: Throwable?) = Unit
+        override fun e(tag: String, message: String, throwable: Throwable?) = Unit
+    }
+    private class Memory(var stored: com.accord.hhtransfer.domain.model.AppSettings = com.accord.hhtransfer.domain.model.AppSettings()) :
+        com.accord.hhtransfer.domain.repository.SettingsRepository {
+        override fun load() = stored
+        override fun save(settings: com.accord.hhtransfer.domain.model.AppSettings) { stored = settings }
+    }
+
+    private fun prepare(settings: Memory) =
+        com.accord.hhtransfer.platform.WorkDirectorySetup.prepare(settings, staging.path, work.path, logger)
+
+    @Test
+    fun theFirstRunMovesTheDatabaseAndTracksOutOfStagingOnce() {
+        File(staging, "database/backups").mkdirs()
+        File(staging, "database/smartnav.db").writeText("db")
+        File(staging, "tracks/Phone_a").mkdirs()
+        File(staging, "tracks/Phone_a/t.atf").writeText("t")
+        File(staging, "maps/vector").mkdirs()
+        val settings = Memory()
+
+        prepare(settings)
+        assertEquals("db", File(work, "database/smartnav.db").readText())
+        assertEquals("t", File(work, "tracks/Phone_a/t.atf").readText())
+        assertFalse(File(staging, "database").exists())
+        assertFalse(File(staging, "tracks").exists())
+        assertTrue(File(staging, "maps/vector").isDirectory, "what Clone sends stays in staging")
+        assertEquals(work.path, settings.stored.workDirectory)
+
+        // Later runs never move again, even if staging gets a database folder back.
+        File(staging, "database").mkdirs()
+        prepare(settings)
+        assertTrue(File(staging, "database").isDirectory)
+    }
+
+    @Test
+    fun nothingIsMergedOrOverwritten() {
+        File(staging, "database").mkdirs()
+        File(staging, "database/smartnav.db").writeText("staging")
+        File(work, "database").mkdirs()
+        File(work, "database/smartnav.db").writeText("work")
+
+        prepare(Memory())
+        assertEquals("work", File(work, "database/smartnav.db").readText())
+        assertEquals("staging", File(staging, "database/smartnav.db").readText())
+    }
+
+    @Test
+    fun aChosenWorkDirectoryIsCreatedWhenMissing() {
+        val chosen = File(root, "Elsewhere")
+        prepare(Memory(com.accord.hhtransfer.domain.model.AppSettings(workDirectory = chosen.path)))
+        assertTrue(chosen.isDirectory)
+    }
+}

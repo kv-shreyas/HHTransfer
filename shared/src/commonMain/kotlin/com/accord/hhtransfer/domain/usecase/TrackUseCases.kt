@@ -38,7 +38,7 @@ class DeleteWorkspaceTracksUseCase(private val remover: TrackFileRemover) {
         val failed = mutableMapOf<TrackFile, String>()
         for (file in files) {
             if (!file.path.startsWith(root) || file.path.contains("/../")) {
-                failed[file] = "${file.name} isn't in the workspace's tracks folder, so it wasn't deleted."
+                failed[file] = "${file.name} isn't in the work directory's tracks folder, so it wasn't deleted."
                 continue
             }
             remover.delete(file).fold(
