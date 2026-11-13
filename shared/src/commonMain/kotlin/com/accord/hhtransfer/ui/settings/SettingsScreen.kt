@@ -149,7 +149,7 @@ private fun AppearanceSection(settings: AppSettings, darkTheme: Boolean, viewMod
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column {
                 Text("Accent colour", style = MaterialTheme.typography.titleSmall)
-                Muted("Used for buttons, links and selection. The sidebar keeps its own colours.")
+                Muted("Used across the app: the sidebar, buttons, links, highlights and selection.")
             }
             AccentPicker(settings.accent, darkTheme, viewModel::setAccent)
         }
