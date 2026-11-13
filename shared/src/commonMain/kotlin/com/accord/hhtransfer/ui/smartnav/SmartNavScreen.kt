@@ -43,6 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.ui.tracks.TracksPage
@@ -67,7 +69,8 @@ internal enum class SmartNavPage(val title: String) {
     Logs("Logs & storage"),
     MapPreview("Map preview"),
     Navigation("Waypoints & routes"),
-    Tracks("Track replay");
+    Tracks("Track replay"),
+    DeviceManagement("Device management");
 
     /** The page one level up: maps and credentials open from File transfer, map preview from Maps. */
     val parent: SmartNavPage? get() = when (this) {
@@ -86,6 +89,8 @@ fun SmartNavScreen(
     tracks: TracksViewModel,
     navigation: NavigationDataViewModel,
     appUpdates: AppUpdateViewModel,
+    deviceDatabase: DeviceDatabaseViewModel,
+    deviceFiles: DeviceFilesViewModel,
     formatter: DisplayFormatter,
     activeTransfers: Int,
     onOpenTransfers: () -> Unit,
@@ -122,6 +127,10 @@ fun SmartNavScreen(
             TracksPage(tracks, state.workspacePath, state.targets, state.offlineMaps, mapViewerState, mapViewer, formatter, Modifier.weight(1f))
             return@Column
         }
+        if (page == SmartNavPage.DeviceManagement) {
+            DeviceManagementPage(deviceDatabase, deviceFiles, state.workspacePath, formatter, onBack = back, modifier = Modifier.weight(1f))
+            return@Column
+        }
         if (page == SmartNavPage.Navigation) {
             NavigationPage(navigationState, navigation, state.targets, state.offlineMaps, mapViewerState, mapViewer, formatter, Modifier.weight(1f))
             return@Column
@@ -138,7 +147,7 @@ fun SmartNavScreen(
                 CompositionLocalProvider(LocalBackLabel provides backLabel) {
                 when (page) {
                     SmartNavPage.Overview -> OverviewPage(state, viewModel, formatter, open, onOpenTransfers, navigationState, tracksState, onOpenSettings)
-                    SmartNavPage.MapPreview, SmartNavPage.Navigation, SmartNavPage.Tracks -> Unit
+                    SmartNavPage.MapPreview, SmartNavPage.Navigation, SmartNavPage.Tracks, SmartNavPage.DeviceManagement -> Unit
                     SmartNavPage.Transfer -> TransferPage(
                         state, viewModel, formatter, back,
                         onOpenClone = { open(SmartNavPage.Clone) },

@@ -381,7 +381,7 @@ private fun RowDetail(text: String) = Text(
 
 /** The waypoint's SmartNav symbol on a light tint of its category colour. */
 @Composable
-private fun SymbolTile(subCategory: String?, category: WaypointCategory, size: Int = 32) {
+internal fun SymbolTile(subCategory: String?, category: WaypointCategory, size: Int = 32) {
     Box(Modifier.size(size.dp).background(category.color.copy(alpha = 0.10f), RoundedCornerShape((size * 0.28).dp)), contentAlignment = Alignment.Center) {
         Image(painterResource(symbolIconOrCategory(subCategory, category)), contentDescription = subCategory ?: category.title, modifier = Modifier.size((size * 0.7).dp))
     }
@@ -712,7 +712,7 @@ private fun ColumnScope.RouteEditor(draft: RouteDraft, state: NavigationUiState,
 }
 
 @Composable
-private fun SymbolChoice(name: String, category: WaypointCategory, selected: Boolean, onClick: () -> Unit) {
+internal fun SymbolChoice(name: String, category: WaypointCategory, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(52.dp).clip(RoundedCornerShape(10.dp))
             .background(if (selected) category.color.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerLowest)
@@ -767,7 +767,7 @@ private fun EditorFooter(canDelete: Boolean, onDelete: () -> Unit, onCancel: () 
 }
 
 @Composable
-private fun Field(
+internal fun Field(
     label: String,
     value: String,
     onChange: (String) -> Unit,
@@ -791,7 +791,7 @@ private fun Field(
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Switch(checked, onCheckedChange = onChange)

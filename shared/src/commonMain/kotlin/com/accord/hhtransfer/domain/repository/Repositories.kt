@@ -1,7 +1,11 @@
 package com.accord.hhtransfer.domain.repository
 
 import com.accord.hhtransfer.domain.model.AppSettings
+import com.accord.hhtransfer.domain.model.FileEntry
 import com.accord.hhtransfer.domain.model.FirmwareOutcome
+import com.accord.hhtransfer.domain.model.IgrsZone
+import com.accord.hhtransfer.domain.model.ProjectionZone
+import com.accord.hhtransfer.domain.model.SmartNavExtras
 import com.accord.hhtransfer.domain.model.FirmwareProgress
 import com.accord.hhtransfer.domain.model.InstallOutcome
 import com.accord.hhtransfer.domain.model.InstalledApp
@@ -146,4 +150,36 @@ interface SettingsRepository {
     fun load(): AppSettings
 
     fun save(settings: AppSettings)
+}
+
+/**
+ * The rest of a smartnav.db: grid zones, IGRS zones and received type 18 messages. Like
+ * [NavigationDataRepository], each change is one transaction and only rows are touched.
+ */
+interface SmartNavExtrasRepository {
+    suspend fun loadExtras(dbPath: String): Result<SmartNavExtras>
+
+    /** Adds the zone, or updates it when it has an id. Selecting a zone unselects every other one. */
+    suspend fun saveZone(dbPath: String, zone: ProjectionZone): Result<ProjectionZone>
+
+    suspend fun deleteZones(dbPath: String, ids: Collection<Long>): Result<Unit>
+
+    suspend fun saveIgrsZone(dbPath: String, zone: IgrsZone): Result<IgrsZone>
+
+    suspend fun deleteIgrsZones(dbPath: String, ids: Collection<Long>): Result<Unit>
+
+    suspend fun deleteMessages(dbPath: String, textIds: Collection<Long>): Result<Unit>
+}
+
+/** Plain file management on this computer, for browsing and tidying the workspace. */
+interface LocalFileRepository {
+    /** What is directly inside [directory], folders first. A folder that doesn't exist yet is empty. */
+    suspend fun list(directory: String): Result<List<FileEntry>>
+
+    suspend fun createFolder(path: String): Result<Unit>
+
+    suspend fun rename(path: String, newName: String): Result<Unit>
+
+    /** Deletes a file, or a folder with everything in it. */
+    suspend fun delete(path: String): Result<Unit>
 }

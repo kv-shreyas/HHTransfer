@@ -5,6 +5,7 @@ import com.accord.hhtransfer.data.track.CachingTrackRepository
 import com.accord.hhtransfer.data.track.FileTrackRemover
 import com.accord.hhtransfer.data.track.FileTrackRepository
 import com.accord.hhtransfer.data.navigation.SqliteNavigationDataRepository
+import com.accord.hhtransfer.data.repository.FileLocalFileRepository
 import com.accord.hhtransfer.data.repository.FileLocalWorkspaceRepository
 import com.accord.hhtransfer.data.repository.PreferencesSettingsRepository
 import com.accord.hhtransfer.data.repository.SdkAppInstallRepository
@@ -24,14 +25,18 @@ import com.accord.hhtransfer.domain.repository.NavigationDataRepository
 import com.accord.hhtransfer.domain.repository.OfflineMapRepository
 import com.accord.hhtransfer.domain.repository.TrackFileRemover
 import com.accord.hhtransfer.domain.repository.TrackRepository
+import com.accord.hhtransfer.domain.repository.LocalFileRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
+import com.accord.hhtransfer.domain.repository.SmartNavExtrasRepository
 import com.accord.hhtransfer.domain.repository.SettingsRepository
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.CreateRemoteFolderUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
 import com.accord.hhtransfer.domain.usecase.ListRemoteFilesUseCase
 import com.accord.hhtransfer.domain.usecase.PullNavigationDatabaseUseCase
+import com.accord.hhtransfer.domain.usecase.FetchDeviceDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.PushNavigationDatabaseUseCase
+import com.accord.hhtransfer.domain.usecase.SaveDeviceDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.PushSelectedNavigationUseCase
 import com.accord.hhtransfer.domain.usecase.RenameRemoteFileUseCase
 import com.accord.hhtransfer.domain.usecase.SendDeviceIdUseCase
@@ -50,6 +55,8 @@ import com.accord.hhtransfer.domain.usecase.ListWorkspaceTracksUseCase
 import com.accord.hhtransfer.domain.usecase.LoadTrackUseCase
 import com.accord.hhtransfer.domain.usecase.PlanTrackFetchUseCase
 import com.accord.hhtransfer.domain.usecase.DeleteWorkspaceTracksUseCase
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
 import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.port.LocalFolderOpener
@@ -78,6 +85,10 @@ typealias HostSessions = DesktopUsbSessionManager<DesktopUsbSession, DesktopSess
 private const val DEFAULT_REMOTE_PATH = "/sdcard"
 private val DEFAULT_SMARTNAV_WORKSPACE = File(System.getProperty("user.home"), "Downloads/SmartNavStaging").path
 
+// What Device management fetches from phones. Temporary storage of its own, outside the workspace, so
+// nothing fetched becomes This Computer's data unless saved there on purpose; it is emptied at start.
+private val DEVICE_DATA_CACHE = File(System.getProperty("java.io.tmpdir"), "hhtransfer-${System.getProperty("user.name")}/device-data").path
+
 // The packaged app's launcher sets jpackage.app-version; keep the fallback in step with packageVersion in build.gradle.kts.
 private val APP_INFO = AppInfo(name = "HHTransfer", version = System.getProperty("jpackage.app-version") ?: "1.0.0")
 
@@ -95,7 +106,11 @@ private val repositoryModule = module {
     singleOf(::FileOfflineMapRepository) { bindAs<OfflineMapRepository>() }
     single<TrackRepository> { CachingTrackRepository(FileTrackRepository()) }
     single<TrackFileRemover> { FileTrackRemover() }
-    single<NavigationDataRepository> { SqliteNavigationDataRepository() }
+    // One SQLite repository serves both: waypoints and routes, and the rest of smartnav.db.
+    single { SqliteNavigationDataRepository() }
+    single<NavigationDataRepository> { get<SqliteNavigationDataRepository>() }
+    single<SmartNavExtrasRepository> { get<SqliteNavigationDataRepository>() }
+    single<LocalFileRepository> { FileLocalFileRepository() }
     single<AppInstallRepository> { SdkAppInstallRepository(logger = get(), client = get<SdkConnectionRepository>()::client) }
     single<FirmwareUpdateRepository> { SdkFirmwareUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client) }
     single<SettingsRepository> { PreferencesSettingsRepository() }
@@ -116,6 +131,8 @@ private val useCaseModule = module {
     factoryOf(::FindRemoteConflictsUseCase)
     factoryOf(::CalculateRemoteStorageUseCase)
     factoryOf(::PushNavigationDatabaseUseCase)
+    factoryOf(::FetchDeviceDatabaseUseCase)
+    factoryOf(::SaveDeviceDatabaseUseCase)
     factoryOf(::PullNavigationDatabaseUseCase)
     factoryOf(::PushSelectedNavigationUseCase)
     factoryOf(::UpdateOnTheGoUseCase)
@@ -139,6 +156,13 @@ private val viewModelModule = module {
     single { TracksViewModel(get(), get(), get(), get(), get<TransferViewModel>(), get()) }
     singleOf(::AppUpdateViewModel)
     single { NavigationDataViewModel(get(), get(), get(), get(), get()) { System.currentTimeMillis() } }
+    single {
+        DeviceDatabaseViewModel(
+            navigation = get(), extras = get(), fetch = get(), save = get(), localFiles = get(), connections = get(),
+            cacheRoot = DEVICE_DATA_CACHE, now = System::currentTimeMillis,
+        )
+    }
+    single { DeviceFilesViewModel(get(), get(), get(), get<TransferViewModel>(), get(), get()) }
     single {
         val workspace = get<SettingsRepository>().load().workspacePath ?: DEFAULT_SMARTNAV_WORKSPACE
         SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get())

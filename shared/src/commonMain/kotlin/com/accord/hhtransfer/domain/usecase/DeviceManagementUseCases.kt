@@ -1,0 +1,46 @@
+package com.accord.hhtransfer.domain.usecase
+
+import com.accord.hhtransfer.domain.model.DeviceDataLayout
+import com.accord.hhtransfer.domain.model.HostError
+import com.accord.hhtransfer.domain.model.RemotePath
+import com.accord.hhtransfer.domain.model.SmartNavDatabase
+import com.accord.hhtransfer.domain.model.TransferRequest
+import com.accord.hhtransfer.domain.repository.FileTransferRepository
+import com.accord.hhtransfer.domain.repository.LocalFileRepository
+
+/**
+ * Fetches a phone's smartnav.db into that phone's working copy in temporary storage (not the
+ * workspace), replacing what was there. The phone itself is not changed. Leftover SQLite side
+ * files of the old copy are removed first: beside the new file, SQLite would apply them to it.
+ */
+class FetchDeviceDatabaseUseCase(
+    private val transfers: FileTransferRepository,
+    private val localFiles: LocalFileRepository,
+) {
+    /** Returns the path of the working copy. */
+    suspend operator fun invoke(deviceId: String, cacheRoot: String): Result<String> {
+        val copy = DeviceDataLayout.phoneCopy(cacheRoot, deviceId)
+        for (suffix in SIDE_FILES) {
+            localFiles.delete(copy + suffix).getOrElse { return Result.failure(it) }
+        }
+        val remotePath = RemotePath.join(SmartNavDatabase.REMOTE_DIRECTORY, SmartNavDatabase.FILE_NAME)
+        transfers.execute(deviceId, TransferRequest.FetchFile(remotePath, copy, SmartNavDatabase.FILE_NAME)) {}
+            .getOrElse { error ->
+                return Result.failure(HostError.InvalidInput("Couldn't fetch smartnav.db from the phone: ${error.message}"))
+            }
+        return Result.success(copy)
+    }
+
+    private companion object {
+        val SIDE_FILES = listOf("-journal", "-wal", "-shm")
+    }
+}
+
+/**
+ * Puts a phone's edited working copy back on that phone. It is the same swap as pushing the
+ * workspace database: uploaded beside the live file, then renamed over it, so SmartNav reopens it.
+ */
+class SaveDeviceDatabaseUseCase(private val push: PushNavigationDatabaseUseCase) {
+    suspend operator fun invoke(deviceId: String, cacheRoot: String): Result<Unit> =
+        push(deviceId, DeviceDataLayout.phoneCopy(cacheRoot, deviceId))
+}

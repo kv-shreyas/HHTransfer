@@ -73,6 +73,8 @@ import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.domain.model.ThemeMode
 import com.accord.hhtransfer.presentation.settings.SettingsViewModel
@@ -111,6 +113,8 @@ fun App(
     navigationViewModel: NavigationDataViewModel,
     appUpdateViewModel: AppUpdateViewModel,
     settingsViewModel: SettingsViewModel,
+    deviceDatabaseViewModel: DeviceDatabaseViewModel,
+    deviceFilesViewModel: DeviceFilesViewModel,
     formatter: DisplayFormatter,
     /** Closes the app the same way the window's close button does. */
     onExit: () -> Unit,
@@ -184,6 +188,8 @@ fun App(
                             tracksViewModel,
                             navigationViewModel,
                             appUpdateViewModel,
+                            deviceDatabaseViewModel,
+                            deviceFilesViewModel,
                             formatter,
                             activeTransfers = activeTransfers,
                             onOpenTransfers = { destination = Destination.Transfers },
