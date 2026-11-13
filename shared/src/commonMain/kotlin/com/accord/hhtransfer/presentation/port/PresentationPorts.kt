@@ -12,6 +12,11 @@ interface LocalPathPicker {
     suspend fun pickSaveLocation(suggestedName: String): LocalPath?
 }
 
+/** Shows a local folder in the system's file manager. */
+interface LocalFolderOpener {
+    suspend fun open(path: String): Result<Unit>
+}
+
 interface DisplayFormatter {
     fun size(bytes: Long): String
     fun duration(millis: Long): String

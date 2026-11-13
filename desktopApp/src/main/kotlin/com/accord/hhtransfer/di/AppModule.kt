@@ -6,6 +6,7 @@ import com.accord.hhtransfer.data.track.FileTrackRemover
 import com.accord.hhtransfer.data.track.FileTrackRepository
 import com.accord.hhtransfer.data.navigation.SqliteNavigationDataRepository
 import com.accord.hhtransfer.data.repository.FileLocalWorkspaceRepository
+import com.accord.hhtransfer.data.repository.PreferencesSettingsRepository
 import com.accord.hhtransfer.data.repository.SdkAppInstallRepository
 import com.accord.hhtransfer.data.repository.SdkFirmwareUpdateRepository
 import com.accord.hhtransfer.data.repository.SdkConnectionRepository
@@ -24,6 +25,7 @@ import com.accord.hhtransfer.domain.repository.OfflineMapRepository
 import com.accord.hhtransfer.domain.repository.TrackFileRemover
 import com.accord.hhtransfer.domain.repository.TrackRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
+import com.accord.hhtransfer.domain.repository.SettingsRepository
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.CreateRemoteFolderUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
@@ -35,6 +37,7 @@ import com.accord.hhtransfer.domain.usecase.RenameRemoteFileUseCase
 import com.accord.hhtransfer.domain.usecase.SendDeviceIdUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateFirmwareOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
+import com.accord.hhtransfer.platform.DesktopFolderOpener
 import com.accord.hhtransfer.platform.FileAppLogger
 import com.accord.hhtransfer.platform.SdkDisplayFormatter
 import com.accord.hhtransfer.platform.SwingLocalPathPicker
@@ -49,7 +52,10 @@ import com.accord.hhtransfer.domain.usecase.PlanTrackFetchUseCase
 import com.accord.hhtransfer.domain.usecase.DeleteWorkspaceTracksUseCase
 import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
+import com.accord.hhtransfer.presentation.port.LocalFolderOpener
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
+import com.accord.hhtransfer.presentation.settings.AppInfo
+import com.accord.hhtransfer.presentation.settings.SettingsViewModel
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
@@ -64,12 +70,16 @@ import org.koin.core.module.dsl.bind as bindAs
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
+import kotlinx.coroutines.flow.map
 import org.koin.dsl.module
 
 typealias HostSessions = DesktopUsbSessionManager<DesktopUsbSession, DesktopSessionState>
 
 private const val DEFAULT_REMOTE_PATH = "/sdcard"
 private val DEFAULT_SMARTNAV_WORKSPACE = File(System.getProperty("user.home"), "Downloads/SmartNavStaging").path
+
+// The packaged app's launcher sets jpackage.app-version; keep the fallback in step with packageVersion in build.gradle.kts.
+private val APP_INFO = AppInfo(name = "HHTransfer", version = System.getProperty("jpackage.app-version") ?: "1.0.0")
 
 private val usbModule = module {
     single { DesktopUsbDeviceManager() }
@@ -88,12 +98,14 @@ private val repositoryModule = module {
     single<NavigationDataRepository> { SqliteNavigationDataRepository() }
     single<AppInstallRepository> { SdkAppInstallRepository(logger = get(), client = get<SdkConnectionRepository>()::client) }
     single<FirmwareUpdateRepository> { SdkFirmwareUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client) }
+    single<SettingsRepository> { PreferencesSettingsRepository() }
 }
 
 private val platformModule = module {
     single { FileAppLogger() } bind AppLogger::class
     singleOf(::SdkDisplayFormatter) { bindAs<DisplayFormatter>() }
     singleOf(::SwingLocalPathPicker) { bindAs<LocalPathPicker>() }
+    singleOf(::DesktopFolderOpener) { bindAs<LocalFolderOpener>() }
 }
 
 private val useCaseModule = module {
@@ -127,7 +139,12 @@ private val viewModelModule = module {
     single { TracksViewModel(get(), get(), get(), get(), get<TransferViewModel>(), get()) }
     singleOf(::AppUpdateViewModel)
     single { NavigationDataViewModel(get(), get(), get(), get(), get()) { System.currentTimeMillis() } }
-    single { SmartNavViewModel(DEFAULT_SMARTNAV_WORKSPACE, get(), get(), get(), get(), get<TransferViewModel>(), get()) }
+    single {
+        val workspace = get<SettingsRepository>().load().workspacePath ?: DEFAULT_SMARTNAV_WORKSPACE
+        SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get())
+    }
+    // Remembers the workspace SmartNav last used, so the next run opens it again.
+    single { SettingsViewModel(get(), get(), APP_INFO, get<SmartNavViewModel>().state.map { it.workspacePath }) }
 }
 
 val appModules = listOf(usbModule, repositoryModule, platformModule, useCaseModule, viewModelModule)

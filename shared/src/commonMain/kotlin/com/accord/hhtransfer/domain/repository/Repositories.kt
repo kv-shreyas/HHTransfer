@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.domain.repository
 
+import com.accord.hhtransfer.domain.model.AppSettings
 import com.accord.hhtransfer.domain.model.FirmwareOutcome
 import com.accord.hhtransfer.domain.model.FirmwareProgress
 import com.accord.hhtransfer.domain.model.InstallOutcome
@@ -138,4 +139,11 @@ interface AppInstallRepository {
 interface FirmwareUpdateRepository {
     /** [onProgress] is called as the phone reports each step and percentage, when its transfer app can. */
     suspend fun updateFirmware(deviceId: String, firmwarePath: String, onProgress: (FirmwareProgress) -> Unit = {}): Result<FirmwareOutcome>
+}
+
+/** Keeps the Settings screen's choices between runs. A store that cannot be read gives the defaults. */
+interface SettingsRepository {
+    fun load(): AppSettings
+
+    fun save(settings: AppSettings)
 }

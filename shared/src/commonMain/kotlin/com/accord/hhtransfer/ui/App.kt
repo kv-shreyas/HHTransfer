@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.KeyboardDoubleArrowLeft
 import androidx.compose.material.icons.outlined.KeyboardDoubleArrowRight
 import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwitchLeft
 import androidx.compose.material.icons.outlined.SwitchRight
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -72,6 +74,8 @@ import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
+import com.accord.hhtransfer.domain.model.ThemeMode
+import com.accord.hhtransfer.presentation.settings.SettingsViewModel
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.ui.command.CommandScreen
@@ -81,6 +85,7 @@ import com.accord.hhtransfer.ui.dock.SidebarLayout
 import com.accord.hhtransfer.ui.dock.SidebarLayoutStore
 import com.accord.hhtransfer.ui.dock.horizontalResizeCursor
 import com.accord.hhtransfer.ui.files.FileBrowserScreen
+import com.accord.hhtransfer.ui.settings.SettingsScreen
 import com.accord.hhtransfer.ui.smartnav.SmartNavScreen
 import com.accord.hhtransfer.ui.theme.HHTransferTheme
 import com.accord.hhtransfer.ui.theme.SidebarColors
@@ -91,6 +96,7 @@ private enum class Destination(val title: String, val icon: ImageVector) {
     Transfers("Transfers", Icons.Outlined.SwapVert),
     Commands("Commands", Icons.Outlined.Terminal),
     SmartNav("SmartNav", Icons.Outlined.Explore),
+    Settings("Settings", Icons.Outlined.Settings),
 }
 
 @Composable
@@ -104,10 +110,19 @@ fun App(
     tracksViewModel: TracksViewModel,
     navigationViewModel: NavigationDataViewModel,
     appUpdateViewModel: AppUpdateViewModel,
+    settingsViewModel: SettingsViewModel,
     formatter: DisplayFormatter,
+    /** Closes the app the same way the window's close button does. */
+    onExit: () -> Unit,
 ) {
     val connection by connectionViewModel.state.collectAsState()
     val transfers by transferViewModel.items.collectAsState()
+    val settings by settingsViewModel.state.collectAsState()
+    val darkTheme = when (settings.settings.themeMode) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
     // The phone Files and Commands work on. Others may be connected too, for transfers and SmartNav.
     val activeDevice = connection.activeDevice
     val activeTransfers = transfers.count { !it.status.isFinished }
@@ -127,7 +142,7 @@ fun App(
         }
     }
 
-    HHTransferTheme {
+    HHTransferTheme(darkTheme = darkTheme, accent = settings.settings.accent) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Row {
                 val sidebar: @Composable () -> Unit = {
@@ -172,7 +187,9 @@ fun App(
                             formatter,
                             activeTransfers = activeTransfers,
                             onOpenTransfers = { destination = Destination.Transfers },
+                            onOpenSettings = { destination = Destination.Settings },
                         )
+                        Destination.Settings -> SettingsScreen(settingsViewModel, smartNavViewModel, darkTheme, onExit)
                     }
                 }
                 if (layout.side == DockSide.Right) sidebar()

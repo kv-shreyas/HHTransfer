@@ -2,6 +2,7 @@ package com.accord.hhtransfer.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -17,6 +18,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.accord.hhtransfer.domain.model.AccentColor
 
 // "Field Console" design system: calm grey canvas, white cards, one cobalt accent.
 // Tertiary is the success colour, since Material 3 has no success role of its own.
@@ -141,15 +143,17 @@ object SidebarColors {
     val textStrong = Color(0xFFFFFFFF)
     val textMuted = Color(0xFF8C98B1)
     val textSubtle = Color(0xFFA6B1C6)
-    val activeItem = Color(0xFF1D2B4D)
-    val activeIcon = Color(0xFF8DB0FF)
-    val logo = Color(0xFF3D6BF0)
     val divider = Color(0xFF1F2B44)
     val card = Color(0xFF16213A)
     val cardBorder = Color(0xFF24324F)
-    val cardBorderSelected = Color(0xFF2A3A5C)
-    val link = Color(0xFFA9BCFF)
     val online = Color(0xFF34D399)
+
+    // These follow the accent colour, tuned for the dark ink background.
+    val activeItem: Color @Composable get() = LocalSidebarAccent.current.activeItem
+    val activeIcon: Color @Composable get() = LocalSidebarAccent.current.activeIcon
+    val logo: Color @Composable get() = LocalSidebarAccent.current.logo
+    val cardBorderSelected: Color @Composable get() = LocalSidebarAccent.current.selectedBorder
+    val link: Color @Composable get() = LocalSidebarAccent.current.link
     val encrypted = Tone(Color(0xFF10372B), Color(0xFF6EE7B7))
     val error = Color(0xFFFDA29B)
 }
@@ -189,11 +193,92 @@ private val AppTypography = Typography(
 /** Monospace style for hex values, paths and other machine-readable text. */
 val CodeTextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp)
 
+/** The four colours an accent sets: [primary] and what sits on it, and its pale [container] pair. */
+@Immutable
+private data class AccentTones(val primary: Color, val onPrimary: Color, val container: Color, val onContainer: Color)
+
+/**
+ * The accent on the ink sidebar, the same in light and dark mode. [logo] sits behind white icons
+ * and badge numbers, so it stays dark enough for white text.
+ */
+@Immutable
+private data class SidebarAccent(val logo: Color, val activeIcon: Color, val activeItem: Color, val link: Color, val selectedBorder: Color)
+
+private data class AccentPalette(val light: AccentTones, val dark: AccentTones, val sidebar: SidebarAccent)
+
+// Cobalt is the design's own accent. The others keep its contrast: text on each container stays readable.
+private val AccentPalettes = mapOf(
+    AccentColor.Cobalt to AccentPalette(
+        AccentTones(Color(0xFF2453C4), Color(0xFFFFFFFF), Color(0xFFEAF0FD), Color(0xFF1C42A0)),
+        AccentTones(Color(0xFF8DB0FF), Color(0xFF0B2466), Color(0xFF1D2B4D), Color(0xFFDCE6FB)),
+        SidebarAccent(Color(0xFF3D6BF0), Color(0xFF8DB0FF), Color(0xFF1D2B4D), Color(0xFFA9BCFF), Color(0xFF2A3A5C)),
+    ),
+    AccentColor.Teal to AccentPalette(
+        AccentTones(Color(0xFF0E6D80), Color(0xFFFFFFFF), Color(0xFFE3F5F7), Color(0xFF0B5566)),
+        AccentTones(Color(0xFF67D4E4), Color(0xFF00363F), Color(0xFF0E3239), Color(0xFFCDF3F8)),
+        SidebarAccent(Color(0xFF0B7A8E), Color(0xFF67D4E4), Color(0xFF0E3239), Color(0xFF8FE0EC), Color(0xFF1A4A52)),
+    ),
+    AccentColor.Violet to AccentPalette(
+        AccentTones(Color(0xFF5B3AB8), Color(0xFFFFFFFF), Color(0xFFF1EDFC), Color(0xFF46289A)),
+        AccentTones(Color(0xFFBBA6F5), Color(0xFF2A1466), Color(0xFF2A2150), Color(0xFFE9E1FD)),
+        SidebarAccent(Color(0xFF7048E8), Color(0xFFBBA6F5), Color(0xFF2A2150), Color(0xFFCBBBF8), Color(0xFF3C3170)),
+    ),
+    AccentColor.Magenta to AccentPalette(
+        AccentTones(Color(0xFFB0185A), Color(0xFFFFFFFF), Color(0xFFFDEEF5), Color(0xFF8F1449)),
+        AccentTones(Color(0xFFF9A8D4), Color(0xFF500724), Color(0xFF4A1430), Color(0xFFFCE7F3)),
+        SidebarAccent(Color(0xFFC2246F), Color(0xFFF9A8D4), Color(0xFF4A1430), Color(0xFFFBBEDF), Color(0xFF652042)),
+    ),
+    AccentColor.Orange to AccentPalette(
+        AccentTones(Color(0xFFB93D0A), Color(0xFFFFFFFF), Color(0xFFFFF1E8), Color(0xFF8F3008)),
+        AccentTones(Color(0xFFFDBA74), Color(0xFF4A1D04), Color(0xFF3D2412), Color(0xFFFFE7D4)),
+        SidebarAccent(Color(0xFFC2510F), Color(0xFFFDBA74), Color(0xFF3D2412), Color(0xFFFDCB98), Color(0xFF5A361C)),
+    ),
+    AccentColor.Slate to AccentPalette(
+        AccentTones(Color(0xFF475467), Color(0xFFFFFFFF), Color(0xFFEEF1F5), Color(0xFF344054)),
+        AccentTones(Color(0xFFC9D1E0), Color(0xFF1F2A40), Color(0xFF24324F), Color(0xFFE4E9F2)),
+        SidebarAccent(Color(0xFF5B6B82), Color(0xFFC9D1E0), Color(0xFF24324F), Color(0xFFD5DBE6), Color(0xFF34435F)),
+    ),
+)
+
+private val LocalSidebarAccent = staticCompositionLocalOf { AccentPalettes.getValue(AccentColor.Cobalt).sidebar }
+
+private fun AccentColor.tones(darkTheme: Boolean): AccentTones =
+    AccentPalettes.getValue(this).let { if (darkTheme) it.dark else it.light }
+
+/** The colour that stands for this accent, for swatches. */
+fun AccentColor.swatch(darkTheme: Boolean): Color = tones(darkTheme).primary
+
+/** The colour to draw on [swatch], such as a check mark. */
+fun AccentColor.onSwatch(darkTheme: Boolean): Color = tones(darkTheme).onPrimary
+
+private fun ColorScheme.withAccent(tones: AccentTones) = copy(
+    primary = tones.primary,
+    onPrimary = tones.onPrimary,
+    primaryContainer = tones.container,
+    onPrimaryContainer = tones.onContainer,
+    surfaceTint = tones.primary,
+    inversePrimary = tones.container,
+)
+
 @Composable
-fun HHTransferTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalHHColors provides if (darkTheme) DarkExtended else LightExtended) {
+fun HHTransferTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    accent: AccentColor = AccentColor.Cobalt,
+    content: @Composable () -> Unit,
+) {
+    val base = if (darkTheme) DarkColors else LightColors
+    val tones = accent.tones(darkTheme)
+    // Info highlights and the File transfer tile are the accent's tone; status and other category colours keep their meaning.
+    val extended = (if (darkTheme) DarkExtended else LightExtended).copy(
+        info = Tone(tones.container, if (darkTheme) tones.primary else tones.onContainer),
+        transferTile = Tone(tones.container, tones.primary),
+    )
+    CompositionLocalProvider(
+        LocalHHColors provides extended,
+        LocalSidebarAccent provides AccentPalettes.getValue(accent).sidebar,
+    ) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkColors else LightColors,
+            colorScheme = base.withAccent(tones),
             shapes = AppShapes,
             typography = AppTypography,
             content = content,

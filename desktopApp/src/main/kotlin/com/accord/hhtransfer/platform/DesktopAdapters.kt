@@ -1,9 +1,11 @@
 package com.accord.hhtransfer.platform
 
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
+import com.accord.hhtransfer.presentation.port.LocalFolderOpener
 import com.accord.hhtransfer.presentation.port.LocalPath
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.example.secureqt.sdk.util.FormatUtils
+import java.awt.Desktop
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -74,4 +76,30 @@ class SdkDisplayFormatter : DisplayFormatter {
 
     override fun date(epochMs: Long): String =
         if (epochMs <= 0L) "Unknown date" else dateFormat.format(Instant.ofEpochMilli(epochMs))
+}
+
+/**
+ * Opens folders with java.awt.Desktop, or with the platform's own command where Desktop can't
+ * (common on Linux desktops without GNOME libraries).
+ */
+class DesktopFolderOpener : LocalFolderOpener {
+    override suspend fun open(path: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val folder = File(path)
+            require(folder.isDirectory) { "The folder $path doesn't exist yet. Generate the base structure first." }
+            val desktop = Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)
+            if (desktop) {
+                Desktop.getDesktop().open(folder)
+            } else {
+                val os = System.getProperty("os.name").lowercase()
+                val command = when {
+                    "win" in os -> listOf("explorer", folder.absolutePath)
+                    "mac" in os -> listOf("open", folder.absolutePath)
+                    else -> listOf("xdg-open", folder.absolutePath)
+                }
+                ProcessBuilder(command).start()
+            }
+            Unit
+        }
+    }
 }

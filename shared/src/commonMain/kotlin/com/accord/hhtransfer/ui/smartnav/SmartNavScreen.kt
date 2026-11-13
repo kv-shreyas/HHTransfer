@@ -89,6 +89,8 @@ fun SmartNavScreen(
     formatter: DisplayFormatter,
     activeTransfers: Int,
     onOpenTransfers: () -> Unit,
+    /** Opens the Settings screen, where the workspace is chosen. */
+    onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
     var page by remember { mutableStateOf(SmartNavPage.Overview) }
@@ -135,13 +137,14 @@ fun SmartNavScreen(
                 val backLabel = page.parent?.takeIf { it != SmartNavPage.Overview }?.title ?: "Overview"
                 CompositionLocalProvider(LocalBackLabel provides backLabel) {
                 when (page) {
-                    SmartNavPage.Overview -> OverviewPage(state, viewModel, formatter, open, onOpenTransfers, navigationState, tracksState)
+                    SmartNavPage.Overview -> OverviewPage(state, viewModel, formatter, open, onOpenTransfers, navigationState, tracksState, onOpenSettings)
                     SmartNavPage.MapPreview, SmartNavPage.Navigation, SmartNavPage.Tracks -> Unit
                     SmartNavPage.Transfer -> TransferPage(
                         state, viewModel, formatter, back,
                         onOpenClone = { open(SmartNavPage.Clone) },
                         onOpenMaps = { open(SmartNavPage.Maps) },
                         onOpenCredentials = { open(SmartNavPage.Credentials) },
+                        onOpenSettings = onOpenSettings,
                     )
                     SmartNavPage.Maps -> MapsPage(state, viewModel, formatter, back) { open(SmartNavPage.MapPreview) }
                     SmartNavPage.Clone -> ClonePage(state, viewModel, back)
