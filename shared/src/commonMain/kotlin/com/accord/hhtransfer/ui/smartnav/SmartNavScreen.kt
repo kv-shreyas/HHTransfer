@@ -1,5 +1,21 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +59,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.ui.tracks.TracksPage
@@ -67,7 +85,8 @@ internal enum class SmartNavPage(val title: String) {
     Logs("Logs & storage"),
     MapPreview("Map preview"),
     Navigation("Waypoints & routes"),
-    Tracks("Track replay");
+    Tracks("Track replay"),
+    DeviceManagement("Device management");
 
     /** The page one level up: maps and credentials open from File transfer, map preview from Maps. */
     val parent: SmartNavPage? get() = when (this) {
@@ -86,6 +105,8 @@ fun SmartNavScreen(
     tracks: TracksViewModel,
     navigation: NavigationDataViewModel,
     appUpdates: AppUpdateViewModel,
+    deviceDatabase: DeviceDatabaseViewModel,
+    deviceFiles: DeviceFilesViewModel,
     formatter: DisplayFormatter,
     activeTransfers: Int,
     onOpenTransfers: () -> Unit,
@@ -112,7 +133,10 @@ fun SmartNavScreen(
     state.confirmation?.let { Confirmation(it, viewModel) }
 
     Column(Modifier.fillMaxSize()) {
-        TopBar(page, state, activeTransfers, onOpen = open, onOpenTransfers = onOpenTransfers)
+        TopBar(
+            page, state, activeTransfers, onOpen = open, onOpenTransfers = onOpenTransfers,
+            onToggleTarget = viewModel::toggleTarget, onTickAll = viewModel::selectAllTargets, onUntickAll = viewModel::clearTargets,
+        )
         // The map needs the whole area, so it doesn't sit in the scrolling page column.
         if (page == SmartNavPage.MapPreview) {
             MapPreviewPage(state.offlineMaps, mapViewerState, mapViewer, formatter, Modifier.weight(1f))
@@ -120,6 +144,10 @@ fun SmartNavScreen(
         }
         if (page == SmartNavPage.Tracks) {
             TracksPage(tracks, state.workspacePath, state.targets, state.offlineMaps, mapViewerState, mapViewer, formatter, Modifier.weight(1f))
+            return@Column
+        }
+        if (page == SmartNavPage.DeviceManagement) {
+            DeviceManagementPage(deviceDatabase, deviceFiles, state.workspacePath, formatter, onBack = back, modifier = Modifier.weight(1f))
             return@Column
         }
         if (page == SmartNavPage.Navigation) {
@@ -138,7 +166,7 @@ fun SmartNavScreen(
                 CompositionLocalProvider(LocalBackLabel provides backLabel) {
                 when (page) {
                     SmartNavPage.Overview -> OverviewPage(state, viewModel, formatter, open, onOpenTransfers, navigationState, tracksState, onOpenSettings)
-                    SmartNavPage.MapPreview, SmartNavPage.Navigation, SmartNavPage.Tracks -> Unit
+                    SmartNavPage.MapPreview, SmartNavPage.Navigation, SmartNavPage.Tracks, SmartNavPage.DeviceManagement -> Unit
                     SmartNavPage.Transfer -> TransferPage(
                         state, viewModel, formatter, back,
                         onOpenClone = { open(SmartNavPage.Clone) },
@@ -166,7 +194,12 @@ private fun TopBar(
     activeTransfers: Int,
     onOpen: (SmartNavPage) -> Unit,
     onOpenTransfers: () -> Unit,
+    onToggleTarget: (String) -> Unit,
+    onTickAll: () -> Unit,
+    onUntickAll: () -> Unit,
 ) {
+    // The Overview has the phone list in its banner; Device management picks a phone of its own.
+    val showTargets = page != SmartNavPage.Overview && page != SmartNavPage.DeviceManagement
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Column {
             Row(
@@ -188,19 +221,134 @@ private fun TopBar(
                     }
                     if (page != SmartNavPage.Overview) Text(page.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 }
-                val total = state.devices.size
-                val targets = state.targets.size
-                HeaderChip(
-                    icon = Icons.Outlined.PhoneAndroid,
-                    text = if (total == 0) "No devices connected" else "$targets of ${plural(total, "device")} targeted",
-                    onClick = { onOpen(SmartNavPage.Overview) }.takeIf { page != SmartNavPage.Overview },
-                )
+                if (!showTargets) {
+                    val total = state.devices.size
+                    HeaderChip(
+                        icon = Icons.Outlined.PhoneAndroid,
+                        text = if (total == 0) "No devices connected" else "${state.targets.size} of ${plural(total, "device")} targeted",
+                        onClick = null,
+                    )
+                }
                 HeaderChip(Icons.Outlined.SwapVert, "Transfers", onOpenTransfers, badge = activeTransfers.takeIf { it > 0 })
+            }
+            if (showTargets) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
+                TargetStrip(state, onToggleTarget, onTickAll, onUntickAll)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
+
+/**
+ * The phones every send, push and fetch on this page goes to, to tick and untick without going back
+ * to the Overview. Phones are named by where they are plugged in (bus and port), which is what tells
+ * identical handhelds apart. Changing targets affects what is started next; transfers already queued
+ * carry on to the phones they were started for.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TargetStrip(state: SmartNavUiState, onToggle: (String) -> Unit, onTickAll: () -> Unit, onUntickAll: () -> Unit) {
+    val devices = state.devices
+    val count = state.targets.size
+    val none = devices.isNotEmpty() && count == 0
+    Surface(
+        color = if (none) HHTheme.colors.warning.container else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            // What this bar is, and how many phones it covers.
+            Row(Modifier.padding(end = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(38.dp).background(if (none) HHTheme.colors.warning.content else MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (none) Icons.Outlined.WarningAmber else Icons.Outlined.PhoneAndroid,
+                        contentDescription = null,
+                        tint = if (none) Color.White else MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Column {
+                    Text("Send to", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        when {
+                            devices.isEmpty() -> "No phones connected"
+                            none -> "No phone selected"
+                            else -> "$count of ${plural(devices.size, "phone")}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (none) HHTheme.colors.warning.content else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (devices.isEmpty()) {
+                Text(
+                    "Connect phones from the sidebar to choose where things go.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            devices.forEach { device ->
+                TargetTile(device.targetName, ticked = device.id in state.targetDeviceIds) { onToggle(device.id) }
+            }
+            if (devices.size > 1) {
+                val all = count == devices.size
+                TextButton(if (all) onUntickAll else onTickAll, shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    Icon(if (all) Icons.Outlined.Close else Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text(if (all) "Clear" else "Select all", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+/** One phone, by bus and port: filled with the accent and checked when it is a target. */
+@Composable
+private fun TargetTile(name: String, ticked: Boolean, onToggle: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    val primary = MaterialTheme.colorScheme.primary
+    Row(
+        Modifier.heightIn(min = 44.dp).clip(shape)
+            .background(if (ticked) primary else MaterialTheme.colorScheme.surfaceContainerLowest, shape)
+            .border(if (ticked) 2.dp else 1.dp, if (ticked) primary else MaterialTheme.colorScheme.outline, shape)
+            .toggleable(ticked, role = Role.Checkbox, onValueChange = { onToggle() })
+            .semantics { contentDescription = "$name, ${if (ticked) "selected" else "not selected"}" }
+            .padding(start = 10.dp, end = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (ticked) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = if (ticked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.outline,
+            modifier = Modifier.size(20.dp),
+        )
+        Icon(
+            Icons.Outlined.PhoneAndroid,
+            contentDescription = null,
+            tint = if (ticked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            name,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = if (ticked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+    }
+}
+
+/** A phone by where it is plugged in; its name only when bus and port aren't known. */
+private val com.accord.hhtransfer.domain.model.UsbDevice.targetName: String get() = usbPosition.ifEmpty { name }
 
 @Composable
 private fun HeaderChip(icon: ImageVector, text: String, onClick: (() -> Unit)?, badge: Int? = null) {

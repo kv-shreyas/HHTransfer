@@ -207,3 +207,95 @@ class NavigationDataRepositoryTest {
         assertEquals(4, repository.load(phone).getOrThrow().waypoints.size)
     }
 }
+
+class SmartNavExtrasRepositoryTest {
+    private val repository = com.accord.hhtransfer.data.navigation.SqliteNavigationDataRepository(now = { 1_700_000_000_000 })
+    private val db = java.io.File(createTempDirectory("hhtransfer-extras").toFile(), "database/smartnav.db").path
+    private val params = com.accord.hhtransfer.domain.model.ZoneParameters(12.0, 77.0, 10.0, 14.0, 500_000.0, 0.0, 0.9996)
+
+    @Test
+    fun zonesAreSavedAndOnlyOneIsSelected() = runBlocking<Unit> {
+        repository.createEmpty(db).getOrThrow()
+        val a = repository.saveZone(db, com.accord.hhtransfer.domain.model.ProjectionZone(name = " Zone A ", parameters = params, isSelected = true)).getOrThrow()
+        assertEquals("Zone A", a.name)
+        val b = repository.saveZone(db, com.accord.hhtransfer.domain.model.ProjectionZone(name = "Zone B", parameters = params, isSelected = true)).getOrThrow()
+        val zones = repository.loadExtras(db).getOrThrow().zones
+        assertEquals(listOf("Zone A" to false, "Zone B" to true), zones.map { it.name to it.isSelected })
+        assertEquals(params, zones.first().parameters)
+
+        assertIs<HostError.InvalidInput>(repository.saveZone(db, com.accord.hhtransfer.domain.model.ProjectionZone(name = "zone a", parameters = params)).exceptionOrNull())
+        assertIs<HostError.InvalidInput>(repository.saveZone(db, com.accord.hhtransfer.domain.model.ProjectionZone(name = "C", parameters = params.copy(scalingFactor = 0.0))).exceptionOrNull())
+
+        repository.deleteZones(db, listOf(b.id)).getOrThrow()
+        assertEquals(listOf(a.id), repository.loadExtras(db).getOrThrow().zones.map { it.id })
+    }
+
+    @Test
+    fun igrsZonesNeedAValidArea() = runBlocking<Unit> {
+        repository.createEmpty(db).getOrThrow()
+        val box = com.accord.hhtransfer.domain.model.BoundingBox(8.0, 68.0, 37.0, 97.0)
+        val zone = repository.saveIgrsZone(db, com.accord.hhtransfer.domain.model.IgrsZone(name = "India", parameters = params, bounds = box)).getOrThrow()
+        repository.saveIgrsZone(db, zone.copy(bounds = box.copy(latitudeMax = 36.0))).getOrThrow()
+        assertEquals(36.0, repository.loadExtras(db).getOrThrow().igrsZones.single().bounds.latitudeMax)
+        assertIs<HostError.InvalidInput>(repository.saveIgrsZone(db, zone.copy(bounds = box.copy(latitudeMin = 40.0))).exceptionOrNull())
+        repository.deleteIgrsZones(db, listOf(zone.id)).getOrThrow()
+        assertTrue(repository.loadExtras(db).getOrThrow().igrsZones.isEmpty())
+    }
+
+    @Test
+    fun messagesAreReadNewestFirstAndCanBeDeleted() = runBlocking<Unit> {
+        repository.createEmpty(db).getOrThrow()
+        DriverManager.getConnection("jdbc:sqlite:$db").use { c ->
+            c.createStatement().use {
+                it.execute("INSERT INTO Type18Message VALUES (1, 'Old', 1000, 3, 2, 2)")
+                it.execute("INSERT INTO Type18Message VALUES (2, 'New', 2000, 5, 1, 3)")
+            }
+        }
+        val messages = repository.loadExtras(db).getOrThrow().messages
+        assertEquals(listOf("New", "Old"), messages.map { it.content })
+        assertFalse(messages.first().isComplete)
+        repository.deleteMessages(db, listOf(2L)).getOrThrow()
+        assertEquals(listOf(1L), repository.loadExtras(db).getOrThrow().messages.map { it.textId })
+    }
+}
+
+class LocalFileRepositoryTest {
+    private val files = com.accord.hhtransfer.data.repository.FileLocalFileRepository()
+    private val root = createTempDirectory("hhtransfer-files").toFile()
+
+    @Test
+    fun foldersComeFirstAndRenameAndDeleteWork() = runBlocking<Unit> {
+        File(root, "b.txt").writeText("x")
+        files.createFolder(File(root, "maps").path).getOrThrow()
+        File(root, "maps/a.map").writeText("m")
+        assertEquals(listOf("maps", "b.txt"), files.list(root.path).getOrThrow().map { it.name })
+        assertIs<HostError.InvalidInput>(files.createFolder(File(root, "maps").path).exceptionOrNull())
+
+        files.rename(File(root, "b.txt").path, "c.txt").getOrThrow()
+        assertIs<HostError.InvalidInput>(files.rename(File(root, "c.txt").path, "maps").exceptionOrNull())
+        files.delete(File(root, "maps").path).getOrThrow()
+        files.delete(File(root, "gone").path).getOrThrow()
+        assertEquals(listOf("c.txt"), files.list(root.path).getOrThrow().map { it.name })
+        assertTrue(files.list(File(root, "missing").path).getOrThrow().isEmpty())
+    }
+}
+
+class UsbPositionTest {
+    @Test
+    fun phonesAreNamedWithTheirBusAndPort() {
+        val direct = com.accord.hhtransfer.domain.model.UsbDevice("bus_1_port_3", "Phone 18d1:4ee7", false, busNumber = 1, portPath = "3")
+        assertEquals("Bus 1 · Port 3", direct.usbPosition)
+        assertEquals("Phone 18d1:4ee7 · Bus 1 · Port 3", direct.label)
+        val unknown = com.accord.hhtransfer.domain.model.UsbDevice("x", "Phone", false)
+        assertEquals("Phone", unknown.label)
+    }
+
+    @Test
+    fun aPhoneBehindAHubShowsTheWholePortChain() {
+        val sessions = com.accord.hhtransfer.data.repository.SdkConnectionRepository(
+            com.example.secureqt.sdk.SecureQtSdk.run { com.example.secureqt.sdk.host.DesktopUsbSessionManager<com.example.secureqt.sdk.host.DesktopUsbSession, com.example.secureqt.sdk.host.DesktopSessionState>(com.example.secureqt.sdk.host.DesktopUsbDeviceManager()) { error("unused") } },
+        )
+        assertEquals("1.4", sessions.portPath("bus_2_port_1.4", 4))
+        assertEquals("4", sessions.portPath("odd-id", 4))
+    }
+}

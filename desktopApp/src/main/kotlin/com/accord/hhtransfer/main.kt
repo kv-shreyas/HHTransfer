@@ -43,6 +43,8 @@ fun main() {
                 navigationViewModel = koin.get(),
                 appUpdateViewModel = koin.get(),
                 settingsViewModel = koin.get(),
+                deviceDatabaseViewModel = koin.get(),
+                deviceFilesViewModel = koin.get(),
                 formatter = koin.get(),
                 onExit = ::exit,
             )

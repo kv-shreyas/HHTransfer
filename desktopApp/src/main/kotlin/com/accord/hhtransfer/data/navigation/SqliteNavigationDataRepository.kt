@@ -1,15 +1,23 @@
 package com.accord.hhtransfer.data.navigation
 
+import com.accord.hhtransfer.domain.model.BoundingBox
 import com.accord.hhtransfer.domain.model.GeoPoint
 import com.accord.hhtransfer.domain.model.HostError
+import com.accord.hhtransfer.domain.model.IgrsZone
 import com.accord.hhtransfer.domain.model.MergeSummary
 import com.accord.hhtransfer.domain.model.NavRoute
 import com.accord.hhtransfer.domain.model.NavigationData
 import com.accord.hhtransfer.domain.model.NavigationRules
+import com.accord.hhtransfer.domain.model.ProjectionZone
 import com.accord.hhtransfer.domain.model.RouteStop
+import com.accord.hhtransfer.domain.model.SmartNavExtras
+import com.accord.hhtransfer.domain.model.Type18Message
 import com.accord.hhtransfer.domain.model.Waypoint
 import com.accord.hhtransfer.domain.model.WaypointCategory
+import com.accord.hhtransfer.domain.model.ZoneParameters
+import com.accord.hhtransfer.domain.model.ZoneRules
 import com.accord.hhtransfer.domain.repository.NavigationDataRepository
+import com.accord.hhtransfer.domain.repository.SmartNavExtrasRepository
 import java.io.File
 import java.sql.Connection
 import java.sql.DriverManager
@@ -31,7 +39,7 @@ import org.sqlite.SQLiteConfig
  */
 class SqliteNavigationDataRepository(
     private val now: () -> Long = System::currentTimeMillis,
-) : NavigationDataRepository {
+) : NavigationDataRepository, SmartNavExtrasRepository {
 
     override suspend fun load(dbPath: String): Result<NavigationData> = io { open(dbPath) { db -> db.readData() } }
 
@@ -234,6 +242,87 @@ class SqliteNavigationDataRepository(
         outgoing.absolutePath
     }
 
+    // ---- Zones, IGRS zones and type 18 messages
+
+    override suspend fun loadExtras(dbPath: String): Result<SmartNavExtras> = io {
+        open(dbPath) { db ->
+            val zones = db.query("SELECT Id, Name, $ZONE_COLUMNS, IsSelected FROM UserDefinedZone ORDER BY Name COLLATE NOCASE, Id") {
+                ProjectionZone(getLong(1), getString(2).orEmpty(), zoneParameters(3), getInt(10) != 0)
+            }
+            val igrs = db.query("SELECT Id, Name, $ZONE_COLUMNS, LatitudeBoundBoxMin, LongitudeBoundBoxMin, LatitudeBoundBoxMax, LongitudeBoundBoxMax FROM UserDefinedIGRSZone ORDER BY Name COLLATE NOCASE, Id") {
+                IgrsZone(getLong(1), getString(2).orEmpty(), zoneParameters(3), BoundingBox(getDouble(10), getDouble(11), getDouble(12), getDouble(13)))
+            }
+            val messages = db.query("SELECT textId, content, receivedAt, svid, receivedBlocks, totalBlocks FROM Type18Message ORDER BY receivedAt DESC, textId") {
+                Type18Message(getLong(1), getString(2).orEmpty(), getLong(3), getInt(4), getInt(5), getInt(6))
+            }
+            SmartNavExtras(zones, igrs, messages)
+        }
+    }
+
+    override suspend fun saveZone(dbPath: String, zone: ProjectionZone): Result<ProjectionZone> = io {
+        edit(dbPath) { db ->
+            val name = zone.name.trim()
+            ZoneRules.nameProblem(name, db.query("SELECT Name FROM UserDefinedZone WHERE Id != ?", zone.id) { getString(1).orEmpty() })?.let { throw HostError.InvalidInput(it) }
+            ZoneRules.parametersProblem(zone.parameters)?.let { throw HostError.InvalidInput(it) }
+            val saved = zone.copy(name = name)
+            // SmartNav works in one grid zone at a time.
+            if (saved.isSelected) db.update("UPDATE UserDefinedZone SET IsSelected = 0 WHERE Id != ?", saved.id)
+            val values = arrayOf<Any?>(saved.name, *saved.parameters.values(), saved.isSelected)
+            if (saved.id == 0L) {
+                saved.copy(id = db.insert("INSERT INTO UserDefinedZone (Name, $ZONE_COLUMNS, IsSelected) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", *values))
+            } else {
+                val changed = db.update("UPDATE UserDefinedZone SET Name = ?, $ZONE_ASSIGNMENTS, IsSelected = ? WHERE Id = ?", *values, saved.id)
+                if (changed == 0) throw HostError.InvalidInput("${saved.name} is no longer in the database.")
+                saved
+            }
+        }
+    }
+
+    override suspend fun deleteZones(dbPath: String, ids: Collection<Long>): Result<Unit> = deleteRows(dbPath, "UserDefinedZone", "Id", ids)
+
+    override suspend fun saveIgrsZone(dbPath: String, zone: IgrsZone): Result<IgrsZone> = io {
+        edit(dbPath) { db ->
+            val name = zone.name.trim()
+            ZoneRules.nameProblem(name, db.query("SELECT Name FROM UserDefinedIGRSZone WHERE Id != ?", zone.id) { getString(1).orEmpty() })?.let { throw HostError.InvalidInput(it) }
+            ZoneRules.parametersProblem(zone.parameters)?.let { throw HostError.InvalidInput(it) }
+            ZoneRules.boundsProblem(zone.bounds)?.let { throw HostError.InvalidInput(it) }
+            val saved = zone.copy(name = name)
+            val b = saved.bounds
+            val values = arrayOf<Any?>(saved.name, *saved.parameters.values(), b.latitudeMin, b.longitudeMin, b.latitudeMax, b.longitudeMax)
+            if (saved.id == 0L) {
+                saved.copy(
+                    id = db.insert(
+                        "INSERT INTO UserDefinedIGRSZone (Name, $ZONE_COLUMNS, LatitudeBoundBoxMin, LongitudeBoundBoxMin, LatitudeBoundBoxMax, LongitudeBoundBoxMax) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        *values,
+                    ),
+                )
+            } else {
+                val changed = db.update(
+                    "UPDATE UserDefinedIGRSZone SET Name = ?, $ZONE_ASSIGNMENTS, LatitudeBoundBoxMin = ?, LongitudeBoundBoxMin = ?, LatitudeBoundBoxMax = ?, LongitudeBoundBoxMax = ? WHERE Id = ?",
+                    *values, saved.id,
+                )
+                if (changed == 0) throw HostError.InvalidInput("${saved.name} is no longer in the database.")
+                saved
+            }
+        }
+    }
+
+    override suspend fun deleteIgrsZones(dbPath: String, ids: Collection<Long>): Result<Unit> = deleteRows(dbPath, "UserDefinedIGRSZone", "Id", ids)
+
+    override suspend fun deleteMessages(dbPath: String, textIds: Collection<Long>): Result<Unit> = deleteRows(dbPath, "Type18Message", "textId", textIds)
+
+    private suspend fun deleteRows(dbPath: String, table: String, key: String, ids: Collection<Long>): Result<Unit> = io {
+        if (ids.isEmpty()) return@io
+        edit(dbPath) { db -> db.update("DELETE FROM $table WHERE $key IN (${ids.joinToString(",") { "?" }})", *ids.toTypedArray()) }
+    }
+
+    private fun java.sql.ResultSet.zoneParameters(first: Int) = ZoneParameters(
+        getDouble(first), getDouble(first + 1), getDouble(first + 2), getDouble(first + 3), getDouble(first + 4), getDouble(first + 5), getDouble(first + 6),
+    )
+
+    private fun ZoneParameters.values(): Array<Any?> =
+        arrayOf(latitudeOrigin, centralMeridian, standardParallel1, standardParallel2, falseEasting, falseNorthing, scalingFactor)
+
     // ---- SQLite plumbing
 
     private fun connect(file: File): Connection =
@@ -324,6 +413,11 @@ class SqliteNavigationDataRepository(
     private fun Connection.insert(sql: String, vararg args: Any?): Long {
         update(sql, *args)
         return query("SELECT last_insert_rowid()") { getLong(1) }.single()
+    }
+
+    private companion object {
+        const val ZONE_COLUMNS = "LatitudeOrigin, CentralMeridian, StandardParallel1, StandardParallel2, FalseEasting, FalseNorthing, ScalingFactor"
+        const val ZONE_ASSIGNMENTS = "LatitudeOrigin = ?, CentralMeridian = ?, StandardParallel1 = ?, StandardParallel2 = ?, FalseEasting = ?, FalseNorthing = ?, ScalingFactor = ?"
     }
 
     private suspend fun <T> io(block: () -> T): Result<T> = withContext(Dispatchers.IO) {

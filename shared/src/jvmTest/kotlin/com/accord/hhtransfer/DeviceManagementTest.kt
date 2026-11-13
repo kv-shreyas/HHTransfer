@@ -1,0 +1,452 @@
+package com.accord.hhtransfer
+
+import com.accord.hhtransfer.domain.model.ConnectionState
+import com.accord.hhtransfer.domain.model.DataSource
+import com.accord.hhtransfer.domain.model.DeviceDataLayout
+import com.accord.hhtransfer.domain.model.FileEntry
+import com.accord.hhtransfer.domain.model.IgrsZone
+import com.accord.hhtransfer.domain.model.LocalFile
+import com.accord.hhtransfer.domain.model.LocalFolder
+import com.accord.hhtransfer.domain.model.MergeSummary
+import com.accord.hhtransfer.domain.model.NavRoute
+import com.accord.hhtransfer.domain.model.NavigationData
+import com.accord.hhtransfer.domain.model.ProjectionZone
+import com.accord.hhtransfer.domain.model.RemoteFile
+import com.accord.hhtransfer.domain.model.RouteStop
+import com.accord.hhtransfer.domain.model.SmartNavExtras
+import com.accord.hhtransfer.domain.model.SmartNavLayout
+import com.accord.hhtransfer.domain.model.TransferProgress
+import com.accord.hhtransfer.domain.model.TransferRequest
+import com.accord.hhtransfer.domain.model.UsbDevice
+import com.accord.hhtransfer.domain.model.Waypoint
+import com.accord.hhtransfer.domain.model.WorkspaceFile
+import com.accord.hhtransfer.domain.repository.ConnectionRepository
+import com.accord.hhtransfer.domain.repository.FileTransferRepository
+import com.accord.hhtransfer.domain.repository.LocalFileRepository
+import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
+import com.accord.hhtransfer.domain.repository.NavigationDataRepository
+import com.accord.hhtransfer.domain.repository.RemoteFileRepository
+import com.accord.hhtransfer.domain.repository.SmartNavExtrasRepository
+import com.accord.hhtransfer.domain.usecase.FetchDeviceDatabaseUseCase
+import com.accord.hhtransfer.domain.usecase.PushNavigationDatabaseUseCase
+import com.accord.hhtransfer.domain.usecase.SaveDeviceDatabaseUseCase
+import com.accord.hhtransfer.presentation.devicemanagement.DatabaseCategory
+import com.accord.hhtransfer.presentation.devicemanagement.DatabaseConfirmation
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.FileConfirmation
+import com.accord.hhtransfer.presentation.devicemanagement.FileEditor
+import com.accord.hhtransfer.presentation.devicemanagement.RecordEditor
+import com.accord.hhtransfer.presentation.port.LocalPath
+import com.accord.hhtransfer.presentation.port.LocalPathPicker
+import com.accord.hhtransfer.presentation.transfer.TransferItem
+import com.accord.hhtransfer.presentation.transfer.TransferScheduler
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+
+/** Databases by path, in memory: enough of SQLite's behaviour for the screen's logic. */
+private class MemoryDatabases : NavigationDataRepository, SmartNavExtrasRepository {
+    val waypoints = mutableMapOf<String, MutableList<Waypoint>>()
+    val zones = mutableMapOf<String, MutableList<ProjectionZone>>()
+    private var nextId = 100L
+
+    fun put(path: String, vararg names: String) {
+        waypoints[path] = names.map { Waypoint(nextId++, it, 1.0, 2.0) }.toMutableList()
+        zones[path] = mutableListOf()
+    }
+
+    private fun missing(path: String) = Result.failure<Nothing>(IllegalStateException("There is no SmartNav database at $path."))
+
+    override suspend fun load(dbPath: String): Result<NavigationData> =
+        waypoints[dbPath]?.let { Result.success(NavigationData(it.toList(), emptyList())) } ?: missing(dbPath)
+
+    override suspend fun loadExtras(dbPath: String): Result<SmartNavExtras> =
+        zones[dbPath]?.let { Result.success(SmartNavExtras(zones = it.toList())) } ?: missing(dbPath)
+
+    override suspend fun createEmpty(dbPath: String): Result<Unit> = Result.success(put(dbPath))
+
+    override suspend fun saveWaypoint(dbPath: String, waypoint: Waypoint): Result<Waypoint> {
+        val list = waypoints.getValue(dbPath)
+        val saved = if (waypoint.id == 0L) waypoint.copy(id = nextId++) else waypoint
+        list.removeAll { it.id == saved.id }
+        list += saved
+        return Result.success(saved)
+    }
+
+    override suspend fun deleteWaypoints(dbPath: String, ids: Collection<Long>): Result<Unit> {
+        waypoints.getValue(dbPath).removeAll { it.id in ids }
+        return Result.success(Unit)
+    }
+
+    override suspend fun saveRoute(dbPath: String, route: NavRoute, stops: List<RouteStop>) = Result.success(route)
+    override suspend fun deleteRoutes(dbPath: String, ids: Collection<Long>) = Result.success(Unit)
+    val imported = mutableListOf<Pair<String, String>>()
+    override suspend fun importDatabase(sourcePath: String, dbPath: String, deleteSource: Boolean): Result<Unit> {
+        imported += sourcePath to dbPath
+        return Result.success(Unit)
+    }
+    override suspend fun prepareForDevice(dbPath: String) = Result.success("$dbPath.outgoing")
+    override suspend fun mergeInto(sourcePath: String, targetPath: String, waypointIds: Collection<Long>, routeIds: Collection<Long>) = Result.success(MergeSummary())
+
+    override suspend fun saveZone(dbPath: String, zone: ProjectionZone): Result<ProjectionZone> {
+        val list = zones.getValue(dbPath)
+        val saved = if (zone.id == 0L) zone.copy(id = nextId++) else zone
+        list.removeAll { it.id == saved.id }
+        list += saved
+        return Result.success(saved)
+    }
+    override suspend fun deleteZones(dbPath: String, ids: Collection<Long>) = Result.success(Unit)
+    override suspend fun saveIgrsZone(dbPath: String, zone: IgrsZone) = Result.success(zone)
+    override suspend fun deleteIgrsZones(dbPath: String, ids: Collection<Long>) = Result.success(Unit)
+    override suspend fun deleteMessages(dbPath: String, textIds: Collection<Long>) = Result.success(Unit)
+}
+
+/** A phone: fetching its database creates the working copy; uploads and renames are recorded. */
+private class FakePhoneLink(private val databases: MemoryDatabases) : FileTransferRepository, RemoteFileRepository {
+    val executed = mutableListOf<TransferRequest>()
+    val renamed = mutableListOf<Pair<String, String>>()
+    var phoneWaypoints = arrayOf("Phone A", "Phone B")
+    val listings = mutableMapOf<String, List<RemoteFile>>()
+    val deleted = mutableListOf<String>()
+
+    override suspend fun execute(deviceId: String, request: TransferRequest, onProgress: (TransferProgress) -> Unit): Result<Unit> {
+        executed += request
+        if (request is TransferRequest.FetchFile) databases.put(request.localPath, *phoneWaypoints)
+        return Result.success(Unit)
+    }
+    override fun cancelActive(deviceId: String) = Unit
+
+    override suspend fun list(deviceId: String, path: String): Result<List<RemoteFile>> {
+        // After the swap, smartnav.db is there and the incoming file is gone.
+        if (path.endsWith("/database")) return Result.success(listOf(RemoteFile("smartnav.db", "$path/smartnav.db", false, 10, 0)))
+        return Result.success(listings[path].orEmpty())
+    }
+    override suspend fun createFolder(deviceId: String, path: String) = Result.success(Unit)
+    override suspend fun rename(deviceId: String, path: String, newName: String): Result<Unit> {
+        renamed += path to newName
+        return Result.success(Unit)
+    }
+    override suspend fun delete(deviceId: String, path: String): Result<Unit> {
+        deleted += path
+        return Result.success(Unit)
+    }
+}
+
+private class MemoryLocalFiles : LocalFileRepository {
+    val listings = mutableMapOf<String, List<FileEntry>>()
+    val deleted = mutableListOf<String>()
+    val created = mutableListOf<String>()
+    override suspend fun list(directory: String) = Result.success(listings[directory].orEmpty())
+    override suspend fun createFolder(path: String): Result<Unit> {
+        created += path
+        return Result.success(Unit)
+    }
+    override suspend fun rename(path: String, newName: String) = Result.success(Unit)
+    override suspend fun delete(path: String): Result<Unit> {
+        deleted += path
+        return Result.success(Unit)
+    }
+}
+
+private class FolderReader : LocalWorkspaceRepository {
+    override suspend fun listFolders(root: String) = Result.success(emptyList<LocalFolder>())
+    override suspend fun readFolder(path: String) =
+        Result.success(LocalFolder(path.substringAfterLast('/'), path, listOf(LocalFile("", "a.map", "$path/a.map"))))
+    override suspend fun existing(root: String, files: List<WorkspaceFile>) = emptyList<String>()
+    override suspend fun write(root: String, files: List<WorkspaceFile>, overwrite: Boolean) = Result.success(Unit)
+    override suspend fun writeTemporary(fileName: String, contents: String) = Result.success("/tmp/$fileName")
+    override suspend fun copyInto(sourcePath: String, directory: String) = Result.success(Unit)
+}
+
+private class QueueRecorder : TransferScheduler {
+    val requests = mutableListOf<Pair<String, TransferRequest>>()
+    override val items = MutableStateFlow<List<TransferItem>>(emptyList())
+    override fun enqueue(deviceId: String, request: TransferRequest): Long {
+        requests += deviceId to request
+        val id = requests.size.toLong()
+        items.value = items.value + TransferItem(id, deviceId, deviceId, request)
+        return id
+    }
+}
+
+private class Phones(vararg ids: String) : ConnectionRepository {
+    override val devices = MutableStateFlow(ids.map { UsbDevice(it, "Phone $it", true, ConnectionState.Connected) })
+    override suspend fun connect(deviceId: String) = Result.success(Unit)
+    override suspend fun disconnect(deviceId: String) = Unit
+}
+
+private object NoPathPicker : LocalPathPicker {
+    override suspend fun pickFile(): LocalPath? = null
+    override suspend fun pickDirectory(): LocalPath? = null
+    override suspend fun pickSaveLocation(suggestedName: String): LocalPath? = null
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DeviceManagementTest {
+    @BeforeTest fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    @AfterTest fun tearDown() = Dispatchers.resetMain()
+
+    private val ws = "/ws"
+    private val cache = "/cache"
+    private val databases = MemoryDatabases()
+    private val phone = FakePhoneLink(databases)
+    private val localFiles = MemoryLocalFiles()
+    private val phones = Phones("a")
+
+    private fun databaseViewModel(): DeviceDatabaseViewModel {
+        val push = PushNavigationDatabaseUseCase(databases, phone, phone)
+        return DeviceDatabaseViewModel(
+            databases, databases, FetchDeviceDatabaseUseCase(phone, localFiles), SaveDeviceDatabaseUseCase(push), localFiles, phones, cache, now = { 42 },
+        ).also { it.setWorkspace(ws) }
+    }
+
+    @Test
+    fun theDesktopSourceEditsTheWorkspaceDatabaseDirectly() {
+        databases.put(DeviceDataLayout.desktopDatabase(ws), "Gate")
+        val vm = databaseViewModel()
+        assertTrue(vm.state.value.hasDatabase)
+        assertEquals(listOf("Gate"), vm.state.value.waypoints.map { it.name })
+
+        vm.newRecord()
+        vm.updateEditor { (it as RecordEditor.EditWaypoint).copy(latitude = "28.6", longitude = "77.2") }
+        assertNull(vm.editorProblem(vm.state.value.editor!!))
+        vm.saveEditor()
+        assertNull(vm.state.value.editor)
+        assertEquals(listOf("Gate", "WP_1"), vm.state.value.waypoints.map { it.name })
+    }
+
+    @Test
+    fun choosingAPhoneFetchesItIntoTemporaryStorageNotTheWorkspace() {
+        val vm = databaseViewModel()
+        assertTrue(cache in localFiles.deleted, "an earlier run's fetches are cleared at start")
+        vm.selectSource(DataSource.Phone("a"))
+        val fetch = phone.executed.single() as TransferRequest.FetchFile
+        assertEquals("${SmartNavLayout.APP_ROOT}/database/smartnav.db", fetch.remotePath)
+        assertEquals("/cache/a/smartnav.db", fetch.localPath)
+        assertFalse(fetch.localPath.startsWith(ws), "nothing fetched lands in the workspace")
+        assertTrue("/cache/a/smartnav.db-journal" in localFiles.deleted, "stale side files go first")
+        assertEquals(listOf("Phone A", "Phone B"), vm.state.value.waypoints.map { it.name })
+        assertEquals(false, vm.state.value.phoneCopy?.unsaved)
+        assertTrue(databases.imported.isEmpty())
+    }
+
+    @Test
+    fun savingToThisComputerIsManualAndMakesTheFetchedCopyTheWorkspaceDatabase() {
+        val vm = databaseViewModel()
+        vm.selectSource(DataSource.Phone("a"))
+        vm.saveToComputer()
+        assertIs<DatabaseConfirmation.SaveToComputer>(vm.state.value.confirmation)
+        vm.resolveConfirmation(false)
+        assertTrue(databases.imported.isEmpty(), "cancel saves nothing")
+        vm.saveToComputer()
+        vm.resolveConfirmation(true)
+        assertEquals(listOf("/cache/a/smartnav.db" to "/ws/database/smartnav.db"), databases.imported)
+    }
+
+    @Test
+    fun editsToAPhoneCopyStayUnsavedUntilSavedBackWithTheSafeSwap() {
+        val vm = databaseViewModel()
+        vm.selectSource(DataSource.Phone("a"))
+        vm.askDelete(setOf(vm.state.value.waypoints.first().id))
+        vm.resolveConfirmation(true)
+        assertEquals(listOf("Phone B"), vm.state.value.waypoints.map { it.name })
+        assertEquals(true, vm.state.value.phoneCopy?.unsaved)
+
+        vm.saveToPhone()
+        assertIs<DatabaseConfirmation.SaveToPhone>(vm.state.value.confirmation)
+        vm.resolveConfirmation(true)
+        val upload = phone.executed.last() as TransferRequest.SendFile
+        assertEquals("/cache/a/smartnav.db.outgoing", upload.localPath)
+        assertEquals("smartnav.db.incoming", upload.fileName)
+        assertEquals("smartnav.db", phone.renamed.single().second)
+        assertEquals(false, vm.state.value.phoneCopy?.unsaved)
+    }
+
+    @Test
+    fun fetchingAgainOverUnsavedEditsAsksFirst() {
+        val vm = databaseViewModel()
+        vm.selectSource(DataSource.Phone("a"))
+        vm.askDelete(setOf(vm.state.value.waypoints.first().id))
+        vm.resolveConfirmation(true)
+
+        vm.fetchFromPhone()
+        assertIs<DatabaseConfirmation.DiscardEdits>(vm.state.value.confirmation)
+        vm.resolveConfirmation(false)
+        assertEquals(1, phone.executed.count { it is TransferRequest.FetchFile }, "cancel keeps the edits")
+        vm.fetchFromPhone()
+        vm.resolveConfirmation(true)
+        assertEquals(listOf("Phone A", "Phone B"), vm.state.value.waypoints.map { it.name })
+        assertEquals(false, vm.state.value.phoneCopy?.unsaved)
+    }
+
+    @Test
+    fun unpluggingClearsTheFetchedDataAndReconnectingFetchesItFresh() {
+        val vm = databaseViewModel()
+        vm.selectSource(DataSource.Phone("a"))
+        assertEquals(2, vm.state.value.waypoints.size)
+
+        phones.devices.value = emptyList()
+        assertEquals(DataSource.Phone("a"), vm.state.value.source, "stays on the phone, waiting for it")
+        assertTrue(vm.state.value.phoneDisconnected)
+        assertFalse(vm.state.value.hasDatabase)
+        assertTrue(vm.state.value.waypoints.isEmpty())
+        assertNull(vm.state.value.phoneCopy)
+        assertTrue("/cache/a" in localFiles.deleted, "the fetched copy is removed from temporary storage")
+        assertEquals("Phone a", vm.state.value.phoneLabel)
+
+        phone.phoneWaypoints = arrayOf("Changed on the phone")
+        phones.devices.value = listOf(UsbDevice("a", "Phone a", true, ConnectionState.Connected))
+        assertEquals(2, phone.executed.count { it is TransferRequest.FetchFile }, "fetched again on reconnect")
+        assertEquals(listOf("Changed on the phone"), vm.state.value.waypoints.map { it.name })
+    }
+
+    @Test
+    fun zoneAndRouteEditorsCheckTheirValues() {
+        databases.put(DeviceDataLayout.desktopDatabase(ws), "Gate")
+        val vm = databaseViewModel()
+        vm.selectCategory(DatabaseCategory.Zones)
+        vm.newRecord()
+        vm.updateEditor { (it as RecordEditor.EditZone).copy(fields = it.fields.copy(scalingFactor = "0")) }
+        assertEquals("Scaling factor must be more than 0.", vm.editorProblem(vm.state.value.editor!!))
+        vm.updateEditor { (it as RecordEditor.EditZone).copy(fields = it.fields.copy(scalingFactor = "abc")) }
+        assertEquals("Enter every value as a number.", vm.editorProblem(vm.state.value.editor!!))
+        vm.closeEditor()
+
+        vm.selectCategory(DatabaseCategory.Routes)
+        vm.newRecord()
+        val gate = vm.state.value.waypoints.single().id
+        vm.updateEditor { (it as RecordEditor.EditRoute).copy(waypointIds = listOf(gate)) }
+        assertEquals("A route needs at least 2 points.", vm.editorProblem(vm.state.value.editor!!))
+        vm.closeEditor()
+
+        vm.selectCategory(DatabaseCategory.Messages)
+        vm.newRecord()
+        assertNull(vm.state.value.editor, "messages can't be created")
+    }
+
+    // ---- Files
+
+    private val queue = QueueRecorder()
+
+    private fun filesViewModel() = DeviceFilesViewModel(localFiles, FolderReader(), phone, queue, NoPathPicker, phones).also { it.setWorkspace(ws) }
+
+    @Test
+    fun browsingStaysInsideTheRoot() {
+        localFiles.listings[ws] = listOf(FileEntry("maps", "/ws/maps", true))
+        val vm = filesViewModel()
+        assertEquals("/ws", vm.state.value.currentPath)
+        assertFalse(vm.state.value.canGoUp)
+        vm.goTo("/")
+        assertEquals("/ws", vm.state.value.currentPath, "outside the workspace is refused")
+        vm.open(vm.state.value.entries.single())
+        assertEquals(listOf("Workspace" to "/ws", "maps" to "/ws/maps"), vm.state.value.breadcrumb)
+        vm.up()
+        assertEquals("/ws", vm.state.value.currentPath)
+
+        vm.selectSource(DataSource.Phone("a"))
+        assertEquals(SmartNavLayout.APP_ROOT, vm.state.value.currentPath)
+    }
+
+    @Test
+    fun workspaceItemsGoToTheSamePlaceOnThePhone() {
+        localFiles.listings["/ws/maps"] = listOf(FileEntry("vector", "/ws/maps/vector", true), FileEntry("readme.txt", "/ws/maps/readme.txt", false))
+        val vm = filesViewModel()
+        vm.goTo("/ws/maps")
+        vm.checkAll()
+        vm.sendCheckedToPhone("a")
+        assertEquals(
+            listOf(
+                TransferRequest.SendFile("/ws/maps/vector/a.map", "${SmartNavLayout.APP_ROOT}/maps/vector", "a.map"),
+                TransferRequest.SendFile("/ws/maps/readme.txt", "${SmartNavLayout.APP_ROOT}/maps", "readme.txt"),
+            ),
+            queue.requests.map { it.second },
+        )
+        assertEquals(setOf(1L, 2L), vm.state.value.pending)
+    }
+
+    @Test
+    fun updateFoldersGoToSdcardAsTheUpdaterExpects() {
+        localFiles.listings["/ws/updateApp"] = listOf(FileEntry("smartnav.apk", "/ws/updateApp/smartnav.apk", false))
+        val vm = filesViewModel()
+        vm.goTo("/ws/updateApp")
+        vm.checkAll()
+        vm.sendCheckedToPhone("a")
+        assertEquals(TransferRequest.SendFile("/ws/updateApp/smartnav.apk", "/sdcard/updateApp", "smartnav.apk"), queue.requests.single().second)
+    }
+
+    @Test
+    fun phoneItemsComeToTheSamePlaceInTheWorkspaceAskingBeforeReplacing() {
+        val logs = "${SmartNavLayout.APP_ROOT}/devLogs"
+        phone.listings[logs] = listOf(RemoteFile("today.log", "$logs/today.log", false, 5, 0))
+        localFiles.listings["/ws/devLogs"] = listOf(FileEntry("today.log", "/ws/devLogs/today.log", false))
+        val vm = filesViewModel()
+        vm.selectSource(DataSource.Phone("a"))
+        vm.goTo(logs)
+        vm.checkAll()
+        vm.fetchCheckedToDesktop()
+        val ask = assertIs<FileConfirmation.Replace>(vm.state.value.confirmation)
+        assertEquals(listOf("today.log"), ask.names)
+        vm.resolveConfirmation(true)
+        assertEquals(TransferRequest.FetchFile("$logs/today.log", "/ws/devLogs/today.log", "today.log"), queue.requests.single().second)
+    }
+
+    @Test
+    fun aPhonesFilesAreClearedWhenItUnplugsAndListedAgainWhenItReturns() {
+        val logs = "${SmartNavLayout.APP_ROOT}/devLogs"
+        phone.listings[SmartNavLayout.APP_ROOT] = listOf(RemoteFile("devLogs", logs, true, 0, 0))
+        val vm = filesViewModel()
+        vm.selectSource(DataSource.Phone("a"))
+        vm.goTo(logs)
+
+        phones.devices.value = emptyList()
+        assertTrue(vm.state.value.entries.isEmpty())
+        assertTrue(vm.state.value.phoneDisconnected)
+
+        phones.devices.value = listOf(UsbDevice("a", "Phone a", true, ConnectionState.Connected))
+        assertEquals(SmartNavLayout.APP_ROOT, vm.state.value.currentPath, "listed afresh from the top")
+        assertEquals(listOf("devLogs"), vm.state.value.entries.map { it.name })
+    }
+
+    @Test
+    fun deletingThePhonesDatabaseWarnsThatSmartNavHasItOpen() {
+        val db = "${SmartNavLayout.APP_ROOT}/database"
+        phone.listings[SmartNavLayout.APP_ROOT] = listOf(RemoteFile("database", db, true, 0, 0))
+        val vm = filesViewModel()
+        vm.selectSource(DataSource.Phone("a"))
+        vm.askDelete(vm.state.value.entries)
+        val ask = assertIs<FileConfirmation.Delete>(vm.state.value.confirmation)
+        assertNotNull(ask.warning)
+        assertTrue("database" in ask.warning!!)
+        vm.resolveConfirmation(true)
+        assertEquals(listOf(db), phone.deleted)
+    }
+
+    @Test
+    fun newFolderNamesMustBeUsableAndNew() {
+        localFiles.listings[ws] = listOf(FileEntry("maps", "/ws/maps", true))
+        val vm = filesViewModel()
+        vm.newFolder()
+        vm.updateEditorName("Maps")
+        assertEquals("Maps is already here.", vm.editorProblem(vm.state.value.editor!!))
+        vm.updateEditorName("a/b")
+        assertNotNull(vm.editorProblem(vm.state.value.editor!!))
+        vm.updateEditorName("notes")
+        vm.saveEditor()
+        assertEquals(listOf("/ws/notes"), localFiles.created)
+        assertNull(vm.state.value.editor)
+        assertIs<FileEditor?>(vm.state.value.editor)
+    }
+}

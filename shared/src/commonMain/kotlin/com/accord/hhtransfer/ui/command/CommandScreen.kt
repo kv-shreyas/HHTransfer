@@ -55,7 +55,7 @@ fun CommandScreen(viewModel: CommandViewModel, device: UsbDevice?) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 760.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        ScreenHeader("Commands", "Send a device ID or your own command to the client app on ${device.name}.")
+        ScreenHeader("Commands", "Send a device ID or your own command to the client app on ${device.label}.")
 
         CommandCard("Device ID", "Tells the client app which ID to use for this host.") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.PhonelinkSetup
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material3.HorizontalDivider
@@ -146,6 +147,12 @@ internal fun OverviewPage(
                         Icons.AutoMirrored.Outlined.Article, HHTheme.colors.logsTile, "Logs & storage",
                         used?.let { "${formatter.size(it)} used on the phone" } ?: "Pull logs, check space",
                     ) { open(SmartNavPage.Logs) }
+                },
+                {
+                    ToolCard(
+                        Icons.Outlined.PhonelinkSetup, HHTheme.colors.info, "Device management",
+                        "Database and SmartNav folders, on the desktop or a phone",
+                    ) { open(SmartNavPage.DeviceManagement) }
                 },
                 {
                     val maps = state.offlineMaps.size
@@ -294,7 +301,7 @@ private fun PhoneChip(device: UsbDevice, ticked: Boolean, onToggle: () -> Unit) 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp).background(SidebarColors.online, CircleShape))
                 Text(
-                    listOfNotNull("Connected", device.location.takeIf { it.isNotEmpty() }).joinToString(" · "),
+                    listOfNotNull("Connected", device.usbPosition.takeIf { it.isNotEmpty() }).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = SidebarColors.textSubtle,
                 )

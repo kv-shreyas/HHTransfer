@@ -109,12 +109,11 @@ private fun DeviceCard(
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
-    val where = device.location.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
     val (status, dot) = when (device.connection) {
-        ConnectionState.Connected -> (if (selected) "Active$where" else "Connected$where") to SidebarColors.online
+        ConnectionState.Connected -> (if (selected) "Active" else "Connected") to SidebarColors.online
         ConnectionState.Connecting -> "Connecting…" to SidebarColors.textMuted
         is ConnectionState.Failed -> "Couldn't connect" to SidebarColors.error
-        ConnectionState.Disconnected -> (if (device.isAccessoryMode) "Accessory mode$where" else "Not connected$where") to SidebarColors.textMuted
+        ConnectionState.Disconnected -> (if (device.isAccessoryMode) "Accessory mode" else "Not connected") to SidebarColors.textMuted
     }
     Surface(
         color = if (selected) SidebarColors.card else SidebarColors.background,
@@ -142,6 +141,10 @@ private fun DeviceCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                // Where it is plugged in, always: it is what tells two phones of the same model apart.
+                if (device.usbPosition.isNotEmpty()) {
+                    Text(device.usbPosition, style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(6.dp).background(dot, CircleShape))
                     Text(status, style = MaterialTheme.typography.bodySmall, color = SidebarColors.textSubtle, maxLines = 1, overflow = TextOverflow.Ellipsis)

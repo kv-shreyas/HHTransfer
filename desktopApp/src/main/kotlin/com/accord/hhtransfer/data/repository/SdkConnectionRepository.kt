@@ -54,7 +54,17 @@ class SdkConnectionRepository(
 
     internal fun onSessionsChanged(states: Map<String, DesktopSessionState>) {
         _devices.value = states.values
-            .map { UsbDevice(it.deviceId, displayName(it.deviceId), it.isAoaMode, it.status.toConnection(), location(it.deviceId)) }
+            .map { state ->
+                val device = sessions.getSession(state.deviceId)?.device
+                UsbDevice(
+                    id = state.deviceId,
+                    name = displayName(state.deviceId),
+                    isAccessoryMode = state.isAoaMode,
+                    connection = state.status.toConnection(),
+                    busNumber = device?.busNumber,
+                    portPath = portPath(state.deviceId, device?.portNumber),
+                )
+            }
             .sortedBy { it.id }
     }
 
@@ -71,7 +81,10 @@ class SdkConnectionRepository(
         return "Phone %04x:%04x".format(device.vendorId, device.productId)
     }
 
-    // Two phones of the same model share USB IDs, so the port is what tells them apart.
-    private fun location(deviceId: String): String =
-        sessions.getSession(deviceId)?.device?.let { "port ${it.portNumber}" }.orEmpty()
+    /**
+     * The port the phone is on. The SDK's id ("bus_1_port_1.4") has the whole chain through any
+     * hubs, which is what tells two phones of the same model apart; the plain port number is the fallback.
+     */
+    internal fun portPath(deviceId: String, portNumber: Int?): String? =
+        deviceId.substringAfter("_port_", "").takeIf { it.isNotEmpty() } ?: portNumber?.toString()
 }
