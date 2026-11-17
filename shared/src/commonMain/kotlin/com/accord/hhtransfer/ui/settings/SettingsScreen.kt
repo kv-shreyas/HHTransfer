@@ -1,5 +1,7 @@
 package com.accord.hhtransfer.ui.settings
 
+import com.accord.hhtransfer.presentation.port.DisplayFormatter
+import com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +82,9 @@ fun SettingsScreen(
     smartNavViewModel: SmartNavViewModel,
     darkTheme: Boolean,
     onExit: () -> Unit,
+    /** Update on the Go for the SecureQT app on the phones; left out where it isn't wired up. */
+    secureQtUpdate: SecureQtUpdateViewModel? = null,
+    formatter: DisplayFormatter? = null,
 ) {
     val state by viewModel.state.collectAsState()
     val smartNav by smartNavViewModel.state.collectAsState()
@@ -109,6 +114,9 @@ fun SettingsScreen(
             }
         }
         val about: @Composable () -> Unit = { AboutSection(state.app, onExit) }
+        val phoneApp: @Composable () -> Unit = {
+            if (secureQtUpdate != null && formatter != null) SecureQtUpdateSection(secureQtUpdate, formatter)
+        }
 
         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -116,12 +124,13 @@ fun SettingsScreen(
                     .padding(horizontal = if (compact) 16.dp else 32.dp, vertical = if (compact) 16.dp else 28.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                ScreenHeader(title = "Settings", subtitle = "Appearance, folders and app details")
+                ScreenHeader(title = "Settings", subtitle = "Appearance, folders, the phone app and app details")
                 state.error?.let { ErrorBanner(it, onDismiss = viewModel::dismissError) }
                 if (twoColumns) {
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                             appearance()
+                            phoneApp()
                             about()
                         }
                         Column(Modifier.weight(1f)) { workspace() }
@@ -129,6 +138,7 @@ fun SettingsScreen(
                 } else {
                     appearance()
                     workspace()
+                    phoneApp()
                     about()
                 }
             }
@@ -242,7 +252,7 @@ private fun AboutSection(app: AppInfo, onExit: () -> Unit) {
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+internal fun Section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.padding(start = 4.dp)) { Eyebrow(title) }
         Card(Modifier.fillMaxWidth()) {
@@ -253,7 +263,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 
 /** A setting's name and description with its control beside it, or below it when the card is narrow. */
 @Composable
-private fun SettingRow(title: String, description: String, control: @Composable () -> Unit) {
+internal fun SettingRow(title: String, description: String, control: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val label: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier) {

@@ -238,6 +238,7 @@ class AppUpdateViewModel(
         is UpdateStep.Uploading -> PhoneUpdate.Uploading(sentBytes, totalBytes)
         UpdateStep.Installing -> PhoneUpdate.Installing()
         is UpdateStep.Flashing -> PhoneUpdate.Installing(percent.coerceIn(0, 100), label)
+        UpdateStep.Reconnecting -> PhoneUpdate.Installing()
     }
 
     private fun setApp(devices: List<UsbDevice>, status: PhoneUpdate) =

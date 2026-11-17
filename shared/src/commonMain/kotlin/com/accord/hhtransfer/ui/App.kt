@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui
 
+import com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -120,6 +121,7 @@ fun App(
     settingsViewModel: SettingsViewModel,
     deviceDatabaseViewModel: DeviceDatabaseViewModel,
     deviceFilesViewModel: DeviceFilesViewModel,
+    secureQtUpdateViewModel: SecureQtUpdateViewModel,
     formatter: DisplayFormatter,
     /** Closes the app the same way the window's close button does. */
     onExit: () -> Unit,
@@ -201,7 +203,7 @@ fun App(
                             onOpenSettings = { destination = Destination.Settings },
                             workDirectory = settings.workDirectory,
                         )
-                        Destination.Settings -> SettingsScreen(settingsViewModel, smartNavViewModel, darkTheme, onExit)
+                        Destination.Settings -> SettingsScreen(settingsViewModel, smartNavViewModel, darkTheme, onExit, secureQtUpdateViewModel, formatter)
                     }
                 }
                 if (layout.side == DockSide.Right) sidebar()

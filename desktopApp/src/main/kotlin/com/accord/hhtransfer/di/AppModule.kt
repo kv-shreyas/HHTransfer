@@ -42,6 +42,7 @@ import com.accord.hhtransfer.domain.usecase.RenameRemoteFileUseCase
 import com.accord.hhtransfer.domain.usecase.SendDeviceIdUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateFirmwareOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
+import com.accord.hhtransfer.domain.usecase.UpdateSecureQtOnTheGoUseCase
 import com.accord.hhtransfer.platform.DesktopFolderOpener
 import com.accord.hhtransfer.platform.FileAppLogger
 import com.accord.hhtransfer.platform.SdkDisplayFormatter
@@ -66,6 +67,7 @@ import com.accord.hhtransfer.presentation.settings.SettingsViewModel
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
+import com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel
 import com.example.secureqt.sdk.SecureQtSdk
 import com.example.secureqt.sdk.createDesktopSessionManager
 import com.example.secureqt.sdk.host.DesktopSessionState
@@ -140,6 +142,7 @@ private val useCaseModule = module {
     factoryOf(::PullNavigationDatabaseUseCase)
     factoryOf(::PushSelectedNavigationUseCase)
     factoryOf(::UpdateOnTheGoUseCase)
+    factory { UpdateSecureQtOnTheGoUseCase(transfers = get(), installs = get(), connections = get(), logger = get()) }
     factoryOf(::UpdateFirmwareOnTheGoUseCase)
     factoryOf(::ListWorkspaceTracksUseCase)
     factoryOf(::LoadTrackUseCase)
@@ -159,6 +162,7 @@ private val viewModelModule = module {
     singleOf(::MapViewerViewModel)
     single { TracksViewModel(get(), get(), get(), get(), get<TransferViewModel>(), get()) }
     singleOf(::AppUpdateViewModel)
+    single { SecureQtUpdateViewModel(update = get(), installs = get(), picker = get(), connections = get(), logger = get()) }
     single { NavigationDataViewModel(get(), get(), get(), get(), get()) { System.currentTimeMillis() } }
     single {
         DeviceDatabaseViewModel(

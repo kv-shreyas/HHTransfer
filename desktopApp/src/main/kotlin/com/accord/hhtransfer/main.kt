@@ -49,6 +49,7 @@ fun main() {
                 settingsViewModel = koin.get(),
                 deviceDatabaseViewModel = koin.get(),
                 deviceFilesViewModel = koin.get(),
+                secureQtUpdateViewModel = koin.get(),
                 formatter = koin.get(),
                 onExit = ::exit,
             )

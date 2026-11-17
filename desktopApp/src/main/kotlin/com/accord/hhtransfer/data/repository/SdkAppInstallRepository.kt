@@ -18,7 +18,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   reply `[1: installed][8: versionCode][4: len][versionName][4: len][packageName]`
  * - `0x13` install: request `[4: len][apkPath][4: len][packageName]`,
  *   reply `[1: result][4: len][message]` then a package-info block. Result 0 installed, 1 rejected,
- *   2 failed, 3 needs someone to confirm on the phone.
+ *   2 failed, 3 needs someone to confirm on the phone, 4 restarting: the transfer app is installing an
+ *   update to itself and Android is about to stop it (the block is the version being installed).
  */
 class SdkAppInstallRepository(
     private val logger: AppLogger = NoOpLogger,
@@ -59,6 +60,7 @@ class SdkAppInstallRepository(
                 0 -> InstallResult.Installed
                 1 -> InstallResult.Rejected
                 3 -> InstallResult.NeedsUserAction
+                4 -> InstallResult.Restarting
                 else -> InstallResult.Failed
             }
             val message = buffer.readString()
