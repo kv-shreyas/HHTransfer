@@ -1,5 +1,10 @@
 package com.accord.hhtransfer.presentation.updates
 
+import com.accord.hhtransfer.domain.usecase.UpdateOsOnTheGoUseCase
+import com.accord.hhtransfer.domain.repository.OsUpdateRepository
+import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
+import com.accord.hhtransfer.domain.model.OsUpdateTarget
+import com.accord.hhtransfer.domain.model.OsUpdateCheck
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.accord.hhtransfer.domain.logging.AppLogger
@@ -66,6 +71,8 @@ sealed interface PhoneUpdate {
 enum class UpdateKind(val fileLabel: String, val extension: String) {
     App("SmartNav APK", "apk"),
     Firmware("Receiver firmware", "bin"),
+    /** An A/B OTA: payload.bin, with payload_properties.txt next to it; chosen as the folder holding both. */
+    Os("OS update (payload.bin)", "bin"),
     ;
 
     fun accepts(fileName: String): Boolean = fileName.endsWith(".$extension", ignoreCase = true)
@@ -79,6 +86,11 @@ data class AppUpdateUiState(
     val installed: Map<String, InstalledApp> = emptyMap(),
     val progress: Map<String, PhoneUpdate> = emptyMap(),
     val firmwareProgress: Map<String, PhoneUpdate> = emptyMap(),
+    val osProgress: Map<String, PhoneUpdate> = emptyMap(),
+    /** Each phone's OS and whether it can take an OS update, once asked. */
+    val osChecks: Map<String, OsUpdateCheck> = emptyMap(),
+    /** Restart each phone into the new OS as soon as it is applied. */
+    val restartWhenDone: Boolean = true,
     val confirm: PendingUpdate? = null,
     /** A file picked from this computer, used instead of the staged one. */
     val chosenFiles: Map<UpdateKind, LocalFile> = emptyMap(),
@@ -86,11 +98,14 @@ data class AppUpdateUiState(
     val pickErrors: Map<UpdateKind, String> = emptyMap(),
 ) {
     /** One update at a time: the app and the receiver firmware share the phone's USB link and SmartNav. */
-    val isBusy: Boolean get() = progress.values.any { it.isBusy } || firmwareProgress.values.any { it.isBusy }
+    val isBusy: Boolean
+        get() = progress.values.any { it.isBusy } || firmwareProgress.values.any { it.isBusy } || osProgress.values.any { it.isBusy }
 
     fun progressOf(deviceId: String): PhoneUpdate = progress[deviceId] ?: PhoneUpdate.Idle
 
     fun firmwareProgressOf(deviceId: String): PhoneUpdate = firmwareProgress[deviceId] ?: PhoneUpdate.Idle
+
+    fun osProgressOf(deviceId: String): PhoneUpdate = osProgress[deviceId] ?: PhoneUpdate.Idle
 
     /** The file an update would use: the one chosen from this computer, otherwise the staged one. */
     fun fileFor(kind: UpdateKind, staged: LocalFile?): LocalFile? = chosenFiles[kind] ?: staged
@@ -107,6 +122,9 @@ class AppUpdateViewModel(
     private val installs: AppInstallRepository,
     private val picker: LocalPathPicker,
     private val logger: AppLogger = NoOpLogger,
+    private val updateOs: UpdateOsOnTheGoUseCase? = null,
+    private val osUpdates: OsUpdateRepository? = null,
+    private val workspace: LocalWorkspaceRepository? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AppUpdateUiState())
@@ -138,9 +156,35 @@ class AppUpdateViewModel(
         }
     }
 
+    /** Asks each phone which OS it runs and whether the transfer app can reach Android's OS updater. */
+    fun checkOs(devices: List<UsbDevice>) {
+        val repository = osUpdates ?: return
+        val idle = devices.filterNot { _state.value.osProgressOf(it.id).isBusy }
+        if (idle.isEmpty()) return
+        viewModelScope.launch {
+            setOs(idle, PhoneUpdate.ReadingVersion)
+            coroutineScope {
+                idle.map { device ->
+                    async {
+                        repository.check(device.id).fold(
+                            onSuccess = { check ->
+                                logger.i(TAG, "[${device.id}] OS ${check.osVersion}; update_engine reachable=${check.reachable}")
+                                _state.update { it.copy(osChecks = it.osChecks + (device.id to check), osProgress = it.osProgress + (device.id to PhoneUpdate.Idle)) }
+                            },
+                            onFailure = { error -> setOs(listOf(device), PhoneUpdate.Failed(error.message ?: "Couldn't ask the phone.")) },
+                        )
+                    }
+                }.awaitAll()
+            }
+        }
+    }
+
+    fun setRestartWhenDone(restart: Boolean) = _state.update { it.copy(restartWhenDone = restart) }
+
     /** Lets the user pick a file of [kind]'s type from this computer to update with, instead of the staged one. */
     fun chooseFile(kind: UpdateKind) {
         if (_state.value.isBusy) return
+        if (kind == UpdateKind.Os) return chooseOsFolder()
         viewModelScope.launch {
             val picked = picker.pickFile("Choose ${kind.fileLabel}", setOf(kind.extension)) ?: return@launch
             if (!kind.accepts(picked.name)) {
@@ -154,6 +198,25 @@ class AppUpdateViewModel(
         }
     }
 
+    /** An OS update is two files, so a folder holding payload.bin and payload_properties.txt is chosen. */
+    private fun chooseOsFolder() {
+        viewModelScope.launch {
+            val picked = picker.pickDirectory() ?: return@launch
+            val files = workspace?.readFolder(picked.path)?.getOrNull()?.files?.filter { it.relativeDirectory.isEmpty() }.orEmpty()
+            val payload = files.firstOrNull { it.name == OsUpdateTarget.PAYLOAD }
+            val missing = listOfNotNull(
+                OsUpdateTarget.PAYLOAD.takeIf { payload == null },
+                OsUpdateTarget.PROPERTIES.takeIf { files.none { it.name == OsUpdateTarget.PROPERTIES } },
+            )
+            if (payload == null || missing.isNotEmpty()) {
+                _state.update { it.copy(pickErrors = it.pickErrors + (UpdateKind.Os to "${picked.name} needs ${missing.joinToString(" and ")}. Choose the folder of an A/B OTA (payload.bin and payload_properties.txt).")) }
+                return@launch
+            }
+            logger.i(TAG, "OS update chosen from this computer: ${picked.path} (payload ${payload.sizeBytes} bytes)")
+            _state.update { it.copy(chosenFiles = it.chosenFiles + (UpdateKind.Os to payload), pickErrors = it.pickErrors - UpdateKind.Os) }
+        }
+    }
+
     /** Goes back to the staged file for [kind]. */
     fun clearChosenFile(kind: UpdateKind) {
         if (_state.value.isBusy) return
@@ -163,6 +226,8 @@ class AppUpdateViewModel(
     fun askUpdate(devices: List<UsbDevice>, apkPath: String) = ask(UpdateKind.App, devices, apkPath)
 
     fun askFirmwareUpdate(devices: List<UsbDevice>, firmwarePath: String) = ask(UpdateKind.Firmware, devices, firmwarePath)
+
+    fun askOsUpdate(devices: List<UsbDevice>, payloadPath: String) = ask(UpdateKind.Os, devices, payloadPath)
 
     private fun ask(kind: UpdateKind, devices: List<UsbDevice>, path: String) {
         if (devices.isEmpty()) return
@@ -189,6 +254,7 @@ class AppUpdateViewModel(
         when (pending.kind) {
             UpdateKind.App -> runApp(pending.devices, pending.filePath)
             UpdateKind.Firmware -> runFirmware(pending.devices, pending.filePath)
+            UpdateKind.Os -> runOs(pending.devices, pending.filePath)
         }
     }
 
@@ -213,11 +279,30 @@ class AppUpdateViewModel(
             }
     }
 
+    private fun runOs(devices: List<UsbDevice>, payloadPath: String) {
+        val update = updateOs ?: return
+        val restart = _state.value.restartWhenDone
+        onEachPhone(UpdateKind.Os, devices) { device ->
+            update(device.id, payloadPath, restart) { setOs(listOf(device), it.toPhoneUpdate()) }
+                .onSuccess { outcome ->
+                    setOs(listOf(device), PhoneUpdate.Updated(if (outcome.restarted) "the new OS (restarting)" else "the new OS (restart to finish)"))
+                }
+                .onFailure { error ->
+                    val at = _state.value.osProgressOf(device.id).stage ?: UpdateStage.Check
+                    setOs(listOf(device), PhoneUpdate.Failed(error.message ?: "The OS update failed.", at))
+                }
+        }
+    }
+
     private fun onEachPhone(kind: UpdateKind, devices: List<UsbDevice>, work: suspend (UsbDevice) -> Unit) {
         viewModelScope.launch {
             coroutineScope { devices.map { async { work(it) } }.awaitAll() }
             val results = devices.map { device ->
-                val status = if (kind == UpdateKind.App) _state.value.progressOf(device.id) else _state.value.firmwareProgressOf(device.id)
+                val status = when (kind) {
+                    UpdateKind.App -> _state.value.progressOf(device.id)
+                    UpdateKind.Firmware -> _state.value.firmwareProgressOf(device.id)
+                    UpdateKind.Os -> _state.value.osProgressOf(device.id)
+                }
                 "${device.id}=${status.summary()}"
             }
             val ok = results.count { it.contains("=Updated") }
@@ -243,6 +328,9 @@ class AppUpdateViewModel(
 
     private fun setApp(devices: List<UsbDevice>, status: PhoneUpdate) =
         _state.update { it.copy(progress = it.progress + devices.associate { d -> d.id to status }) }
+
+    private fun setOs(devices: List<UsbDevice>, status: PhoneUpdate) =
+        _state.update { it.copy(osProgress = it.osProgress + devices.associate { d -> d.id to status }) }
 
     private fun setFirmware(devices: List<UsbDevice>, status: PhoneUpdate) =
         _state.update { it.copy(firmwareProgress = it.firmwareProgress + devices.associate { d -> d.id to status }) }

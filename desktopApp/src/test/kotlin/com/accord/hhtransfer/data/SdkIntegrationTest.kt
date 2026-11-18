@@ -1,5 +1,7 @@
 package com.accord.hhtransfer.data
 
+import com.accord.hhtransfer.domain.model.OsUpdateProgress
+import com.accord.hhtransfer.data.repository.SdkOsUpdateRepository
 import com.accord.hhtransfer.data.repository.SdkConnectionRepository
 import java.nio.ByteBuffer
 import com.accord.hhtransfer.domain.model.InstalledApp
@@ -413,5 +415,78 @@ class SdkIntegrationTest {
         val outcome2 = SdkFirmwareUpdateRepository(client = { refused }, timing = fastFirmware).updateFirmware("a", "/f.bin").getOrThrow()
         assertTrue(outcome2.rejected && !outcome2.updated)
         assertEquals("Battery is at 6%.", outcome2.message)
+    }
+
+    // ---- OS Update on the Go
+
+    private val fastOs = SdkOsUpdateRepository.Timing(commandTimeoutMs = 200, pollIntervalMs = 1, overallTimeoutMs = 5_000, missedPollsAllowed = 3)
+
+    private fun osStatus(phase: Int, result: Int, available: Boolean, engine: Int, percent: Int, error: Int, step: String, message: String = "", os: String = "AccordOS_2.0.1"): ByteArray =
+        byteArrayOf(phase.toByte(), result.toByte(), if (available) 1 else 0) +
+            ByteBuffer.allocate(12).putInt(engine).putInt(percent).putInt(error).array() + str(step) + str(message) + str(os)
+
+    @Test
+    fun theOsCheckSaysWhetherTheUpdaterIsReachableAndWhichOsRuns() = runBlocking<Unit> {
+        val client = object : FakeClient() {
+            override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? =
+                osStatus(0, 2, available = false, engine = 0, percent = 0, error = 0, step = "", message = "This phone's OS doesn't let SecureQT reach update_engine.")
+        }
+        val check = SdkOsUpdateRepository(client = { client }, timing = fastOs).check("a").getOrThrow()
+        assertFalse(check.reachable)
+        assertEquals("AccordOS_2.0.1", check.osVersion)
+        assertEquals("This phone's OS doesn't let SecureQT reach update_engine.", check.message)
+    }
+
+    @Test
+    fun theOsUpdateIsStartedThenPolledUntilApplied() = runBlocking<Unit> {
+        val sent = mutableListOf<Byte>()
+        var startPayload: ByteArray? = null
+        val statuses = ArrayDeque(
+            listOf(
+                osStatus(1, 2, true, 3, 20, 0, "Writing the update"),
+                osStatus(1, 2, true, 3, 20, 0, "Writing the update"),
+                osStatus(1, 2, true, 5, 95, 0, "Finalizing"),
+                osStatus(2, 0, true, 6, 100, 0, "Applied; restart to finish", "OS update applied. Restart the phone to finish."),
+            ),
+        )
+        val client = object : FakeClient() {
+            override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? {
+                sent += commandId
+                return when (commandId) {
+                    0x17.toByte() -> { startPayload = payload; byteArrayOf(0) + str("OS update started.") }
+                    0x18.toByte() -> statuses.removeFirst()
+                    0x19.toByte() -> byteArrayOf(1) + str("Restarting.")
+                    else -> error("unexpected command $commandId")
+                }
+            }
+        }
+        val repository = SdkOsUpdateRepository(client = { client }, timing = fastOs)
+        val progress = mutableListOf<OsUpdateProgress>()
+        val outcome = repository.apply("a", "/sdcard/updateOs") { progress += it }.getOrThrow()
+        assertContentEquals(str("/sdcard/updateOs"), startPayload)
+        assertEquals(listOf(20, 95, 100), progress.map { it.percent }, "repeats aren't passed on")
+        assertEquals("Finalizing", progress[1].label)
+        assertTrue(outcome.applied)
+        repository.restart("a").getOrThrow()
+        assertEquals(listOf<Byte>(0x17, 0x18, 0x18, 0x18, 0x18, 0x19), sent)
+    }
+
+    @Test
+    fun anOsUpdateThePhoneRefusesIsRejectedWithItsReason() = runBlocking<Unit> {
+        val client = object : FakeClient() {
+            override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? = byteArrayOf(2) + str("Battery is at 7%. An OS update needs at least 10%.")
+        }
+        val outcome = SdkOsUpdateRepository(client = { client }, timing = fastOs).apply("a", "/sdcard/updateOs").getOrThrow()
+        assertTrue(outcome.rejected && !outcome.applied)
+        assertEquals("Battery is at 7%. An OS update needs at least 10%.", outcome.message)
+    }
+
+    @Test
+    fun anOlderSecureQtWithoutOsCommandsIsToldToUpdate() = runBlocking<Unit> {
+        val client = object : FakeClient() {
+            override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? = awaitCancellation()
+        }
+        val error = SdkOsUpdateRepository(client = { client }, timing = fastOs).check("a").exceptionOrNull()
+        assertTrue(error!!.message!!.contains("Update SecureQT first"))
     }
 }

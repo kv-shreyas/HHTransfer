@@ -11,6 +11,9 @@ import com.accord.hhtransfer.domain.model.InstallOutcome
 import com.accord.hhtransfer.domain.model.InstalledApp
 import com.accord.hhtransfer.domain.model.LocalFolder
 import com.accord.hhtransfer.domain.model.MergeSummary
+import com.accord.hhtransfer.domain.model.OsUpdateCheck
+import com.accord.hhtransfer.domain.model.OsUpdateOutcome
+import com.accord.hhtransfer.domain.model.OsUpdateProgress
 import com.accord.hhtransfer.domain.model.NavRoute
 import com.accord.hhtransfer.domain.model.NavigationData
 import com.accord.hhtransfer.domain.model.RouteStop
@@ -182,4 +185,18 @@ interface LocalFileRepository {
 
     /** Deletes a file, or a folder with everything in it. */
     suspend fun delete(path: String): Result<Unit>
+}
+
+/**
+ * Asks the SecureQT transfer app on a phone to apply an A/B OS update with Android's update_engine
+ * (SmartNav's OsUpdateManager, run by the transfer app), with no taps on the phone.
+ */
+interface OsUpdateRepository {
+    suspend fun check(deviceId: String): Result<OsUpdateCheck>
+
+    /** Applies the payload already sent to [directory] and follows it; [onProgress] gets each stage and percentage. */
+    suspend fun apply(deviceId: String, directory: String, onProgress: (OsUpdateProgress) -> Unit = {}): Result<OsUpdateOutcome>
+
+    /** Restarts the phone, so it boots into the applied update. The phone disconnects. */
+    suspend fun restart(deviceId: String): Result<Unit>
 }

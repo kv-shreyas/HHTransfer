@@ -80,3 +80,22 @@ data class SelfUpdateOutcome(val before: InstalledApp, val after: InstalledApp) 
     /** False when the phone came back with the same version, as when the APK was that version too. */
     val changed: Boolean get() = after.versionCode != before.versionCode || after.versionName != before.versionName
 }
+
+/** Where "OS Update on the Go" puts the A/B OTA files on the phone, as SmartNav's OsUpdateManager expects them. */
+object OsUpdateTarget {
+    const val DIRECTORY = "/sdcard/updateOs"
+    const val PAYLOAD = "payload.bin"
+    const val PROPERTIES = "payload_properties.txt"
+}
+
+/**
+ * Whether a phone can take an OS update now. [reachable] is false when the SecureQT app can't reach
+ * Android's update_engine ([message] says why); [pendingRestart] when an update is already applied.
+ */
+data class OsUpdateCheck(val reachable: Boolean, val osVersion: String, val pendingRestart: Boolean, val message: String)
+
+/** How an OS update on a phone ended. [applied]: written to the spare slot; [restarted]: the phone was told to boot into it. */
+data class OsUpdateOutcome(val applied: Boolean, val rejected: Boolean, val message: String, val osVersionBefore: String, val restarted: Boolean = false)
+
+/** How far update_engine has got, as the phone reports it: [percent] is the overall 0..100. */
+data class OsUpdateProgress(val percent: Int, val label: String)

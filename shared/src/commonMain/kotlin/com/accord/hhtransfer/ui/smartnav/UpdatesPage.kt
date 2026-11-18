@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.domain.model.OsUpdateTarget
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,6 +89,9 @@ internal fun UpdatesPage(
     UpdateOnTheGoCards(
         apk = apks.firstOrNull { it.name == AppUpdateTarget.APK_NAME } ?: apks.firstOrNull(),
         firmware = staged(SmartNavPackage.Firmware, ".bin").firstOrNull(),
+        // An OS update needs both files; the payload stands for the pair.
+        osPayload = staged(SmartNavPackage.Os, ".txt").takeIf { it.any { f -> f.name == OsUpdateTarget.PROPERTIES } }
+            ?.let { staged(SmartNavPackage.Os, ".bin").firstOrNull { it.name == OsUpdateTarget.PAYLOAD } },
         targets = state.targets,
         viewModel = appUpdates,
         formatter = formatter,
