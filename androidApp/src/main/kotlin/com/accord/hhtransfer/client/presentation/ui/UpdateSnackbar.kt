@@ -13,12 +13,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -29,12 +28,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.client.data.update.UpdateActivity
 import com.accord.hhtransfer.client.data.update.UpdateProgressReporter
+import com.accord.hhtransfer.client.presentation.theme.HHTheme
+import com.accord.hhtransfer.client.presentation.theme.cardBorder
+import com.accord.hhtransfer.client.presentation.ui.components.Tile
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -63,42 +64,41 @@ fun UpdateSnackbar(activity: UpdateActivity?, onDismiss: () -> Unit) {
 
 @Composable
 private fun UpdateCard(activity: UpdateActivity, onDismiss: () -> Unit) {
-    val (icon, accent) = when (activity.state) {
-        UpdateActivity.State.Running -> Icons.Default.SystemUpdate to MaterialTheme.colorScheme.primary
-        UpdateActivity.State.Done -> Icons.Default.CheckCircle to Color(0xFF2E7D32)
-        UpdateActivity.State.Failed -> Icons.Default.ErrorOutline to MaterialTheme.colorScheme.error
+    val c = HHTheme.colors
+    val (icon, tone) = when (activity.state) {
+        UpdateActivity.State.Running -> Icons.Outlined.SystemUpdate to c.updatesTile
+        UpdateActivity.State.Done -> Icons.Outlined.CheckCircle to c.success
+        UpdateActivity.State.Failed -> Icons.Outlined.ErrorOutline to c.danger
     }
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.inverseSurface,
-        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-        shadowElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = cardBorder(),
+        shadowElevation = 8.dp,
+        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Column(Modifier.padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(icon, contentDescription = null, tint = if (activity.state == UpdateActivity.State.Running) MaterialTheme.colorScheme.inversePrimary else accent, modifier = Modifier.size(22.dp))
+                Tile(icon, tone, size = 38.dp)
                 Column(Modifier.weight(1f)) {
                     Text(activity.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(activity.detail, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(activity.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
                 activity.percent?.takeIf { activity.state == UpdateActivity.State.Running }?.let {
-                    Text("$it%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Text("$it%", style = MaterialTheme.typography.titleSmall, color = tone.content, modifier = Modifier.padding(end = 10.dp))
                 }
                 if (activity.isFinished) {
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Dismiss") }
-                } else {
-                    // Keeps the text clear of the edge where the dismiss button would be.
-                    androidx.compose.foundation.layout.Spacer(Modifier.size(10.dp))
+                    IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, contentDescription = "Dismiss", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
             if (activity.state == UpdateActivity.State.Running) {
                 val percent = activity.percent
-                val modifier = Modifier.fillMaxWidth().padding(end = 10.dp).height(4.dp)
+                val modifier = Modifier.fillMaxWidth().padding(end = 10.dp).height(6.dp)
+                val track = MaterialTheme.colorScheme.surfaceContainer
                 if (percent != null) {
-                    LinearProgressIndicator(progress = { percent / 100f }, modifier = modifier, color = MaterialTheme.colorScheme.inversePrimary)
+                    LinearProgressIndicator(progress = { percent / 100f }, modifier = modifier, color = tone.content, trackColor = track, drawStopIndicator = {}, gapSize = 0.dp)
                 } else {
-                    LinearProgressIndicator(modifier = modifier, color = MaterialTheme.colorScheme.inversePrimary)
+                    LinearProgressIndicator(modifier = modifier, color = tone.content, trackColor = track, gapSize = 0.dp)
                 }
             }
         }

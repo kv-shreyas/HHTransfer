@@ -1,30 +1,49 @@
 package com.accord.hhtransfer.client.presentation.theme
 
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 
+/** The appearance choices on the Settings screen, kept between runs. */
 object ThemeManager {
-    var isDarkTheme by mutableStateOf(false)
-    var seedColor by mutableStateOf(Color(0xFF607D8B)) // Default Gray
+    private const val PREFS = "appearance"
+    private const val KEY_MODE = "theme_mode"
+    private const val KEY_ACCENT = "accent"
 
-    val availableColors = listOf(
-        Color(0xFF2196F3), // Blue
-        Color(0xFFF44336), // Red
-        Color(0xFF4CAF50), // Green
-        Color(0xFFFFEB3B), // Yellow
-        Color(0xFF9C27B0), // Purple
-        Color(0xFFFF9800), // Orange
-        Color(0xFF00BCD4), // Cyan
-        Color(0xFF607D8B)  // Grey Gray
-    )
+    private var prefs: SharedPreferences? = null
 
-    fun toggleTheme() {
-        isDarkTheme = !isDarkTheme
+    var themeMode by mutableStateOf(ThemeMode.System)
+        private set
+    var accent by mutableStateOf(AccentColor.Cobalt)
+        private set
+
+    /** Loads the saved choices. Call once, before the first composition. */
+    fun init(context: Context) {
+        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs = p
+        themeMode = p.getString(KEY_MODE, null)?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.System
+        accent = p.getString(KEY_ACCENT, null)?.let { name -> AccentColor.entries.firstOrNull { it.name == name } } ?: AccentColor.Cobalt
     }
 
-    fun updateSeedColor(color: Color) {
-        seedColor = color
+    fun updateThemeMode(mode: ThemeMode) {
+        themeMode = mode
+        prefs?.edit()?.putString(KEY_MODE, mode.name)?.apply()
+    }
+
+    fun updateAccent(color: AccentColor) {
+        accent = color
+        prefs?.edit()?.putString(KEY_ACCENT, color.name)?.apply()
+    }
+
+    /** Whether the app draws dark right now, following the system when [themeMode] says so. */
+    @Composable
+    fun isDark(): Boolean = when (themeMode) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
     }
 }

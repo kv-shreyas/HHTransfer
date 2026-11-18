@@ -9,9 +9,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.activity.SystemBarStyle
+import androidx.compose.runtime.DisposableEffect
 import com.accord.hhtransfer.client.presentation.theme.SecureTransferTheme
+import com.accord.hhtransfer.client.presentation.theme.ThemeManager
 import com.accord.hhtransfer.client.presentation.ui.TransferScreen
 import com.accord.hhtransfer.client.presentation.viewmodel.UsbTransferViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -29,11 +30,21 @@ class MainActivity : ComponentActivity() {
         
         checkStoragePermissions()
 
+        ThemeManager.init(this)
         setContent {
-            val isDarkTheme = com.accord.hhtransfer.client.presentation.theme.ThemeManager.isDarkTheme
-            
-            SecureTransferTheme(darkTheme = isDarkTheme) {
-                TransferScreen(viewModel = viewModel, isDarkTheme = isDarkTheme, onThemeToggle = { com.accord.hhtransfer.client.presentation.theme.ThemeManager.toggleTheme() })
+            val dark = ThemeManager.isDark()
+            // The ink header sits under the status bar in both themes, so its icons are always light.
+            // The navigation bar follows the canvas.
+            DisposableEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+                    navigationBarStyle = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+                )
+                onDispose {}
+            }
+            SecureTransferTheme(darkTheme = dark, accent = ThemeManager.accent) {
+                TransferScreen(viewModel = viewModel)
             }
         }
     }

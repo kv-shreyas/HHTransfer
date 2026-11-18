@@ -1,769 +1,390 @@
 package com.accord.hhtransfer.client.presentation.ui
 
-import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material.icons.filled.Usb
-import androidx.compose.material.icons.filled.UsbOff
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Usb
+import androidx.compose.material.icons.outlined.UsbOff
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.accord.hhtransfer.client.data.UsbRole
 import com.accord.hhtransfer.client.data.UsbUiState
-import com.accord.hhtransfer.client.domain.model.TransferProgress
-import com.accord.hhtransfer.client.presentation.theme.AppTheme
-import com.accord.hhtransfer.client.presentation.theme.SuccessColor
+import com.accord.hhtransfer.client.domain.constants.Constants
+import com.accord.hhtransfer.client.presentation.theme.HHTheme
+import com.accord.hhtransfer.client.presentation.theme.Tone
+import com.accord.hhtransfer.client.presentation.ui.components.Card
+import com.accord.hhtransfer.client.presentation.ui.components.ConfirmDialog
+import com.accord.hhtransfer.client.presentation.ui.components.Eyebrow
+import com.accord.hhtransfer.client.presentation.ui.components.InfoCallout
+import com.accord.hhtransfer.client.presentation.ui.components.InfoRow
+import com.accord.hhtransfer.client.presentation.ui.components.InkHeader
+import com.accord.hhtransfer.client.presentation.ui.components.InkIconButton
+import com.accord.hhtransfer.client.presentation.ui.components.LinkStatus
+import com.accord.hhtransfer.client.presentation.ui.components.Muted
+import com.accord.hhtransfer.client.presentation.ui.components.Pill
+import com.accord.hhtransfer.client.presentation.ui.components.PrimaryButton
+import com.accord.hhtransfer.client.presentation.ui.components.SecondaryButton
+import com.accord.hhtransfer.client.presentation.ui.components.Tile
 import com.accord.hhtransfer.client.presentation.viewmodel.UsbTransferViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The client's home: the link to the desktop host, what it is doing, and diagnostics. */
 @Composable
-fun TransferScreen(
-    viewModel: UsbTransferViewModel = hiltViewModel(),
-    isDarkTheme: Boolean = true,
-    onThemeToggle: () -> Unit = {}
-) {
-    val TAG = "TransferScreen"
+fun TransferScreen(viewModel: UsbTransferViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val isCableConnected by viewModel.isCablePhysicallyConnected.collectAsState()
     val role by viewModel.usbRole.collectAsState()
-    val progressState by viewModel.progressState.collectAsState()
+    val progress by viewModel.progressState.collectAsState()
     val updateActivity by viewModel.updateActivity.collectAsState()
     val logLines by viewModel.logLines.collectAsState()
-    val logFilePath = viewModel.getLogFilePath()
     val context = LocalContext.current
 
     LaunchedEffect(Unit) { viewModel.detectAndConnect() }
 
-    val connectedNameDialog = (state as? UsbUiState.Success)?.deviceId?.takeIf { it.isNotBlank() }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var confirmReset by rememberSaveable { mutableStateOf(false) }
+
+    val hostName = (state as? UsbUiState.Success)?.deviceId?.takeIf { it.isNotBlank() }
         ?: (role as? UsbRole.Client)?.connectedHostName
+    val link = describeLink(state, isCableConnected, hostName)
 
-    if (progressState.isVisible) {
-        AndroidTransferProgressDialog(
-            progress = progressState,
-            connectedName = connectedNameDialog,
-            onCancel = { viewModel.cancelTransfer() },
-            onDismiss = { viewModel.dismissProgress() }
+    if (confirmReset) {
+        ConfirmDialog(
+            title = "Reset the connection?",
+            body = "Ends the session with the desktop host, stops the background service and clears saved state, so the next connection starts fresh.",
+            confirmLabel = "Reset",
+            destructive = true,
+            icon = Icons.Outlined.Refresh,
+            onResult = { ok ->
+                confirmReset = false
+                if (ok) viewModel.resetConnection()
+            },
         )
     }
 
-    var showAboutDialog by remember { mutableStateOf(false) }
-    var showSettingsScreen by remember { mutableStateOf(false) }
-    var showResetConfirmDialog by remember { mutableStateOf(false) }
-
-    if (showResetConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showResetConfirmDialog = false },
-            icon = { Icon(Icons.Default.Refresh, contentDescription = null, tint = AppTheme.colors.primary) },
-            title = { Text("Reset Connection?") },
-            text = {
-                Text("This will disconnect the active session, clear saved state, stop background services, and reset the connection state to start fresh and ready to connect to Desktop Host.")
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showResetConfirmDialog = false
-                        viewModel.resetConnection()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = AppTheme.colors.error)
-                ) {
-                    Text("Reset & Start Fresh")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showResetConfirmDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    if (showSettingsScreen) {
-        val isUnpluggedFromHost = !isCableConnected || state is UsbUiState.NoDevice
+    if (showSettings) {
+        BackHandler { showSettings = false }
         SettingsScreen(
-            isDarkTheme = isDarkTheme,
-            onThemeToggle = onThemeToggle,
-            onBack = { showSettingsScreen = false },
-            onShowAbout = { showAboutDialog = true },
+            link = link.header,
+            // Resetting mid-session would cut off whatever the host is doing, so it waits for the cable to come out.
+            canReset = !isCableConnected || state is UsbUiState.NoDevice,
+            onReset = {
+                showSettings = false
+                viewModel.resetConnection()
+            },
+            onInstallUpdate = { viewModel.installAppUpdate(context) },
             onExitApp = { (context as? android.app.Activity)?.finishAffinity() },
-            extraSettingsContent = if (isUnpluggedFromHost) {
-                {
-                    SettingsSection(title = "Connection Management", icon = Icons.Default.Usb) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                "Reset active USB connection and clear state to connect to Desktop Host.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Button(
-                                onClick = {
-                                    showSettingsScreen = false
-                                    viewModel.resetConnection()
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Reset Connection & Start Fresh")
-                            }
-                        }
-                    }
-                }
-            } else null
+            onBack = { showSettings = false },
         )
-        if (showAboutDialog) {
-            AboutAppDialog(
-                onDismiss = { showAboutDialog = false },
-                onUpdate = {
-                    showAboutDialog = false
-                    viewModel.installAppUpdate(context)
-                }
-            )
-        }
         return
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            InkHeader(
+                title = Constants.App.NAME,
+                subtitle = "Handheld client · v${Constants.App.PACKAGE_VERSION}",
+                status = link.header,
+            ) {
+                InkIconButton(Icons.Outlined.Settings, "Settings") { showSettings = true }
+            }
+        },
         // Updates from the desktop show here, at the bottom, without blocking the screen.
         snackbarHost = { UpdateSnackbar(updateActivity, onDismiss = viewModel::dismissUpdate) },
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = { 
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Secure Transfer", fontWeight = FontWeight.ExtraBold)
-                        val connectedName = (state as? UsbUiState.Success)?.deviceId?.takeIf { it.isNotBlank() }
-                            ?: (role as? UsbRole.Client)?.connectedHostName
-                        Log.i(TAG, "Connected Name: $connectedName | State: $state")
-                        val isConnectedState = state is UsbUiState.Success || state is UsbUiState.Receiving || state is UsbUiState.Transferring
-                        if (connectedName != null && isConnectedState) {
-                            Text(
-                                text = "Connected: $connectedName",
-                                fontSize = 12.sp,
-                                color = AppTheme.colors.primary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = Color.Transparent,
-                    titleContentColor = AppTheme.colors.onSurface
-                ),
-                actions = {
-                    IconButton(onClick = { showSettingsScreen = true }) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings")
-                    }
-                }
-            )
-        }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(AppTheme.colors.surface)
-                .padding(padding)
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 16.dp).navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                AnimatedContent(
-                    targetState = state,
-                    contentKey = { it::class },
-                    transitionSpec = {
-                        fadeIn() + scaleIn(initialScale = 0.95f) togetherWith fadeOut() + scaleOut(targetScale = 0.95f)
-                    }
-                ) { targetState ->
-                    UnifiedStateCard(
-                        state = targetState,
-                        role = role,
-                        isCableConnected = isCableConnected,
-                        onConnect = { viewModel.requestPermissionAndConnect() },
-                        onReset = { showResetConfirmDialog = true }
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-            DebugLogsViewer(
-                logLines = logLines,
-                logFilePath = logFilePath,
-                onClear = { viewModel.clearLogs() }
-            )
-            Spacer(Modifier.height(16.dp))
-            SecurityFooter()
-        }
-    }
-}
-
-@Composable
-fun AboutAppDialog(onDismiss: () -> Unit, onUpdate: () -> Unit) {
-    val context = LocalContext.current
-    val packageInfo = try {
-        context.packageManager.getPackageInfo(context.packageName, 0)
-    } catch (e: Exception) {
-        null
-    }
-    val versionName = packageInfo?.versionName ?: "Unknown"
-    
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Info, contentDescription = null, tint = AppTheme.colors.primary) },
-        title = { Text("About") },
-        text = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Text("Secure Quick Transfer (Android Client)", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("Version: $versionName", style = MaterialTheme.typography.bodyMedium)
-            }
-        },
-        confirmButton = {
-            Button(onClick = onUpdate) {
-                Text("Update App")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
-            }
-        }
-    )
-}
-
-@Composable
-fun DebugLogsViewer(
-    logLines: List<String>,
-    logFilePath: String,
-    onClear: () -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Surface(
-        tonalElevation = 2.dp,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, AppTheme.colors.outlineVariant),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Code, contentDescription = null, tint = AppTheme.colors.primary, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Connection Diagnostics & Logs (${logLines.size})", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (expanded) {
-                        TextButton(onClick = onClear, contentPadding = PaddingValues(2.dp)) {
-                            Text("Clear", fontSize = 11.sp, color = AppTheme.colors.error)
-                        }
-                    }
-                    Icon(
-                        imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = "Toggle Logs"
-                    )
-                }
-            }
-
-            if (expanded) {
-                HorizontalDivider(color = AppTheme.colors.outlineVariant)
-                Column(modifier = Modifier.padding(8.dp)) {
-                    Text(
-                        "File written to: $logFilePath",
-                        fontSize = 10.sp,
-                        color = AppTheme.colors.onSurfaceVariant.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-
-                    val listState = rememberLazyListState()
-                    LaunchedEffect(logLines.size) {
-                        if (logLines.isNotEmpty()) {
-                            listState.animateScrollToItem(logLines.lastIndex)
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(160.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFF1E1E1E))
-                            .padding(8.dp)
-                    ) {
-                        if (logLines.isEmpty()) {
-                            Text("No log messages yet...", color = AppTheme.colors.onSurfaceVariant.copy(alpha = 0.7f), fontSize = 11.sp)
-                        } else {
-                            LazyColumn(
-                                state = listState,
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                items(logLines) { line ->
-                                    val textColor = when {
-                                        line.contains("[ERROR]") || line.contains("failed", ignoreCase = true) -> Color(0xFFFF6B6B)
-                                        line.contains("[WARN]") -> Color(0xFFFFA500)
-                                        line.contains("SUCCESS", ignoreCase = true) -> Color(0xFF69DB7C)
-                                        else -> Color(0xFFE0E0E0)
-                                    }
-                                    Text(
-                                        text = line,
-                                        color = textColor,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 10.sp,
-                                        lineHeight = 13.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun AndroidTransferProgressDialog(
-    progress: TransferProgress,
-    connectedName: String? = null,
-    onCancel: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = { if (progress.isComplete) onDismiss() }
-    ) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            tonalElevation = 8.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                if (connectedName != null) {
-                    Text(
-                        text = "Connected: $connectedName",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = AppTheme.colors.primary,
-                        modifier = Modifier.padding(bottom = 12.dp).fillMaxWidth(),
-                        textAlign = TextAlign.Center
-                    )
-                }
-                val isCancelled = progress.statusMessage.contains("Cancel", ignoreCase = true)
-                val isFetchOrReceive = progress.statusMessage.contains("Fetch", ignoreCase = true) ||
-                                       progress.statusMessage.contains("Download", ignoreCase = true) ||
-                                       progress.statusMessage.contains("Receiv", ignoreCase = true)
-                val isUpload = progress.statusMessage.contains("Upload", ignoreCase = true) ||
-                               progress.statusMessage.contains("Send", ignoreCase = true)
-
-                val titleText = when {
-                    isCancelled -> "Transfer Cancelled"
-                    progress.isComplete -> when {
-                        isFetchOrReceive -> "Receive Complete"
-                        isUpload -> "Upload Complete"
-                        else -> "Transfer Complete"
-                    }
-                    else -> when {
-                        isFetchOrReceive -> "Receiving Data"
-                        isUpload -> "Uploading Data"
-                        else -> "Transferring Data"
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        when {
-                            isCancelled -> Icons.Default.Cancel
-                            progress.isComplete -> Icons.Default.CheckCircle
-                            isUpload -> Icons.Default.Upload
-                            else -> Icons.Default.Download
-                        },
-                        null,
-                        tint = when {
-                            isCancelled -> AppTheme.colors.error
-                            progress.isComplete -> SuccessColor
-                            else -> AppTheme.colors.primary
-                        },
-                        modifier = Modifier.size(36.dp)
-                    )
-                    Spacer(Modifier.width(16.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = titleText,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = when {
-                                isCancelled -> AppTheme.colors.error
-                                progress.isComplete -> SuccessColor
-                                else -> AppTheme.colors.onSurface
-                            }
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        val fileLabel = when {
-                            progress.totalFiles > 1 && progress.isComplete -> "Files: "
-                            progress.totalFiles > 1 -> "File (${progress.currentFileIndex}/${progress.totalFiles}): "
-                            else -> "File: "
-                        }
-                        Text(
-                            text = "$fileLabel${progress.filename.ifEmpty { "Unknown File" }}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = AppTheme.colors.primary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (progress.statusMessage.isNotEmpty() && progress.statusMessage != progress.filename && !progress.statusMessage.startsWith("Receiving ${progress.filename}") && !progress.statusMessage.startsWith("Sending ${progress.filename}") && !progress.statusMessage.startsWith("Fetching ${progress.filename}")) {
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = progress.statusMessage,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = AppTheme.colors.onSurfaceVariant.copy(alpha = 0.7f),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(20.dp))
-
-                LinearProgressIndicator(
-                    progress = { progress.percentage / 100f },
-                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                    color = when {
-                        isCancelled -> AppTheme.colors.error
-                        progress.isComplete -> SuccessColor
-                        else -> MaterialTheme.colorScheme.primary
-                    }
+                Eyebrow("Connection")
+                ConnectionCard(
+                    state = state,
+                    link = link,
+                    isCableConnected = isCableConnected,
+                    onConnect = viewModel::requestPermissionAndConnect,
+                    onReset = { confirmReset = true },
                 )
 
-                Spacer(Modifier.height(16.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(horizontalAlignment = Alignment.Start) {
-                        Text("Speed", style = MaterialTheme.typography.labelSmall, color = AppTheme.colors.onSurfaceVariant.copy(alpha = 0.7f))
-                        Text(progress.speed, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Elapsed", style = MaterialTheme.typography.labelSmall, color = AppTheme.colors.onSurfaceVariant.copy(alpha = 0.7f))
-                        Text(progress.elapsed, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Remaining", style = MaterialTheme.typography.labelSmall, color = AppTheme.colors.onSurfaceVariant.copy(alpha = 0.7f))
-                        Text(progress.eta, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("Progress", style = MaterialTheme.typography.labelSmall, color = AppTheme.colors.onSurfaceVariant.copy(alpha = 0.7f))
-                        Text("${progress.percentage}%", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
+                AnimatedVisibility(progress.isVisible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                    TransferCard(progress, onDismiss = viewModel::dismissProgress)
                 }
 
-                Spacer(Modifier.height(12.dp))
+                if (link.step == LinkStep.Secured) SessionCard(hostName ?: "Desktop host")
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        "${progress.transferred} / ${progress.total}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = AppTheme.colors.secondary
-                    )
-                    if (progress.totalFiles > 1) {
-                        Text(
-                            "Total Elapsed: ${progress.batchElapsed}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = AppTheme.colors.secondary
-                        )
-                    }
-                }
+                Eyebrow("Diagnostics")
+                DiagnosticsCard(logLines = logLines, logFilePath = viewModel.getLogFilePath(), onClear = viewModel::clearLogs)
 
-                if (progress.queue.isNotEmpty() && progress.totalFiles > 1) {
-                    Spacer(Modifier.height(16.dp))
-                    Text("Queue", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(4.dp))
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 100.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(AppTheme.colors.onSurfaceVariant.copy(alpha = 0.7f).copy(alpha = 0.1f))
-                            .padding(8.dp)
-                    ) {
-                        items(progress.queue.size) { i ->
-                            val item = progress.queue[i]
-                            val isCurrent = (i + 1) == progress.currentFileIndex
-                            val isDone = (i + 1) < progress.currentFileIndex
-                            val color = when {
-                                isDone -> SuccessColor
-                                isCurrent -> AppTheme.colors.primary
-                                else -> AppTheme.colors.onSurfaceVariant.copy(alpha = 0.7f)
-                            }
-                            Text(
-                                text = "${i + 1}. $item",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = color,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(20.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    if (progress.isComplete) {
-                        Button(onClick = onDismiss) {
-                            Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Finish")
-                        }
-                    }
-                }
-
-                if (!progress.isComplete) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Please do not disconnect the USB cable",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AppTheme.colors.error.copy(alpha = 0.5f)
-                    )
-                }
+                EncryptionFooter()
             }
         }
     }
 }
 
-@Composable
-fun BigIcon(icon: ImageVector, color: Color) {
-    Icon(
-        imageVector = icon,
-        contentDescription = null,
-        modifier = Modifier.size(60.dp),
-        tint = color
-    )
-    Spacer(Modifier.height(16.dp))
-}
+// ---- Link state ----------------------------------------------------------------------------------
+
+/** How far the link to the host has got: cable, then host, then the encrypted session. */
+internal enum class LinkStep { NoCable, Cable, Handshake, Secured }
+
+/** Everything the screens show about one connection state, worked out in one place. */
+internal data class LinkView(
+    val icon: ImageVector,
+    val tone: Tone,
+    val title: String,
+    val detail: String,
+    val step: LinkStep,
+    val busy: Boolean = false,
+    val failed: Boolean = false,
+    val header: Pair<LinkStatus, String>,
+)
 
 @Composable
-fun SecurityFooter() {
-    Surface(
-        color = AppTheme.colors.surfaceVariant,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Default.Shield, null, tint = AppTheme.colors.primary, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                "End-to-end encrypted via ECDH & AES-256",
-                style = MaterialTheme.typography.bodySmall,
-                color = AppTheme.colors.onSurfaceVariant
+private fun describeLink(state: UsbUiState, cable: Boolean, hostName: String?): LinkView {
+    val c = HHTheme.colors
+    val host = hostName ?: "desktop host"
+    return when (state) {
+        UsbUiState.Idle, UsbUiState.NoDevice -> if (cable) {
+            LinkView(Icons.Outlined.Usb, c.info, "Ready to connect", "Cable detected. Open HHTransfer on the computer, or tap Connect.", LinkStep.Cable, header = LinkStatus.Pending to "Cable connected · waiting for host")
+        } else {
+            LinkView(Icons.Outlined.UsbOff, c.neutral, "Plug in the USB cable", "Connect this handheld to the computer running HHTransfer.", LinkStep.NoCable, header = LinkStatus.Offline to "Not connected")
+        }
+        is UsbUiState.DeviceDetected -> LinkView(Icons.Outlined.Computer, c.info, "Host found", state.name, LinkStep.Cable, busy = true, header = LinkStatus.Pending to "Host found · connecting")
+        UsbUiState.RequestingPermission -> LinkView(Icons.Outlined.Usb, c.warning, "Allow USB access", "Accept the prompt on screen so the host can talk to this device.", LinkStep.Cable, busy = true, header = LinkStatus.Pending to "Waiting for USB permission")
+        UsbUiState.Connecting -> LinkView(Icons.Outlined.Lock, c.info, "Securing the link", "Exchanging keys with the desktop host…", LinkStep.Handshake, busy = true, header = LinkStatus.Pending to "Securing the link")
+        UsbUiState.Transferring -> LinkView(Icons.Outlined.Sync, c.info, "Working", "Handling a request from $host…", LinkStep.Secured, busy = true, header = LinkStatus.Online to "Connected to $host")
+        is UsbUiState.Receiving -> LinkView(Icons.Outlined.CloudDownload, c.info, "Receiving a file", state.fileName, LinkStep.Secured, header = LinkStatus.Online to "Connected to $host")
+        is UsbUiState.Success -> LinkView(
+            Icons.Outlined.CheckCircle, c.success, "Connected to $host",
+            state.message.ifBlank { "Ready for requests from the host." }, LinkStep.Secured,
+            header = LinkStatus.Online to "Connected to $host",
+        )
+        is UsbUiState.Error -> LinkView(
+            Icons.Outlined.ErrorOutline, c.danger, "Connection failed", state.error,
+            if (cable) LinkStep.Cable else LinkStep.NoCable, failed = true,
+            header = LinkStatus.Error to "Connection failed",
+        )
+    }
+}
+
+// ---- Connection card -----------------------------------------------------------------------------
+
+@Composable
+private fun ConnectionCard(state: UsbUiState, link: LinkView, isCableConnected: Boolean, onConnect: () -> Unit, onReset: () -> Unit) {
+    Card(Modifier.fillMaxWidth().animateContentSize()) {
+        AnimatedContent(
+            targetState = link,
+            contentKey = { it.title + it.step },
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "link",
+        ) { view ->
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(contentAlignment = Alignment.Center) {
+                    Tile(view.icon, view.tone, size = 52.dp)
+                    if (view.busy) CircularProgressIndicator(Modifier.size(60.dp), strokeWidth = 2.dp, color = view.tone.content)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(view.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Muted(view.detail)
+                }
+            }
+        }
+
+        (state as? UsbUiState.Receiving)?.let { receiving ->
+            LinearProgressIndicator(
+                progress = { receiving.progress.coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(6.dp),
+                trackColor = MaterialTheme.colorScheme.surfaceContainer,
+                drawStopIndicator = {},
+                gapSize = 0.dp,
             )
         }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
+        StepTracker(link.step, cable = isCableConnected || link.step >= LinkStep.Handshake, failed = link.failed, busy = link.busy)
+
+        when {
+            link.failed -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PrimaryButton("Retry", onConnect, Modifier.weight(1f), icon = Icons.Outlined.Refresh)
+                SecondaryButton("Reset", onReset, Modifier.height(48.dp))
+            }
+            link.step <= LinkStep.Cable && !link.busy -> if (isCableConnected) {
+                PrimaryButton("Connect", onConnect, Modifier.fillMaxWidth(), icon = Icons.Outlined.Link)
+            } else {
+                SecondaryButton("Connect anyway", onConnect, Modifier.fillMaxWidth(), icon = Icons.Outlined.Link)
+            }
+        }
+    }
+}
+
+/** Three steps in a row, each with words under it, so progress never rests on colour alone. */
+@Composable
+private fun StepTracker(step: LinkStep, cable: Boolean, failed: Boolean, busy: Boolean) {
+    val steps = listOf("USB cable", "Desktop host", "Encrypted")
+    // Index of the first step that isn't done yet.
+    val current = when (step) {
+        LinkStep.NoCable -> 0
+        LinkStep.Cable -> if (cable) 1 else 0
+        LinkStep.Handshake -> 2
+        LinkStep.Secured -> 3
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        steps.forEachIndexed { i, label ->
+            val nodeState = when {
+                i < current -> NodeState.Done
+                i == current && failed -> NodeState.Failed
+                i == current && busy -> NodeState.Active
+                i == current -> NodeState.Next
+                else -> NodeState.Pending
+            }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    // Each link between two steps is drawn as two halves; both go green once the earlier step is done.
+                    Connector(visible = i > 0, done = i - 1 < current, modifier = Modifier.weight(1f))
+                    StepNode(nodeState)
+                    Connector(visible = i < steps.lastIndex, done = i < current, modifier = Modifier.weight(1f))
+                }
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (nodeState == NodeState.Pending) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+private enum class NodeState { Done, Active, Next, Failed, Pending }
+
+@Composable
+private fun StepNode(state: NodeState) {
+    val c = HHTheme.colors
+    val size = 26.dp
+    when (state) {
+        NodeState.Done -> Box(Modifier.size(size).background(c.success.content, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Check, contentDescription = null, tint = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.size(16.dp))
+        }
+        NodeState.Failed -> Box(Modifier.size(size).background(c.danger.container, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Close, contentDescription = null, tint = c.danger.content, modifier = Modifier.size(16.dp))
+        }
+        NodeState.Active -> Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(Modifier.size(size), strokeWidth = 2.5.dp, color = MaterialTheme.colorScheme.primary)
+        }
+        NodeState.Next -> Box(
+            Modifier.size(size).border(2.dp, MaterialTheme.colorScheme.primary, CircleShape).padding(7.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
+        )
+        NodeState.Pending -> Box(Modifier.size(size).border(2.dp, MaterialTheme.colorScheme.outline, CircleShape))
     }
 }
 
 @Composable
-fun UnifiedStateCard(
-    state: UsbUiState,
-    role: UsbRole?,
-    isCableConnected: Boolean,
-    onConnect: () -> Unit,
-    onReset: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = AppTheme.colors.surfaceVariant.copy(alpha = 0.5f)),
-        shape = RoundedCornerShape(24.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(1.dp, AppTheme.colors.primary.copy(alpha = 0.1f))
-    ) {
-        Column(
-            modifier = Modifier.padding(32.dp).fillMaxWidth().animateContentSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            when (state) {
-                is UsbUiState.Idle, is UsbUiState.NoDevice -> {
-                    val icon = if (isCableConnected) Icons.Default.Usb else Icons.Default.UsbOff
-                    val color = if (isCableConnected) AppTheme.colors.primary else AppTheme.colors.onSurfaceVariant
-                    BigIcon(icon, color)
-                    Text(
-                        if (isCableConnected) "Ready to Connect" else "Plug in Cable", 
-                        style = MaterialTheme.typography.headlineMedium, 
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        if (isCableConnected) "USB connection detected. Waiting for Desktop Host..." else "Connect the USB cable to the Desktop Host.",
-                        color = AppTheme.colors.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(24.dp))
-                    Button(
-                        onClick = onConnect,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Text("Initialize Connection", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                is UsbUiState.DeviceDetected, is UsbUiState.Connecting, is UsbUiState.Transferring, is UsbUiState.RequestingPermission -> {
-                    CircularProgressIndicator(modifier = Modifier.size(64.dp), color = AppTheme.colors.primary, strokeWidth = 6.dp)
-                    Spacer(Modifier.height(24.dp))
-                    Text(
-                        when (state) {
-                            is UsbUiState.DeviceDetected -> state.name
-                            is UsbUiState.Connecting -> "Connecting"
-                            is UsbUiState.Transferring -> "Transferring"
-                            is UsbUiState.RequestingPermission -> "Requesting Permission"
-                        },
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Negotiating secure end-to-end encrypted link with Desktop Host...",
-                        color = AppTheme.colors.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
-                is UsbUiState.Success -> {
-                    val connectedName = (state as? UsbUiState.Success)?.deviceId?.takeIf { it.isNotBlank() }
-                        ?: (role as? UsbRole.Client)?.connectedHostName ?: "Desktop Host"
-                    BigIcon(Icons.Default.CheckCircle, SuccessColor)
-                    Text("Connected to $connectedName", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = SuccessColor, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(8.dp))
-                    Text(state.message.ifBlank { "Ready to process commands from Desktop Host." }, color = AppTheme.colors.onSurfaceVariant, textAlign = TextAlign.Center)
-                }
-                is UsbUiState.Receiving -> {
-                    Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(64.dp), tint = AppTheme.colors.primary)
-                    Spacer(Modifier.height(24.dp))
-                    Text("Receiving File", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Text(state.fileName, color = AppTheme.colors.primary, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(16.dp))
-                    LinearProgressIndicator(
-                        progress = { if (state.progress >= 0) state.progress else 0f },
-                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
-                    )
-                }
-                is UsbUiState.Error -> {
-                    BigIcon(Icons.Default.Error, AppTheme.colors.error)
-                    Text("Connection Failed", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = AppTheme.colors.error)
-                    Spacer(Modifier.height(8.dp))
-                    Text(state.error, color = AppTheme.colors.onSurfaceVariant, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(24.dp))
-                    Button(
-                        onClick = onConnect,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AppTheme.colors.error)
-                    ) {
-                        Text("Retry", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    TextButton(onClick = onReset) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Reset & Start Fresh")
-                    }
-                }
+private fun Connector(visible: Boolean, done: Boolean, modifier: Modifier) {
+    Box(
+        modifier.height(2.dp).background(
+            when {
+                !visible -> Color.Transparent
+                done -> HHTheme.colors.success.content
+                else -> MaterialTheme.colorScheme.outlineVariant
+            },
+        ),
+    )
+}
+
+// ---- Session -------------------------------------------------------------------------------------
+
+@Composable
+private fun SessionCard(hostName: String) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tile(Icons.Outlined.Computer, HHTheme.colors.transferTile, size = 40.dp)
+            Column(Modifier.weight(1f)) {
+                Text("Session", style = MaterialTheme.typography.titleMedium)
+                Muted("The host drives everything from the computer.")
             }
+            Pill("Live", HHTheme.colors.success, dot = true)
         }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            InfoRow("Host", hostName)
+            InfoRow("This device", "Client")
+            InfoRow("Encryption", "ECDH · AES-256")
+        }
+        InfoCallout("You can switch to another app: the host keeps working with this device in the background.")
+    }
+}
+
+@Composable
+private fun EncryptionFooter() {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+        Text("End-to-end encrypted via ECDH & AES-256", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A rounded inset box on a card, for paths and other read-only values. */
+@Composable
+internal fun InsetBox(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        content()
     }
 }
