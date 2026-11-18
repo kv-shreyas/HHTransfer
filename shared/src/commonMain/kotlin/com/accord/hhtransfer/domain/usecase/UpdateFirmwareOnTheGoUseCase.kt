@@ -12,17 +12,21 @@ import com.accord.hhtransfer.domain.model.UpdateStep
 import com.accord.hhtransfer.domain.repository.AppInstallRepository
 import com.accord.hhtransfer.domain.repository.FileTransferRepository
 import com.accord.hhtransfer.domain.repository.FirmwareUpdateRepository
+import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import kotlin.time.TimeSource
 
 /**
  * Firmware on the Go: puts a receiver firmware file on a phone and has the SecureQT transfer app
  * flash it with SmartNav's own protocol, with nobody touching the phone and SmartNav unchanged.
  * Like an app update, it first checks the transfer app knows these commands.
+ *
+ * Once the receiver is flashed, the uploaded firmware file is deleted from the phone.
  */
 class UpdateFirmwareOnTheGoUseCase(
     private val transfers: FileTransferRepository,
     private val installs: AppInstallRepository,
     private val firmware: FirmwareUpdateRepository,
+    private val remoteFiles: RemoteFileRepository,
     private val logger: AppLogger = NoOpLogger,
 ) {
     suspend operator fun invoke(deviceId: String, firmwarePath: String, onStep: (UpdateStep) -> Unit = {}): Result<FirmwareOutcome> {
@@ -64,6 +68,7 @@ class UpdateFirmwareOnTheGoUseCase(
             "version '${outcome.firmwareVersion}': ${outcome.message}"
         return if (outcome.updated) {
             logger.i(TAG, summary)
+            remoteFiles.deleteUpdateFiles(deviceId, listOf(remote), logger, TAG)
             Result.success(outcome)
         } else {
             logger.w(TAG, summary)

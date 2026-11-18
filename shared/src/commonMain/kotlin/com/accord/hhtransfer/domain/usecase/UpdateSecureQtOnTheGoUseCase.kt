@@ -14,6 +14,7 @@ import com.accord.hhtransfer.domain.model.UpdateStep
 import com.accord.hhtransfer.domain.repository.AppInstallRepository
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.repository.FileTransferRepository
+import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -34,11 +35,14 @@ import kotlin.time.Duration.Companion.milliseconds
  * version is read: it must be the version announced, or, when none was, a different one from before.
  * If it never answers, the app was most likely replaced but not restarted; opening SecureQT on the
  * phone, or plugging the cable in again, brings it back.
+ *
+ * Once the new version is confirmed, the uploaded APK is deleted from the phone.
  */
 class UpdateSecureQtOnTheGoUseCase(
     private val transfers: FileTransferRepository,
     private val installs: AppInstallRepository,
     private val connections: ConnectionRepository,
+    private val remoteFiles: RemoteFileRepository,
     private val logger: AppLogger = NoOpLogger,
     private val timing: Timing = Timing(),
 ) {
@@ -90,6 +94,7 @@ class UpdateSecureQtOnTheGoUseCase(
             outcome != null && outcome.result == InstallResult.Installed -> {
                 // The app answered after installing, so it wasn't stopped: nothing to wait for.
                 logger.i(TAG, "[$deviceId] === SecureQT update END: installed without a restart, now ${outcome.app.versionName}")
+                remoteFiles.deleteUpdateFiles(deviceId, listOf(remote), logger, TAG)
                 return Result.success(SelfUpdateOutcome(before, outcome.app))
             }
             outcome != null && outcome.result == InstallResult.Restarting -> {
@@ -128,6 +133,7 @@ class UpdateSecureQtOnTheGoUseCase(
             )
         }
         logger.i(TAG, "[$deviceId] === SecureQT update END in ${started.elapsedNow()}: ${before.versionName} -> ${after.versionName} (${after.versionCode})")
+        remoteFiles.deleteUpdateFiles(deviceId, listOf(remote), logger, TAG)
         return Result.success(SelfUpdateOutcome(before, after))
     }
 

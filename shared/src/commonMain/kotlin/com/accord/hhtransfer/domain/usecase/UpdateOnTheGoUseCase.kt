@@ -12,6 +12,7 @@ import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UpdateStep
 import com.accord.hhtransfer.domain.repository.AppInstallRepository
 import com.accord.hhtransfer.domain.repository.FileTransferRepository
+import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import kotlin.time.TimeSource
 
 /**
@@ -20,10 +21,13 @@ import kotlin.time.TimeSource
  *
  * The transfer app is asked about SmartNav first: an older transfer app doesn't know the command
  * and never answers, and that is better found out before a 100 MB upload.
+ *
+ * Once SmartNav is installed, the uploaded APK is deleted from the phone so the inbox is left clean.
  */
 class UpdateOnTheGoUseCase(
     private val transfers: FileTransferRepository,
     private val installs: AppInstallRepository,
+    private val remoteFiles: RemoteFileRepository,
     private val logger: AppLogger = NoOpLogger,
 ) {
     suspend operator fun invoke(
@@ -63,6 +67,7 @@ class UpdateOnTheGoUseCase(
             "${before.versionName.ifEmpty { "-" }} -> ${outcome.app.versionName.ifEmpty { "-" }} (${outcome.app.versionCode}): ${outcome.message}"
         return if (outcome.result == InstallResult.Installed) {
             logger.i(TAG, summary)
+            remoteFiles.deleteUpdateFiles(deviceId, listOf(remote), logger, TAG)
             Result.success(outcome)
         } else {
             logger.w(TAG, summary)

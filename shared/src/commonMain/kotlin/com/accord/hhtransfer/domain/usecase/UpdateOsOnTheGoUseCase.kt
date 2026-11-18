@@ -6,10 +6,12 @@ import com.accord.hhtransfer.domain.logging.UploadProgressLog
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.OsUpdateOutcome
 import com.accord.hhtransfer.domain.model.OsUpdateTarget
+import com.accord.hhtransfer.domain.model.RemotePath
 import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UpdateStep
 import com.accord.hhtransfer.domain.repository.FileTransferRepository
 import com.accord.hhtransfer.domain.repository.OsUpdateRepository
+import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import kotlin.time.TimeSource
 
 /**
@@ -20,10 +22,15 @@ import kotlin.time.TimeSource
  *
  * The phone is checked first: an update is only sent when the transfer app can reach update_engine,
  * since the payload is usually a gigabyte or more.
+ *
+ * Once update_engine has applied the update, payload.bin and payload_properties.txt are deleted from
+ * the phone, before any restart: the new OS is already in the spare slot, so they are no longer
+ * needed, and leaving them would make SmartNav offer the same update again.
  */
 class UpdateOsOnTheGoUseCase(
     private val transfers: FileTransferRepository,
     private val os: OsUpdateRepository,
+    private val remoteFiles: RemoteFileRepository,
     private val logger: AppLogger = NoOpLogger,
 ) {
     /** [payloadPath] is payload.bin on this computer; payload_properties.txt must be next to it. */
@@ -68,6 +75,17 @@ class UpdateOsOnTheGoUseCase(
             .getOrElse { return fail("apply", it) }
             .copy(osVersionBefore = check.osVersion)
         if (!outcome.applied) return fail("apply", HostError.InvalidInput(outcome.message))
+
+        // Applied: clear the OTA files now, while the phone is still connected (it may be restarted next).
+        remoteFiles.deleteUpdateFiles(
+            deviceId,
+            listOf(
+                RemotePath.join(OsUpdateTarget.DIRECTORY, OsUpdateTarget.PAYLOAD),
+                RemotePath.join(OsUpdateTarget.DIRECTORY, OsUpdateTarget.PROPERTIES),
+            ),
+            logger,
+            TAG,
+        )
 
         if (!restartWhenDone) {
             logger.i(TAG, "[$deviceId] === OS update END in ${started.elapsedNow()}: applied; restart left to the user")

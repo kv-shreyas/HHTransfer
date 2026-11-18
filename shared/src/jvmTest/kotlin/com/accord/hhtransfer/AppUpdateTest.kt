@@ -8,6 +8,7 @@ import com.accord.hhtransfer.domain.model.InstallOutcome
 import com.accord.hhtransfer.domain.model.InstallResult
 import com.accord.hhtransfer.domain.model.InstalledApp
 import com.accord.hhtransfer.domain.model.LocalFile
+import com.accord.hhtransfer.domain.model.RemoteFile
 import com.accord.hhtransfer.domain.model.TransferProgress
 import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UpdateStep
@@ -15,6 +16,7 @@ import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.repository.AppInstallRepository
 import com.accord.hhtransfer.domain.repository.FileTransferRepository
 import com.accord.hhtransfer.domain.repository.FirmwareUpdateRepository
+import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import com.accord.hhtransfer.domain.usecase.UpdateFirmwareOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
 import com.accord.hhtransfer.presentation.port.LocalPath
@@ -46,7 +48,9 @@ private class FakePhones(
     val unsupported: Set<String> = emptySet(),
     val refuse: Map<String, String> = emptyMap(),
     val firmwareRefusal: Map<String, String> = emptyMap(),
-) : AppInstallRepository, FileTransferRepository, FirmwareUpdateRepository {
+    /** Phones where deleting an uploaded update file fails. */
+    val deleteFails: Set<String> = emptySet(),
+) : AppInstallRepository, FileTransferRepository, FirmwareUpdateRepository, RemoteFileRepository {
     val log = mutableListOf<String>()
 
     /** Called while a flash is reporting progress, so a test can look at the state mid-flash. */
@@ -75,6 +79,15 @@ private class FakePhones(
 
     override fun cancelActive(deviceId: String) = Unit
 
+    override suspend fun delete(deviceId: String, path: String): Result<Unit> {
+        log += "$deviceId delete $path"
+        return if (deviceId in deleteFails) Result.failure(HostError.InvalidInput("delete refused")) else Result.success(Unit)
+    }
+
+    override suspend fun list(deviceId: String, path: String): Result<List<RemoteFile>> = error("not used")
+    override suspend fun createFolder(deviceId: String, path: String): Result<Unit> = error("not used")
+    override suspend fun rename(deviceId: String, path: String, newName: String): Result<Unit> = error("not used")
+
     override suspend fun updateFirmware(deviceId: String, firmwarePath: String, onProgress: (FirmwareProgress) -> Unit): Result<FirmwareOutcome> {
         log += "$deviceId flash $firmwarePath"
         onProgress(FirmwareProgress("TRANSFERRING_DATA", 60))
@@ -97,7 +110,7 @@ private class UpdateFilePicker(var next: LocalPath? = null) : LocalPathPicker {
 }
 
 private fun viewModel(phones: FakePhones, picker: LocalPathPicker = UpdateFilePicker()) =
-    AppUpdateViewModel(UpdateOnTheGoUseCase(phones, phones), UpdateFirmwareOnTheGoUseCase(phones, phones, phones), phones, picker)
+    AppUpdateViewModel(UpdateOnTheGoUseCase(phones, phones, phones), UpdateFirmwareOnTheGoUseCase(phones, phones, phones, phones), phones, picker)
 
 private fun phone(id: String) = UsbDevice(id, "Phone $id", isAccessoryMode = true)
 
@@ -112,10 +125,15 @@ class AppUpdateTest {
     fun anUpdateChecksTheTransferAppThenUploadsThenInstalls() = runTest {
         val phones = FakePhones(mutableMapOf("a" to InstalledApp(SMARTNAV, true, 321, "3.2.1")))
         val steps = mutableListOf<UpdateStep>()
-        val outcome = UpdateOnTheGoUseCase(phones, phones)("a", "/ws/updateApp/smartnav_update.apk") { steps += it }.getOrThrow()
+        val outcome = UpdateOnTheGoUseCase(phones, phones, phones)("a", "/ws/updateApp/smartnav_update.apk") { steps += it }.getOrThrow()
         assertEquals("3.3.0", outcome.app.versionName)
         assertEquals(
-            listOf("a info", "a send /ws/updateApp/smartnav_update.apk -> ${AppUpdateTarget.INBOX}/smartnav_update.apk", "a install ${AppUpdateTarget.INBOX}/smartnav_update.apk"),
+            listOf(
+                "a info",
+                "a send /ws/updateApp/smartnav_update.apk -> ${AppUpdateTarget.INBOX}/smartnav_update.apk",
+                "a install ${AppUpdateTarget.INBOX}/smartnav_update.apk",
+                "a delete ${AppUpdateTarget.INBOX}/smartnav_update.apk",
+            ),
             phones.log,
         )
         assertEquals(listOf(UpdateStep.Checking, UpdateStep.Uploading(0, 0), UpdateStep.Uploading(50, 100), UpdateStep.Installing), steps)
@@ -124,7 +142,7 @@ class AppUpdateTest {
     @Test
     fun anOldTransferAppStopsTheUpdateBeforeAnythingIsSent() = runTest {
         val phones = FakePhones(unsupported = setOf("a"))
-        val error = UpdateOnTheGoUseCase(phones, phones)("a", "/x.apk").exceptionOrNull()
+        val error = UpdateOnTheGoUseCase(phones, phones, phones)("a", "/x.apk").exceptionOrNull()
         assertIs<HostError.InvalidInput>(error)
         assertEquals(listOf("a info"), phones.log, "no 100 MB upload to a phone that can't install it")
     }
@@ -132,8 +150,17 @@ class AppUpdateTest {
     @Test
     fun aRefusedInstallIsAFailureWithThePhonesReason() = runTest {
         val phones = FakePhones(mutableMapOf("a" to InstalledApp(SMARTNAV, true, 400, "4.0")), refuse = mapOf("a" to "older than the installed 4.0"))
-        val error = UpdateOnTheGoUseCase(phones, phones)("a", "/x.apk").exceptionOrNull()
+        val error = UpdateOnTheGoUseCase(phones, phones, phones)("a", "/x.apk").exceptionOrNull()
         assertEquals("older than the installed 4.0", error?.message)
+        assertTrue(phones.log.none { "delete" in it }, "only a successful update clears its files")
+    }
+
+    @Test
+    fun anUpdateStillSucceedsWhenItsFileCantBeDeleted() = runTest {
+        val phones = FakePhones(mutableMapOf("a" to InstalledApp(SMARTNAV, true, 321, "3.2.1")), deleteFails = setOf("a"))
+        val outcome = UpdateOnTheGoUseCase(phones, phones, phones)("a", "/x.apk").getOrThrow()
+        assertEquals("3.3.0", outcome.app.versionName)
+        assertEquals("a delete ${AppUpdateTarget.INBOX}/smartnav_update.apk", phones.log.last())
     }
 
     @Test
@@ -176,13 +203,14 @@ class AppUpdateTest {
     @Test
     fun aFirmwareUpdateChecksTheTransferAppThenUploadsThenFlashes() = runTest {
         val phones = FakePhones(mutableMapOf("a" to InstalledApp(SMARTNAV, true, 321, "3.2.1")))
-        val outcome = UpdateFirmwareOnTheGoUseCase(phones, phones, phones)("a", "/ws/firmwareUpgrade/Composite_binary.bin").getOrThrow()
+        val outcome = UpdateFirmwareOnTheGoUseCase(phones, phones, phones, phones)("a", "/ws/firmwareUpgrade/Composite_binary.bin").getOrThrow()
         assertEquals("2.1.0", outcome.firmwareVersion)
         assertEquals(
             listOf(
                 "a info",
                 "a send /ws/firmwareUpgrade/Composite_binary.bin -> ${AppUpdateTarget.INBOX}/${AppUpdateTarget.FIRMWARE_NAME}",
                 "a flash ${AppUpdateTarget.INBOX}/${AppUpdateTarget.FIRMWARE_NAME}",
+                "a delete ${AppUpdateTarget.INBOX}/${AppUpdateTarget.FIRMWARE_NAME}",
             ),
             phones.log,
         )
@@ -191,10 +219,11 @@ class AppUpdateTest {
     @Test
     fun aRefusedFirmwareUpdateCarriesThePhonesReasonAndAnOldTransferAppGetsNothing() = runTest {
         val low = FakePhones(mutableMapOf("a" to InstalledApp(SMARTNAV, true, 321, "3.2.1")), firmwareRefusal = mapOf("a" to "Battery is at 6%."))
-        assertEquals("Battery is at 6%.", UpdateFirmwareOnTheGoUseCase(low, low, low)("a", "/f.bin").exceptionOrNull()?.message)
+        assertEquals("Battery is at 6%.", UpdateFirmwareOnTheGoUseCase(low, low, low, low)("a", "/f.bin").exceptionOrNull()?.message)
+        assertTrue(low.log.none { "delete" in it }, "a refused flash keeps its file")
 
         val old = FakePhones(unsupported = setOf("a"))
-        assertIs<HostError.InvalidInput>(UpdateFirmwareOnTheGoUseCase(old, old, old)("a", "/f.bin").exceptionOrNull())
+        assertIs<HostError.InvalidInput>(UpdateFirmwareOnTheGoUseCase(old, old, old, old)("a", "/f.bin").exceptionOrNull())
         assertEquals(listOf("a info"), old.log)
     }
 
@@ -269,7 +298,7 @@ class AppUpdateTest {
     fun theFlashReportsThePhonesStepAndPercentage() = runTest {
         val phones = FakePhones(mutableMapOf("a" to InstalledApp(SMARTNAV, true, 321, "3.2.1")))
         val steps = mutableListOf<UpdateStep>()
-        UpdateFirmwareOnTheGoUseCase(phones, phones, phones)("a", "/f.bin") { steps += it }.getOrThrow()
+        UpdateFirmwareOnTheGoUseCase(phones, phones, phones, phones)("a", "/f.bin") { steps += it }.getOrThrow()
         assertEquals(UpdateStep.Flashing(60, "Writing the firmware"), steps.last())
 
         val vm = viewModel(phones)

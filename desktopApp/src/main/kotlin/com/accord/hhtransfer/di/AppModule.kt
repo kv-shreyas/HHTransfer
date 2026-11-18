@@ -146,9 +146,9 @@ private val useCaseModule = module {
     factoryOf(::PullNavigationDatabaseUseCase)
     factoryOf(::PushSelectedNavigationUseCase)
     factoryOf(::UpdateOnTheGoUseCase)
-    factory { UpdateSecureQtOnTheGoUseCase(transfers = get(), installs = get(), connections = get(), logger = get()) }
+    factory { UpdateSecureQtOnTheGoUseCase(transfers = get(), installs = get(), connections = get(), remoteFiles = get(), logger = get()) }
     factoryOf(::UpdateFirmwareOnTheGoUseCase)
-    factory { UpdateOsOnTheGoUseCase(transfers = get(), os = get(), logger = get()) }
+    factory { UpdateOsOnTheGoUseCase(transfers = get(), os = get(), remoteFiles = get(), logger = get()) }
     factoryOf(::ListWorkspaceTracksUseCase)
     factoryOf(::LoadTrackUseCase)
     factoryOf(::PlanTrackFetchUseCase)
