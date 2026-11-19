@@ -1,5 +1,10 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.domain.model.OsUpdateTarget
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.material.icons.outlined.PhonelinkSetup
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -57,13 +62,16 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 
 /**
- * The "on the Go" updates: the staged SmartNav app, and the staged receiver firmware, each put on
- * every ticked phone at once by the SecureQT transfer app, with nobody touching the phones.
+ * The "on the Go" updates: the staged SmartNav app, the staged receiver firmware, and the staged A/B
+ * OS update, each put on every ticked phone at once by the SecureQT transfer app, with nobody
+ * touching the phones.
  */
 @Composable
 internal fun UpdateOnTheGoCards(
     apk: LocalFile?,
     firmware: LocalFile?,
+    /** The staged OS update's payload.bin, when payload_properties.txt is staged next to it. */
+    osPayload: LocalFile?,
     targets: List<UsbDevice>,
     viewModel: AppUpdateViewModel,
     formatter: DisplayFormatter,
@@ -72,11 +80,19 @@ internal fun UpdateOnTheGoCards(
     // A file chosen from this computer takes the place of the staged one.
     val appFile = state.fileFor(UpdateKind.App, apk)
     val firmwareFile = state.fileFor(UpdateKind.Firmware, firmware)
-    // Ask the phones which SmartNav they have as soon as the cards show, and when phones change.
-    LaunchedEffect(targets.map { it.id }) { viewModel.checkVersions(targets) }
+    val osFile = state.fileFor(UpdateKind.Os, osPayload)
+    // Ask the phones which SmartNav and which OS they have as soon as the cards show, and when phones change.
+    LaunchedEffect(targets.map { it.id }) {
+        viewModel.checkVersions(targets)
+        viewModel.checkOs(targets)
+    }
 
     state.confirm?.let { pending ->
-        val file = if (pending.kind == UpdateKind.App) appFile else firmwareFile
+        val file = when (pending.kind) {
+            UpdateKind.App -> appFile
+            UpdateKind.Firmware -> firmwareFile
+            UpdateKind.Os -> osFile
+        }
         val details = listOfNotNull(file?.let { "File: ${it.name} (${formatter.size(it.sizeBytes)})" }) + pending.devices.map { it.label }
         when (pending.kind) {
             UpdateKind.App -> ConfirmDialog(
@@ -95,6 +111,17 @@ internal fun UpdateOnTheGoCards(
                 details = details,
                 confirmLabel = "Update firmware",
                 icon = Icons.Outlined.Memory,
+                onResult = viewModel::confirm,
+            )
+            UpdateKind.Os -> ConfirmDialog(
+                title = "Update the OS on ${plural(pending.devices.size, "phone")}?",
+                body = "Each phone checks its battery (at least 10%) and free space (at least 5 GB), then Android writes the new OS to its spare slot " +
+                    "while the phone keeps working, usually 10 to 20 minutes. " +
+                    (if (state.restartWhenDone) "Each phone then restarts into the new OS, so don't run this during navigation. " else "Restart each phone afterwards to finish. ") +
+                    "Keep the phones connected and charged until it finishes.",
+                details = details + listOf("payload.bin and payload_properties.txt go to ${OsUpdateTarget.DIRECTORY}"),
+                confirmLabel = "Update the OS",
+                icon = Icons.Outlined.PhonelinkSetup,
                 onResult = viewModel::confirm,
             )
         }
@@ -156,6 +183,52 @@ internal fun UpdateOnTheGoCards(
             onUseStaged = { viewModel.clearChosenFile(UpdateKind.Firmware) },
             onPrimary = { firmwareFile?.let { viewModel.askFirmwareUpdate(targets, it.path) } },
         )
+        OnTheGoCard(
+            icon = Icons.Outlined.PhonelinkSetup,
+            tone = HHTheme.colors.updatesTile,
+            title = "OS Update on the Go",
+            description = "Applies the staged Android OS update (A/B OTA) on every ticked phone at once, the way SmartNav does, through Android's own updater, run by the SecureQT transfer app.",
+            file = osFile?.copy(name = "payload.bin + payload_properties.txt"),
+            fromComputer = UpdateKind.Os in state.chosenFiles,
+            pickError = state.pickErrors[UpdateKind.Os],
+            fileIcon = Icons.Outlined.PhonelinkSetup,
+            missing = "No OS update staged. Add payload.bin and payload_properties.txt to the Android OS package above, or choose their folder on this computer.",
+            targets = targets,
+            phoneDetail = { device ->
+                val check = state.osChecks[device.id]
+                when {
+                    check == null -> "OS version not known yet"
+                    !check.reachable -> "Can't reach the OS updater: ${check.message}"
+                    check.pendingRestart -> "${check.osVersion} · an update is applied and waits for a restart"
+                    else -> check.osVersion.ifEmpty { "OS version unknown" }
+                }
+            },
+            progressOf = state::osProgressOf,
+            workingLabel = "Applying OS…",
+            installStep = "Apply",
+            installHint = "Android is writing the new OS to the spare slot, usually 10–20 min; the phone keeps working",
+            busy = state.isBusy,
+            formatter = formatter,
+            onCheck = { viewModel.checkOs(targets) },
+            primaryLabel = if (targets.size == 1) "Update the OS" else "Update the OS on ${plural(targets.size, "phone")}",
+            onChooseFile = { viewModel.chooseFile(UpdateKind.Os) },
+            onUseStaged = { viewModel.clearChosenFile(UpdateKind.Os) },
+            onPrimary = { osFile?.let { viewModel.askOsUpdate(targets, it.path) } },
+            chooseLabel = "Choose folder…",
+            extra = {
+                Row(
+                    Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp).fillMaxWidth()
+                        .toggleable(state.restartWhenDone, enabled = !state.isBusy, role = Role.Switch, onValueChange = viewModel::setRestartWhenDone),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Restart into the new OS when applied", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Muted("Off: the update waits on each phone until it next restarts.")
+                    }
+                    Switch(state.restartWhenDone, onCheckedChange = null, enabled = !state.isBusy)
+                }
+            },
+        )
     }
 }
 
@@ -183,6 +256,9 @@ private fun OnTheGoCard(
     onChooseFile: () -> Unit,
     onUseStaged: () -> Unit,
     onPrimary: () -> Unit,
+    /** Options shown under the file, above the phones. */
+    extra: (@Composable () -> Unit)? = null,
+    chooseLabel: String = "Choose file…",
 ) {
     Surface(
         shape = MaterialTheme.shapes.medium,
@@ -228,7 +304,7 @@ private fun OnTheGoCard(
                     Text(missing, style = MaterialTheme.typography.bodyMedium, color = HHTheme.colors.warning.content, modifier = Modifier.weight(1f))
                 }
                 if (fromComputer) SecondaryButton("Use staged", onUseStaged, enabled = !busy)
-                SecondaryButton("Choose file…", onChooseFile, enabled = !busy, icon = Icons.Outlined.FolderOpen)
+                SecondaryButton(chooseLabel, onChooseFile, enabled = !busy, icon = Icons.Outlined.FolderOpen)
             }
             if (pickError != null) {
                 Text(
@@ -238,6 +314,8 @@ private fun OnTheGoCard(
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
                 )
             }
+
+            extra?.invoke()
 
             RunSummary(targets.map { progressOf(it.id) })
 

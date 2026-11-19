@@ -1,5 +1,8 @@
 package com.accord.hhtransfer.di
 
+import com.accord.hhtransfer.domain.usecase.UpdateOsOnTheGoUseCase
+import com.accord.hhtransfer.domain.repository.OsUpdateRepository
+import com.accord.hhtransfer.data.repository.SdkOsUpdateRepository
 import com.accord.hhtransfer.data.map.FileOfflineMapRepository
 import com.accord.hhtransfer.data.track.CachingTrackRepository
 import com.accord.hhtransfer.data.track.FileTrackRemover
@@ -42,6 +45,7 @@ import com.accord.hhtransfer.domain.usecase.RenameRemoteFileUseCase
 import com.accord.hhtransfer.domain.usecase.SendDeviceIdUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateFirmwareOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
+import com.accord.hhtransfer.domain.usecase.UpdateSecureQtOnTheGoUseCase
 import com.accord.hhtransfer.platform.DesktopFolderOpener
 import com.accord.hhtransfer.platform.FileAppLogger
 import com.accord.hhtransfer.platform.SdkDisplayFormatter
@@ -66,6 +70,7 @@ import com.accord.hhtransfer.presentation.settings.SettingsViewModel
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
+import com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel
 import com.example.secureqt.sdk.SecureQtSdk
 import com.example.secureqt.sdk.createDesktopSessionManager
 import com.example.secureqt.sdk.host.DesktopSessionState
@@ -117,6 +122,7 @@ private val repositoryModule = module {
     single<LocalFileRepository> { FileLocalFileRepository() }
     single<AppInstallRepository> { SdkAppInstallRepository(logger = get(), client = get<SdkConnectionRepository>()::client) }
     single<FirmwareUpdateRepository> { SdkFirmwareUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client) }
+    single<OsUpdateRepository> { SdkOsUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client) }
     single<SettingsRepository> { PreferencesSettingsRepository() }
 }
 
@@ -140,7 +146,9 @@ private val useCaseModule = module {
     factoryOf(::PullNavigationDatabaseUseCase)
     factoryOf(::PushSelectedNavigationUseCase)
     factoryOf(::UpdateOnTheGoUseCase)
+    factory { UpdateSecureQtOnTheGoUseCase(transfers = get(), installs = get(), connections = get(), remoteFiles = get(), logger = get()) }
     factoryOf(::UpdateFirmwareOnTheGoUseCase)
+    factory { UpdateOsOnTheGoUseCase(transfers = get(), os = get(), remoteFiles = get(), logger = get()) }
     factoryOf(::ListWorkspaceTracksUseCase)
     factoryOf(::LoadTrackUseCase)
     factoryOf(::PlanTrackFetchUseCase)
@@ -158,7 +166,13 @@ private val viewModelModule = module {
     singleOf(::CommandViewModel)
     singleOf(::MapViewerViewModel)
     single { TracksViewModel(get(), get(), get(), get(), get<TransferViewModel>(), get()) }
-    singleOf(::AppUpdateViewModel)
+    single {
+        AppUpdateViewModel(
+            updateApp = get(), updateFirmware = get(), installs = get(), picker = get(), logger = get(),
+            updateOs = get(), osUpdates = get(), workspace = get(),
+        )
+    }
+    single { SecureQtUpdateViewModel(update = get(), installs = get(), picker = get(), connections = get(), logger = get()) }
     single { NavigationDataViewModel(get(), get(), get(), get(), get()) { System.currentTimeMillis() } }
     single {
         DeviceDatabaseViewModel(

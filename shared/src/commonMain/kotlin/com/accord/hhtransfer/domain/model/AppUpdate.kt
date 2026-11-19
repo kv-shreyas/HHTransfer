@@ -3,7 +3,11 @@ package com.accord.hhtransfer.domain.model
 /** An app as installed on a phone, or [installed] false when it isn't there. */
 data class InstalledApp(val packageName: String, val installed: Boolean, val versionCode: Long = 0, val versionName: String = "")
 
-enum class InstallResult { Installed, Rejected, Failed, NeedsUserAction }
+/**
+ * [Restarting]: the SecureQT app is updating itself and is about to be stopped by Android; the
+ * outcome's app is the version being installed. Only a SecureQT recent enough to say so sends it.
+ */
+enum class InstallResult { Installed, Rejected, Failed, NeedsUserAction, Restarting }
 
 /** How an install on a phone ended, and what is installed now. */
 data class InstallOutcome(val result: InstallResult, val message: String, val app: InstalledApp)
@@ -17,6 +21,12 @@ object AppUpdateTarget {
     const val INBOX = "/sdcard/Android/data/com.example.securequicktransferapp/files/HHTransfer"
 
     const val APK_NAME = "smartnav_update.apk"
+
+    /** The SecureQT transfer app itself: it can update itself, restarting as Android replaces it. */
+    const val SECUREQT_PACKAGE = "com.example.securequicktransferapp"
+
+    /** The name a SecureQT update is uploaded under, in [INBOX]. */
+    const val SECUREQT_APK_NAME = "secureqt_update.apk"
 
     /** The name the receiver firmware is uploaded under, in [INBOX]. */
     const val FIRMWARE_NAME = "receiver_firmware.bin"
@@ -33,6 +43,9 @@ sealed interface UpdateStep {
 
     /** The receiver being flashed, as the phone reports it: [percent] is the overall 0..100. */
     data class Flashing(val percent: Int, val label: String) : UpdateStep
+
+    /** The SecureQT app was replaced and is restarting; waiting for the phone to reconnect. */
+    data object Reconnecting : UpdateStep
 }
 
 /**
@@ -61,3 +74,28 @@ data class FirmwareProgress(val step: String, val percent: Int) {
         )
     }
 }
+
+/** How a SecureQT self-update ended: what was installed before, and what answered after it restarted. */
+data class SelfUpdateOutcome(val before: InstalledApp, val after: InstalledApp) {
+    /** False when the phone came back with the same version, as when the APK was that version too. */
+    val changed: Boolean get() = after.versionCode != before.versionCode || after.versionName != before.versionName
+}
+
+/** Where "OS Update on the Go" puts the A/B OTA files on the phone, as SmartNav's OsUpdateManager expects them. */
+object OsUpdateTarget {
+    const val DIRECTORY = "/sdcard/updateOs"
+    const val PAYLOAD = "payload.bin"
+    const val PROPERTIES = "payload_properties.txt"
+}
+
+/**
+ * Whether a phone can take an OS update now. [reachable] is false when the SecureQT app can't reach
+ * Android's update_engine ([message] says why); [pendingRestart] when an update is already applied.
+ */
+data class OsUpdateCheck(val reachable: Boolean, val osVersion: String, val pendingRestart: Boolean, val message: String)
+
+/** How an OS update on a phone ended. [applied]: written to the spare slot; [restarted]: the phone was told to boot into it. */
+data class OsUpdateOutcome(val applied: Boolean, val rejected: Boolean, val message: String, val osVersionBefore: String, val restarted: Boolean = false)
+
+/** How far update_engine has got, as the phone reports it: [percent] is the overall 0..100. */
+data class OsUpdateProgress(val percent: Int, val label: String)

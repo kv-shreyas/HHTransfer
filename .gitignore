@@ -40,3 +40,8 @@ replay_pid*
 *.jks
 *.keystore
 *.p12
+
+# Android platform signing key (SQT-APK-Signer); share it out of band, never commit it
+SQT-APK-Signer/Tools/platform.pk8
+*.apk
+*.aab
