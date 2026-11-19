@@ -17,7 +17,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -37,6 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.domain.model.ConnectionState
+import com.accord.hhtransfer.domain.model.TransferDirection
+import com.accord.hhtransfer.presentation.transfer.DeviceTransferActivity
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.presentation.connection.ConnectionUiState
 import com.accord.hhtransfer.ui.SidebarLabel
@@ -51,6 +56,8 @@ fun ConnectionPanel(
     onConnectAll: () -> Unit,
     onDisconnect: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** Each device's share of the transfer queue, by device ID, to show its progress on its card. */
+    transfers: Map<String, DeviceTransferActivity> = emptyMap(),
 ) {
     val connected = state.connectedDevices.size
     val notConnected = state.devices.count { !it.isConnected && it.connection != ConnectionState.Connecting }
@@ -81,6 +88,7 @@ fun ConnectionPanel(
                     onSelect = { onSelectDevice(device.id) },
                     onConnect = { onConnect(device.id) },
                     onDisconnect = { onDisconnect(device.id) },
+                    transfers = transfers[device.id]?.takeIf { it.isActive },
                 )
             }
         }
@@ -108,6 +116,7 @@ private fun DeviceCard(
     onSelect: () -> Unit,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
+    transfers: DeviceTransferActivity?,
 ) {
     val (status, dot) = when (device.connection) {
         ConnectionState.Connected -> (if (selected) "Active" else "Connected") to SidebarColors.online
@@ -121,40 +130,93 @@ private fun DeviceCard(
         border = BorderStroke(1.dp, if (selected) SidebarColors.cardBorderSelected else SidebarColors.cardBorder),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
     ) {
-        Row(
-            Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RadioButton(
-                selected = selected,
-                onClick = null,
-                colors = RadioButtonDefaults.colors(selectedColor = SidebarColors.activeIcon, unselectedColor = SidebarColors.textMuted),
-                modifier = Modifier.padding(8.dp),
-            )
-            Column(Modifier.weight(1f)) {
-                Text(
-                    device.name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (selected) SidebarColors.textStrong else SidebarColors.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        Column {
+            Row(
+                Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(
+                    selected = selected,
+                    onClick = null,
+                    colors = RadioButtonDefaults.colors(selectedColor = SidebarColors.activeIcon, unselectedColor = SidebarColors.textMuted),
+                    modifier = Modifier.padding(8.dp),
                 )
-                // Where it is plugged in, always: it is what tells two phones of the same model apart.
-                if (device.usbPosition.isNotEmpty()) {
-                    Text(device.usbPosition, style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        device.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (selected) SidebarColors.textStrong else SidebarColors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    // Where it is plugged in, always: it is what tells two phones of the same model apart.
+                    if (device.usbPosition.isNotEmpty()) {
+                        Text(device.usbPosition, style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(6.dp).background(dot, CircleShape))
+                        Text(status, style = MaterialTheme.typography.bodySmall, color = SidebarColors.textSubtle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(6.dp).background(dot, CircleShape))
-                    Text(status, style = MaterialTheme.typography.bodySmall, color = SidebarColors.textSubtle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                when (device.connection) {
+                    ConnectionState.Connected -> SidebarAction("Disconnect", onDisconnect)
+                    ConnectionState.Connecting -> CircularProgressIndicator(Modifier.padding(10.dp).size(18.dp), strokeWidth = 2.dp, color = SidebarColors.link)
+                    else -> SidebarAction("Connect", onConnect)
                 }
             }
-            when (device.connection) {
-                ConnectionState.Connected -> SidebarAction("Disconnect", onDisconnect)
-                ConnectionState.Connecting -> CircularProgressIndicator(Modifier.padding(10.dp).size(18.dp), strokeWidth = 2.dp, color = SidebarColors.link)
-                else -> SidebarAction("Connect", onConnect)
-            }
+            transfers?.let { TransferProgressStrip(it) }
+        }
+    }
+}
+
+/**
+ * The device's transfers while any run: what is on the move now, the batch's progress bar, and
+ * how many are still waiting.
+ */
+@Composable
+private fun TransferProgressStrip(activity: DeviceTransferActivity) {
+    val running = activity.running
+    val fraction = activity.batchFraction
+    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            val isUpload = running?.request?.direction != TransferDirection.Download
+            Icon(
+                if (isUpload) Icons.Outlined.Upload else Icons.Outlined.Download,
+                contentDescription = if (isUpload) "Sending" else "Fetching",
+                tint = SidebarColors.activeIcon,
+                modifier = Modifier.size(12.dp),
+            )
+            Text(
+                running?.request?.displayName ?: "Waiting to start",
+                style = MaterialTheme.typography.bodySmall,
+                color = SidebarColors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text("${(fraction * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = SidebarColors.textStrong)
+        }
+        LinearProgressIndicator(
+            progress = { fraction },
+            modifier = Modifier.fillMaxWidth().height(4.dp),
+            color = SidebarColors.activeIcon,
+            trackColor = SidebarColors.cardBorder,
+            drawStopIndicator = {},
+            gapSize = 0.dp,
+        )
+        val waiting = activity.queued
+        val position = activity.batchPosition
+        if (position != null || waiting > 0) {
+            Text(
+                listOfNotNull(
+                    position?.let { (at, of) -> "$at of $of" },
+                    "$waiting queued".takeIf { waiting > 0 },
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = SidebarColors.textMuted,
+            )
         }
     }
 }

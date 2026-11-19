@@ -60,6 +60,17 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.Tone
 import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.accord.hhtransfer.ui.theme.CardBorderWidth
+import androidx.compose.ui.draw.clip
 
 /**
  * The "on the Go" updates: the staged SmartNav app, the staged receiver firmware, and the staged A/B
@@ -127,18 +138,19 @@ internal fun UpdateOnTheGoCards(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        OnTheGoCard(
+    val specs = listOf(
+        OnTheGoSpec(
+            kind = UpdateKind.App,
             icon = Icons.Outlined.Bolt,
             tone = HHTheme.colors.transferTile,
             title = "Update on the Go",
-            description = "Installs the staged SmartNav app on every ticked phone at once. The SecureQT transfer app on each phone installs it, so SmartNav itself needs nothing.",
+            tabLabel = "SmartNav app",
+            description = "Installs the SmartNav app on every ticked phone at once. SmartNav itself needs nothing; the SecureQT transfer app installs it.",
             file = appFile,
             fromComputer = UpdateKind.App in state.chosenFiles,
             pickError = state.pickErrors[UpdateKind.App],
             fileIcon = Icons.Outlined.InstallMobile,
             missing = "No SmartNav APK staged. Add one to the SmartNav app package above, or choose an .apk from this computer.",
-            targets = targets,
             phoneDetail = { device ->
                 val app = state.installed[device.id]
                 when {
@@ -151,49 +163,47 @@ internal fun UpdateOnTheGoCards(
             workingLabel = "Installing…",
             installStep = "Install",
             installHint = "Android is installing SmartNav; it restarts when done",
-            busy = state.isBusy,
-            formatter = formatter,
             onCheck = { viewModel.checkVersions(targets) },
             primaryLabel = if (targets.size == 1) "Update this phone" else "Update ${plural(targets.size, "phone")}",
             onChooseFile = { viewModel.chooseFile(UpdateKind.App) },
             onUseStaged = { viewModel.clearChosenFile(UpdateKind.App) },
             onPrimary = { appFile?.let { viewModel.askUpdate(targets, it.path) } },
-        )
-        OnTheGoCard(
+        ),
+        OnTheGoSpec(
+            kind = UpdateKind.Firmware,
             icon = Icons.Outlined.Memory,
             tone = HHTheme.colors.mapsTile,
             title = "Firmware on the Go",
-            description = "Flashes the staged receiver firmware on every ticked phone at once, with SmartNav's own firmware protocol, run by the SecureQT transfer app.",
+            tabLabel = "Receiver firmware",
+            description = "Flashes the receiver firmware on every ticked phone at once, with SmartNav's own firmware protocol.",
             file = firmwareFile,
             fromComputer = UpdateKind.Firmware in state.chosenFiles,
             pickError = state.pickErrors[UpdateKind.Firmware],
             fileIcon = Icons.Outlined.Memory,
             missing = "No receiver firmware staged. Add a .bin file to the Receiver firmware package above, or choose one from this computer.",
-            targets = targets,
             phoneDetail = { "GNSS receiver" },
             progressOf = state::firmwareProgressOf,
             workingLabel = "Flashing receiver…",
             installStep = "Flash",
             installHint = "Flashing the receiver, up to about 3 min; keep the phone connected",
-            busy = state.isBusy,
-            formatter = formatter,
             onCheck = null,
             primaryLabel = if (targets.size == 1) "Update firmware" else "Update firmware on ${plural(targets.size, "phone")}",
             onChooseFile = { viewModel.chooseFile(UpdateKind.Firmware) },
             onUseStaged = { viewModel.clearChosenFile(UpdateKind.Firmware) },
             onPrimary = { firmwareFile?.let { viewModel.askFirmwareUpdate(targets, it.path) } },
-        )
-        OnTheGoCard(
+        ),
+        OnTheGoSpec(
+            kind = UpdateKind.Os,
             icon = Icons.Outlined.PhonelinkSetup,
             tone = HHTheme.colors.updatesTile,
             title = "OS Update on the Go",
-            description = "Applies the staged Android OS update (A/B OTA) on every ticked phone at once, the way SmartNav does, through Android's own updater, run by the SecureQT transfer app.",
+            tabLabel = "Android OS",
+            description = "Applies the Android OS update (A/B OTA) on every ticked phone at once, through Android's own updater, the way SmartNav does.",
             file = osFile?.copy(name = "payload.bin + payload_properties.txt"),
             fromComputer = UpdateKind.Os in state.chosenFiles,
             pickError = state.pickErrors[UpdateKind.Os],
             fileIcon = Icons.Outlined.PhonelinkSetup,
             missing = "No OS update staged. Add payload.bin and payload_properties.txt to the Android OS package above, or choose their folder on this computer.",
-            targets = targets,
             phoneDetail = { device ->
                 val check = state.osChecks[device.id]
                 when {
@@ -207,18 +217,19 @@ internal fun UpdateOnTheGoCards(
             workingLabel = "Applying OS…",
             installStep = "Apply",
             installHint = "Android is writing the new OS to the spare slot, usually 10–20 min; the phone keeps working",
-            busy = state.isBusy,
-            formatter = formatter,
             onCheck = { viewModel.checkOs(targets) },
             primaryLabel = if (targets.size == 1) "Update the OS" else "Update the OS on ${plural(targets.size, "phone")}",
             onChooseFile = { viewModel.chooseFile(UpdateKind.Os) },
             onUseStaged = { viewModel.clearChosenFile(UpdateKind.Os) },
             onPrimary = { osFile?.let { viewModel.askOsUpdate(targets, it.path) } },
             chooseLabel = "Choose folder…",
-            extra = {
+            options = {
                 Row(
-                    Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp).fillMaxWidth()
-                        .toggleable(state.restartWhenDone, enabled = !state.isBusy, role = Role.Switch, onValueChange = viewModel::setRestartWhenDone),
+                    Modifier.fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))
+                        .toggleable(state.restartWhenDone, enabled = !state.isBusy, role = Role.Switch, onValueChange = viewModel::setRestartWhenDone)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -228,120 +239,183 @@ internal fun UpdateOnTheGoCards(
                     Switch(state.restartWhenDone, onCheckedChange = null, enabled = !state.isBusy)
                 }
             },
-        )
+        ),
+    )
+
+    var selectedName by rememberSaveable { mutableStateOf(UpdateKind.App.name) }
+    val selected = specs.firstOrNull { it.kind.name == selectedName } ?: specs.first()
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            specs.forEach { spec ->
+                KindTab(spec, spec.status(targets), spec == selected, Modifier.weight(1f).fillMaxHeight()) { selectedName = spec.kind.name }
+            }
+        }
+        OnTheGoCard(selected, targets, state.isBusy, formatter)
     }
 }
 
+/** Everything one "on the Go" update needs to show its card. */
+private class OnTheGoSpec(
+    val kind: UpdateKind,
+    val icon: ImageVector,
+    val tone: Tone,
+    val title: String,
+    val tabLabel: String,
+    val description: String,
+    val file: LocalFile?,
+    val fromComputer: Boolean,
+    val pickError: String?,
+    val fileIcon: ImageVector,
+    val missing: String,
+    val phoneDetail: (UsbDevice) -> String,
+    val progressOf: (String) -> PhoneUpdate,
+    val workingLabel: String,
+    val installStep: String,
+    val installHint: String,
+    val onCheck: (() -> Unit)?,
+    val primaryLabel: String,
+    val onChooseFile: () -> Unit,
+    val onUseStaged: () -> Unit,
+    val onPrimary: () -> Unit,
+    val chooseLabel: String = "Choose file…",
+    /** Settings shown between the file and the phones. */
+    val options: (@Composable () -> Unit)? = null,
+)
+
+/** What a tab says about its update, worst news first. */
+private enum class KindStatus { Running, Failed, Done, Ready, Missing }
+
+private fun OnTheGoSpec.status(targets: List<UsbDevice>): KindStatus {
+    val progress = targets.map { progressOf(it.id) }
+    return when {
+        progress.any { it.stage != null && it !is PhoneUpdate.Failed } -> KindStatus.Running
+        progress.any { it is PhoneUpdate.Failed } -> KindStatus.Failed
+        progress.isNotEmpty() && progress.all { it is PhoneUpdate.Updated } -> KindStatus.Done
+        file != null -> KindStatus.Ready
+        else -> KindStatus.Missing
+    }
+}
+
+/** One update to choose: its tile, name and where it stands, so all three can be read at a glance. */
 @Composable
-private fun OnTheGoCard(
-    icon: ImageVector,
-    tone: Tone,
-    title: String,
-    description: String,
-    file: LocalFile?,
-    fromComputer: Boolean,
-    pickError: String?,
-    fileIcon: ImageVector,
-    missing: String,
-    targets: List<UsbDevice>,
-    phoneDetail: (UsbDevice) -> String,
-    progressOf: (String) -> PhoneUpdate,
-    workingLabel: String,
-    installStep: String,
-    installHint: String,
-    busy: Boolean,
-    formatter: DisplayFormatter,
-    onCheck: (() -> Unit)?,
-    primaryLabel: String,
-    onChooseFile: () -> Unit,
-    onUseStaged: () -> Unit,
-    onPrimary: () -> Unit,
-    /** Options shown under the file, above the phones. */
-    extra: (@Composable () -> Unit)? = null,
-    chooseLabel: String = "Choose file…",
-) {
+private fun KindTab(spec: OnTheGoSpec, status: KindStatus, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = MaterialTheme.shapes.medium
     Surface(
-        shape = MaterialTheme.shapes.medium,
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
-        shadowElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth(),
+        border = BorderStroke(if (selected) 2.dp else CardBorderWidth, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = if (selected) 2.dp else 1.dp,
+        modifier = modifier.clip(shape).selectable(selected, role = Role.Tab, onClick = onClick),
     ) {
-        Column {
-            Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Tile(icon, tone, size = 48.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, style = MaterialTheme.typography.titleMedium)
-                        Pill("No taps on the phone", HHTheme.colors.info)
-                    }
-                    Muted(description)
-                }
-            }
-
-            // The file that would go on the phones.
-            Row(
-                Modifier.padding(horizontal = 20.dp).fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(fileIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                if (file != null) {
-                    Column(Modifier.weight(1f)) {
-                        Text(file.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (fromComputer) {
-                            Text(file.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    Pill(if (fromComputer) "From this computer" else "Staged", if (fromComputer) HHTheme.colors.info else HHTheme.colors.neutral)
-                    if (file.sizeBytes > 0) {
-                        Text(formatter.size(file.sizeBytes), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                } else {
-                    Text(missing, style = MaterialTheme.typography.bodyMedium, color = HHTheme.colors.warning.content, modifier = Modifier.weight(1f))
-                }
-                if (fromComputer) SecondaryButton("Use staged", onUseStaged, enabled = !busy)
-                SecondaryButton(chooseLabel, onChooseFile, enabled = !busy, icon = Icons.Outlined.FolderOpen)
-            }
-            if (pickError != null) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tile(spec.icon, spec.tone, size = 36.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    pickError,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = HHTheme.colors.danger.content,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
+                    spec.tabLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-            }
-
-            extra?.invoke()
-
-            RunSummary(targets.map { progressOf(it.id) })
-
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                if (targets.isEmpty()) Muted("No phone ticked. Tick the phones to update on the overview.")
-                targets.forEachIndexed { index, device ->
-                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
-                    PhoneRow(device, phoneDetail(device), progressOf(device.id), workingLabel, installStep, installHint, formatter)
+                when (status) {
+                    KindStatus.Running -> Pill("Updating…", HHTheme.colors.info, dot = true)
+                    KindStatus.Failed -> Pill("Failed on a phone", HHTheme.colors.danger, dot = true)
+                    KindStatus.Done -> Pill("Updated", HHTheme.colors.success, icon = Icons.Outlined.CheckCircle)
+                    KindStatus.Ready -> Pill("File ready", HHTheme.colors.neutral, dot = true)
+                    KindStatus.Missing -> Pill("No file yet", HHTheme.colors.warning)
                 }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 20.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Muted("Runs on all phones side by side; each reports its own result.", Modifier.weight(1f))
-                if (onCheck != null) {
-                    SecondaryButton("Check versions", onCheck, enabled = targets.isNotEmpty() && !busy, icon = Icons.Outlined.Refresh)
-                }
-                PrimaryButton(primaryLabel, onPrimary, enabled = file != null && targets.isNotEmpty() && !busy, icon = Icons.Outlined.SystemUpdateAlt, busy = busy)
             }
         }
     }
 }
+
+/**
+ * The chosen update as a form: a heading, then File, Options and Phones, each with its label in the
+ * same left column, and the actions in a footer.
+ */
+@Composable
+private fun OnTheGoCard(spec: OnTheGoSpec, targets: List<UsbDevice>, busy: Boolean, formatter: DisplayFormatter) {
+    Card(Modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val wide = maxWidth >= FORM_MIN_WIDTH
+            Column {
+                Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Tile(spec.icon, spec.tone, size = 44.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(spec.title, style = MaterialTheme.typography.titleMedium)
+                        Muted(spec.description)
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    FieldRow("Update file", wide) { FileBox(spec, busy, formatter) }
+                    spec.options?.let { options -> FieldRow("Options", wide) { options() } }
+                    FieldRow(if (targets.isEmpty()) "Phones" else "Phones (${targets.size})", wide) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            RunSummary(targets.map { spec.progressOf(it.id) })
+                            if (targets.isEmpty()) {
+                                Muted("No phone ticked. Tick the phones to update on the overview.", Modifier.padding(top = 10.dp))
+                            }
+                            targets.forEachIndexed { index, device ->
+                                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
+                                PhoneRow(device, spec.phoneDetail(device), spec.progressOf(device.id), spec.workingLabel, spec.installStep, spec.installHint, formatter)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        ActionFooter(
+            spec.file?.let { "Ready to update ${plural(targets.size, "phone")}" } ?: "Choose an update file first",
+            "Runs on all phones side by side; each reports its own result.",
+        ) {
+            spec.onCheck?.let { SecondaryButton("Check versions", it, enabled = targets.isNotEmpty() && !busy, icon = Icons.Outlined.Refresh) }
+            PrimaryButton(spec.primaryLabel, spec.onPrimary, enabled = spec.file != null && targets.isNotEmpty() && !busy, icon = Icons.Outlined.SystemUpdateAlt, busy = busy)
+        }
+    }
+}
+
+/** The file that would go on the phones, where it comes from, and the buttons to change it. */
+@Composable
+private fun FileBox(spec: OnTheGoSpec, busy: Boolean, formatter: DisplayFormatter) {
+    val file = spec.file
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            Modifier.fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(spec.fileIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (file != null) {
+                    Text(file.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Pill(if (spec.fromComputer) "From this computer" else "Staged", if (spec.fromComputer) HHTheme.colors.info else HHTheme.colors.neutral)
+                        val meta = listOfNotNull(
+                            formatter.size(file.sizeBytes).takeIf { file.sizeBytes > 0 },
+                            file.path.takeIf { spec.fromComputer },
+                        ).joinToString(" · ")
+                        if (meta.isNotEmpty()) {
+                            Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                } else {
+                    Text(spec.missing, style = MaterialTheme.typography.bodyMedium, color = HHTheme.colors.warning.content)
+                }
+            }
+            if (spec.fromComputer) SecondaryButton("Use staged", spec.onUseStaged, enabled = !busy)
+            SecondaryButton(spec.chooseLabel, spec.onChooseFile, enabled = !busy, icon = Icons.Outlined.FolderOpen)
+        }
+        spec.pickError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = HHTheme.colors.danger.content) }
+    }
+}
+
+private val FORM_MIN_WIDTH = 720.dp
 
 /** How far the whole run has got across the card's phones; shown once an update has started. */
 @Composable
@@ -359,7 +433,7 @@ private fun RunSummary(statuses: List<PhoneUpdate>) {
         "$failed failed".takeIf { failed > 0 },
     ).joinToString(" · ")
     Column(
-        Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp).fillMaxWidth()
+        Modifier.padding(bottom = 4.dp).fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

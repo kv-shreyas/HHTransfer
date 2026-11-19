@@ -41,7 +41,8 @@ interface TransferScheduler {
 
 /**
  * [deviceName] is captured when queued, so the row still makes sense after that phone is unplugged.
- * [finishedAtEpochMs] is set once the transfer completes, fails or is cancelled.
+ * [queuedAtEpochMs] is when it was queued; [finishedAtEpochMs] is set once the transfer completes,
+ * fails or is cancelled. Together they tell which transfers ran in the same go (see [DeviceTransferActivity.batch]).
  */
 data class TransferItem(
     val id: Long,
@@ -50,6 +51,7 @@ data class TransferItem(
     val request: TransferRequest,
     val status: TransferStatus = TransferStatus.Queued,
     val finishedAtEpochMs: Long? = null,
+    val queuedAtEpochMs: Long = 0L,
 )
 
 /**
@@ -90,7 +92,7 @@ class TransferViewModel(
     }
 
     override fun enqueue(deviceId: String, request: TransferRequest): Long {
-        val item = TransferItem(nextId++, deviceId, deviceName(deviceId), request)
+        val item = TransferItem(nextId++, deviceId, deviceName(deviceId), request, queuedAtEpochMs = now())
         _items.update { it + item }
         queueFor(deviceId).trySend(item)
         return item.id
@@ -124,8 +126,17 @@ class TransferViewModel(
     private suspend fun run(item: TransferItem) {
         val started = TimeSource.Monotonic.markNow()
         setStatus(item.id, TransferStatus.Running(TransferProgress(0, 0), 0))
+        // The SDK calls this on its own transfer thread for every chunk, and waits for it to return, so
+        // whatever it does slows the transfer. Publish at most every PROGRESS_INTERVAL_MS (and always
+        // the last chunk): each update copies the queue and redraws every screen showing it.
+        var lastPublishedMs = -PROGRESS_INTERVAL_MS
         val result = repository.execute(item.deviceId, item.request) { progress ->
-            setStatus(item.id, TransferStatus.Running(progress, started.elapsedNow().inWholeMilliseconds))
+            val elapsedMs = started.elapsedNow().inWholeMilliseconds
+            val last = progress.totalBytes > 0 && progress.transferredBytes >= progress.totalBytes
+            if (last || elapsedMs - lastPublishedMs >= PROGRESS_INTERVAL_MS) {
+                lastPublishedMs = elapsedMs
+                setStatus(item.id, TransferStatus.Running(progress, elapsedMs))
+            }
         }
         val elapsedMs = started.elapsedNow().inWholeMilliseconds
         result
@@ -152,3 +163,6 @@ class TransferViewModel(
         }
     }
 }
+
+/** How often a running transfer's progress is published: often enough to look live, rarely enough to cost nothing. */
+private const val PROGRESS_INTERVAL_MS = 100L

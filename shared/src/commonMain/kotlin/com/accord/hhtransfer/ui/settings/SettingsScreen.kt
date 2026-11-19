@@ -70,11 +70,34 @@ import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.onSwatch
 import com.accord.hhtransfer.ui.theme.swatch
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import com.accord.hhtransfer.ui.smartnav.Tile
+import com.accord.hhtransfer.ui.theme.CardBorderWidth
+import com.accord.hhtransfer.ui.theme.Tone
+
+/** The groups Settings is split into, each listed on the left with a summary of what it holds. */
+private enum class SettingsCategory(val title: String, val description: String) {
+    Appearance("Appearance", "How HHTransfer looks: light or dark, and the accent colour."),
+    Folders("Folders", "Where Clone's staging files and this computer's own data are kept."),
+    PhoneApp("Phone app", "Keep the SecureQT app on the phones up to date, with no taps on them."),
+    About("About", "Version details, and closing the app."),
+}
 
 /**
- * Appearance, the two folders (SmartNav staging for Clone, and the work directory for this computer's
- * own data) and app details. The staging actions are SmartNav's own,
- * so choosing a folder here or on the SmartNav screen is the same thing.
+ * Settings, split into categories: a list on the left (a row of tabs when the window is narrow)
+ * and the chosen category's options on the right. The staging actions are SmartNav's own, so
+ * choosing a folder here or on the SmartNav screen is the same thing.
  */
 @Composable
 fun SettingsScreen(
@@ -102,54 +125,160 @@ fun SettingsScreen(
         )
     }
 
+    val phoneAppAvailable = secureQtUpdate != null && formatter != null
+    val categories = SettingsCategory.entries.filter { it != SettingsCategory.PhoneApp || phoneAppAvailable }
+    var selectedName by rememberSaveable { mutableStateOf(SettingsCategory.Appearance.name) }
+    val selected = categories.firstOrNull { it.name == selectedName } ?: categories.first()
+
+    // A one-line summary of each category's current values, shown under its name in the list.
+    val summaries = mapOf(
+        SettingsCategory.Appearance to "${state.settings.themeMode.label} theme · ${state.settings.accent.label}",
+        SettingsCategory.Folders to if (smartNav.baseStructureReady) "Staging ready" else "No base structure yet",
+        SettingsCategory.PhoneApp to "Update on the Go",
+        SettingsCategory.About to "Version ${state.app.version}",
+    )
+    val warnings = setOfNotNull(SettingsCategory.Folders.takeIf { !smartNav.baseStructureReady })
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Two columns once both fit at a comfortable width; one below that, with tighter margins when narrow.
-        val twoColumns = maxWidth >= TWO_COLUMN_MIN_WIDTH
+        val sideList = maxWidth >= SIDE_LIST_MIN_WIDTH
         val compact = maxWidth < COMPACT_MAX_WIDTH
-        val appearance: @Composable () -> Unit = { AppearanceSection(state.settings, darkTheme, viewModel) }
-        val workspace: @Composable () -> Unit = {
+        val content: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                WorkspaceSection(smartNav, smartNavViewModel, onOpenFolder = { viewModel.openFolder(smartNav.workspacePath) })
-                WorkDirectorySection(state.workDirectory, viewModel)
+                CategoryHeading(selected)
+                state.error?.let { ErrorBanner(it, onDismiss = viewModel::dismissError) }
+                when (selected) {
+                    SettingsCategory.Appearance -> AppearanceSection(state.settings, darkTheme, viewModel)
+                    SettingsCategory.Folders -> {
+                        WorkspaceSection(smartNav, smartNavViewModel, onOpenFolder = { viewModel.openFolder(smartNav.workspacePath) })
+                        WorkDirectorySection(state.workDirectory, viewModel)
+                    }
+                    SettingsCategory.PhoneApp -> if (secureQtUpdate != null && formatter != null) SecureQtUpdateSection(secureQtUpdate, formatter)
+                    SettingsCategory.About -> AboutSection(state.app, onExit)
+                }
             }
         }
-        val about: @Composable () -> Unit = { AboutSection(state.app, onExit) }
-        val phoneApp: @Composable () -> Unit = {
-            if (secureQtUpdate != null && formatter != null) SecureQtUpdateSection(secureQtUpdate, formatter)
-        }
 
-        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier.widthIn(max = if (twoColumns) 1120.dp else 760.dp).fillMaxWidth()
-                    .padding(horizontal = if (compact) 16.dp else 32.dp, vertical = if (compact) 16.dp else 28.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                ScreenHeader(title = "Settings", subtitle = "Appearance, folders, the phone app and app details")
-                state.error?.let { ErrorBanner(it, onDismiss = viewModel::dismissError) }
-                if (twoColumns) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                            appearance()
-                            phoneApp()
-                            about()
+        if (sideList) {
+            Row(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier.width(SIDE_LIST_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState())
+                        .padding(start = 24.dp, end = 8.dp, top = 28.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    ScreenHeader(title = "Settings", subtitle = "Choose a category")
+                    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        categories.forEach { category ->
+                            CategoryItem(category, summaries.getValue(category), category == selected, category in warnings) { selectedName = category.name }
                         }
-                        Column(Modifier.weight(1f)) { workspace() }
                     }
-                } else {
-                    appearance()
-                    workspace()
-                    phoneApp()
-                    about()
+                }
+                Box(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.widthIn(max = 820.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp)) { content() }
+                }
+            }
+        } else {
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier.widthIn(max = 820.dp).fillMaxWidth()
+                        .padding(horizontal = if (compact) 16.dp else 32.dp, vertical = if (compact) 16.dp else 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    ScreenHeader(title = "Settings")
+                    CategoryTabs(categories, selected, warnings) { selectedName = it.name }
+                    content()
                 }
             }
         }
     }
 }
 
+private val SettingsCategory.icon: ImageVector
+    get() = when (this) {
+        SettingsCategory.Appearance -> Icons.Outlined.Palette
+        SettingsCategory.Folders -> Icons.Outlined.FolderOpen
+        SettingsCategory.PhoneApp -> Icons.Outlined.PhoneAndroid
+        SettingsCategory.About -> Icons.Outlined.Info
+    }
+
+private val SettingsCategory.tone: Tone
+    @Composable get() = when (this) {
+        SettingsCategory.Appearance -> HHTheme.colors.transferTile
+        SettingsCategory.Folders -> HHTheme.colors.credentialsTile
+        SettingsCategory.PhoneApp -> HHTheme.colors.updatesTile
+        SettingsCategory.About -> HHTheme.colors.logsTile
+    }
+
+/** One category in the side list: its tile, name, and a summary of what it is set to. */
+@Composable
+private fun CategoryItem(category: SettingsCategory, summary: String, selected: Boolean, warning: Boolean, onClick: () -> Unit) {
+    val shape = MaterialTheme.shapes.small
+    Row(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(if (selected) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent, shape)
+            .border(CardBorderWidth, if (selected) MaterialTheme.colorScheme.outlineVariant else Color.Transparent, shape)
+            .selectable(selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Tile(category.icon, category.tone, size = 36.dp)
+        Column(Modifier.weight(1f)) {
+            Text(
+                category.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (warning) HHTheme.colors.warning.content else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** The categories as a row of tabs, for windows too narrow for the side list. */
+@Composable
+private fun CategoryTabs(categories: List<SettingsCategory>, selected: SettingsCategory, warnings: Set<SettingsCategory>, onSelect: (SettingsCategory) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        categories.forEach { category ->
+            val isSelected = category == selected
+            FilterChip(
+                selected = isSelected,
+                onClick = { onSelect(category) },
+                label = { Text(category.title, style = MaterialTheme.typography.labelLarge) },
+                leadingIcon = { Icon(category.icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                trailingIcon = if (category in warnings) {
+                    { Box(Modifier.size(6.dp).background(HHTheme.colors.warning.content, CircleShape)) }
+                } else null,
+                modifier = Modifier.height(36.dp),
+            )
+        }
+    }
+}
+
+/** The chosen category's title row, like a task page's heading. */
+@Composable
+private fun CategoryHeading(category: SettingsCategory) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Tile(category.icon, category.tone, size = 48.dp)
+        Column(Modifier.weight(1f)) {
+            Text(category.title, style = MaterialTheme.typography.headlineSmall)
+            Muted(category.description)
+        }
+    }
+}
+
 @Composable
 private fun AppearanceSection(settings: AppSettings, darkTheme: Boolean, viewModel: SettingsViewModel) {
-    Section("Appearance") {
-        SettingRow("Theme", "Follow the system, or always use light or dark.") {
+    Section("Theme") {
+        SettingRow("Colour mode", "Follow the system, or always use light or dark.") {
             SingleChoiceSegmentedButtonRow {
                 ThemeMode.entries.forEachIndexed { i, mode ->
                     SegmentedButton(
@@ -161,14 +290,13 @@ private fun AppearanceSection(settings: AppSettings, darkTheme: Boolean, viewMod
                 }
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column {
-                Text("Accent colour", style = MaterialTheme.typography.titleSmall)
-                Muted("Used across the app: the sidebar, buttons, links, highlights and selection.")
-            }
-            AccentPicker(settings.accent, darkTheme, viewModel::setAccent)
+    }
+    Section("Accent colour") {
+        Column {
+            Text("Accent", style = MaterialTheme.typography.titleSmall)
+            Muted("Used across the app: the sidebar, buttons, links, highlights and selection.")
         }
+        AccentPicker(settings.accent, darkTheme, viewModel::setAccent)
     }
 }
 
@@ -238,10 +366,12 @@ private fun WorkspaceSection(smartNav: SmartNavUiState, viewModel: SmartNavViewM
 
 @Composable
 private fun AboutSection(app: AppInfo, onExit: () -> Unit) {
-    Section("About") {
-        InfoRow("Application", app.name)
+    Section("Application") {
+        InfoRow("Name", app.name)
+        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
         InfoRow("Version", app.version)
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+    Section("Exit") {
         SettingRow("Exit HHTransfer", "Disconnects every phone and closes the app.") {
             TextButton(onExit, shape = MaterialTheme.shapes.small) {
                 Icon(Icons.AutoMirrored.Outlined.ExitToApp, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
@@ -327,7 +457,9 @@ private fun InfoRow(label: String, value: String) {
     }
 }
 
-private val TWO_COLUMN_MIN_WIDTH = 2080.dp
+// Wide enough for the category list beside a comfortably wide options pane.
+private val SIDE_LIST_MIN_WIDTH = 860.dp
+private val SIDE_LIST_WIDTH = 300.dp
 private val COMPACT_MAX_WIDTH = 600.dp
 // A card narrower than this stacks each setting's control under its description.
 private val STACKED_ROW_MAX_WIDTH = 460.dp

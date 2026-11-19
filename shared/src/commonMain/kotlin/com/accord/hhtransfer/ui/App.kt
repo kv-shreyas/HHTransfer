@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -85,7 +86,9 @@ import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.domain.model.ThemeMode
 import com.accord.hhtransfer.presentation.settings.SettingsViewModel
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
+import com.accord.hhtransfer.presentation.transfer.DeviceTransferActivity
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
+import com.accord.hhtransfer.presentation.transfer.byDevice
 import com.accord.hhtransfer.ui.command.CommandScreen
 import com.accord.hhtransfer.ui.connection.ConnectionPanel
 import com.accord.hhtransfer.ui.dock.DockSide
@@ -137,6 +140,8 @@ fun App(
     // The phone Files and Commands work on. Others may be connected too, for transfers and SmartNav.
     val activeDevice = connection.activeDevice
     val activeTransfers = transfers.count { !it.status.isFinished }
+    // Each phone's share of the queue, by device ID, for its progress in the sidebar.
+    val transfersByDevice = remember(transfers) { transfers.byDevice().associateBy { it.deviceId } }
     var destination by remember { mutableStateOf(Destination.Files) }
     var layout by remember { mutableStateOf(SidebarLayoutStore.load()) }
     fun changeLayout(next: SidebarLayout, persist: Boolean = true) {
@@ -165,6 +170,7 @@ fun App(
                         selected = destination,
                         activeTransfers = activeTransfers,
                         connection = connection,
+                        transfersByDevice = transfersByDevice,
                         onNavigate = { destination = it },
                         onSelectDevice = connectionViewModel::selectDevice,
                     ) {
@@ -175,6 +181,7 @@ fun App(
                             onConnectAll = connectionViewModel::connectAll,
                             onDisconnect = connectionViewModel::disconnect,
                             modifier = Modifier.weight(1f),
+                            transfers = transfersByDevice,
                         )
                     }
                 }
@@ -187,7 +194,7 @@ fun App(
                             formatter = formatter,
                             device = activeDevice,
                         )
-                        Destination.Transfers -> TransferScreen(transferViewModel, formatter)
+                        Destination.Transfers -> TransferScreen(transferViewModel, formatter, connection.devices)
                         Destination.Commands -> CommandScreen(commandViewModel, device = activeDevice)
                         Destination.SmartNav -> SmartNavScreen(
                             smartNavViewModel,
@@ -226,6 +233,7 @@ private fun DockedSidebar(
     selected: Destination,
     activeTransfers: Int,
     connection: ConnectionUiState,
+    transfersByDevice: Map<String, DeviceTransferActivity>,
     onNavigate: (Destination) -> Unit,
     onSelectDevice: (String) -> Unit,
     devices: @Composable ColumnScope.() -> Unit,
@@ -242,7 +250,7 @@ private fun DockedSidebar(
 
     Box(Modifier.width(width).fillMaxHeight().background(SidebarColors.background)) {
         if (layout.collapsed) {
-            SidebarRail(layout, onLayoutChange, selected, activeTransfers, connection, onNavigate, onSelectDevice)
+            SidebarRail(layout, onLayoutChange, selected, activeTransfers, connection, transfersByDevice, onNavigate, onSelectDevice)
         } else {
             Sidebar(layout, onLayoutChange, selected, activeTransfers, onNavigate, devices)
         }
@@ -312,6 +320,7 @@ private fun SidebarRail(
     selected: Destination,
     activeTransfers: Int,
     connection: ConnectionUiState,
+    transfersByDevice: Map<String, DeviceTransferActivity>,
     onNavigate: (Destination) -> Unit,
     onSelectDevice: (String) -> Unit,
 ) {
@@ -349,7 +358,9 @@ private fun SidebarRail(
         // One button per phone: picks the active phone; a green dot when its secure link is up.
         connection.devices.forEach { device ->
             val isSelected = device.id == connection.selectedDeviceId
+            val activity = transfersByDevice[device.id]?.takeIf { it.isActive }
             val status = when {
+                activity != null -> "transferring, ${(activity.batchFraction * 100).toInt()}%"
                 device.isConnected -> "connected"
                 device.connection == ConnectionState.Connecting -> "connecting"
                 else -> "not connected"
@@ -368,6 +379,17 @@ private fun SidebarRail(
                     colors = IconButtonDefaults.iconButtonColors(contentColor = if (isSelected) SidebarColors.textStrong else SidebarColors.text),
                 ) {
                     Icon(Icons.Outlined.PhoneAndroid, contentDescription = "${device.label}, $status", modifier = Modifier.size(20.dp))
+                }
+                // While the phone transfers, a ring around it fills with the batch's progress.
+                if (activity != null) {
+                    CircularProgressIndicator(
+                        progress = { activity.batchFraction },
+                        modifier = Modifier.size(40.dp).padding(2.dp),
+                        color = SidebarColors.activeIcon,
+                        trackColor = SidebarColors.cardBorder,
+                        strokeWidth = 2.dp,
+                        gapSize = 0.dp,
+                    )
                 }
                 Box(
                     Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp, y = (-6).dp).size(9.dp)
