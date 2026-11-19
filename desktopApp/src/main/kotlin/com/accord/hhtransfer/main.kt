@@ -50,6 +50,7 @@ fun main() {
                 deviceDatabaseViewModel = koin.get(),
                 deviceFilesViewModel = koin.get(),
                 secureQtUpdateViewModel = koin.get(),
+                flashStationViewModel = koin.get(),
                 formatter = koin.get(),
                 onExit = ::exit,
             )

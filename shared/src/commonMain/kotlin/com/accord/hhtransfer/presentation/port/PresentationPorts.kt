@@ -22,3 +22,25 @@ interface DisplayFormatter {
     fun duration(millis: Long): String
     fun date(epochMs: Long): String
 }
+
+/**
+ * Starts a separate desktop program that ships with the app, such as the Handheld OS Flash Station,
+ * and hands back the running process to watch.
+ */
+interface ExternalToolLauncher {
+    /** Null when the tool can run here; otherwise why not (missing, or built for another system). */
+    fun unavailableReason(): String?
+
+    fun launch(): Result<ExternalToolProcess>
+}
+
+/** A running external tool. */
+interface ExternalToolProcess {
+    val isAlive: Boolean
+
+    /** The exit code once it has stopped, else null. */
+    val exitCode: Int?
+
+    /** Raises the tool's window; false when the window manager couldn't be asked to. */
+    suspend fun bringToFront(): Boolean
+}

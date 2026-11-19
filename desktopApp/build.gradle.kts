@@ -28,11 +28,24 @@ dependencies {
     testImplementation(libs.kotlinx.coroutinesTest)
 }
 
+// The Handheld OS Flash Station (a separate Linux x86-64 program, kept in the repository's tools/ folder)
+// ships as an app resource rather than inside the jar. Compose copies <root>/linux-x64 into the app's
+// resources folder for `run` and for the Linux packages only, and tells the app where that is through
+// the compose.application.resources.dir property. FlashStationLauncher looks there first.
+val appResourcesDir = layout.buildDirectory.dir("appResources")
+val prepareFlashStation by tasks.registering(Sync::class) {
+    from(rootProject.layout.projectDirectory.file("tools/HandheldOSFlashStation-EXE"))
+    into(appResourcesDir.map { it.dir("linux-x64") })
+    filePermissions { unix("rwxr-xr-x") }
+}
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(prepareFlashStation) }
+
 compose.desktop {
     application {
         mainClass = "com.accord.hhtransfer.MainKt"
 
         nativeDistributions {
+            appResourcesRootDir.set(appResourcesDir)
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "com.accord.hhtransfer"
             packageVersion = "1.0.0"
