@@ -4,6 +4,8 @@ import com.accord.hhtransfer.ui.theme.cardBorder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,6 +46,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -64,12 +67,12 @@ import com.accord.hhtransfer.presentation.smartnav.TaskState
 import com.accord.hhtransfer.presentation.transfer.TransferItem
 import com.accord.hhtransfer.presentation.transfer.TransferStatus
 import com.accord.hhtransfer.ui.theme.HHTheme
-import com.accord.hhtransfer.ui.theme.SidebarColors
 import com.accord.hhtransfer.ui.theme.Tone
 
 /**
- * The SmartNav hub: who gets the changes (workspace and phones, in the banner), then what can be
- * done, as one card per job. Detail lives on each job's own page, so the hub stays short.
+ * The SmartNav hub, top to bottom: the setup (the staging folder things come from and the phones they
+ * go to), the jobs that prepare the phones as one table, then tools and recent activity. Detail lives
+ * on each job's own page, so the hub stays short.
  */
 @Composable
 internal fun OverviewPage(
@@ -82,61 +85,21 @@ internal fun OverviewPage(
     tracks: TracksUiState,
     onOpenSettings: () -> Unit,
 ) {
-    Banner(state, viewModel, onOpenSettings)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Eyebrow("SmartNav handheld")
+        Text("Get your handhelds ready", style = MaterialTheme.typography.headlineMedium)
+        Muted("Stage everything in your staging folder, tick the phones, then run the jobs below. Each job goes to every ticked phone.")
+    }
 
-    Section("Prepare the phones", "Run them in any order. Each one goes to every ticked phone.") {
-        Columns(minWidth = 230, balanced = true) {
-            listOf<@Composable () -> Unit>(
-                {
-                    val folders = state.cloneableFolders
-                    ActionCard(
-                        Icons.Outlined.SwapHoriz, HHTheme.colors.transferTile, "File transfer",
-                        "Clone the base folders, then add maps and passwords.",
-                        summary = "${plural(folders.size, "folder")} · ${plural(folders.sumOf { it.contentFiles.size }, "file")}",
-                        status = { TaskPill(state.task(SmartNavTask.Clone), "Cloned") },
-                    ) { open(SmartNavPage.Transfer) }
-                },
-                {
-                    val ready = SmartNavPackage.entries.filter { state.stagedFiles(it) > 0 }
-                    ActionCard(
-                        Icons.Outlined.Inventory2, HHTheme.colors.updatesTile, "App & firmware",
-                        "Push the SmartNav app, Android OS and receiver firmware.",
-                        summary = if (ready.isEmpty()) "Nothing staged yet" else "${plural(ready.size, "package")} staged",
-                        status = {
-                            TaskPill(
-                                state.task(SmartNavTask.Updates), "Pushed",
-                                idle = if (ready.isEmpty()) null else "${ready.size} ready" to HHTheme.colors.info,
-                            )
-                        },
-                    ) { open(SmartNavPage.Updates) }
-                },
-                {
-                    ActionCard(
-                        Icons.Outlined.AddLocationAlt, HHTheme.colors.credentialsTile, "Waypoints & routes",
-                        "Plan them on a map, then send them to the phones.",
-                        summary = if (navigation.hasDatabase) {
-                            "${plural(navigation.waypoints.size, "waypoint")} · ${plural(navigation.routes.size, "route")}"
-                        } else {
-                            "No database yet"
-                        },
-                        status = { if (navigation.isPushing) Pill("Pushing", HHTheme.colors.info, dot = true) },
-                    ) { open(SmartNavPage.Navigation) }
-                },
-                {
-                    ActionCard(
-                        Icons.Outlined.Route, HHTheme.colors.transferTile, "Track replay",
-                        "Fetch the phones' track logs, then view and replay them on a map.",
-                        summary = tracks.workspaceTracks.size.let { if (it == 0) "No tracks fetched yet" else "${plural(it, "track")} on this computer" },
-                        status = {
-                            when {
-                                tracks.fetch is TrackFetchState.Running -> Pill("Fetching", HHTheme.colors.info, dot = true)
-                                tracks.replay?.playing == true -> Pill("Replaying", HHTheme.colors.info, dot = true)
-                            }
-                        },
-                    ) { open(SmartNavPage.Tracks) }
-                },
-            )
-        }
+    Section("Setup", "Where the files come from, and which phones get them.") {
+        SideBySide(
+            first = { modifier -> StagingCard(state, onOpenSettings, modifier) },
+            second = { modifier -> PhonesCard(state, viewModel, modifier) },
+        )
+    }
+
+    Section("Prepare the phones", "Run them in any order. Open one to see its details and send it.") {
+        JobsTable(state, navigation, tracks, open)
     }
 
     Section("Tools", null) {
@@ -169,156 +132,267 @@ internal fun OverviewPage(
     if (state.recentActivity.isNotEmpty()) RecentActivity(state.recentActivity, formatter, onOpenTransfers)
 }
 
-// ---- Banner: the workspace and the phones
+// ---- Setup: the staging folder and the phones
 
-/** Dark, in the sidebar's ink, so "where from" and "where to" read as the frame for everything below. */
+/** Two cards of equal height side by side; stacked when the page is narrow. */
 @Composable
-private fun Banner(state: SmartNavUiState, viewModel: SmartNavViewModel, onOpenSettings: () -> Unit) {
-    InkPanel(
-        main = { modifier -> Intro(state, onOpenSettings, modifier) },
-        side = { modifier -> Phones(state, viewModel, modifier) },
-    )
-}
-
-/**
- * A page's dark banner, in the sidebar's ink: [main] on the left and [side] in a 340 dp column on the
- * right, split by a hairline; stacked in a narrow window.
- */
-@Composable
-internal fun InkPanel(main: @Composable (Modifier) -> Unit, side: @Composable (Modifier) -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
-    BoxWithConstraints(
-        Modifier.fillMaxWidth().background(SidebarColors.background, shape).border(1.dp, SidebarColors.cardBorder, shape),
-    ) {
-        if (maxWidth > 820.dp) {
-            Row(Modifier.padding(28.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                main(Modifier.weight(1f))
-                Box(Modifier.width(1.dp).fillMaxHeight().background(SidebarColors.divider))
-                side(Modifier.width(340.dp))
+private fun SideBySide(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= SIDE_BY_SIDE_MIN_WIDTH) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                first(Modifier.weight(1f).fillMaxHeight())
+                second(Modifier.weight(1f).fillMaxHeight())
             }
         } else {
-            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                main(Modifier.fillMaxWidth())
-                HorizontalDivider(color = SidebarColors.divider)
-                side(Modifier.fillMaxWidth())
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                first(Modifier.fillMaxWidth())
+                second(Modifier.fillMaxWidth())
             }
         }
     }
 }
 
+/** A setup card's title row: tile, name and description, and a status on the right. */
 @Composable
+private fun SetupHeader(icon: ImageVector, tone: Tone, title: String, description: String, status: @Composable () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Tile(icon, tone, size = 40.dp)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Muted(description)
+        }
+        status()
+    }
+}
+
 // The workspace is chosen in Settings; this only shows which one is in use.
-private fun Intro(state: SmartNavUiState, onOpenSettings: () -> Unit, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("SMARTNAV HANDHELD", style = MaterialTheme.typography.labelSmall, color = SidebarColors.activeIcon)
-        Text("Get your handhelds ready", style = MaterialTheme.typography.headlineMedium, color = SidebarColors.textStrong)
-        Text(
-            "Stage everything in your staging folder, then clone it to every ticked phone at once.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = SidebarColors.textSubtle,
-        )
-        Spacer(Modifier.height(10.dp))
+@Composable
+private fun StagingCard(state: SmartNavUiState, onOpenSettings: () -> Unit, modifier: Modifier) {
+    Card(modifier) {
+        SetupHeader(Icons.Outlined.Folder, HHTheme.colors.credentialsTile, "Staging folder", "Everything sent to the phones comes from here.") {
+            if (state.baseStructureReady) Pill("Ready", HHTheme.colors.success, dot = true) else Pill("No base structure", HHTheme.colors.warning, dot = true)
+        }
         val path = state.workspacePath.trimEnd('/')
         Row(
-            Modifier.background(SidebarColors.card, RoundedCornerShape(10.dp)).border(1.dp, SidebarColors.cardBorder, RoundedCornerShape(10.dp))
-                .padding(start = 12.dp, end = 4.dp),
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Outlined.Folder, contentDescription = null, tint = SidebarColors.activeIcon, modifier = Modifier.size(18.dp))
-            Column(Modifier.weight(1f, fill = false).padding(vertical = 8.dp)) {
-                Text(path.substringAfterLast('/').ifEmpty { path }, style = MaterialTheme.typography.titleSmall, color = SidebarColors.textStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(path.substringBeforeLast('/', ""), style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f)) {
+                Text(path.substringAfterLast('/').ifEmpty { path }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                PathText(path.substringBeforeLast('/', "").ifEmpty { path })
             }
-            TextButton(onOpenSettings, contentPadding = PaddingValues(horizontal = 10.dp)) {
-                Text("Change", color = SidebarColors.link, fontWeight = FontWeight.SemiBold)
-            }
+        }
+        val folders = state.cloneableFolders
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Muted("${plural(folders.size, "folder")} · ${plural(folders.sumOf { it.contentFiles.size }, "file")} staged", Modifier.weight(1f))
+            SecondaryButton("Change in Settings", onOpenSettings, icon = Icons.AutoMirrored.Outlined.ArrowForward)
         }
     }
 }
 
-/** The connected phones as on/off chips: a ticked phone gets every task run from here. */
+/** The connected phones as checkbox rows: a ticked phone gets every job run from here. */
 @Composable
-private fun Phones(state: SmartNavUiState, viewModel: SmartNavViewModel, modifier: Modifier) {
+private fun PhonesCard(state: SmartNavUiState, viewModel: SmartNavViewModel, modifier: Modifier) {
     val devices = state.devices
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("PHONES", style = MaterialTheme.typography.labelSmall, color = SidebarColors.textMuted, modifier = Modifier.weight(1f))
-            if (devices.size > 1) {
-                val all = state.targets.size == devices.size
-                TextButton(if (all) viewModel::clearTargets else viewModel::selectAllTargets, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                    Text(if (all) "Untick all" else "Tick all", color = SidebarColors.link, style = MaterialTheme.typography.labelLarge)
-                }
+    val count = state.targets.size
+    Card(modifier) {
+        SetupHeader(Icons.Outlined.PhoneAndroid, HHTheme.colors.transferTile, "Target phones", "Jobs below go to every ticked phone.") {
+            when {
+                devices.isEmpty() -> Pill("None connected", HHTheme.colors.neutral)
+                count == 0 -> Pill("None ticked", HHTheme.colors.warning, dot = true)
+                else -> Pill("$count of ${devices.size} ticked", HHTheme.colors.info, dot = true)
             }
         }
         if (devices.isEmpty()) {
+            InfoCallout("No phones connected. Connect them from the sidebar; you can prepare the staging folder meanwhile.", tone = HHTheme.colors.neutral)
+        } else {
             Column(
-                Modifier.fillMaxWidth().border(1.dp, SidebarColors.cardBorder, RoundedCornerShape(12.dp)).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).border(cardBorder(), RoundedCornerShape(10.dp)),
             ) {
-                Text("No phones connected", style = MaterialTheme.typography.titleSmall, color = SidebarColors.textStrong)
-                Text("Connect them from the sidebar. You can prepare the staging folder meanwhile.", style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted)
+                devices.forEachIndexed { index, device ->
+                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
+                    PhoneRow(device, ticked = device.id in state.targetDeviceIds) { viewModel.toggleTarget(device.id) }
+                }
             }
-        }
-        devices.forEach { device -> PhoneChip(device, ticked = device.id in state.targetDeviceIds) { viewModel.toggleTarget(device.id) } }
-        if (devices.isNotEmpty()) {
-            val count = state.targets.size
-            Text(
-                when (count) {
-                    0 -> "Tick a phone to send things to it."
-                    devices.size -> "Everything you send goes to ${
+            if (devices.size > 1) {
+                val all = count == devices.size
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Muted(
                         when (count) {
-                            1 -> "this phone"
-                            2 -> "both phones"
-                            else -> "all $count phones"
-                        }
-                    }."
-                    else -> "Everything you send goes to $count of ${devices.size} phones."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = if (count == 0) SidebarColors.error else SidebarColors.textMuted,
-            )
+                            0 -> "Tick a phone to send things to it."
+                            devices.size -> "Everything you send goes to ${if (count == 2) "both phones" else "all $count phones"}."
+                            else -> "Everything you send goes to $count of ${devices.size} phones."
+                        },
+                        Modifier.weight(1f),
+                    )
+                    TextAction(if (all) "Untick all" else "Tick all", if (all) viewModel::clearTargets else viewModel::selectAllTargets)
+                }
+            } else if (count == 0) {
+                Text("Tick the phone to send things to it.", style = MaterialTheme.typography.bodyMedium, color = HHTheme.colors.warning.content)
+            }
         }
     }
 }
 
 @Composable
-private fun PhoneChip(device: UsbDevice, ticked: Boolean, onToggle: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+private fun PhoneRow(device: UsbDevice, ticked: Boolean, onToggle: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
-            .background(if (ticked) SidebarColors.activeItem else Color.Transparent, shape)
-            .border(1.dp, if (ticked) SidebarColors.logo else SidebarColors.cardBorder, shape)
             .toggleable(ticked, role = Role.Checkbox, onValueChange = { onToggle() })
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .background(if (ticked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f) else Color.Transparent)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(34.dp).background(SidebarColors.card, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.PhoneAndroid, contentDescription = null, tint = if (ticked) SidebarColors.activeIcon else SidebarColors.textMuted, modifier = Modifier.size(18.dp))
-        }
+        Checkbox(ticked, onCheckedChange = null)
         Column(Modifier.weight(1f)) {
-            Text(device.name, style = MaterialTheme.typography.titleSmall, color = SidebarColors.textStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(device.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).background(SidebarColors.online, CircleShape))
+                Box(Modifier.size(6.dp).background(HHTheme.colors.success.content, CircleShape))
                 Text(
                     listOfNotNull("Connected", device.usbPosition.takeIf { it.isNotEmpty() }).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
-                    color = SidebarColors.textSubtle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        // A round tick, filled when the phone is a target.
-        Box(
-            Modifier.size(22.dp)
-                .background(if (ticked) SidebarColors.logo else Color.Transparent, CircleShape)
-                .border(1.5.dp, if (ticked) SidebarColors.logo else SidebarColors.textMuted, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (ticked) Icon(Icons.Outlined.Check, contentDescription = "Ticked", tint = Color.White, modifier = Modifier.size(14.dp))
+    }
+}
+
+// ---- Jobs: one table, one row per job
+
+/** One job in the table: what it is, what is staged for it, and how far it got. */
+private class Job(
+    val icon: ImageVector,
+    val tone: Tone,
+    val title: String,
+    val description: String,
+    val summary: String,
+    val status: @Composable () -> Unit,
+    val page: SmartNavPage,
+)
+
+@Composable
+private fun JobsTable(state: SmartNavUiState, navigation: NavigationUiState, tracks: TracksUiState, open: (SmartNavPage) -> Unit) {
+    val folders = state.cloneableFolders
+    val ready = SmartNavPackage.entries.filter { state.stagedFiles(it) > 0 }
+    val jobs = listOf(
+        Job(
+            Icons.Outlined.SwapHoriz, HHTheme.colors.transferTile, "File transfer",
+            "Clone the base folders, then add maps and passwords.",
+            "${plural(folders.size, "folder")} · ${plural(folders.sumOf { it.contentFiles.size }, "file")}",
+            { TaskPill(state.task(SmartNavTask.Clone), "Cloned") },
+            SmartNavPage.Transfer,
+        ),
+        Job(
+            Icons.Outlined.Inventory2, HHTheme.colors.updatesTile, "App & firmware",
+            "Push or install the SmartNav app, Android OS and receiver firmware.",
+            if (ready.isEmpty()) "Nothing staged yet" else "${plural(ready.size, "package")} staged",
+            {
+                TaskPill(
+                    state.task(SmartNavTask.Updates), "Pushed",
+                    idle = if (ready.isEmpty()) null else "${ready.size} ready" to HHTheme.colors.info,
+                )
+            },
+            SmartNavPage.Updates,
+        ),
+        Job(
+            Icons.Outlined.AddLocationAlt, HHTheme.colors.credentialsTile, "Waypoints & routes",
+            "Plan them on a map, then send them to the phones.",
+            if (navigation.hasDatabase) "${plural(navigation.waypoints.size, "waypoint")} · ${plural(navigation.routes.size, "route")}" else "No database yet",
+            { if (navigation.isPushing) Pill("Pushing", HHTheme.colors.info, dot = true) },
+            SmartNavPage.Navigation,
+        ),
+        Job(
+            Icons.Outlined.Route, HHTheme.colors.mapsTile, "Track replay",
+            "Fetch the phones' track logs, then view and replay them on a map.",
+            tracks.workspaceTracks.size.let { if (it == 0) "No tracks fetched yet" else "${plural(it, "track")} on this computer" },
+            {
+                when {
+                    tracks.fetch is TrackFetchState.Running -> Pill("Fetching", HHTheme.colors.info, dot = true)
+                    tracks.replay?.playing == true -> Pill("Replaying", HHTheme.colors.info, dot = true)
+                }
+            },
+            SmartNavPage.Tracks,
+        ),
+    )
+
+    Card(Modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val wide = maxWidth >= JOBS_TABLE_MIN_WIDTH
+            Column {
+                if (wide) {
+                    TableHeader {
+                        HeaderCell("Job", Modifier.weight(1f))
+                        HeaderCell("In the staging folder", Modifier.width(JOB_SUMMARY_COLUMN))
+                        HeaderCell("Status", Modifier.width(JOB_STATUS_COLUMN))
+                        Box(Modifier.width(CHEVRON_COLUMN))
+                    }
+                }
+                jobs.forEachIndexed { index, job ->
+                    if (index > 0 || wide) HorizontalDivider(color = if (index == 0) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.surfaceContainer)
+                    JobRow(job, wide) { open(job.page) }
+                }
+            }
         }
     }
 }
+
+@Composable
+private fun JobRow(job: Job, wide: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(TABLE_GAP),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tile(job.icon, job.tone, size = 40.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(job.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(job.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!wide) {
+                    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        job.status()
+                        Text(job.summary, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+        if (wide) {
+            Text(job.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(JOB_SUMMARY_COLUMN))
+            Box(Modifier.width(JOB_STATUS_COLUMN)) { job.status() }
+        }
+        Box(Modifier.width(CHEVRON_COLUMN), contentAlignment = Alignment.CenterEnd) {
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Open ${job.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** The tinted header row of a table card, its cells laid out like the rows under it. */
+@Composable
+private fun TableHeader(cells: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 20.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(TABLE_GAP),
+        verticalAlignment = Alignment.CenterVertically,
+        content = cells,
+    )
+}
+
+@Composable
+private fun HeaderCell(text: String, modifier: Modifier) {
+    Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = modifier)
+}
+
+private val SIDE_BY_SIDE_MIN_WIDTH = 820.dp
+private val JOBS_TABLE_MIN_WIDTH = 760.dp
+private val TABLE_GAP = 16.dp
+private val JOB_SUMMARY_COLUMN = 200.dp
+private val JOB_STATUS_COLUMN = 120.dp
+private val CHEVRON_COLUMN = 24.dp
+private val ACTIVITY_STATUS_COLUMN = 100.dp
+private val ACTIVITY_TIME_COLUMN = 80.dp
 
 // ---- Cards
 
@@ -415,26 +489,39 @@ internal fun TaskPill(status: TaskState, doneLabel: String, idle: Pair<String, T
 
 // ---- Recent activity
 
-/** Shown once something has been sent or fetched this session. */
+/** Shown once something has been sent or fetched this session, as a table with aligned columns. */
 @Composable
 private fun RecentActivity(items: List<TransferItem>, formatter: DisplayFormatter, onOpenTransfers: () -> Unit) {
-    Section("Recent activity", null) {
-        Card(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 6.dp)) {
+    Section("Recent activity", null, actions = { TextAction("View all in Transfers", onOpenTransfers) }) {
+        Card(Modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
             Column {
+                TableHeader {
+                    Box(Modifier.width(10.dp))
+                    HeaderCell("Item", Modifier.weight(1f))
+                    HeaderCell("Status", Modifier.width(ACTIVITY_STATUS_COLUMN))
+                    HeaderCell("Time", Modifier.width(ACTIVITY_TIME_COLUMN))
+                }
                 items.forEachIndexed { index, item ->
-                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.padding(horizontal = 20.dp))
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    HorizontalDivider(color = if (index == 0) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.surfaceContainer)
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(TABLE_GAP),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         StatusDot(item.status)
                         Column(Modifier.weight(1f)) {
                             Text(item.request.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(item.deviceName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text(statusText(item.status), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(item.finishedAtEpochMs?.let(formatter::date)?.substringAfter(' ') ?: "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(statusText(item.status), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(ACTIVITY_STATUS_COLUMN))
+                        Text(
+                            item.finishedAtEpochMs?.let(formatter::date)?.substringAfter(' ') ?: "—",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(ACTIVITY_TIME_COLUMN),
+                        )
                     }
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
-                TextButton(onOpenTransfers, modifier = Modifier.padding(horizontal = 10.dp)) { Text("View all in Transfers", fontWeight = FontWeight.SemiBold) }
             }
         }
     }

@@ -41,7 +41,8 @@ interface TransferScheduler {
 
 /**
  * [deviceName] is captured when queued, so the row still makes sense after that phone is unplugged.
- * [finishedAtEpochMs] is set once the transfer completes, fails or is cancelled.
+ * [queuedAtEpochMs] is when it was queued; [finishedAtEpochMs] is set once the transfer completes,
+ * fails or is cancelled. Together they tell which transfers ran in the same go (see [DeviceTransferActivity.batch]).
  */
 data class TransferItem(
     val id: Long,
@@ -50,6 +51,7 @@ data class TransferItem(
     val request: TransferRequest,
     val status: TransferStatus = TransferStatus.Queued,
     val finishedAtEpochMs: Long? = null,
+    val queuedAtEpochMs: Long = 0L,
 )
 
 /**
@@ -90,7 +92,7 @@ class TransferViewModel(
     }
 
     override fun enqueue(deviceId: String, request: TransferRequest): Long {
-        val item = TransferItem(nextId++, deviceId, deviceName(deviceId), request)
+        val item = TransferItem(nextId++, deviceId, deviceName(deviceId), request, queuedAtEpochMs = now())
         _items.update { it + item }
         queueFor(deviceId).trySend(item)
         return item.id
