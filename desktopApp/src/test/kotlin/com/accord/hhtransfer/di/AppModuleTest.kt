@@ -27,6 +27,7 @@ class AppModuleTest {
             koin.get<SettingsViewModel>()
             koin.get<com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel>()
             koin.get<DisplayFormatter>()
+            koin.get<com.accord.hhtransfer.presentation.tools.FlashStationViewModel>()
             assertEquals("/sdcard", koin.get<FileBrowserViewModel>().state.value.currentPath)
             koin.get<ConnectionRepository>()
         } finally {

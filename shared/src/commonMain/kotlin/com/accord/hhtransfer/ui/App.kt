@@ -27,7 +27,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.InstallDesktop
 import androidx.compose.material.icons.outlined.KeyboardDoubleArrowLeft
 import androidx.compose.material.icons.outlined.KeyboardDoubleArrowRight
 import androidx.compose.material.icons.outlined.PhoneAndroid
@@ -86,6 +88,8 @@ import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.domain.model.ThemeMode
 import com.accord.hhtransfer.presentation.settings.SettingsViewModel
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
+import com.accord.hhtransfer.presentation.tools.FlashStationUiState
+import com.accord.hhtransfer.presentation.tools.FlashStationViewModel
 import com.accord.hhtransfer.presentation.transfer.DeviceTransferActivity
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.presentation.transfer.byDevice
@@ -125,6 +129,7 @@ fun App(
     deviceDatabaseViewModel: DeviceDatabaseViewModel,
     deviceFilesViewModel: DeviceFilesViewModel,
     secureQtUpdateViewModel: SecureQtUpdateViewModel,
+    flashStationViewModel: FlashStationViewModel,
     formatter: DisplayFormatter,
     /** Closes the app the same way the window's close button does. */
     onExit: () -> Unit,
@@ -132,6 +137,7 @@ fun App(
     val connection by connectionViewModel.state.collectAsState()
     val transfers by transferViewModel.items.collectAsState()
     val settings by settingsViewModel.state.collectAsState()
+    val flashStation by flashStationViewModel.state.collectAsState()
     val darkTheme = when (settings.settings.themeMode) {
         ThemeMode.System -> isSystemInDarkTheme()
         ThemeMode.Light -> false
@@ -171,6 +177,8 @@ fun App(
                         activeTransfers = activeTransfers,
                         connection = connection,
                         transfersByDevice = transfersByDevice,
+                        flashStation = flashStation,
+                        onOpenFlashStation = flashStationViewModel::open,
                         onNavigate = { destination = it },
                         onSelectDevice = connectionViewModel::selectDevice,
                     ) {
@@ -234,6 +242,8 @@ private fun DockedSidebar(
     activeTransfers: Int,
     connection: ConnectionUiState,
     transfersByDevice: Map<String, DeviceTransferActivity>,
+    flashStation: FlashStationUiState,
+    onOpenFlashStation: () -> Unit,
     onNavigate: (Destination) -> Unit,
     onSelectDevice: (String) -> Unit,
     devices: @Composable ColumnScope.() -> Unit,
@@ -250,9 +260,9 @@ private fun DockedSidebar(
 
     Box(Modifier.width(width).fillMaxHeight().background(SidebarColors.background)) {
         if (layout.collapsed) {
-            SidebarRail(layout, onLayoutChange, selected, activeTransfers, connection, transfersByDevice, onNavigate, onSelectDevice)
+            SidebarRail(layout, onLayoutChange, selected, activeTransfers, connection, transfersByDevice, flashStation, onOpenFlashStation, onNavigate, onSelectDevice)
         } else {
-            Sidebar(layout, onLayoutChange, selected, activeTransfers, onNavigate, devices)
+            Sidebar(layout, onLayoutChange, selected, activeTransfers, flashStation, onOpenFlashStation, onNavigate, devices)
         }
         // The inner edge: drag it to resize; the cursor changes over it.
         if (!layout.collapsed) {
@@ -321,6 +331,8 @@ private fun SidebarRail(
     activeTransfers: Int,
     connection: ConnectionUiState,
     transfersByDevice: Map<String, DeviceTransferActivity>,
+    flashStation: FlashStationUiState,
+    onOpenFlashStation: () -> Unit,
     onNavigate: (Destination) -> Unit,
     onSelectDevice: (String) -> Unit,
 ) {
@@ -350,6 +362,29 @@ private fun SidebarRail(
                         color = SidebarColors.textStrong,
                         modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp)
                             .background(SidebarColors.logo, CircleShape).padding(horizontal = 5.dp),
+                    )
+                }
+            }
+        }
+        HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = SidebarColors.divider)
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Right),
+            tooltip = { PlainTooltip { Text(flashStation.message ?: flashStationTooltip(flashStation)) } },
+            state = rememberTooltipState(),
+        ) {
+            Box {
+                IconButton(
+                    onClick = onOpenFlashStation,
+                    modifier = Modifier.size(40.dp).clip(MaterialTheme.shapes.small),
+                    colors = IconButtonDefaults.iconButtonColors(contentColor = if (flashStation.isAvailable) SidebarColors.text else SidebarColors.textMuted),
+                ) {
+                    Icon(Icons.Outlined.InstallDesktop, contentDescription = flashStationTooltip(flashStation), modifier = Modifier.size(20.dp))
+                }
+                if (flashStation.isRunning) {
+                    Box(
+                        Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp, y = (-6).dp).size(9.dp)
+                            .background(SidebarColors.background, CircleShape).padding(1.5.dp)
+                            .background(SidebarColors.online, CircleShape),
                     )
                 }
             }
@@ -409,6 +444,8 @@ private fun Sidebar(
     onLayoutChange: (SidebarLayout) -> Unit,
     selected: Destination,
     activeTransfers: Int,
+    flashStation: FlashStationUiState,
+    onOpenFlashStation: () -> Unit,
     onNavigate: (Destination) -> Unit,
     devices: @Composable ColumnScope.() -> Unit,
 ) {
@@ -462,9 +499,64 @@ private fun Sidebar(
                 modifier = Modifier.height(40.dp),
             )
         }
+        SidebarLabel("Tools", Modifier.padding(top = 10.dp))
+        FlashStationItem(flashStation, onOpenFlashStation)
         HorizontalDivider(Modifier.padding(horizontal = 4.dp, vertical = 14.dp), color = SidebarColors.divider)
         devices()
     }
+}
+
+/**
+ * The OS Flash Station, a separate program: opens it, or raises its window when it is already open.
+ * Says whether it is running, or why it can't run here.
+ */
+@Composable
+private fun FlashStationItem(state: FlashStationUiState, onOpen: () -> Unit) {
+    Column {
+        NavigationDrawerItem(
+            label = {
+                Text("OS Flash Station", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 1)
+            },
+            icon = { Icon(Icons.Outlined.InstallDesktop, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            selected = false,
+            onClick = onOpen,
+            badge = {
+                when {
+                    state.isRunning -> Row(
+                        Modifier.background(SidebarColors.encrypted.container, CircleShape).padding(horizontal = 7.dp, vertical = 1.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(6.dp).background(SidebarColors.online, CircleShape))
+                        Text("Running", style = MaterialTheme.typography.labelSmall, color = SidebarColors.encrypted.content)
+                    }
+                    !state.isAvailable -> Text("Unavailable", style = MaterialTheme.typography.labelSmall, color = SidebarColors.textMuted)
+                    else -> Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Opens in its own window", tint = SidebarColors.textMuted, modifier = Modifier.size(14.dp))
+                }
+            },
+            shape = MaterialTheme.shapes.small,
+            colors = NavigationDrawerItemDefaults.colors(
+                unselectedContainerColor = SidebarColors.background,
+                unselectedIconColor = if (state.isAvailable) SidebarColors.text else SidebarColors.textMuted,
+                unselectedTextColor = if (state.isAvailable) SidebarColors.text else SidebarColors.textMuted,
+            ),
+            modifier = Modifier.height(40.dp),
+        )
+        state.message?.let { message ->
+            Text(
+                message,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (state.isError) SidebarColors.error else SidebarColors.textMuted,
+                modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 2.dp, bottom = 4.dp),
+            )
+        }
+    }
+}
+
+private fun flashStationTooltip(state: FlashStationUiState): String = when {
+    state.isRunning -> "OS Flash Station · running; click to bring it to the front"
+    !state.isAvailable -> "OS Flash Station · ${state.unavailableReason}"
+    else -> "OS Flash Station · opens in its own window"
 }
 
 @Composable

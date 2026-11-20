@@ -47,6 +47,9 @@ import com.accord.hhtransfer.domain.usecase.UpdateFirmwareOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateSecureQtOnTheGoUseCase
 import com.accord.hhtransfer.platform.DesktopFolderOpener
+import com.accord.hhtransfer.platform.FlashStationLauncher
+import com.accord.hhtransfer.presentation.port.ExternalToolLauncher
+import com.accord.hhtransfer.presentation.tools.FlashStationViewModel
 import com.accord.hhtransfer.platform.FileAppLogger
 import com.accord.hhtransfer.platform.SdkDisplayFormatter
 import com.accord.hhtransfer.platform.SwingLocalPathPicker
@@ -131,6 +134,8 @@ private val platformModule = module {
     singleOf(::SdkDisplayFormatter) { bindAs<DisplayFormatter>() }
     singleOf(::SwingLocalPathPicker) { bindAs<LocalPathPicker>() }
     singleOf(::DesktopFolderOpener) { bindAs<LocalFolderOpener>() }
+    // The Flash Station's own output goes next to HHTransfer's logs.
+    single<ExternalToolLauncher> { FlashStationLauncher(get<FileAppLogger>().currentFile.parentFile, get()) }
 }
 
 private val useCaseModule = module {
@@ -158,6 +163,7 @@ private val useCaseModule = module {
 // Singles, because each screen's state must survive switching between sidebar destinations.
 private val viewModelModule = module {
     singleOf(::ConnectionViewModel)
+    singleOf(::FlashStationViewModel)
     single { FileBrowserViewModel(DEFAULT_REMOTE_PATH, get(), get(), get(), get()) }
     single {
         val connections = get<ConnectionRepository>()
