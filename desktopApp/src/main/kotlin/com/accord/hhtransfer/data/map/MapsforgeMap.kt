@@ -21,7 +21,7 @@ import org.mapsforge.map.layer.renderer.RendererJob
 import org.mapsforge.map.model.DisplayModel
 import org.mapsforge.map.reader.MapFile
 import org.mapsforge.map.rendertheme.ExternalRenderTheme
-import org.mapsforge.map.rendertheme.InternalRenderTheme
+import org.mapsforge.map.rendertheme.internal.MapsforgeThemes
 import org.mapsforge.map.rendertheme.XmlRenderTheme
 import org.mapsforge.map.rendertheme.rule.RenderThemeFuture
 
@@ -123,9 +123,9 @@ internal class MapsforgeMap private constructor(
             if (themeFile != null) {
                 val parsed = runCatching { parse(ExternalRenderTheme(themeFile), displayModel) }
                 parsed.getOrNull()?.let { return it to themeFile.name }
-                return parse(InternalRenderTheme.DEFAULT, displayModel) to "Mapsforge default (${themeFile.name} couldn't be read)"
+                return parse(MapsforgeThemes.DEFAULT, displayModel) to "Mapsforge default (${themeFile.name} couldn't be read)"
             }
-            return parse(InternalRenderTheme.DEFAULT, displayModel) to "Mapsforge default"
+            return parse(MapsforgeThemes.DEFAULT, displayModel) to "Mapsforge default"
         }
 
         private fun parse(theme: XmlRenderTheme, displayModel: DisplayModel): RenderThemeFuture =
