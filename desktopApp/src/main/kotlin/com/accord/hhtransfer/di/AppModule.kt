@@ -51,14 +51,8 @@ import com.accord.hhtransfer.platform.FlashStationLauncher
 import com.accord.hhtransfer.presentation.port.ExternalToolLauncher
 import com.accord.hhtransfer.presentation.tools.FlashStationViewModel
 import com.accord.hhtransfer.platform.FileAppLogger
-import com.accord.hhtransfer.platform.InstallerDriverSupport
-import com.accord.hhtransfer.platform.ProcessConflictHelper
 import com.accord.hhtransfer.platform.SdkDisplayFormatter
-import com.accord.hhtransfer.platform.SdkLoggerAdapter
 import com.accord.hhtransfer.platform.SwingLocalPathPicker
-import com.example.secureqt.sdk.logging.ILogger
-import com.example.usbdriverinstaller.api.IUsbDriverInstallManager
-import com.example.usbdriverinstaller.api.UsbDriverInstallerFactory
 import com.accord.hhtransfer.presentation.command.CommandViewModel
 import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
@@ -83,7 +77,6 @@ import com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel
 import com.example.secureqt.sdk.SecureQtSdk
 import com.example.secureqt.sdk.createDesktopSessionManager
 import com.example.secureqt.sdk.host.DesktopSessionState
-import com.example.secureqt.sdk.host.DesktopUsbConnection
 import com.example.secureqt.sdk.host.DesktopUsbDeviceManager
 import com.example.secureqt.sdk.host.DesktopUsbSession
 import com.example.secureqt.sdk.host.DesktopUsbSessionManager
@@ -112,25 +105,8 @@ private val DEVICE_DATA_CACHE = File(System.getProperty("java.io.tmpdir"), "hhtr
 private val APP_INFO = AppInfo(name = "HHTransfer", version = System.getProperty("jpackage.app-version") ?: "1.0.0")
 
 private val usbModule = module {
-    single<IUsbDriverInstallManager> { UsbDriverInstallerFactory.createManager() }
-    single {
-        DesktopUsbDeviceManager(
-            driverSupport = InstallerDriverSupport(get()),
-            logger = get<ILogger>()
-        )
-    }
-    single<HostSessions> {
-        ProcessConflictHelper.killConflictingUsbProcesses()
-        DesktopUsbSessionManager(get(), get<ILogger>()) { device ->
-            ProcessConflictHelper.killConflictingUsbProcesses()
-            DesktopUsbSession(
-                device = device,
-                deviceManager = get(),
-                connection = DesktopUsbConnection(logger = get<ILogger>()),
-                logger = get<ILogger>()
-            )
-        }
-    }
+    single { DesktopUsbDeviceManager() }
+    single<HostSessions> { SecureQtSdk.createDesktopSessionManager(get()) }
 }
 
 private val repositoryModule = module {
@@ -155,7 +131,6 @@ private val repositoryModule = module {
 
 private val platformModule = module {
     single { FileAppLogger() } bind AppLogger::class
-    single<ILogger> { SdkLoggerAdapter(get()) }
     singleOf(::SdkDisplayFormatter) { bindAs<DisplayFormatter>() }
     singleOf(::SwingLocalPathPicker) { bindAs<LocalPathPicker>() }
     singleOf(::DesktopFolderOpener) { bindAs<LocalFolderOpener>() }
