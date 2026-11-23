@@ -50,7 +50,8 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb)
             packageName = "com.accord.hhtransfer"
             packageVersion = "1.0.0"
-            modules("java.instrument", "jdk.unsupported")
+            includeAllModules = true
+            modules("java.sql", "java.instrument", "jdk.unsupported")
 
             buildTypes.release.proguard {
                 isEnabled.set(false)
