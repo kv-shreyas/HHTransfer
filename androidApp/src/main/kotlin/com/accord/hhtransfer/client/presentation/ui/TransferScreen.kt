@@ -32,7 +32,6 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
@@ -201,15 +200,26 @@ private fun describeLink(state: UsbUiState, cable: Boolean, hostName: String?): 
     val host = hostName ?: "desktop host"
     return when (state) {
         UsbUiState.Idle, UsbUiState.NoDevice -> if (cable) {
-            LinkView(Icons.Outlined.Usb, c.info, "Ready to connect", "Cable detected. Open HHTransfer on the computer, or tap Connect.", LinkStep.Cable, header = LinkStatus.Pending to "Cable connected · waiting for host")
+            LinkView(Icons.Outlined.Usb, c.info, "Waiting for the computer", "Cable detected. Open HHTransfer on the computer and this handheld connects by itself.", LinkStep.Cable, header = LinkStatus.Pending to "Cable connected · waiting for host")
         } else {
-            LinkView(Icons.Outlined.UsbOff, c.neutral, "Plug in the USB cable", "Connect this handheld to the computer running HHTransfer.", LinkStep.NoCable, header = LinkStatus.Offline to "Not connected")
+            LinkView(Icons.Outlined.UsbOff, c.neutral, "Plug in the USB cable", "Connect this handheld to the computer running HHTransfer. It connects by itself.", LinkStep.NoCable, header = LinkStatus.Offline to "Not connected")
         }
         is UsbUiState.DeviceDetected -> LinkView(Icons.Outlined.Computer, c.info, "Host found", state.name, LinkStep.Cable, busy = true, header = LinkStatus.Pending to "Host found · connecting")
         UsbUiState.RequestingPermission -> LinkView(Icons.Outlined.Usb, c.warning, "Allow USB access", "Accept the prompt on screen so the host can talk to this device.", LinkStep.Cable, busy = true, header = LinkStatus.Pending to "Waiting for USB permission")
-        UsbUiState.Connecting -> LinkView(Icons.Outlined.Lock, c.info, "Securing the link", "Exchanging keys with the desktop host…", LinkStep.Handshake, busy = true, header = LinkStatus.Pending to "Securing the link")
+        // Opening the accessory: the host is on the other end, but there is no link yet.
+        UsbUiState.Connecting -> LinkView(Icons.Outlined.Usb, c.info, "Opening the link", "Connecting to $host over USB…", LinkStep.Cable, busy = true, header = LinkStatus.Pending to "Connecting to $host")
+        // The link is open; the keys are exchanged once the host starts a session (or starts a new one).
+        UsbUiState.WaitingForHost -> LinkView(
+            Icons.Outlined.Lock, c.info, "Waiting for $host",
+            "The USB link is open. The encrypted session starts when HHTransfer on the computer connects.", LinkStep.Handshake, busy = true,
+            header = LinkStatus.Pending to "Link open · waiting for host",
+        )
         UsbUiState.Transferring -> LinkView(Icons.Outlined.Sync, c.info, "Working", "Handling a request from $host…", LinkStep.Secured, busy = true, header = LinkStatus.Online to "Connected to $host")
-        is UsbUiState.Receiving -> LinkView(Icons.Outlined.CloudDownload, c.info, "Receiving a file", state.fileName, LinkStep.Secured, header = LinkStatus.Online to "Connected to $host")
+        is UsbUiState.Receiving -> LinkView(
+            Icons.Outlined.CloudDownload, c.info, "Receiving a file",
+            "${state.fileName} · ${(state.progress.coerceIn(0f, 1f) * 100).toInt()}%", LinkStep.Secured,
+            header = LinkStatus.Online to "Connected to $host",
+        )
         is UsbUiState.Success -> LinkView(
             Icons.Outlined.CheckCircle, c.success, "Connected to $host",
             state.message.ifBlank { "Ready for requests from the host." }, LinkStep.Secured,
@@ -259,15 +269,12 @@ private fun ConnectionCard(state: UsbUiState, link: LinkView, isCableConnected: 
         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
         StepTracker(link.step, cable = isCableConnected || link.step >= LinkStep.Handshake, failed = link.failed, busy = link.busy)
 
-        when {
-            link.failed -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Connecting is automatic: the cable monitor picks up the accessory as soon as the host opens it.
+        // Only a failure waits for the user, so that is the only time actions are shown.
+        if (link.failed) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PrimaryButton("Retry", onConnect, Modifier.weight(1f), icon = Icons.Outlined.Refresh)
                 SecondaryButton("Reset", onReset, Modifier.height(48.dp))
-            }
-            link.step <= LinkStep.Cable && !link.busy -> if (isCableConnected) {
-                PrimaryButton("Connect", onConnect, Modifier.fillMaxWidth(), icon = Icons.Outlined.Link)
-            } else {
-                SecondaryButton("Connect anyway", onConnect, Modifier.fillMaxWidth(), icon = Icons.Outlined.Link)
             }
         }
     }
