@@ -3,10 +3,10 @@ package com.accord.hhtransfer.domain.model
 /**
  * A phone seen on USB. Several can be connected at once, each with its own [connection].
  *
- * Two phones of the same model share a [name], so where a phone is plugged in is what tells them
- * apart: [busNumber] and [portPath] (the port, or the chain of ports through hubs, such as "1.4").
- * [usbPosition] puts that in words, and [label] combines it with the name, which is how a phone is
- * shown everywhere in the app. [location] is a free-text fallback when bus and port aren't known.
+ * Where a phone is plugged in is what tells connected devices apart: [busNumber] and [portPath]
+ * (the port, or the chain of ports through hubs, such as "1.4"). [usbPosition] puts that in words,
+ * and [label] exposes only the port information (never the phone name), which is how a device is
+ * shown across the desktop app. [location] is a free-text fallback when bus and port aren't known.
  */
 data class UsbDevice(
     val id: String,
@@ -19,11 +19,16 @@ data class UsbDevice(
 ) {
     val isConnected: Boolean get() = connection is ConnectionState.Connected
 
-    /** "Bus 1 · Port 3", or [location] when the bus and port aren't known. */
+    /** "Bus 1 · Port 3", [location], or "Port 3" when only the port path is known. */
     val usbPosition: String
-        get() = if (busNumber != null && !portPath.isNullOrEmpty()) "Bus $busNumber · Port $portPath" else location
+        get() = when {
+            busNumber != null && !portPath.isNullOrEmpty() -> "Bus $busNumber · Port $portPath"
+            location.isNotEmpty() -> location
+            !portPath.isNullOrEmpty() -> "Port $portPath"
+            else -> ""
+        }
 
-    val label: String get() = if (usbPosition.isEmpty()) name else "$name · $usbPosition"
+    val label: String get() = usbPosition.ifEmpty { "Unknown port" }
 }
 
 sealed interface ConnectionState {

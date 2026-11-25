@@ -144,17 +144,13 @@ private fun DeviceCard(
                 )
                 Column(Modifier.weight(1f)) {
                     Text(
-                        device.name,
+                        device.label,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = if (selected) SidebarColors.textStrong else SidebarColors.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    // Where it is plugged in, always: it is what tells two phones of the same model apart.
-                    if (device.usbPosition.isNotEmpty()) {
-                        Text(device.usbPosition, style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(6.dp).background(dot, CircleShape))
                         Text(status, style = MaterialTheme.typography.bodySmall, color = SidebarColors.textSubtle, maxLines = 1, overflow = TextOverflow.Ellipsis)

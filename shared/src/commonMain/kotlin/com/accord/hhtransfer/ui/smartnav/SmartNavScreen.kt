@@ -298,7 +298,7 @@ private fun TargetStrip(state: SmartNavUiState, onToggle: (String) -> Unit, onTi
                 )
             }
             devices.forEach { device ->
-                TargetTile(device.targetName, ticked = device.id in state.targetDeviceIds) { onToggle(device.id) }
+                TargetTile(device.label, ticked = device.id in state.targetDeviceIds) { onToggle(device.id) }
             }
             if (devices.size > 1) {
                 val all = count == devices.size
@@ -348,9 +348,6 @@ private fun TargetTile(name: String, ticked: Boolean, onToggle: () -> Unit) {
         )
     }
 }
-
-/** A phone by where it is plugged in; its name only when bus and port aren't known. */
-private val com.accord.hhtransfer.domain.model.UsbDevice.targetName: String get() = usbPosition.ifEmpty { name }
 
 @Composable
 private fun HeaderChip(icon: ImageVector, text: String, onClick: (() -> Unit)?, badge: Int? = null) {

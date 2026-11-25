@@ -8,16 +8,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Article
+import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SatelliteAlt
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -31,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,9 +79,9 @@ internal fun LogsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, form
         CardHeader(
             "Device storage",
             when (state.targets.size) {
-                0 -> "Tick a target device on the overview to check its storage."
-                1 -> "Space used under the SmartNav root on ${state.targets.single().label}. Check before uploading large maps."
-                else -> "Space used under the SmartNav root on each target device. Check before uploading large maps."
+                0 -> "Tick a target device on the overview to check its storage. Total device storage: 128 GB."
+                1 -> "Total storage: 128 GB on ${state.targets.single().label}. Check space used before uploading large maps."
+                else -> "Total storage: 128 GB on each target device. Check space used before uploading large maps."
             },
         ) {
             SecondaryButton(
@@ -89,47 +93,96 @@ internal fun LogsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, form
         }
         if (state.isCalculatingStorage) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (state.storage.isEmpty() && !state.isCalculatingStorage) {
-            Muted("Not calculated yet. This lists every folder on the device, so it can take a while for large maps.")
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Tile(Icons.Outlined.Storage, HHTheme.colors.logsTile, size = 44.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("0 B / 128 GB", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("Total device storage (128 GB)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Muted("Click Calculate to measure space occupied by SmartNav folders (maps, logs, tracks).")
+                }
+            }
         }
         state.storage.values.forEach { device ->
-            if (state.storage.size > 1) Text(device.deviceName, style = MaterialTheme.typography.titleSmall)
             val report = device.report
+            if (state.storage.size > 1) {
+                Text(
+                    text = if (report != null) "${device.deviceName} · ${formatter.size(report.totalBytes)} / 128 GB used" else device.deviceName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
             when {
                 report == null -> Text("Couldn't read this device: ${device.error}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-                report.folders.isEmpty() -> Muted("The SmartNav root has no folders.")
+                report.folders.isEmpty() && report.totalBytes == 0L -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("0 B / 128 GB used", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Muted("· 0 B of 128 GB is used · 128 GB available")
+                        }
+                        Muted("The SmartNav root has no folders.")
+                    }
+                }
                 else -> StorageBreakdown(report, formatter)
             }
         }
     }
 }
 
-/** Total, a stacked bar of the biggest folders, then every folder with its own bar. */
+private const val TOTAL_DEVICE_STORAGE_BYTES = 128L * 1024L * 1024L * 1024L // 128 GB
+
+/** Total device storage (128 GB), occupied storage by SmartNav, available space, and folder breakdown. */
 @Composable
 private fun StorageBreakdown(report: StorageReport, formatter: DisplayFormatter) {
+    val totalDeviceBytes = TOTAL_DEVICE_STORAGE_BYTES
+    val occupiedBytes = report.totalBytes
+    val availableBytes = (totalDeviceBytes - occupiedBytes).coerceAtLeast(0L)
+
     val primary = MaterialTheme.colorScheme.primary
     val teal = HHTheme.colors.mapsTile.content
     val other = MaterialTheme.colorScheme.outline
-    // The two largest folders get their own colour; everything else is grouped.
+    val availableColor = MaterialTheme.colorScheme.surfaceContainerHighest
+
     val top = report.folders.take(2)
-    val segments = top.mapIndexed { i, f -> Triple(f.name, f.sizeBytes, if (i == 0) primary else teal) } +
-        Triple("Other", report.totalBytes - top.sumOf { it.sizeBytes }, other)
-    val total = report.totalBytes.coerceAtLeast(1)
+    val otherSmartNavBytes = (occupiedBytes - top.sumOf { it.sizeBytes }).coerceAtLeast(0L)
+
+    val segments = mutableListOf<Triple<String, Long, Color>>()
+    top.forEachIndexed { i, f ->
+        segments.add(Triple(f.name, f.sizeBytes, if (i == 0) primary else teal))
+    }
+    if (otherSmartNavBytes > 0) {
+        segments.add(Triple("Other SmartNav", otherSmartNavBytes, other))
+    }
+    segments.add(Triple("Available", availableBytes, availableColor))
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-            Text(formatter.size(report.totalBytes), style = MaterialTheme.typography.headlineSmall)
-            Muted("used by SmartNav")
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${formatter.size(occupiedBytes)} / 128 GB", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Muted("(${formatter.size(occupiedBytes)} of 128 GB is used · ${formatter.size(availableBytes)} available)")
+            }
         }
         Row(
-            Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
-                .semantics { contentDescription = segments.joinToString { "${it.first} ${it.second * 100 / total} percent" } },
+            Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+                .semantics { contentDescription = "Total device storage 128 GB: ${formatter.size(occupiedBytes)} of 128 GB is used, ${formatter.size(availableBytes)} available" },
         ) {
             segments.filter { it.second > 0 }.forEach { (_, size, color) ->
-                Box(Modifier.weight(size.toFloat() / total).height(10.dp).background(color))
+                Box(Modifier.weight((size.toDouble() / totalDeviceBytes).toFloat()).height(12.dp).background(color))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            segments.forEach { (name, _, color) -> Legend(name, color) }
+            segments.forEach { (name, size, color) ->
+                Legend("$name (${formatter.size(size)})", color)
+            }
         }
     }
     Column {
@@ -141,7 +194,7 @@ private fun StorageBreakdown(report: StorageReport, formatter: DisplayFormatter)
                     Text(folder.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 LinearProgressIndicator(
-                    progress = { folder.sizeBytes.toFloat() / total },
+                    progress = { (folder.sizeBytes.toFloat() / occupiedBytes.coerceAtLeast(1L)).coerceIn(0f, 1f) },
                     modifier = Modifier.weight(1f),
                     color = if (index == 0) primary else if (index == 1) teal else other,
                     trackColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -150,6 +203,64 @@ private fun StorageBreakdown(report: StorageReport, formatter: DisplayFormatter)
                 )
                 Text(formatter.size(folder.sizeBytes), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.width(80.dp))
             }
+        }
+        val rootFilesSize = report.files.sumOf { it.sizeBytes }
+        if (rootFilesSize > 0) {
+            if (report.folders.isNotEmpty()) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
+            Row(Modifier.fillMaxWidth().heightIn(min = 38.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.width(180.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.AutoMirrored.Outlined.InsertDriveFile, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                    Text("Files (root)", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                LinearProgressIndicator(
+                    progress = { (rootFilesSize.toFloat() / occupiedBytes.coerceAtLeast(1L)).coerceIn(0f, 1f) },
+                    modifier = Modifier.weight(1f),
+                    color = other,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainer,
+                    drawStopIndicator = {},
+                    gapSize = 0.dp,
+                )
+                Text(formatter.size(rootFilesSize), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.width(80.dp))
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 38.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(Modifier.width(180.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                Text("Occupied by SmartNav", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            LinearProgressIndicator(
+                progress = { (occupiedBytes.toDouble() / totalDeviceBytes).toFloat() },
+                modifier = Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainer,
+                drawStopIndicator = {},
+                gapSize = 0.dp,
+            )
+            Text(formatter.size(occupiedBytes), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.width(80.dp))
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 40.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(Modifier.width(180.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Storage, contentDescription = null, tint = primary, modifier = Modifier.size(16.dp))
+                Text("Total device storage", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.weight(1f)) {
+                Text(
+                    "${formatter.size(occupiedBytes)} of 128 GB is used (${formatter.size(availableBytes)} available)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text("${formatter.size(occupiedBytes)} / 128 GB", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(120.dp))
         }
     }
 }

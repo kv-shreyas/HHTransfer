@@ -109,7 +109,7 @@ internal fun OverviewPage(
                     val used = state.storage.values.firstNotNullOfOrNull { it.report }?.totalBytes
                     ToolCard(
                         Icons.AutoMirrored.Outlined.Article, HHTheme.colors.logsTile, "Logs & storage",
-                        used?.let { "${formatter.size(it)} used on the phone" } ?: "Pull logs, check space",
+                        used?.let { "${formatter.size(it)} / 128 GB used" } ?: "128 GB device storage · Pull logs",
                     ) { open(SmartNavPage.Logs) }
                 },
                 {
@@ -247,11 +247,11 @@ private fun PhoneRow(device: UsbDevice, ticked: Boolean, onToggle: () -> Unit) {
     ) {
         Checkbox(ticked, onCheckedChange = null)
         Column(Modifier.weight(1f)) {
-            Text(device.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(device.label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp).background(HHTheme.colors.success.content, CircleShape))
                 Text(
-                    listOfNotNull("Connected", device.usbPosition.takeIf { it.isNotEmpty() }).joinToString(" · "),
+                    "Connected",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

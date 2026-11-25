@@ -93,7 +93,9 @@ class TransferViewModel(
 
     override fun enqueue(deviceId: String, request: TransferRequest): Long {
         val item = TransferItem(nextId++, deviceId, deviceName(deviceId), request, queuedAtEpochMs = now())
-        _items.update { it + item }
+        _items.update { currentItems ->
+            currentItems.filterNot { it.status.isFinished } + item
+        }
         queueFor(deviceId).trySend(item)
         return item.id
     }
