@@ -159,12 +159,12 @@ class ClientServiceController @Inject constructor(
                 }
 
                 while (isActive && connectionManager.isConnected()) {
-                    clientUiState.value = UsbUiState.Success("Standby: Waiting for Host...", remoteDeviceId)
+                    clientUiState.value = UsbUiState.WaitingForHost
                     onStatusUpdate("Standby: Waiting for Host...")
 
                     if (channel.performHandshake(isInitiator = false)) {
                         usbLogger.i(TAG, "runClientLoop: Handshake SUCCESS. Secure channel established.")
-                        clientUiState.value = UsbUiState.Success("Secure Channel Established", remoteDeviceId)
+                        clientUiState.value = UsbUiState.Success("Ready for requests from the host.", remoteDeviceId)
                         onStatusUpdate("Connected as Client: Listening for commands")
 
                         commandReceiver.startListening(
@@ -216,7 +216,7 @@ class ClientServiceController @Inject constructor(
                                 val elapsedSec = (System.currentTimeMillis() - receiveStartTime) / 1000L
                                 val finalSizeStr = if (currentReceiveFileSize > 0) SecureQtSdk.Utils.formatSize(currentReceiveFileSize) else "Done"
                                 val finalSpeedStr = if (elapsedSec > 0 && currentReceiveFileSize > 0) "${SecureQtSdk.Utils.formatSize(currentReceiveFileSize / elapsedSec)}/s" else "Done"
-                                clientUiState.value = UsbUiState.Success("File Transfer Complete ($currentReceiveFileName, remoteDeviceId)")
+                                clientUiState.value = UsbUiState.Success("Received $currentReceiveFileName.", remoteDeviceId)
                                 clientTransferProgress.value = TransferProgress(
                                     isVisible = true,
                                     filename = currentReceiveFileName,
@@ -234,7 +234,7 @@ class ClientServiceController @Inject constructor(
                                 onStatusUpdate("Connected as Client: Ready ($currentReceiveFileName received)")
                             },
                             onReceiveCancelled = {
-                                clientUiState.value = UsbUiState.Success("Transfer Cancelled", remoteDeviceId)
+                                clientUiState.value = UsbUiState.Success("The host cancelled the transfer.", remoteDeviceId)
                                 clientTransferProgress.value = clientTransferProgress.value.copy(
                                     isComplete = true,
                                     statusMessage = "Transfer cancelled ❌"
@@ -252,13 +252,13 @@ class ClientServiceController @Inject constructor(
                             },
                             onDisconnectReceived = {
                                 usbLogger.i(TAG, "Disconnected command received from remote Host. Entering instant standby...")
-                                clientUiState.value = UsbUiState.Success("Standby: Ready for instant connection...", remoteDeviceId)
+                                clientUiState.value = UsbUiState.WaitingForHost
                                 onStatusUpdate("Standby: Ready for instant connection...")
                             },
                             onSetDeviceId = { deviceId ->
                                 remoteDeviceId = deviceId
                                 usbLogger.i(TAG, "Host set Device ID to: $deviceId")
-                                clientUiState.value = UsbUiState.Success("Connected to Host ($deviceId)", remoteDeviceId)
+                                clientUiState.value = UsbUiState.Success("Ready for requests from the host.", remoteDeviceId)
                                 onStatusUpdate("Connected to Host: $deviceId")
                             }
                         )
@@ -268,7 +268,7 @@ class ClientServiceController @Inject constructor(
                             break
                         }
                         usbLogger.w(TAG, "runClientLoop: Waiting for Host handshake Step 1...")
-                        clientUiState.value = UsbUiState.Success("Standby: Ready for instant connection...", remoteDeviceId)
+                        clientUiState.value = UsbUiState.WaitingForHost
                         onStatusUpdate("Standby: Ready for instant connection...")
                         kotlinx.coroutines.delay(200)
                     }

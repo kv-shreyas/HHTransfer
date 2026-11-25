@@ -284,7 +284,7 @@ class UsbTransferViewModel @Inject constructor(
 
     private fun isBusyOrConnected(): Boolean {
         val state = _uiState.value
-        val isBusyState = state is UsbUiState.Connecting || state is UsbUiState.Transferring || 
+        val isBusyState = state is UsbUiState.Connecting || state is UsbUiState.WaitingForHost || state is UsbUiState.Transferring ||
             state is UsbUiState.Receiving || state is UsbUiState.Success || 
             state is UsbUiState.RequestingPermission ||
             (state is UsbUiState.DeviceDetected && (
@@ -422,7 +422,7 @@ class UsbTransferViewModel @Inject constructor(
         commandJob?.cancel()
         commandJob = null
         _progressState.value = _progressState.value.copy(statusMessage = "Transfer Cancelled ❌", isComplete = true)
-        _uiState.value = UsbUiState.Success("Transfer Cancelled")
+        _uiState.value = UsbUiState.Success("Transfer cancelled.")
     }
 
     fun dismissProgress() {
