@@ -46,7 +46,7 @@ jobs:
           retention-days: 7
 
   build-linux:
-    name: Build Linux DEB
+    name: Build Linux DEB (Ubuntu 20.04+)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -59,23 +59,51 @@ jobs:
           java-version: '21'
           cache: 'gradle'
 
-      - name: Install Linux packaging dependencies
-        run: |
-          if ! command -v fakeroot >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y fakeroot binutils
-          fi
-
-      - name: Build Linux Installer (DEB)
+      - name: Build Linux Installer (DEB) in Ubuntu 20.04 container
         run: |
           chmod +x ./gradlew
-          ./gradlew :desktopApp:packageReleaseDeb
+          mkdir -p "$HOME/.gradle"
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -v "$JAVA_HOME:/opt/jdk:ro" \
+            -v "$HOME/.gradle:/root/.gradle" \
+            -w /workspace \
+            -e JAVA_HOME=/opt/jdk \
+            -e PATH="/opt/jdk/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+            -e GRADLE_USER_HOME=/root/.gradle \
+            -e HOST_UID="$(id -u)" \
+            -e HOST_GID="$(id -g)" \
+            ubuntu:20.04 \
+            bash -euo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update || {
+                sed -i "s|archive.ubuntu.com|old-releases.ubuntu.com|g; s|security.ubuntu.com|old-releases.ubuntu.com|g" /etc/apt/sources.list
+                apt-get update
+              }
+              apt-get install -y --no-install-recommends \
+                ca-certificates \
+                fakeroot \
+                binutils \
+                dpkg-dev \
+                libx11-6 \
+                libxext6 \
+                libxi6 \
+                libxrender1 \
+                libxtst6 \
+                libfreetype6 \
+                libfontconfig1 \
+                libasound2 \
+                libgl1 \
+                zlib1g
+              ./gradlew :desktopApp:packageReleaseDeb --no-daemon
+              find /workspace /root/.gradle -uid 0 -exec chown "$HOST_UID:$HOST_GID" {} + || true
+            '
 
-      - name: Rename Linux Installer file
+      - name: Rename and Inspect Linux Installer file
         run: |
           for dir in desktopApp/build/compose/binaries/main-release desktopApp/build/compose/binaries/main; do
             if [ -d "$dir/deb" ]; then
-              (cd "$dir/deb" && mv *.deb HHTransfer.deb)
+              (cd "$dir/deb" && mv *.deb HHTransfer.deb && dpkg-deb -I HHTransfer.deb)
             fi
           done
 
