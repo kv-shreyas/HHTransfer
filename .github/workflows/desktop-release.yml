@@ -46,7 +46,7 @@ jobs:
           retention-days: 7
 
   build-linux:
-    name: Build Linux DEB (Ubuntu 20.04+)
+    name: Build Linux DEB (Ubuntu 18.04+)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -59,7 +59,7 @@ jobs:
           java-version: '21'
           cache: 'gradle'
 
-      - name: Build Linux Installer (DEB) in Ubuntu 20.04 container
+      - name: Build Linux Installer (DEB) in Ubuntu 18.04 container
         run: |
           chmod +x ./gradlew
           mkdir -p "$HOME/.gradle"
@@ -79,7 +79,7 @@ jobs:
             -e GRADLE_USER_HOME=/root/.gradle \
             -e HOST_UID="$(id -u)" \
             -e HOST_GID="$(id -g)" \
-            ubuntu:20.04 \
+            ubuntu:18.04 \
             bash -euo pipefail -c '
               export DEBIAN_FRONTEND=noninteractive
               apt-get update || {
