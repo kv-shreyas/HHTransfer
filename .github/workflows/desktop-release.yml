@@ -63,10 +63,16 @@ jobs:
         run: |
           chmod +x ./gradlew
           mkdir -p "$HOME/.gradle"
+          ANDROID_SRC="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          ANDROID_ARGS=()
+          if [ -d "$ANDROID_SRC" ]; then
+            ANDROID_ARGS=(-v "$ANDROID_SRC:/opt/android-sdk" -e ANDROID_HOME=/opt/android-sdk -e ANDROID_SDK_ROOT=/opt/android-sdk)
+          fi
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/workspace" \
             -v "$JAVA_HOME:/opt/jdk:ro" \
             -v "$HOME/.gradle:/root/.gradle" \
+            "${ANDROID_ARGS[@]}" \
             -w /workspace \
             -e JAVA_HOME=/opt/jdk \
             -e PATH="/opt/jdk/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
