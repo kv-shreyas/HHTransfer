@@ -228,21 +228,15 @@ private fun DeviceCard(
                 DeviceTile(selected, statusColor)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
-                        device.name,
+                        device.label,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = if (selected) SidebarColors.textStrong else SidebarColors.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    // Status, then where it is plugged in: the port is what tells two phones of the same model apart.
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(status, style = MaterialTheme.typography.labelMedium, color = statusColor, maxLines = 1)
-                        if (device.usbPosition.isNotEmpty()) {
-                            Text("·", style = MaterialTheme.typography.labelMedium, color = SidebarColors.textMuted)
-                            Text(device.usbPosition, style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
+                    // The title is the port, which tells identical phones apart; this line is the status.
+                    Text(status, style = MaterialTheme.typography.labelMedium, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 when (device.connection) {
                     ConnectionState.Connected -> SidebarAction("Disconnect", onDisconnect, SidebarColors.textMuted)

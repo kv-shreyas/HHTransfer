@@ -119,7 +119,7 @@ import androidx.compose.ui.text.style.TextOverflow
 private enum class Destination(val title: String, val icon: ImageVector) {
     Files("Files", Icons.Outlined.FolderOpen),
     Transfers("Transfers", Icons.Outlined.SwapVert),
-    Commands("Commands", Icons.Outlined.Terminal),
+    //Commands("Commands", Icons.Outlined.Terminal),
     SmartNav("SmartNav", Icons.Outlined.Explore),
     Settings("Settings", Icons.Outlined.Settings),
 }
@@ -226,7 +226,7 @@ fun App(
                             device = activeDevice,
                         )
                         Destination.Transfers -> TransferScreen(transferViewModel, formatter, connection.devices)
-                        Destination.Commands -> CommandScreen(commandViewModel, device = activeDevice)
+                        //Destination.Commands -> CommandScreen(commandViewModel, device = activeDevice)
                         Destination.SmartNav -> SmartNavScreen(
                             smartNavViewModel,
                             mapViewerViewModel,

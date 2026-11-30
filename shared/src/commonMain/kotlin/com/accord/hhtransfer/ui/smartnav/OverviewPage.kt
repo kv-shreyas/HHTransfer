@@ -214,7 +214,7 @@ private fun phoneCards(state: SmartNavUiState, formatter: DisplayFormatter, open
         ) { open(SmartNavPage.Updates) },
         DashCardData(
             Icons.AutoMirrored.Outlined.Article, HHTheme.colors.logsTile, "Logs & storage",
-            used?.let { "${formatter.size(it)} used" } ?: plural(SmartNavLog.entries.size, "log set"),
+            used?.let { "${formatter.size(it)} / 128 GB used" } ?: "128 GB storage",
             { TaskPill(state.task(SmartNavTask.Logs), "Downloaded", idle = "Not started" to HHTheme.colors.neutral) },
         ) { open(SmartNavPage.Logs) },
     )

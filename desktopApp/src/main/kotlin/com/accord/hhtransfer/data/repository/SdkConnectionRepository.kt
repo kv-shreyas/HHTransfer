@@ -62,7 +62,7 @@ class SdkConnectionRepository(
                     name = displayName(state.deviceId),
                     isAccessoryMode = state.isAoaMode,
                     connection = state.status.toConnection(),
-                    busNumber = device?.busNumber,
+                    busNumber = busNumber(state.deviceId, device?.busNumber),
                     portPath = portPath(state.deviceId, device?.portNumber),
                 )
             }
@@ -81,6 +81,9 @@ class SdkConnectionRepository(
         val device = sessions.getSession(deviceId)?.device ?: return deviceId
         return "Phone %04x:%04x".format(device.vendorId, device.productId)
     }
+
+    internal fun busNumber(deviceId: String, busNumber: Int?): Int? =
+        busNumber ?: deviceId.substringAfter("bus_", "").substringBefore("_port_", "").toIntOrNull()
 
     /**
      * The port the phone is on. The SDK's id ("bus_1_port_1.4") has the whole chain through any

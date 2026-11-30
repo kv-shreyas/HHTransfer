@@ -1,6 +1,9 @@
 package com.accord.hhtransfer.ui.smartnav
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.HorizontalScrollbar
+import androidx.compose.foundation.defaultScrollbarStyle
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.border
@@ -84,6 +87,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -299,14 +304,59 @@ private fun EmptyList(text: String) {
 
 @Composable
 private fun CategoryFilter(selected: WaypointCategory?, onSelect: (WaypointCategory?) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilterChip(selected == null, onClick = { onSelect(null) }, label = { Text("All") })
-        WaypointCategory.entries.forEach { category ->
-            FilterChip(
-                selected == category,
-                onClick = { onSelect(if (selected == category) null else category) },
-                label = { Text(category.title) },
-                leadingIcon = { Icon(category.icon, contentDescription = null, tint = category.color, modifier = Modifier.size(16.dp)) },
+    val scrollState = rememberScrollState()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(scrollState)
+                .pointerInput(scrollState) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.type == PointerEventType.Scroll) {
+                                val change = event.changes.firstOrNull()
+                                if (change != null) {
+                                    val delta = change.scrollDelta
+                                    val scrollAmount = if (delta.x != 0f) delta.x else delta.y
+                                    if (scrollAmount != 0f) {
+                                        scrollState.dispatchRawDelta(scrollAmount * 24f)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            FilterChip(selected == null, onClick = { onSelect(null) }, label = { Text("All") })
+            WaypointCategory.entries.forEach { category ->
+                FilterChip(
+                    selected == category,
+                    onClick = { onSelect(if (selected == category) null else category) },
+                    label = { Text(category.title) },
+                    leadingIcon = { Icon(category.icon, contentDescription = null, tint = category.color, modifier = Modifier.size(16.dp)) },
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .background(
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(3.dp),
+                ),
+        ) {
+            HorizontalScrollbar(
+                adapter = rememberScrollbarAdapter(scrollState),
+                modifier = Modifier.fillMaxSize(),
+                style = defaultScrollbarStyle().copy(
+                    unhoverColor = MaterialTheme.colorScheme.outlineVariant,
+                    hoverColor = MaterialTheme.colorScheme.primary,
+                    thickness = 6.dp,
+                    shape = RoundedCornerShape(3.dp),
+                ),
             )
         }
     }
