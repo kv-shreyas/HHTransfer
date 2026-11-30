@@ -55,6 +55,7 @@ import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.Tone
+import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
 
 /**
  * Maps, opened from File transfer. Three numbers up top (what the phone has, the space it uses, what
@@ -66,9 +67,11 @@ internal fun MapsPage(
     viewModel: SmartNavViewModel,
     formatter: DisplayFormatter,
     onBack: () -> Unit,
+    onOpenTransfers: () -> Unit,
     onOpenPreview: () -> Unit,
 ) {
     PageHeading(Icons.Outlined.Map, HHTheme.colors.mapsTile, "Maps", null, onBack)
+    TaskBanner(state, SmartNavTask.Maps, onOpenTransfers)
     MapsSection(state, viewModel, formatter, onOpenPreview)
     MapPreviewCard(state, onOpenPreview)
 }

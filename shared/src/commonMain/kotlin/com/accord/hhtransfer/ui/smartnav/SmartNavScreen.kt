@@ -180,10 +180,11 @@ fun SmartNavScreen(
                         onOpenMaps = { open(SmartNavPage.Maps) },
                         onOpenCredentials = { open(SmartNavPage.Credentials) },
                         onOpenSettings = onOpenSettings,
+                        onOpenTransfers = onOpenTransfers,
                     )
-                    SmartNavPage.Clone -> ClonePage(state, viewModel, back)
-                    SmartNavPage.Maps -> MapsPage(state, viewModel, formatter, back) { open(SmartNavPage.MapPreview) }
-                    SmartNavPage.Credentials -> CredentialsPage(state, viewModel, back)
+                    SmartNavPage.Clone -> ClonePage(state, viewModel, back, onOpenTransfers)
+                    SmartNavPage.Maps -> MapsPage(state, viewModel, formatter, back, onOpenTransfers) { open(SmartNavPage.MapPreview) }
+                    SmartNavPage.Credentials -> CredentialsPage(state, viewModel, back, onOpenTransfers)
                     SmartNavPage.Updates -> UpdatesPage(state, viewModel, appUpdates, formatter, back)
                     SmartNavPage.Logs -> LogsPage(state, viewModel, formatter, back)
                 }

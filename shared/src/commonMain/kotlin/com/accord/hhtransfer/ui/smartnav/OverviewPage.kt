@@ -99,6 +99,9 @@ internal fun OverviewPage(
 
     CardGroup("Workspace tools", cards = workspaceCards(state, navigation, tracks, open))
 
+    // While any job's uploads run, a banner for it just above Recent activity; each opens Transfers.
+    SmartNavTask.entries.forEach { TaskBanner(state, it, onOpenTransfers) }
+
     if (state.recentActivity.isNotEmpty()) RecentActivity(state.recentActivity, formatter, onOpenTransfers) else NoActivity()
 }
 

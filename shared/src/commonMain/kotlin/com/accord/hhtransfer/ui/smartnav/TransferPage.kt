@@ -83,6 +83,7 @@ internal fun TransferPage(
     onOpenMaps: () -> Unit,
     onOpenCredentials: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenTransfers: () -> Unit,
 ) {
     val targets = state.targets.size
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -97,6 +98,9 @@ internal fun TransferPage(
             }
         }
     }
+
+    // A banner per feature whose uploads are running; each opens Transfers.
+    listOf(SmartNavTask.Clone, SmartNavTask.Maps, SmartNavTask.Credentials).forEach { TaskBanner(state, it, onOpenTransfers) }
 
     val features = transferFeatures(state, onOpenClone, onOpenMaps, onOpenCredentials)
     Columns(minWidth = 300, balanced = true) {
@@ -228,8 +232,9 @@ private fun FeatureCard(feature: TransferFeature) {
 
 /** Clone, opened from File transfer: pick the staging folders and copy them to the phones. */
 @Composable
-internal fun ClonePage(state: SmartNavUiState, viewModel: SmartNavViewModel, onBack: () -> Unit) {
+internal fun ClonePage(state: SmartNavUiState, viewModel: SmartNavViewModel, onBack: () -> Unit, onOpenTransfers: () -> Unit) {
     PageHeading(Icons.AutoMirrored.Outlined.DriveFileMove, HHTheme.colors.transferTile, "Clone to device", null, onBack)
+    TaskBanner(state, SmartNavTask.Clone, onOpenTransfers)
 
     val folders = state.cloneableFolders
     val selected = folders.count { it.name in state.selectedFolders }

@@ -63,6 +63,24 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.Tone
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
+import com.accord.hhtransfer.presentation.smartnav.TaskState
 
 // Building blocks shared by the SmartNav screens, following the canvas's design system.
 
@@ -433,5 +451,88 @@ internal fun StagingInfo(state: SmartNavUiState, onOpenSettings: () -> Unit, onR
         Pill(status.first, status.second, dot = true)
         onRescan?.let { TextAction("Rescan", it) }
         TextAction("Change", onOpenSettings)
+    }
+}
+
+// ---- Task progress banner
+
+/** What a page's banner says while that task's uploads run. */
+internal val SmartNavTask.runningLabel: String
+    get() = when (this) {
+        SmartNavTask.Clone -> "Cloning to device"
+        SmartNavTask.Maps -> "Uploading maps"
+        SmartNavTask.Credentials -> "Writing passwords"
+        SmartNavTask.Updates -> "Pushing packages"
+        SmartNavTask.Logs -> "Downloading logs"
+    }
+
+/**
+ * Shown on a page while the uploads it started are still running: what is running, how many of its
+ * transfers are done, and a bar. It counts only this [task]'s transfers; clicking it opens Transfers,
+ * where every file of every task is listed. It slides in when the run starts and out when it ends.
+ */
+@Composable
+internal fun TaskBanner(state: SmartNavUiState, task: SmartNavTask, onOpenTransfers: () -> Unit) {
+    val running = state.task(task) as? TaskState.Running
+    // Keep the last numbers while the banner animates out.
+    var last by remember { mutableStateOf(running) }
+    if (running != null) last = running
+    val visible = remember { MutableTransitionState(false) }
+    visible.targetState = running != null
+    // Emit nothing at all once hidden, so an idle banner adds no gap to the page's spacing.
+    if (visible.currentState || visible.targetState) {
+        AnimatedVisibility(visible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            last?.let { TaskBannerContent(task.runningLabel, it, onOpenTransfers) }
+        }
+    }
+}
+
+@Composable
+private fun TaskBannerContent(label: String, progress: TaskState.Running, onOpenTransfers: () -> Unit) {
+    val tone = HHTheme.colors.info
+    val fraction = if (progress.total == 0) 0f else progress.finished.toFloat() / progress.total
+    val animated by animateFloatAsState(fraction, label = "taskProgress")
+    Surface(
+        onClick = onOpenTransfers,
+        shape = MaterialTheme.shapes.medium,
+        color = tone.container,
+        border = BorderStroke(1.dp, tone.content.copy(alpha = 0.3f)),
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+            contentDescription = "$label, ${progress.finished} of ${progress.total} done. Opens Transfers."
+            liveRegion = LiveRegionMode.Polite
+        },
+    ) {
+        Row(
+            Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Spins the whole time, so the banner looks alive even while one big file holds the count still.
+            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp, color = tone.content, trackColor = tone.content.copy(alpha = 0.15f))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = tone.content)
+                    Text(
+                        "${progress.finished} of ${plural(progress.total, "transfer")} done",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tone.content.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { animated },
+                    modifier = Modifier.fillMaxWidth().height(5.dp),
+                    color = tone.content,
+                    trackColor = tone.content.copy(alpha = 0.15f),
+                    drawStopIndicator = {},
+                    gapSize = 0.dp,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("View in Transfers", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = tone.content)
+                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = tone.content, modifier = Modifier.size(18.dp))
+            }
+        }
     }
 }
