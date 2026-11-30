@@ -77,11 +77,17 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Brush
+import com.accord.hhtransfer.domain.model.SmartNavCredential
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 
 /**
- * The SmartNav landing page: a hero with the headline, the staging folder and three numbers at a
- * glance, then the jobs that need a phone and the tools that don't as card grids, then recent
- * activity. Cards carry a name, a status and one line of what is staged; detail lives on each page.
+ * The SmartNav landing page and the one hub every page opens from: a hero with the headline, the
+ * staging folder and three numbers at a glance; then the pages grouped by what you are doing (Set up
+ * phones, Navigation data, Device & diagnostics); then progress banners and recent activity. Cards
+ * carry a name, a status and one line of what is staged; detail lives on each page.
  */
 @Composable
 internal fun OverviewPage(
@@ -95,9 +101,12 @@ internal fun OverviewPage(
 ) {
     Hero(state, onOpenSettings)
 
-    CardGroup("Prepare the phones", cards = phoneCards(state, formatter, open))
+    CardGroup("Set up phones", cards = setupCards(state, formatter, open))
 
-    CardGroup("Workspace tools", cards = workspaceCards(state, navigation, tracks, open))
+    PairedGroups(
+        left = { CardGroup("Navigation data", cards = navigationCards(navigation, tracks, open)) },
+        right = { CardGroup("Device & diagnostics", cards = deviceCards(state, formatter, open)) },
+    )
 
     // While any job's uploads run, a banner for it just above Recent activity; each opens Transfers.
     SmartNavTask.entries.forEach { TaskBanner(state, it, onOpenTransfers) }
@@ -181,7 +190,7 @@ private fun HeroStat(icon: ImageVector, value: String, label: String, tone: Tone
 // ---- Dashboard cards: a group heading and a responsive grid of cards
 
 /** What one dashboard card shows: its tile, a status on the right, a name, and what is staged. */
-private class DashCardData(
+internal class DashCardData(
     val icon: ImageVector,
     val tone: Tone,
     val title: String,
@@ -190,51 +199,59 @@ private class DashCardData(
     val onClick: () -> Unit,
 )
 
-/** The jobs that need a phone. Each goes to every ticked phone. */
+/** Set up phones: everything that sends files to the ticked phones. Each card opens its own page. */
 @Composable
-private fun phoneCards(state: SmartNavUiState, formatter: DisplayFormatter, open: (SmartNavPage) -> Unit): List<DashCardData> {
+private fun setupCards(state: SmartNavUiState, formatter: DisplayFormatter, open: (SmartNavPage) -> Unit): List<DashCardData> {
+    val c = HHTheme.colors
     val folders = state.cloneableFolders
+    val sets = state.mapSets
+    val credentials = SmartNavCredential.entries
+    val defaults = credentials.count { state.credentials[it] == it.defaultValue }
     val ready = SmartNavPackage.entries.filter { state.stagedFiles(it) > 0 }
-    val used = state.storage.values.firstNotNullOfOrNull { it.report }?.totalBytes
+    val clone = state.task(SmartNavTask.Clone)
     return listOf(
         DashCardData(
-            Icons.Outlined.SwapHoriz, HHTheme.colors.transferTile, "File transfer",
+            Icons.AutoMirrored.Outlined.DriveFileMove, c.transferTile, "Clone to device",
             "${plural(folders.size, "folder")} · ${plural(folders.sumOf { it.contentFiles.size }, "file")}",
-            { TaskPill(state.task(SmartNavTask.Clone), "Cloned", idle = "Not started" to HHTheme.colors.neutral) },
-        ) { open(SmartNavPage.Transfer) },
+            {
+                if (!state.baseStructureReady && clone == TaskState.NotRun) {
+                    Pill("No base structure", c.warning, icon = Icons.Outlined.WarningAmber)
+                } else {
+                    TaskPill(clone, "Cloned", idle = "Not started" to c.neutral)
+                }
+            },
+        ) { open(SmartNavPage.Clone) },
         DashCardData(
-            Icons.Outlined.Inventory2, HHTheme.colors.updatesTile, "Updates",
+            Icons.Outlined.Map, c.mapsTile, "Maps",
+            "${plural(sets.size, "map set")} · ${formatter.size(sets.sumOf { it.sizeBytes })}",
+            { TaskPill(state.task(SmartNavTask.Maps), "Uploaded", idle = "Not started" to c.neutral) },
+        ) { open(SmartNavPage.Maps) },
+        DashCardData(
+            Icons.Outlined.Key, c.credentialsTile, "Credentials",
+            "${credentials.size - defaults} of ${credentials.size} changed",
+            {
+                if (state.credentialsAreDefaults) Pill("Defaults", c.warning, dot = true)
+                else TaskPill(state.task(SmartNavTask.Credentials), "Written", idle = "Not written" to c.neutral)
+            },
+        ) { open(SmartNavPage.Credentials) },
+        DashCardData(
+            Icons.Outlined.Inventory2, c.updatesTile, "Updates",
             "${ready.size} of ${SmartNavPackage.entries.size} staged",
             {
                 TaskPill(
                     state.task(SmartNavTask.Updates), "Pushed",
-                    idle = if (ready.isEmpty()) "Not started" to HHTheme.colors.neutral else "${ready.size} ready" to HHTheme.colors.info,
+                    idle = if (ready.isEmpty()) "Not started" to c.neutral else "${ready.size} ready" to c.info,
                 )
             },
         ) { open(SmartNavPage.Updates) },
-        DashCardData(
-            Icons.AutoMirrored.Outlined.Article, HHTheme.colors.logsTile, "Logs & storage",
-            used?.let { "${formatter.size(it)} / 128 GB used" } ?: "128 GB storage",
-            { TaskPill(state.task(SmartNavTask.Logs), "Downloaded", idle = "Not started" to HHTheme.colors.neutral) },
-        ) { open(SmartNavPage.Logs) },
     )
 }
 
-/** The tools that work on this computer's own data, with no phone connected. */
+/** Navigation data: planned and reviewed on this computer, then sent to or fetched from the phones. */
 @Composable
-private fun workspaceCards(
-    state: SmartNavUiState,
-    navigation: NavigationUiState,
-    tracks: TracksUiState,
-    open: (SmartNavPage) -> Unit,
-): List<DashCardData> {
-    val maps = state.offlineMaps.size
+private fun navigationCards(navigation: NavigationUiState, tracks: TracksUiState, open: (SmartNavPage) -> Unit): List<DashCardData> {
     val trackCount = tracks.workspaceTracks.size
     return listOf(
-        DashCardData(
-            Icons.Outlined.TravelExplore, HHTheme.colors.mapsTile, "Map preview",
-            if (maps == 0) "No map files" else plural(maps, "map file"),
-        ) { open(SmartNavPage.MapPreview) },
         DashCardData(
             Icons.Outlined.AddLocationAlt, HHTheme.colors.credentialsTile, "Waypoints & routes",
             if (navigation.hasDatabase) "${plural(navigation.waypoints.size, "waypoint")} · ${plural(navigation.routes.size, "route")}" else "No database yet",
@@ -250,11 +267,42 @@ private fun workspaceCards(
                 }
             },
         ) { open(SmartNavPage.Tracks) },
+    )
+}
+
+/** Device & diagnostics: look inside a phone or this computer's copy, pull logs, check space. */
+@Composable
+private fun deviceCards(state: SmartNavUiState, formatter: DisplayFormatter, open: (SmartNavPage) -> Unit): List<DashCardData> {
+    val used = state.storage.values.firstNotNullOfOrNull { it.report }?.totalBytes
+    return listOf(
         DashCardData(
             Icons.Outlined.PhonelinkSetup, HHTheme.colors.info, "Device management",
             "Files and database",
         ) { open(SmartNavPage.DeviceManagement) },
+        DashCardData(
+            Icons.AutoMirrored.Outlined.Article, HHTheme.colors.logsTile, "Logs & storage",
+            used?.let { "${formatter.size(it)} / 128 GB used" } ?: "128 GB storage",
+            { TaskPill(state.task(SmartNavTask.Logs), "Downloaded", idle = "Not started" to HHTheme.colors.neutral) },
+        ) { open(SmartNavPage.Logs) },
     )
+}
+
+/** Two small groups side by side on a wide window, so the page stays short; stacked when narrow. */
+@Composable
+private fun PairedGroups(left: @Composable () -> Unit, right: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= PAIRED_GROUPS_MIN_WIDTH) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Top) {
+                Box(Modifier.weight(1f)) { left() }
+                Box(Modifier.weight(1f)) { right() }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                left()
+                right()
+            }
+        }
+    }
 }
 
 /** A group's heading over its grid of cards. */
@@ -272,7 +320,7 @@ private fun CardGroup(title: String, cards: List<DashCardData>) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CardGrid(cards: List<DashCardData>) {
+internal fun CardGrid(cards: List<DashCardData>) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = (maxWidth / DASH_CARD_MIN_WIDTH).toInt().coerceIn(1, minOf(DASH_MAX_COLUMNS, cards.size))
         FlowRow(
@@ -288,12 +336,12 @@ private fun CardGrid(cards: List<DashCardData>) {
 }
 
 /**
- * One card, styled like the File transfer cards: a strip in its colour along the top, its tile and
+ * One card: a strip in its colour along the top, its tile and
  * status, the name, and what is staged with an arrow. The whole card opens the page; it lifts on
  * hover or keyboard focus.
  */
 @Composable
-private fun DashCard(card: DashCardData, modifier: Modifier) {
+internal fun DashCard(card: DashCardData, modifier: Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val focused by interaction.collectIsFocusedAsState()
@@ -390,6 +438,7 @@ private val SIDE_BY_SIDE_MIN_WIDTH = 820.dp
 private val DASH_CARD_MIN_WIDTH = 240.dp
 private val DASH_CARD_MIN_HEIGHT = 168.dp
 private val HERO_SIDE_BY_SIDE_WIDTH = 860.dp
+private val PAIRED_GROUPS_MIN_WIDTH = 1000.dp
 private val HERO_STAT_WIDTH = 132.dp
 private const val DASH_MAX_COLUMNS = 4
 private val TABLE_GAP = 16.dp

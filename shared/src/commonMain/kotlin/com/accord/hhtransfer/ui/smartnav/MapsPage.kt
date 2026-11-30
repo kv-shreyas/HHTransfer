@@ -58,40 +58,56 @@ import com.accord.hhtransfer.ui.theme.Tone
 import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
 
 /**
- * Maps, opened from File transfer. Three numbers up top (what the phone has, the space it uses, what
- * is still missing), then the staged sets as a table to tick and upload, then a way to preview them.
+ * Maps, opened from the Overview: a small hub with two cards. Map file transfer stages map sets,
+ * compares them with the phone and uploads what is missing; Map preview checks a map renders first.
  */
 @Composable
 internal fun MapsPage(
+    state: SmartNavUiState,
+    formatter: DisplayFormatter,
+    onBack: () -> Unit,
+    onOpenTransfers: () -> Unit,
+    onOpenTransfer: () -> Unit,
+    onOpenPreview: () -> Unit,
+) {
+    PageHeading(Icons.Outlined.Map, HHTheme.colors.mapsTile, "Maps", null, onBack)
+    TaskBanner(state, SmartNavTask.Maps, onOpenTransfers)
+
+    val sets = state.mapSets
+    val found = state.offlineMaps
+    CardGrid(
+        listOf(
+            DashCardData(
+                Icons.Outlined.Upload, HHTheme.colors.mapsTile, "Map file transfer",
+                "${plural(sets.size, "map set")} · ${formatter.size(sets.sumOf { it.sizeBytes })}",
+                { TaskPill(state.task(SmartNavTask.Maps), "Uploaded", idle = "Not started" to HHTheme.colors.neutral) },
+                onClick = onOpenTransfer,
+            ),
+            DashCardData(
+                Icons.Outlined.TravelExplore, HHTheme.colors.mapsTile, "Map preview",
+                if (found.isEmpty()) "No map files" else
+                    "${found.count { it.kind == OfflineMapKind.Vector }} vector · ${found.count { it.kind == OfflineMapKind.Raster }} raster",
+                onClick = onOpenPreview,
+            ),
+        ),
+    )
+}
+
+/**
+ * Map file transfer, opened from Maps. Three numbers up top (what the phone has, the space it uses,
+ * what is still missing), then the staged sets as a table to tick and upload.
+ */
+@Composable
+internal fun MapTransferPage(
     state: SmartNavUiState,
     viewModel: SmartNavViewModel,
     formatter: DisplayFormatter,
     onBack: () -> Unit,
     onOpenTransfers: () -> Unit,
-    onOpenPreview: () -> Unit,
 ) {
-    PageHeading(Icons.Outlined.Map, HHTheme.colors.mapsTile, "Maps", null, onBack)
+    PageHeading(Icons.Outlined.Upload, HHTheme.colors.mapsTile, "Map file transfer", null, onBack)
     TaskBanner(state, SmartNavTask.Maps, onOpenTransfers)
-    MapsSection(state, viewModel, formatter, onOpenPreview)
-    MapPreviewCard(state, onOpenPreview)
-}
-
-/** Check a map renders before it goes to the phone: one row, one button. */
-@Composable
-private fun MapPreviewCard(state: SmartNavUiState, onOpenPreview: () -> Unit) {
-    val found = state.offlineMaps
-    Card(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Tile(Icons.Outlined.TravelExplore, HHTheme.colors.mapsTile, size = 40.dp)
-            Text("Map preview", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            if (found.isNotEmpty()) {
-                Pill("${found.count { it.kind == OfflineMapKind.Vector }} vector", HHTheme.colors.mapsTile)
-                Pill("${found.count { it.kind == OfflineMapKind.Raster }} raster", HHTheme.colors.updatesTile)
-            }
-            Spacer(Modifier.weight(1f))
-            SecondaryButton("Open preview", onOpenPreview, icon = Icons.Outlined.Map)
-        }
-    }
+    MapsSection(state, viewModel, formatter, onOpenPreview = {})
 }
 
 @Composable

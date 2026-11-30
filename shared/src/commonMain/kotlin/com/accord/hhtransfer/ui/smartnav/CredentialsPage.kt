@@ -39,7 +39,7 @@ import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
 
-/** Credentials, opened from File transfer. */
+/** Credentials, opened from the Overview. */
 @Composable
 internal fun CredentialsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, onBack: () -> Unit, onOpenTransfers: () -> Unit) {
     PageHeading(Icons.Outlined.Key, HHTheme.colors.credentialsTile, "Credentials", null, onBack)

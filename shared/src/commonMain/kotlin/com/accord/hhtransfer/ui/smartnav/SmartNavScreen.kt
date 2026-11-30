@@ -85,9 +85,9 @@ import com.accord.hhtransfer.presentation.smartnav.TaskState
 /** Hub and spoke: the overview is the hub, and every task screen has a breadcrumb and a way back to it. */
 internal enum class SmartNavPage(val title: String) {
     Overview("Overview"),
-    Transfer("File transfer"),
     Clone("Clone to device"),
     Maps("Maps"),
+    MapTransfer("Map file transfer"),
     Credentials("Credentials"),
     Updates("App & firmware updates"),
     Logs("Logs & storage"),
@@ -96,11 +96,13 @@ internal enum class SmartNavPage(val title: String) {
     Tracks("Track replay"),
     DeviceManagement("Device management");
 
-    /** The page one level up: Clone, Maps and Credentials open from File transfer; map preview from Maps. */
+    /**
+     * The page one level up. Every page opens from the Overview, except Map file transfer and Map
+     * preview, which open from Maps; so no breadcrumb is deeper than SmartNav › Maps › Map preview.
+     */
     val parent: SmartNavPage? get() = when (this) {
         Overview -> null
-        Clone, Maps, Credentials -> Transfer
-        MapPreview -> Maps
+        MapTransfer, MapPreview -> Maps
         else -> Overview
     }
 }
@@ -126,7 +128,7 @@ fun SmartNavScreen(
     val state by viewModel.state.collectAsState()
     var page by remember { mutableStateOf(SmartNavPage.Overview) }
     val open: (SmartNavPage) -> Unit = { page = it }
-    // Back goes one level up, so Maps and Credentials return to File transfer.
+    // Back goes one level up: to the Overview, or from Map preview to Maps.
     val back = { page = page.parent ?: SmartNavPage.Overview }
     val mapViewerState by mapViewer.state.collectAsState()
     val navigationState by navigation.state.collectAsState()
@@ -167,8 +169,8 @@ fun SmartNavScreen(
         }
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
             Column(
-                // The Overview and File transfer (whose sections sit side by side) may use more of the window; other task pages keep a readable width.
-                Modifier.widthIn(max = if (page == SmartNavPage.Overview || page == SmartNavPage.Transfer) 1600.dp else 1120.dp).fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 28.dp, bottom = 48.dp),
+                // The Overview may use more of the window; task pages keep a readable width.
+                Modifier.widthIn(max = if (page == SmartNavPage.Overview) 1600.dp else 1120.dp).fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 28.dp, bottom = 48.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 state.error?.let { ErrorBanner(it, onDismiss = viewModel::dismissMessage) }
@@ -179,16 +181,13 @@ fun SmartNavScreen(
                 when (page) {
                     SmartNavPage.Overview -> OverviewPage(state, formatter, open, onOpenTransfers, navigationState, tracksState, onOpenSettings)
                     SmartNavPage.MapPreview, SmartNavPage.Navigation, SmartNavPage.Tracks, SmartNavPage.DeviceManagement -> Unit
-                    SmartNavPage.Transfer -> TransferPage(
-                        state, viewModel, back,
-                        onOpenClone = { open(SmartNavPage.Clone) },
-                        onOpenMaps = { open(SmartNavPage.Maps) },
-                        onOpenCredentials = { open(SmartNavPage.Credentials) },
-                        onOpenSettings = onOpenSettings,
-                        onOpenTransfers = onOpenTransfers,
+                    SmartNavPage.Clone -> ClonePage(state, viewModel, back, onOpenTransfers, onOpenSettings)
+                    SmartNavPage.Maps -> MapsPage(
+                        state, formatter, back, onOpenTransfers,
+                        onOpenTransfer = { open(SmartNavPage.MapTransfer) },
+                        onOpenPreview = { open(SmartNavPage.MapPreview) },
                     )
-                    SmartNavPage.Clone -> ClonePage(state, viewModel, back, onOpenTransfers)
-                    SmartNavPage.Maps -> MapsPage(state, viewModel, formatter, back, onOpenTransfers) { open(SmartNavPage.MapPreview) }
+                    SmartNavPage.MapTransfer -> MapTransferPage(state, viewModel, formatter, back, onOpenTransfers)
                     SmartNavPage.Credentials -> CredentialsPage(state, viewModel, back, onOpenTransfers)
                     SmartNavPage.Updates -> UpdatesPage(state, viewModel, appUpdates, formatter, back)
                     SmartNavPage.Logs -> LogsPage(state, viewModel, formatter, back)
