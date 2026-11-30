@@ -63,6 +63,7 @@ import com.accord.hhtransfer.presentation.devicemanagement.FileEditor
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.ui.components.dialog.InputDialog
 
 @Composable
 internal fun FilesTab(state: DeviceFilesUiState, viewModel: DeviceFilesViewModel, formatter: DisplayFormatter) {
@@ -201,32 +202,22 @@ private fun FileRow(entry: FileEntry, checked: Boolean, busy: Boolean, formatter
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Rename an item or name a new folder, with the name checked as it is typed. Built on [InputDialog]. */
 @Composable
 private fun FileEditorDialog(editor: FileEditor, viewModel: DeviceFilesViewModel) {
     val problem = viewModel.editorProblem(editor)
-    BasicAlertDialog(onDismissRequest = viewModel::closeEditor, modifier = Modifier.widthIn(max = 460.dp)) {
-        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 12.dp) {
-            Column {
-                Row(Modifier.padding(start = 22.dp, end = 10.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (editor is FileEditor.Rename) "Rename ${editor.entry.name}" else "New folder", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    TooltipIconButton(Icons.Outlined.Close, "Close", viewModel::closeEditor)
-                }
-                Column(Modifier.padding(horizontal = 22.dp, vertical = 8.dp)) {
-                    Field("Name", editor.name, viewModel::updateEditorName, error = problem.takeIf { editor.name.isNotEmpty() })
-                }
-                Row(
-                    Modifier.padding(top = 8.dp).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 22.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                ) {
-                    TextButton(viewModel::closeEditor, shape = MaterialTheme.shapes.small) { Text("Cancel", color = MaterialTheme.colorScheme.secondary) }
-                    Button(viewModel::saveEditor, enabled = problem == null, shape = MaterialTheme.shapes.small) {
-                        Text(if (editor is FileEditor.Rename) "Rename" else "Create", fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-        }
-    }
+    val rename = editor is FileEditor.Rename
+    InputDialog(
+        title = if (editor is FileEditor.Rename) "Rename ${editor.entry.name}" else "New folder",
+        label = "Name",
+        value = editor.name,
+        onValueChange = viewModel::updateEditorName,
+        confirmLabel = if (rename) "Rename" else "Create",
+        onConfirm = viewModel::saveEditor,
+        onDismiss = viewModel::closeEditor,
+        error = problem.takeIf { editor.name.isNotEmpty() },
+        icon = if (rename) Icons.Outlined.DriveFileRenameOutline else Icons.Outlined.CreateNewFolder,
+    )
 }
 
 @Composable

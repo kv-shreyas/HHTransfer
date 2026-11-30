@@ -83,6 +83,9 @@ import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.ui.components.EmptyState
 import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.ui.components.dialog.HHDialog
+import com.accord.hhtransfer.ui.components.dialog.DialogKind
+import com.accord.hhtransfer.ui.components.dialog.DialogAction
 
 @Composable
 internal fun DatabaseTab(state: DeviceDatabaseUiState, viewModel: DeviceDatabaseViewModel, formatter: DisplayFormatter) {
@@ -351,60 +354,46 @@ private fun RecordEditorDialog(editor: RecordEditor, state: DeviceDatabaseUiStat
         is RecordEditor.EditZone -> "grid zone"
         is RecordEditor.EditIgrsZone -> "IGRS zone"
     }
-    BasicAlertDialog(onDismissRequest = viewModel::closeEditor, modifier = Modifier.widthIn(max = 620.dp)) {
-        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 12.dp) {
-            Column {
-                Row(Modifier.padding(start = 22.dp, end = 10.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    TooltipIconButton(Icons.Outlined.Close, "Close", viewModel::closeEditor)
+    HHDialog(
+        kind = DialogKind.Info,
+        title = title,
+        icon = if (editor.isNew) Icons.Outlined.Add else Icons.Outlined.Edit,
+        onDismissRequest = viewModel::closeEditor,
+        dismissOnClickOutside = false,
+        maxWidth = 620.dp,
+        primary = DialogAction("Save", enabled = problem == null && !state.isBusy, onClick = viewModel::saveEditor),
+        dismiss = DialogAction("Cancel", onClick = viewModel::closeEditor),
+    ) {
+        Column(
+            Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when (editor) {
+                is RecordEditor.EditWaypoint -> WaypointFields(editor, viewModel)
+                is RecordEditor.EditRoute -> RouteFields(editor, state, viewModel)
+                is RecordEditor.EditZone -> {
+                    Field("Name", editor.name, { v -> viewModel.updateEditor { (it as RecordEditor.EditZone).copy(name = v) } })
+                    ZoneFields(editor.fields) { f -> viewModel.updateEditor { (it as RecordEditor.EditZone).copy(fields = f) } }
+                    SwitchRow("Use this zone in SmartNav", editor.isSelected) { v -> viewModel.updateEditor { (it as RecordEditor.EditZone).copy(isSelected = v) } }
+                    Muted("SmartNav uses one grid zone at a time, so turning this on turns it off for the others.")
                 }
-                Column(
-                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    when (editor) {
-                        is RecordEditor.EditWaypoint -> WaypointFields(editor, viewModel)
-                        is RecordEditor.EditRoute -> RouteFields(editor, state, viewModel)
-                        is RecordEditor.EditZone -> {
-                            Field("Name", editor.name, { v -> viewModel.updateEditor { (it as RecordEditor.EditZone).copy(name = v) } })
-                            ZoneFields(editor.fields) { f -> viewModel.updateEditor { (it as RecordEditor.EditZone).copy(fields = f) } }
-                            SwitchRow("Use this zone in SmartNav", editor.isSelected) { v -> viewModel.updateEditor { (it as RecordEditor.EditZone).copy(isSelected = v) } }
-                            Muted("SmartNav uses one grid zone at a time, so turning this on turns it off for the others.")
-                        }
-                        is RecordEditor.EditIgrsZone -> {
-                            Field("Name", editor.name, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(name = v) } })
-                            ZoneFields(editor.fields) { f -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(fields = f) } }
-                            Text("Area covered", style = MaterialTheme.typography.titleSmall)
-                            PairedFields(
-                                "Minimum latitude" to editor.latitudeMin, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(latitudeMin = v) } },
-                                "Maximum latitude" to editor.latitudeMax, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(latitudeMax = v) } },
-                            )
-                            PairedFields(
-                                "Minimum longitude" to editor.longitudeMin, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(longitudeMin = v) } },
-                                "Maximum longitude" to editor.longitudeMax, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(longitudeMax = v) } },
-                            )
-                        }
-                    }
-                }
-                Row(
-                    Modifier.padding(top = 10.dp).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 22.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        problem.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = HHTheme.colors.danger.content,
-                        maxLines = 2,
-                        modifier = Modifier.weight(1f),
+                is RecordEditor.EditIgrsZone -> {
+                    Field("Name", editor.name, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(name = v) } })
+                    ZoneFields(editor.fields) { f -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(fields = f) } }
+                    Text("Area covered", style = MaterialTheme.typography.titleSmall)
+                    PairedFields(
+                        "Minimum latitude" to editor.latitudeMin, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(latitudeMin = v) } },
+                        "Maximum latitude" to editor.latitudeMax, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(latitudeMax = v) } },
                     )
-                    TextButton(viewModel::closeEditor, shape = MaterialTheme.shapes.small) { Text("Cancel", color = MaterialTheme.colorScheme.secondary) }
-                    Button(viewModel::saveEditor, enabled = problem == null && !state.isBusy, shape = MaterialTheme.shapes.small) {
-                        Text("Save", fontWeight = FontWeight.SemiBold)
-                    }
+                    PairedFields(
+                        "Minimum longitude" to editor.longitudeMin, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(longitudeMin = v) } },
+                        "Maximum longitude" to editor.longitudeMax, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(longitudeMax = v) } },
+                    )
                 }
             }
         }
+        // Why Save is off, in red under the fields.
+        problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = HHTheme.colors.danger.content, maxLines = 2) }
     }
 }
 

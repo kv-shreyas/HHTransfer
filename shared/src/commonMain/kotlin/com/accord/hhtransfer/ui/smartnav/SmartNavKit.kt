@@ -81,6 +81,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
 import com.accord.hhtransfer.presentation.smartnav.TaskState
+import com.accord.hhtransfer.ui.components.dialog.HHDialog
+import com.accord.hhtransfer.ui.components.dialog.DialogKind
+import com.accord.hhtransfer.ui.components.dialog.DialogAction
+import com.accord.hhtransfer.ui.components.dialog.ConfirmationDialog
 
 // Building blocks shared by the SmartNav screens, following the canvas's design system.
 
@@ -273,10 +277,10 @@ internal fun displayPath(path: String): String =
 internal fun plural(count: Int, one: String, many: String = one + "s") = if (count == 1) "1 $one" else "$count $many"
 
 /**
- * Asks before anything is overwritten. Skip is the safe default, so it is the primary button.
+ * Asks before anything is overwritten, listing the files that clash. Skip is the safe default, so it
+ * is the primary button; Replace is beside it and Cancel stops. Built on [HHDialog].
  * [sections]: section header (a device name, or empty for none), then folder, then files.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ConflictDialog(
     title: String,
@@ -287,66 +291,48 @@ internal fun ConflictDialog(
     skipHint: String,
     onChoice: (ConflictChoice) -> Unit,
 ) {
-    BasicAlertDialog(onDismissRequest = { onChoice(ConflictChoice.Cancel) }) {
-        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 12.dp) {
-            Column {
-                Row(Modifier.padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Box(Modifier.size(40.dp).background(HHTheme.colors.warning.container, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = HHTheme.colors.warning.content, modifier = Modifier.size(20.dp))
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(title, style = MaterialTheme.typography.titleLarge)
-                        Muted(intro)
-                    }
-                }
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = RoundedCornerShape(10.dp),
-                    border = cardBorder(),
-                    modifier = Modifier.padding(horizontal = 22.dp).fillMaxWidth(),
+    HHDialog(
+        kind = DialogKind.Warning,
+        title = title,
+        message = intro,
+        onDismissRequest = { onChoice(ConflictChoice.Cancel) },
+        dismissOnClickOutside = false,
+        primary = DialogAction(skipLabel) { onChoice(ConflictChoice.Skip) },
+        secondary = DialogAction("Replace ${plural(count, "file")}") { onChoice(ConflictChoice.Replace) },
+        dismiss = DialogAction("Cancel") { onChoice(ConflictChoice.Cancel) },
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(10.dp),
+            border = cardBorder(),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            SelectionContainer {
+                Column(
+                    Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SelectionContainer {
-                        Column(
-                            Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            sections.forEach { (header, folders) ->
-                                if (header.isNotEmpty()) Text(header, style = MaterialTheme.typography.titleSmall)
-                                folders.forEach { (folder, files) ->
-                                    Column {
-                                        Text(folder, style = CodeTextStyle.copy(fontSize = 12.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        files.forEach { Text(it, style = CodeTextStyle.copy(fontSize = 12.sp), modifier = Modifier.padding(start = 16.dp)) }
-                                    }
-                                }
+                    sections.forEach { (header, folders) ->
+                        if (header.isNotEmpty()) Text(header, style = MaterialTheme.typography.titleSmall)
+                        folders.forEach { (folder, files) ->
+                            Column {
+                                Text(folder, style = CodeTextStyle.copy(fontSize = 12.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                files.forEach { Text(it, style = CodeTextStyle.copy(fontSize = 12.sp), modifier = Modifier.padding(start = 16.dp)) }
                             }
                         }
                     }
                 }
-                Muted(skipHint, Modifier.padding(start = 22.dp, end = 22.dp, top = 12.dp))
-                Row(
-                    Modifier.padding(top = 18.dp).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 22.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                ) {
-                    TextButton({ onChoice(ConflictChoice.Cancel) }, shape = MaterialTheme.shapes.small) {
-                        Text("Cancel", color = MaterialTheme.colorScheme.secondary)
-                    }
-                    SecondaryButton("Replace ${plural(count, "file")}", { onChoice(ConflictChoice.Replace) })
-                    Button(
-                        { onChoice(ConflictChoice.Skip) },
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.height(40.dp),
-                    ) { Text(skipLabel, fontWeight = FontWeight.SemiBold) }
-                }
             }
         }
+        Muted(skipHint)
     }
 }
 
 /**
- * Asks before something that can't be undone. [details] are listed in a box, like the files in
- * [ConflictDialog]. A [destructive] action gets a red button; Cancel is always there.
+ * Asks before something that can't be undone: the app's [ConfirmationDialog], kept under this name so
+ * the SmartNav, Settings and Tracks screens call it as before. [details] are listed in a box; a
+ * [destructive] action gets a red button. Cancel is always there.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ConfirmDialog(
     title: String,
@@ -355,54 +341,9 @@ internal fun ConfirmDialog(
     onResult: (Boolean) -> Unit,
     details: List<String> = emptyList(),
     destructive: Boolean = false,
-    icon: ImageVector = Icons.Outlined.WarningAmber,
+    icon: ImageVector? = null,
 ) {
-    val tone = if (destructive) HHTheme.colors.danger else HHTheme.colors.warning
-    BasicAlertDialog(onDismissRequest = { onResult(false) }) {
-        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 12.dp) {
-            Column {
-                Row(Modifier.padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Box(Modifier.size(40.dp).background(tone.container, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(icon, contentDescription = null, tint = tone.content, modifier = Modifier.size(20.dp))
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(title, style = MaterialTheme.typography.titleLarge)
-                        Muted(body)
-                    }
-                }
-                if (details.isNotEmpty()) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = RoundedCornerShape(10.dp),
-                        border = cardBorder(),
-                        modifier = Modifier.padding(horizontal = 22.dp).fillMaxWidth(),
-                    ) {
-                        Column(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                            details.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                        }
-                    }
-                }
-                Row(
-                    Modifier.padding(top = 18.dp).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 22.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                ) {
-                    TextButton({ onResult(false) }, shape = MaterialTheme.shapes.small) {
-                        Text("Cancel", color = MaterialTheme.colorScheme.secondary)
-                    }
-                    Button(
-                        { onResult(true) },
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.height(40.dp),
-                        colors = if (destructive) {
-                            ButtonDefaults.buttonColors(containerColor = HHTheme.colors.danger.content, contentColor = Color.White)
-                        } else {
-                            ButtonDefaults.buttonColors()
-                        },
-                    ) { Text(confirmLabel, fontWeight = FontWeight.SemiBold) }
-                }
-            }
-        }
-    }
+    ConfirmationDialog(title, body, confirmLabel, onResult, details, destructive, icon)
 }
 
 // ---- The staging folder: one quiet line under a page heading
@@ -464,6 +405,26 @@ internal val SmartNavTask.runningLabel: String
         SmartNavTask.Credentials -> "Writing passwords"
         SmartNavTask.Updates -> "Pushing packages"
         SmartNavTask.Logs -> "Downloading logs"
+    }
+
+/** A finished job's dialog title. */
+internal val SmartNavTask.doneTitle: String
+    get() = when (this) {
+        SmartNavTask.Clone -> "Clone finished"
+        SmartNavTask.Maps -> "Maps uploaded"
+        SmartNavTask.Credentials -> "Password Transferred successfully"
+        SmartNavTask.Updates -> "Packages pushed"
+        SmartNavTask.Logs -> "Logs downloaded"
+    }
+
+/** A job's dialog title when some of its transfers failed. */
+internal val SmartNavTask.failedTitle: String
+    get() = when (this) {
+        SmartNavTask.Clone -> "Clone didn't fully finish"
+        SmartNavTask.Maps -> "Some maps didn't upload"
+        SmartNavTask.Credentials -> "Some passwords weren't written"
+        SmartNavTask.Updates -> "Some packages weren't pushed"
+        SmartNavTask.Logs -> "Some logs didn't download"
     }
 
 /**

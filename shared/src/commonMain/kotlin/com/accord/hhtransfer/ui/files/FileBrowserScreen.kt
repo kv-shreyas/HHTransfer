@@ -33,7 +33,6 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.Usb
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -77,6 +76,8 @@ import com.accord.hhtransfer.ui.components.ErrorBanner
 import com.accord.hhtransfer.ui.components.ScreenHeader
 import com.accord.hhtransfer.ui.components.SectionCard
 import com.accord.hhtransfer.ui.components.TooltipIconButton
+import com.accord.hhtransfer.ui.components.dialog.InputDialog
+import com.accord.hhtransfer.ui.components.dialog.ConfirmationDialog
 
 private sealed interface FileDialog {
     data object NewFolder : FileDialog
@@ -151,31 +152,33 @@ fun FileBrowserScreen(
     }
 
     when (val current = dialog) {
-        FileDialog.NewFolder -> NameDialog("New folder", "", "Create", { dialog = null }) {
-            viewModel.createFolder(it)
-            dialog = null
-        }
-        is FileDialog.Rename -> NameDialog("Rename", current.file.name, "Rename", { dialog = null }) {
-            viewModel.rename(current.file, it)
-            dialog = null
-        }
-        is FileDialog.Delete -> AlertDialog(
-            onDismissRequest = { dialog = null },
-            title = { Text("Delete ${current.file.name}?") },
-            text = { Text("This permanently deletes it from the phone. You can't undo this.") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.delete(current.file)
-                        dialog = null
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                ) { Text("Delete") }
+        FileDialog.NewFolder -> InputDialog(
+            title = "New folder", label = "Name", initialValue = "", confirmLabel = "Create",
+            icon = Icons.Outlined.CreateNewFolder,
+            onConfirm = {
+                viewModel.createFolder(it)
+                dialog = null
             },
-            dismissButton = { TextButton({ dialog = null }) { Text("Cancel") } },
+            onDismiss = { dialog = null },
+        )
+        is FileDialog.Rename -> InputDialog(
+            title = "Rename", label = "Name", initialValue = current.file.name, confirmLabel = "Rename",
+            icon = Icons.Outlined.DriveFileRenameOutline,
+            onConfirm = {
+                viewModel.rename(current.file, it)
+                dialog = null
+            },
+            onDismiss = { dialog = null },
+        )
+        is FileDialog.Delete -> ConfirmationDialog(
+            title = "Delete ${current.file.name}?",
+            message = "This permanently deletes it from the phone. You can't undo this.",
+            confirmLabel = "Delete",
+            destructive = true,
+            onResult = { ok ->
+                if (ok) viewModel.delete(current.file)
+                dialog = null
+            },
         )
         null -> Unit
     }
@@ -348,38 +351,6 @@ private fun MoreMenu(name: String, onRename: () -> Unit, onDelete: () -> Unit) {
             )
         }
     }
-}
-
-@Composable
-private fun NameDialog(
-    title: String,
-    initialValue: String,
-    confirmLabel: String,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit,
-) {
-    var value by remember { mutableStateOf(TextFieldValue(initialValue, TextRange(0, initialValue.length))) }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    val canConfirm = value.text.isNotBlank()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                label = { Text("Name") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).onEnterOrEscape(
-                    onEnter = { if (canConfirm) onConfirm(value.text) },
-                    onEscape = onDismiss,
-                ),
-            )
-        },
-        confirmButton = { Button({ onConfirm(value.text) }, enabled = canConfirm) { Text(confirmLabel) } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
-    )
 }
 
 private fun Modifier.onEnterOrEscape(onEnter: () -> Unit, onEscape: () -> Unit) = onPreviewKeyEvent { event ->

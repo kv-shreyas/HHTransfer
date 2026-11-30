@@ -77,6 +77,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import com.accord.hhtransfer.ui.theme.Tone
+import com.accord.hhtransfer.ui.components.dialog.AppDialog
+import com.accord.hhtransfer.ui.components.dialog.AppDialogHost
+import com.accord.hhtransfer.ui.components.dialog.DialogAction
+import com.accord.hhtransfer.presentation.smartnav.TaskState
 
 /** Hub and spoke: the overview is the hub, and every task screen has a breadcrumb and a way back to it. */
 internal enum class SmartNavPage(val title: String) {
@@ -137,6 +141,7 @@ fun SmartNavScreen(
     }
 
     state.confirmation?.let { Confirmation(it, viewModel) }
+    TaskResultDialogs(state, onOpenTransfers)
 
     Column(Modifier.fillMaxSize()) {
         TopBar(
@@ -401,6 +406,37 @@ private fun TargetChip(name: String, ticked: Boolean, onToggle: () -> Unit) {
 
 /** A phone by where it is plugged in; its name only when bus and port aren't known. */
 private val com.accord.hhtransfer.domain.model.UsbDevice.targetName: String get() = usbPosition.ifEmpty { name }
+
+/**
+ * When a job started this session finishes, says so in a dialog: Completed when every transfer
+ * worked, Failure when some didn't, with a way to Transfers either way. Only a change from running
+ * opens one, so finished jobs don't pop up again when the screen is opened later.
+ */
+@Composable
+private fun TaskResultDialogs(state: SmartNavUiState, onOpenTransfers: () -> Unit) {
+    var dialog by remember { mutableStateOf<AppDialog?>(null) }
+    var previous by remember { mutableStateOf(state.tasks) }
+    LaunchedEffect(state.tasks) {
+        val viewTransfers = DialogAction("View in Transfers") {
+            dialog = null
+            onOpenTransfers()
+        }
+        state.tasks.forEach { (task, now) ->
+            val before = previous[task] as? TaskState.Running ?: return@forEach
+            when (now) {
+                is TaskState.Done -> dialog = AppDialog.Completed(task.doneTitle, "${plural(before.total, "transfer")} finished.", action = viewTransfers)
+                is TaskState.Failed -> dialog = AppDialog.Failure(
+                    task.failedTitle,
+                    "${now.failed} of ${plural(now.total, "transfer")} didn't finish.",
+                    action = viewTransfers,
+                )
+                else -> Unit
+            }
+        }
+        previous = state.tasks
+    }
+    AppDialogHost(dialog) { dialog = null }
+}
 
 @Composable
 private fun Message(text: String, onDismiss: () -> Unit) {
