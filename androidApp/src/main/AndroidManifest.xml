@@ -4,6 +4,7 @@
     android:sharedUserId="android.uid.system">
 
 
+
 <queries>
         <package android:name="com.example.smartnav_v3" />
         <provider android:authorities="com.example.smartnav_v3.storageprovider" />

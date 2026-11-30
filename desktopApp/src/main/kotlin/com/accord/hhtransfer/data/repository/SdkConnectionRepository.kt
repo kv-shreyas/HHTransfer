@@ -43,6 +43,7 @@ class SdkConnectionRepository(
     override suspend fun connect(deviceId: String): Result<Unit> {
         val session = sessions.getSession(deviceId) ?: return Result.failure(HostError.ConnectionLost())
         if (session.isConnecting || session.isReady) return Result.success(Unit)
+        com.accord.hhtransfer.platform.ProcessConflictHelper.killConflictingUsbProcesses()
         return if (session.connect()) Result.success(Unit) else Result.failure(HostError.ConnectionFailed())
     }
 

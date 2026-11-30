@@ -8,6 +8,7 @@ plugins {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":usb-driver-installer"))
 
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutinesSwing)
@@ -33,7 +34,7 @@ dependencies {
 // resources folder for `run` and for the Linux packages only, and tells the app where that is through
 // the compose.application.resources.dir property. FlashStationLauncher looks there first.
 val appResourcesDir = layout.buildDirectory.dir("appResources")
-val prepareFlashStation by tasks.registering(Sync::class) {
+val prepareFlashStation = tasks.register<Sync>("prepareFlashStation") {
     from(rootProject.layout.projectDirectory.file("tools/HandheldOSFlashStation-EXE"))
     into(appResourcesDir.map { it.dir("linux-x64") })
     filePermissions { unix("rwxr-xr-x") }
@@ -46,10 +47,15 @@ compose.desktop {
 
         nativeDistributions {
             appResourcesRootDir.set(appResourcesDir)
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
+            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb)
             packageName = "com.accord.hhtransfer"
             packageVersion = "1.0.0"
-            modules("java.instrument", "jdk.unsupported")
+            includeAllModules = true
+            modules("java.sql", "java.instrument", "jdk.unsupported")
+
+            buildTypes.release.proguard {
+                isEnabled.set(false)
+            }
         }
     }
 }
