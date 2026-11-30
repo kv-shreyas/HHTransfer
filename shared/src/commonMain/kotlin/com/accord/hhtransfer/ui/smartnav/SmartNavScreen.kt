@@ -73,6 +73,10 @@ import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.ui.components.ErrorBanner
 import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.theme.HHTheme
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import com.accord.hhtransfer.ui.theme.Tone
 
 /** Hub and spoke: the overview is the hub, and every task screen has a breadcrumb and a way back to it. */
 internal enum class SmartNavPage(val title: String) {
@@ -189,7 +193,11 @@ fun SmartNavScreen(
     }
 }
 
-/** Breadcrumb on the left; how many devices are targeted and the transfer queue on the right. */
+/**
+ * The bar over every SmartNav page. One row: the breadcrumb on the left, the target count (on pages
+ * without the "Send to" row) and Transfers on the right. Pages that send to phones add a slim
+ * "Send to" row of phone chips under it.
+ */
 @Composable
 private fun TopBar(
     page: SmartNavPage,
@@ -206,33 +214,20 @@ private fun TopBar(
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Column {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 32.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 24.dp, end = 32.dp, top = 8.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // SmartNav / Maps / Map preview: every level above the current page is a link back to it.
-                    val trail = generateSequence(page.parent) { it.parent }.toList().asReversed()
-                    if (page == SmartNavPage.Overview) {
-                        Text("SmartNav", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        trail.forEach { level ->
-                            val label = if (level == SmartNavPage.Overview) "SmartNav" else level.title
-                            TextButton({ onOpen(level) }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(label, style = MaterialTheme.typography.labelLarge) }
-                            Text("/", color = MaterialTheme.colorScheme.outline)
-                        }
-                    }
-                    if (page != SmartNavPage.Overview) Text(page.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                }
+                Breadcrumb(page, onOpen, Modifier.weight(1f))
                 if (!showTargets) {
                     val total = state.devices.size
-                    HeaderChip(
-                        icon = Icons.Outlined.PhoneAndroid,
-                        text = if (total == 0) "No devices connected" else "${state.targets.size} of ${plural(total, "device")} targeted",
-                        onClick = null,
+                    StatusChip(
+                        Icons.Outlined.PhoneAndroid,
+                        if (total == 0) "No devices" else "${state.targets.size} of $total targeted",
+                        tone = if (total > 0 && state.targets.isEmpty()) HHTheme.colors.warning else HHTheme.colors.neutral,
                     )
                 }
-                HeaderChip(Icons.Outlined.SwapVert, "Transfers", onOpenTransfers, badge = activeTransfers.takeIf { it > 0 })
+                TransfersButton(activeTransfers, onOpenTransfers)
             }
             if (showTargets) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
@@ -244,10 +239,85 @@ private fun TopBar(
 }
 
 /**
+ * SmartNav › Maps › Map preview. Every level above the current page is a link back to it; the current
+ * page is bold and not a link.
+ */
+@Composable
+private fun Breadcrumb(page: SmartNavPage, onOpen: (SmartNavPage) -> Unit, modifier: Modifier = Modifier) {
+    val trail = generateSequence(page.parent) { it.parent }.toList().asReversed()
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.Explore, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp, end = 4.dp).size(18.dp))
+        if (page == SmartNavPage.Overview) {
+            Text("SmartNav", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+            return@Row
+        }
+        trail.forEach { level ->
+            TextButton({ onOpen(level) }, shape = MaterialTheme.shapes.extraSmall, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                Text(if (level == SmartNavPage.Overview) "SmartNav" else level.title, style = MaterialTheme.typography.titleSmall, color = muted, maxLines = 1)
+            }
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
+        }
+        Text(
+            page.title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 6.dp),
+        )
+    }
+}
+
+/** A read-only status in a tinted pill, e.g. how many phones are targeted. */
+@Composable
+private fun StatusChip(icon: ImageVector, text: String, tone: Tone) {
+    Row(
+        Modifier.heightIn(min = 32.dp).background(tone.container, CircleShape).padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = tone.content, modifier = Modifier.size(15.dp))
+        Text(text, style = MaterialTheme.typography.labelLarge, color = tone.content, maxLines = 1)
+    }
+}
+
+/** Transfers: outlined when idle; tinted with a count while anything is queued or running. */
+@Composable
+private fun TransfersButton(active: Int, onClick: () -> Unit) {
+    val busy = active > 0
+    OutlinedButton(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        border = BorderStroke(1.dp, if (busy) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline),
+        contentPadding = PaddingValues(start = 12.dp, end = if (busy) 8.dp else 14.dp),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (busy) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent,
+            contentColor = if (busy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+        ),
+        modifier = Modifier.heightIn(min = 36.dp),
+    ) {
+        Icon(Icons.Outlined.SwapVert, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.size(8.dp))
+        Text("Transfers", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        if (busy) {
+            Spacer(Modifier.size(8.dp))
+            Text(
+                "$active",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.background(MaterialTheme.colorScheme.primary, CircleShape).padding(horizontal = 7.dp, vertical = 1.dp),
+            )
+        }
+    }
+}
+
+/**
  * The phones every send, push and fetch on this page goes to, to tick and untick without going back
- * to the Overview. Phones are named by where they are plugged in (bus and port), which is what tells
- * identical handhelds apart. Changing targets affects what is started next; transfers already queued
- * carry on to the phones they were started for.
+ * to the Overview: "Send to", a count, a chip per phone, and Select all. Phones are named by where they
+ * are plugged in (bus and port), which tells identical handhelds apart. Changing targets affects what
+ * is started next; transfers already queued carry on to the phones they were started for.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -255,96 +325,74 @@ private fun TargetStrip(state: SmartNavUiState, onToggle: (String) -> Unit, onTi
     val devices = state.devices
     val count = state.targets.size
     val none = devices.isNotEmpty() && count == 0
-    Surface(
-        color = if (none) HHTheme.colors.warning.container else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
+    val background by animateColorAsState(
+        if (none) HHTheme.colors.warning.container.copy(alpha = 0.6f) else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.5f),
+        label = "targetStrip",
+    )
+    FlowRow(
+        Modifier.fillMaxWidth().background(background).padding(horizontal = 32.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            // What this bar is, and how many phones it covers.
-            Row(Modifier.padding(end = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(38.dp).background(if (none) HHTheme.colors.warning.content else MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        if (none) Icons.Outlined.WarningAmber else Icons.Outlined.PhoneAndroid,
-                        contentDescription = null,
-                        tint = if (none) Color.White else MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Column {
-                    Text("Send to", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        when {
-                            devices.isEmpty() -> "No phones connected"
-                            none -> "No phone selected"
-                            else -> "$count of ${plural(devices.size, "phone")}"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (none) HHTheme.colors.warning.content else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            if (devices.isEmpty()) {
-                Text(
-                    "Connect phones from the sidebar to choose where things go.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            devices.forEach { device ->
-                TargetTile(device.targetName, ticked = device.id in state.targetDeviceIds) { onToggle(device.id) }
-            }
-            if (devices.size > 1) {
-                val all = count == devices.size
-                TextButton(if (all) onUntickAll else onTickAll, shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    Icon(if (all) Icons.Outlined.Close else Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.size(6.dp))
-                    Text(if (all) "Clear" else "Select all", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                }
+        Text("Send to", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        StatusChip(
+            if (none) Icons.Outlined.WarningAmber else Icons.Outlined.PhoneAndroid,
+            when {
+                devices.isEmpty() -> "No phones connected"
+                none -> "None selected"
+                else -> "$count of ${devices.size}"
+            },
+            tone = when {
+                none -> HHTheme.colors.warning
+                devices.isEmpty() -> HHTheme.colors.neutral
+                else -> HHTheme.colors.info
+            },
+        )
+        if (devices.isNotEmpty()) {
+            Box(Modifier.padding(horizontal = 4.dp).size(width = 1.dp, height = 20.dp).background(MaterialTheme.colorScheme.outlineVariant))
+        }
+        devices.forEach { device ->
+            TargetChip(device.targetName, ticked = device.id in state.targetDeviceIds) { onToggle(device.id) }
+        }
+        if (devices.size > 1) {
+            val all = count == devices.size
+            TextButton(if (all) onUntickAll else onTickAll, shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                Icon(if (all) Icons.Outlined.Close else Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.size(6.dp))
+                Text(if (all) "Clear" else "Select all", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             }
         }
     }
 }
 
-/** One phone, by bus and port: filled with the accent and checked when it is a target. */
+/** One phone, by bus and port: tinted in the accent with a tick when it is a target, outlined when not. */
 @Composable
-private fun TargetTile(name: String, ticked: Boolean, onToggle: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+private fun TargetChip(name: String, ticked: Boolean, onToggle: () -> Unit) {
+    val shape = MaterialTheme.shapes.small
     val primary = MaterialTheme.colorScheme.primary
+    val background by animateColorAsState(if (ticked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest, label = "chipBg")
+    val border by animateColorAsState(if (ticked) primary else MaterialTheme.colorScheme.outline, label = "chipBorder")
     Row(
-        Modifier.heightIn(min = 44.dp).clip(shape)
-            .background(if (ticked) primary else MaterialTheme.colorScheme.surfaceContainerLowest, shape)
-            .border(if (ticked) 2.dp else 1.dp, if (ticked) primary else MaterialTheme.colorScheme.outline, shape)
+        Modifier.heightIn(min = 36.dp).clip(shape)
+            .background(background, shape)
+            .border(if (ticked) 1.5.dp else 1.dp, border, shape)
             .toggleable(ticked, role = Role.Checkbox, onValueChange = { onToggle() })
-            .semantics { contentDescription = "$name, ${if (ticked) "selected" else "not selected"}" }
-            .padding(start = 10.dp, end = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(start = 10.dp, end = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            if (ticked) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+            if (ticked) Icons.Filled.CheckCircle else Icons.Outlined.PhoneAndroid,
             contentDescription = null,
-            tint = if (ticked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.outline,
-            modifier = Modifier.size(20.dp),
-        )
-        Icon(
-            Icons.Outlined.PhoneAndroid,
-            contentDescription = null,
-            tint = if (ticked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (ticked) primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(18.dp),
         )
         Text(
             name,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
-            color = if (ticked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+            color = if (ticked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
         )
     }
@@ -352,36 +400,6 @@ private fun TargetTile(name: String, ticked: Boolean, onToggle: () -> Unit) {
 
 /** A phone by where it is plugged in; its name only when bus and port aren't known. */
 private val com.accord.hhtransfer.domain.model.UsbDevice.targetName: String get() = usbPosition.ifEmpty { name }
-
-@Composable
-private fun HeaderChip(icon: ImageVector, text: String, onClick: (() -> Unit)?, badge: Int? = null) {
-    val content: @Composable () -> Unit = {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.size(8.dp))
-        Text(text, style = MaterialTheme.typography.labelLarge)
-        badge?.let {
-            Spacer(Modifier.size(8.dp))
-            Text(
-                "$it",
-                style = MaterialTheme.typography.labelSmall,
-                color = HHTheme.colors.info.content,
-                modifier = Modifier.background(HHTheme.colors.info.container, CircleShape).padding(horizontal = 6.dp),
-            )
-        }
-    }
-    OutlinedButton(
-        onClick = onClick ?: {},
-        enabled = onClick != null,
-        shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = MaterialTheme.colorScheme.secondary,
-            disabledContentColor = MaterialTheme.colorScheme.secondary,
-        ),
-        modifier = Modifier.heightIn(min = 36.dp),
-    ) { content() }
-}
 
 @Composable
 private fun Message(text: String, onDismiss: () -> Unit) {

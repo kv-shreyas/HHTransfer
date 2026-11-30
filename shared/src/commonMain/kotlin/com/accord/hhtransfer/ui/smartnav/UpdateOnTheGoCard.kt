@@ -150,7 +150,7 @@ internal fun UpdateOnTheGoCards(
             fromComputer = UpdateKind.App in state.chosenFiles,
             pickError = state.pickErrors[UpdateKind.App],
             fileIcon = Icons.Outlined.InstallMobile,
-            missing = "No SmartNav APK staged. Add one to the SmartNav app package above, or choose an .apk from this computer.",
+            missing = "No SmartNav APK staged.",
             phoneDetail = { device ->
                 val app = state.installed[device.id]
                 when {
@@ -180,7 +180,7 @@ internal fun UpdateOnTheGoCards(
             fromComputer = UpdateKind.Firmware in state.chosenFiles,
             pickError = state.pickErrors[UpdateKind.Firmware],
             fileIcon = Icons.Outlined.Memory,
-            missing = "No receiver firmware staged. Add a .bin file to the Receiver firmware package above, or choose one from this computer.",
+            missing = "No receiver firmware staged.",
             phoneDetail = { "GNSS receiver" },
             progressOf = state::firmwareProgressOf,
             workingLabel = "Flashing receiver…",
@@ -203,7 +203,7 @@ internal fun UpdateOnTheGoCards(
             fromComputer = UpdateKind.Os in state.chosenFiles,
             pickError = state.pickErrors[UpdateKind.Os],
             fileIcon = Icons.Outlined.PhonelinkSetup,
-            missing = "No OS update staged. Add payload.bin and payload_properties.txt to the Android OS package above, or choose their folder on this computer.",
+            missing = "No OS update staged.",
             phoneDetail = { device ->
                 val check = state.osChecks[device.id]
                 when {
@@ -234,7 +234,7 @@ internal fun UpdateOnTheGoCards(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("Restart into the new OS when applied", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                        Muted("Off: the update waits on each phone until it next restarts.")
+                        Muted("Off: it waits for the next restart.")
                     }
                     Switch(state.restartWhenDone, onCheckedChange = null, enabled = !state.isBusy)
                 }
@@ -343,10 +343,7 @@ private fun OnTheGoCard(spec: OnTheGoSpec, targets: List<UsbDevice>, busy: Boole
             Column {
                 Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Tile(spec.icon, spec.tone, size = 44.dp)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(spec.title, style = MaterialTheme.typography.titleMedium)
-                        Muted(spec.description)
-                    }
+                    Text(spec.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -356,7 +353,7 @@ private fun OnTheGoCard(spec: OnTheGoSpec, targets: List<UsbDevice>, busy: Boole
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             RunSummary(targets.map { spec.progressOf(it.id) })
                             if (targets.isEmpty()) {
-                                Muted("No phone ticked. Tick the phones to update on the overview.", Modifier.padding(top = 10.dp))
+                                Muted("No phone ticked.", Modifier.padding(top = 10.dp))
                             }
                             targets.forEachIndexed { index, device ->
                                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
@@ -370,7 +367,7 @@ private fun OnTheGoCard(spec: OnTheGoSpec, targets: List<UsbDevice>, busy: Boole
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         ActionFooter(
             spec.file?.let { "Ready to update ${plural(targets.size, "phone")}" } ?: "Choose an update file first",
-            if (targets.isEmpty()) "Tick the phones to update on the overview." else null,
+            if (targets.isEmpty()) "Tick a target phone first." else null,
         ) {
             spec.onCheck?.let { SecondaryButton("Check versions", it, enabled = targets.isNotEmpty() && !busy, icon = Icons.Outlined.Refresh) }
             PrimaryButton(spec.primaryLabel, spec.onPrimary, enabled = spec.file != null && targets.isNotEmpty() && !busy, icon = Icons.Outlined.SystemUpdateAlt, busy = busy)

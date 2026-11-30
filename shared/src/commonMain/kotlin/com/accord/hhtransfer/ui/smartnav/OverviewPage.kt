@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -66,11 +67,21 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.Tone
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Brush
 
 /**
- * The SmartNav hub, top to bottom: the heading with a one-line note of the staging folder in use, the
- * jobs that prepare the phones and the workspace tools as card grids, then recent activity. Detail
- * lives on each job's own page, so the hub stays short.
+ * The SmartNav landing page: a hero with the headline, the staging folder and three numbers at a
+ * glance, then the jobs that need a phone and the tools that don't as card grids, then recent
+ * activity. Cards carry a name, a status and one line of what is staged; detail lives on each page.
  */
 @Composable
 internal fun OverviewPage(
@@ -82,27 +93,95 @@ internal fun OverviewPage(
     tracks: TracksUiState,
     onOpenSettings: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Eyebrow("SmartNav handheld")
-        Text("Get your handhelds ready", style = MaterialTheme.typography.headlineMedium)
-        StagingInfo(state, onOpenSettings)
-    }
+    Hero(state, onOpenSettings)
 
-    CardGroup("Prepare the phones", note = null, cards = phoneCards(state, formatter, open))
+    CardGroup("Prepare the phones", cards = phoneCards(state, formatter, open))
 
-    CardGroup("Workspace tools", note = "No phone needed", cards = workspaceCards(state, navigation, tracks, open))
+    CardGroup("Workspace tools", cards = workspaceCards(state, navigation, tracks, open))
 
     if (state.recentActivity.isNotEmpty()) RecentActivity(state.recentActivity, formatter, onOpenTransfers) else NoActivity()
 }
 
+// ---- Hero
+
+/**
+ * The top of the landing page: a soft accent wash, the headline and the staging folder on the left,
+ * and the phones connected, targeted and the staged folders on the right (under it when narrow).
+ */
+@Composable
+private fun Hero(state: SmartNavUiState, onOpenSettings: () -> Unit) {
+    val wash = MaterialTheme.colorScheme.primaryContainer
+    val devices = state.devices.size
+    val targets = state.targets.size
+    Card(Modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth()
+                .background(Brush.linearGradient(listOf(wash, wash.copy(alpha = 0.25f), MaterialTheme.colorScheme.surfaceContainerLowest)))
+                .padding(horizontal = 28.dp, vertical = 26.dp),
+        ) {
+            val wide = maxWidth >= HERO_SIDE_BY_SIDE_WIDTH
+            val headline = @Composable {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Eyebrow("SmartNav")
+                    Text(
+                        "Get your handhelds ready",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    StagingInfo(state, onOpenSettings)
+                }
+            }
+            val stats = @Composable {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HeroStat(Icons.Outlined.PhoneAndroid, "$devices", "Connected", HHTheme.colors.info)
+                    HeroStat(
+                        Icons.Outlined.Check, "$targets", "Targeted",
+                        if (devices > 0 && targets == 0) HHTheme.colors.warning else HHTheme.colors.success,
+                    )
+//                    HeroStat(Icons.Outlined.Folder, "${state.cloneableFolders.size}", "Staged folders", HHTheme.colors.transferTile)
+                }
+            }
+            if (wide) {
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { headline() }
+                    stats()
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    headline()
+                    stats()
+                }
+            }
+        }
+    }
+}
+
+/** One number in the hero: a tinted icon, the value large, and a one-word label. */
+@Composable
+private fun HeroStat(icon: ImageVector, value: String, label: String, tone: Tone) {
+    Column(
+        Modifier.width(HERO_STAT_WIDTH)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f), MaterialTheme.shapes.medium)
+            .border(cardBorder(), MaterialTheme.shapes.medium)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(28.dp).background(tone.container, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = tone.content, modifier = Modifier.size(16.dp))
+        }
+        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 // ---- Dashboard cards: a group heading and a responsive grid of cards
 
-/** What one dashboard card shows: its tile, a status on the right, a name, a line about it, and what is staged. */
+/** What one dashboard card shows: its tile, a status on the right, a name, and what is staged. */
 private class DashCardData(
     val icon: ImageVector,
     val tone: Tone,
     val title: String,
-    val description: String,
     val summary: String,
     val status: @Composable () -> Unit = {},
     val onClick: () -> Unit,
@@ -116,14 +195,12 @@ private fun phoneCards(state: SmartNavUiState, formatter: DisplayFormatter, open
     val used = state.storage.values.firstNotNullOfOrNull { it.report }?.totalBytes
     return listOf(
         DashCardData(
-            Icons.Outlined.SwapHoriz, HHTheme.colors.transferTile, "Transfer",
-            "Clone the base folders, then add maps and passwords.",
+            Icons.Outlined.SwapHoriz, HHTheme.colors.transferTile, "File transfer",
             "${plural(folders.size, "folder")} · ${plural(folders.sumOf { it.contentFiles.size }, "file")}",
             { TaskPill(state.task(SmartNavTask.Clone), "Cloned", idle = "Not started" to HHTheme.colors.neutral) },
         ) { open(SmartNavPage.Transfer) },
         DashCardData(
             Icons.Outlined.Inventory2, HHTheme.colors.updatesTile, "Updates",
-            "Push or install the SmartNav app, Android OS and receiver firmware.",
             "${ready.size} of ${SmartNavPackage.entries.size} staged",
             {
                 TaskPill(
@@ -134,8 +211,7 @@ private fun phoneCards(state: SmartNavUiState, formatter: DisplayFormatter, open
         ) { open(SmartNavPage.Updates) },
         DashCardData(
             Icons.AutoMirrored.Outlined.Article, HHTheme.colors.logsTile, "Logs & storage",
-            "Pull logs and see how much space is used.",
-            used?.let { "${formatter.size(it)} used on the phone" } ?: plural(SmartNavLog.entries.size, "log set"),
+            used?.let { "${formatter.size(it)} used" } ?: plural(SmartNavLog.entries.size, "log set"),
             { TaskPill(state.task(SmartNavTask.Logs), "Downloaded", idle = "Not started" to HHTheme.colors.neutral) },
         ) { open(SmartNavPage.Logs) },
     )
@@ -153,22 +229,17 @@ private fun workspaceCards(
     val trackCount = tracks.workspaceTracks.size
     return listOf(
         DashCardData(
-            Icons.Outlined.TravelExplore, HHTheme.colors.mapsTile, "Maps Preview",
-            "Check that a vector or raster map renders before you upload it.",
-            if (maps == 0) "No map files staged" else plural(maps, "map file"),
+            Icons.Outlined.TravelExplore, HHTheme.colors.mapsTile, "Map preview",
+            if (maps == 0) "No map files" else plural(maps, "map file"),
         ) { open(SmartNavPage.MapPreview) },
-
         DashCardData(
-            Icons.Outlined.AddLocationAlt, HHTheme.colors.credentialsTile, "Waypoints & Routes",
-            "Plan them on a map, then send them to the phones.",
+            Icons.Outlined.AddLocationAlt, HHTheme.colors.credentialsTile, "Waypoints & routes",
             if (navigation.hasDatabase) "${plural(navigation.waypoints.size, "waypoint")} · ${plural(navigation.routes.size, "route")}" else "No database yet",
             { if (navigation.isPushing) Pill("Pushing", HHTheme.colors.info, dot = true) },
         ) { open(SmartNavPage.Navigation) },
-
         DashCardData(
             Icons.Outlined.Route, HHTheme.colors.mapsTile, "Tracks",
-            "Fetch the phones' track logs, then view and replay them on a map.",
-            if (trackCount == 0) "No tracks fetched yet" else plural(trackCount, "track"),
+            if (trackCount == 0) "No tracks yet" else plural(trackCount, "track"),
             {
                 when {
                     tracks.fetch is TrackFetchState.Running -> Pill("Fetching", HHTheme.colors.info, dot = true)
@@ -176,37 +247,31 @@ private fun workspaceCards(
                 }
             },
         ) { open(SmartNavPage.Tracks) },
-
         DashCardData(
             Icons.Outlined.PhonelinkSetup, HHTheme.colors.info, "Device management",
-            "Database and SmartNav folders, on the desktop or a phone.",
             "Files and database",
         ) { open(SmartNavPage.DeviceManagement) },
-
     )
 }
 
-/** A group's heading, with an optional note beside it, over its grid of cards. */
+/** A group's heading over its grid of cards. */
 @Composable
-private fun CardGroup(title: String, note: String?, cards: List<DashCardData>) {
+private fun CardGroup(title: String, cards: List<DashCardData>) {
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-            note?.let { Pill(it, HHTheme.colors.neutral) }
-        }
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         CardGrid(cards)
     }
 }
 
 /**
- * The cards in a FlowRow. The column count follows the width (one to three), cards in a row share its
+ * The cards in a FlowRow. The column count follows the width (one to four), cards in a row share its
  * height, and a last row that isn't full keeps the card width instead of stretching.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CardGrid(cards: List<DashCardData>) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = (maxWidth / DASH_CARD_MIN_WIDTH).toInt().coerceIn(1, DASH_MAX_COLUMNS)
+        val columns = (maxWidth / DASH_CARD_MIN_WIDTH).toInt().coerceIn(1, minOf(DASH_MAX_COLUMNS, cards.size))
         FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -219,51 +284,86 @@ private fun CardGrid(cards: List<DashCardData>) {
     }
 }
 
+/**
+ * One card, styled like the File transfer cards: a strip in its colour along the top, its tile and
+ * status, the name, and what is staged with an arrow. The whole card opens the page; it lifts on
+ * hover or keyboard focus.
+ */
 @Composable
 private fun DashCard(card: DashCardData, modifier: Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val elevation by animateDpAsState(if (hovered || focused) 6.dp else 1.dp, label = "dashElevation")
+    val borderColor by animateColorAsState(
+        when {
+            focused -> MaterialTheme.colorScheme.primary
+            hovered -> MaterialTheme.colorScheme.outline
+            else -> MaterialTheme.colorScheme.outlineVariant
+        },
+        label = "dashBorder",
+    )
     Surface(
         onClick = card.onClick,
-        shape = MaterialTheme.shapes.medium,
+        interactionSource = interaction,
+        // Square on top, where the colour strip runs edge to edge; rounded at the bottom.
+        shape = MaterialTheme.shapes.medium.copy(topStart = CornerSize(0.dp), topEnd = CornerSize(0.dp)),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = cardBorder(),
-        shadowElevation = 1.dp,
+        border = BorderStroke(if (focused) 1.5.dp else cardBorder().width, borderColor),
+        shadowElevation = elevation,
         modifier = modifier.heightIn(min = DASH_CARD_MIN_HEIGHT),
     ) {
-        Column(Modifier.padding(20.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Tile(card.icon, card.tone, size = 60.dp)
+        Column {
+            Box(Modifier.fillMaxWidth().height(4.dp).background(card.tone.content))
+            Column(Modifier.padding(20.dp).weight(1f)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Tile(card.icon, card.tone, size = 48.dp)
+                    Spacer(Modifier.weight(1f))
+                    card.status()
+                }
                 Spacer(Modifier.weight(1f))
-                card.status()
+                Text(
+                    card.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 18.dp),
+                )
+                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        card.summary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowForward,
+                        contentDescription = null,
+                        tint = if (hovered || focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
-            Text(card.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp), fontSize = 26.sp)
-            Text(
-                card.description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                minLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                card.summary,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 8.dp),
-            )
         }
     }
 }
 
-/** Recent activity before anything has been sent or fetched. */
+/** Recent activity before anything has been sent or fetched: one quiet row. */
 @Composable
 private fun NoActivity() {
-    Card(Modifier.fillMaxWidth()) {
-        Text("Recent activity", style = MaterialTheme.typography.titleMedium)
-        Muted("Nothing yet. Start a clone from File transfer.")
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Recent activity", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+        Card(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(32.dp).background(HHTheme.colors.neutral.container, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.History, contentDescription = null, tint = HHTheme.colors.neutral.content, modifier = Modifier.size(18.dp))
+                }
+                Muted("Nothing yet")
+            }
+        }
     }
 }
 
@@ -284,9 +384,11 @@ private fun HeaderCell(text: String, modifier: Modifier) {
 }
 
 private val SIDE_BY_SIDE_MIN_WIDTH = 820.dp
-private val DASH_CARD_MIN_WIDTH = 300.dp
-private val DASH_CARD_MIN_HEIGHT = 170.dp
-private const val DASH_MAX_COLUMNS = 3
+private val DASH_CARD_MIN_WIDTH = 240.dp
+private val DASH_CARD_MIN_HEIGHT = 168.dp
+private val HERO_SIDE_BY_SIDE_WIDTH = 860.dp
+private val HERO_STAT_WIDTH = 132.dp
+private const val DASH_MAX_COLUMNS = 4
 private val TABLE_GAP = 16.dp
 private val ACTIVITY_STATUS_COLUMN = 100.dp
 private val ACTIVITY_TIME_COLUMN = 80.dp

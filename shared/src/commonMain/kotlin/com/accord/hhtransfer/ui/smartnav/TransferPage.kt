@@ -68,6 +68,7 @@ import com.accord.hhtransfer.presentation.smartnav.TaskState
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.Tone
 import com.accord.hhtransfer.ui.theme.cardBorder
+import androidx.compose.foundation.shape.CornerSize
 
 /**
  * File transfer: Clone, Maps and Credentials, three separate features, each a card that opens its
@@ -185,7 +186,8 @@ private fun FeatureCard(feature: TransferFeature) {
     Surface(
         onClick = feature.onOpen,
         interactionSource = interaction,
-        shape = MaterialTheme.shapes.medium,
+        // Square on top, where the colour strip runs edge to edge; rounded at the bottom.
+        shape = MaterialTheme.shapes.medium.copy(topStart = CornerSize(0.dp), topEnd = CornerSize(0.dp)),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(if (focused) 1.5.dp else cardBorder().width, borderColor),
         shadowElevation = elevation,

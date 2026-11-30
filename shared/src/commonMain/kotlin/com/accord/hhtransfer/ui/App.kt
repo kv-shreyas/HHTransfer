@@ -46,8 +46,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -107,6 +105,16 @@ import com.accord.hhtransfer.ui.smartnav.SmartNavScreen
 import com.accord.hhtransfer.ui.theme.HHTransferTheme
 import com.accord.hhtransfer.ui.theme.SidebarColors
 import com.accord.hhtransfer.ui.transfer.TransferScreen
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 
 private enum class Destination(val title: String, val icon: ImageVector) {
     Files("Files", Icons.Outlined.FolderOpen),
@@ -272,6 +280,7 @@ private fun DockedSidebar(
     val dragState = rememberDraggableState { deltaPx ->
         onResize(currentLayout.resizedBy(with(density) { deltaPx.toDp().value }))
     }
+    val innerEdge = if (layout.side == DockSide.Left) Alignment.CenterEnd else Alignment.CenterStart
 
     Box(Modifier.width(width).fillMaxHeight().background(SidebarColors.background)) {
         if (layout.collapsed) {
@@ -279,10 +288,12 @@ private fun DockedSidebar(
         } else {
             Sidebar(layout, onLayoutChange, selected, activeTransfers, flashStation, onOpenFlashStation, onNavigate, devices)
         }
+        // A hairline along the inner edge, so the ink sidebar ends cleanly against the canvas.
+        Box(Modifier.align(innerEdge).width(1.dp).fillMaxHeight().background(SidebarColors.divider))
         // The inner edge: drag it to resize; the cursor changes over it.
         if (!layout.collapsed) {
             Box(
-                Modifier.align(if (layout.side == DockSide.Left) Alignment.CenterEnd else Alignment.CenterStart)
+                Modifier.align(innerEdge)
                     .width(6.dp).fillMaxHeight()
                     .horizontalResizeCursor()
                     .semantics { contentDescription = "Resize sidebar" }
@@ -318,26 +329,153 @@ private fun DockButtons(layout: SidebarLayout, onLayoutChange: (SidebarLayout) -
     if (vertical) Column(horizontalAlignment = Alignment.CenterHorizontally) { buttons() } else Row { buttons() }
 }
 
+/** A small icon button on the ink, named by a tooltip as well as for screen readers. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun SidebarIconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
-    IconButton(
-        onClick,
-        modifier = Modifier.size(30.dp),
-        colors = IconButtonDefaults.iconButtonColors(contentColor = SidebarColors.textMuted),
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = { PlainTooltip { Text(description) } },
+        state = rememberTooltipState(),
     ) {
-        Icon(icon, contentDescription = description, modifier = Modifier.size(18.dp))
+        IconButton(
+            onClick,
+            modifier = Modifier.size(32.dp),
+            colors = IconButtonDefaults.iconButtonColors(contentColor = SidebarColors.textMuted),
+        ) {
+            Icon(icon, contentDescription = description, modifier = Modifier.size(18.dp))
+        }
     }
 }
 
 @Composable
 private fun SidebarLogo() {
-    Box(Modifier.size(32.dp).background(SidebarColors.logo, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-        Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = SidebarColors.textStrong, modifier = Modifier.size(18.dp))
+    Box(
+        Modifier.size(34.dp).background(
+            Brush.linearGradient(listOf(SidebarColors.logo, SidebarColors.activeIcon.copy(alpha = 0.85f))),
+            RoundedCornerShape(10.dp),
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = SidebarColors.textStrong, modifier = Modifier.size(19.dp))
     }
 }
 
-/** The collapsed sidebar: logo, page icons and a dot per phone; the dock controls stay at hand. */
+/** A count on the ink, in the accent: the Transfers badge. */
+@Composable
+private fun CountBadge(count: Int, modifier: Modifier = Modifier) {
+    Text(
+        "$count",
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = SidebarColors.textStrong,
+        modifier = modifier.background(SidebarColors.logo, CircleShape).padding(horizontal = 6.dp, vertical = 1.dp),
+    )
+}
+
+/**
+ * One row of the expanded sidebar: an accent bar on its outer edge and a tint while selected, a
+ * softer tint on hover. Used for the pages and for the Flash Station, so they all look and act alike.
+ */
+@Composable
+private fun SidebarNavItem(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    role: Role = Role.Tab,
+    dimmed: Boolean = false,
+    trailing: @Composable () -> Unit = {},
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val background by animateColorAsState(
+        when {
+            selected -> SidebarColors.activeItem
+            hovered -> SidebarColors.card
+            else -> Color.Transparent
+        },
+        label = "navItem",
+    )
+    val content = when {
+        selected -> SidebarColors.textStrong
+        dimmed -> SidebarColors.textMuted
+        else -> SidebarColors.text
+    }
+    Row(
+        Modifier.fillMaxWidth().height(40.dp).clip(MaterialTheme.shapes.small).background(background)
+            .selectable(selected, interactionSource = interaction, indication = LocalIndication.current, role = role, onClick = onClick)
+            .padding(end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.width(3.dp).height(20.dp)
+                .background(if (selected) SidebarColors.activeIcon else Color.Transparent, RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)),
+        )
+        Icon(icon, contentDescription = null, tint = if (selected) SidebarColors.activeIcon else content, modifier = Modifier.padding(start = 11.dp, end = 12.dp).size(18.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        trailing()
+    }
+}
+
+/**
+ * One button of the collapsed rail: a tooltip names it, and the selected page gets the same accent
+ * bar the expanded sidebar uses, on the rail's edge.
+ */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun RailButton(
+    icon: ImageVector,
+    description: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    tint: Color = if (selected) SidebarColors.activeIcon else SidebarColors.text,
+    overlay: @Composable BoxScope.() -> Unit = {},
+) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.align(Alignment.CenterStart).width(3.dp).height(22.dp)
+                .background(if (selected) SidebarColors.activeIcon else Color.Transparent, RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)),
+        )
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Right),
+            tooltip = { PlainTooltip { Text(description) } },
+            state = rememberTooltipState(),
+        ) {
+            Box {
+                IconButton(
+                    onClick = onClick,
+                    modifier = Modifier.size(42.dp).clip(MaterialTheme.shapes.small)
+                        .background(if (selected) SidebarColors.activeItem else Color.Transparent),
+                    colors = IconButtonDefaults.iconButtonColors(contentColor = tint),
+                ) {
+                    Icon(icon, contentDescription = description, modifier = Modifier.size(20.dp))
+                }
+                overlay()
+            }
+        }
+    }
+}
+
+/** A small status dot ringed in the sidebar colour, for the corner of a rail button. */
+@Composable
+private fun BoxScope.CornerDot(color: Color) {
+    Box(
+        Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp, y = (-6).dp).size(10.dp)
+            .background(SidebarColors.background, CircleShape).padding(2.dp)
+            .background(color, CircleShape),
+    )
+}
+
+/** The collapsed sidebar: logo, page icons, the Flash Station, and a button per phone. */
 @Composable
 private fun SidebarRail(
     layout: SidebarLayout,
@@ -358,53 +496,25 @@ private fun SidebarRail(
     ) {
         SidebarLogo()
         DockButtons(layout, onLayoutChange, vertical = true)
-        HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = SidebarColors.divider)
+        RailDivider()
         Destination.entries.forEach { item ->
-            val isSelected = item == selected
-            Box {
-                IconButton(
-                    onClick = { onNavigate(item) },
-                    modifier = Modifier.size(40.dp).clip(MaterialTheme.shapes.small)
-                        .background(if (isSelected) SidebarColors.activeItem else Color.Transparent),
-                    colors = IconButtonDefaults.iconButtonColors(contentColor = if (isSelected) SidebarColors.activeIcon else SidebarColors.text),
-                ) {
-                    Icon(item.icon, contentDescription = item.title, modifier = Modifier.size(20.dp))
-                }
+            RailButton(item.icon, item.title, selected = item == selected, onClick = { onNavigate(item) }) {
                 if (item == Destination.Transfers && activeTransfers > 0) {
-                    Text(
-                        "$activeTransfers",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = SidebarColors.textStrong,
-                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp)
-                            .background(SidebarColors.logo, CircleShape).padding(horizontal = 5.dp),
-                    )
+                    CountBadge(activeTransfers, Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp))
                 }
             }
         }
-        HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = SidebarColors.divider)
-        TooltipBox(
-            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Right),
-            tooltip = { PlainTooltip { Text(flashStation.message ?: flashStationTooltip(flashStation)) } },
-            state = rememberTooltipState(),
+        RailDivider()
+        RailButton(
+            Icons.Outlined.InstallDesktop,
+            flashStation.message ?: flashStationTooltip(flashStation),
+            selected = false,
+            onClick = onOpenFlashStation,
+            tint = if (flashStation.isAvailable) SidebarColors.text else SidebarColors.textMuted,
         ) {
-            Box {
-                IconButton(
-                    onClick = onOpenFlashStation,
-                    modifier = Modifier.size(40.dp).clip(MaterialTheme.shapes.small),
-                    colors = IconButtonDefaults.iconButtonColors(contentColor = if (flashStation.isAvailable) SidebarColors.text else SidebarColors.textMuted),
-                ) {
-                    Icon(Icons.Outlined.InstallDesktop, contentDescription = flashStationTooltip(flashStation), modifier = Modifier.size(20.dp))
-                }
-                if (flashStation.isRunning) {
-                    Box(
-                        Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp, y = (-6).dp).size(9.dp)
-                            .background(SidebarColors.background, CircleShape).padding(1.5.dp)
-                            .background(SidebarColors.online, CircleShape),
-                    )
-                }
-            }
+            if (flashStation.isRunning) CornerDot(SidebarColors.online)
         }
-        HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = SidebarColors.divider)
+        if (connection.devices.isNotEmpty()) RailDivider()
         // One button per phone: picks the active phone; a green dot when its secure link is up.
         connection.devices.forEach { device ->
             val isSelected = device.id == connection.selectedDeviceId
@@ -415,41 +525,33 @@ private fun SidebarRail(
                 device.connection == ConnectionState.Connecting -> "connecting"
                 else -> "not connected"
             }
-            // Hovering names the phone and where it is plugged in, as the expanded sidebar shows.
-            TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Right),
-                tooltip = { PlainTooltip { Text("${device.label} · $status") } },
-                state = rememberTooltipState(),
+            RailButton(
+                Icons.Outlined.PhoneAndroid,
+                "${device.label} · $status",
+                selected = isSelected,
+                onClick = { onSelectDevice(device.id) },
+                tint = if (isSelected) SidebarColors.textStrong else SidebarColors.text,
             ) {
-            Box {
-                IconButton(
-                    onClick = { onSelectDevice(device.id) },
-                    modifier = Modifier.size(40.dp).clip(MaterialTheme.shapes.small)
-                        .background(if (isSelected) SidebarColors.activeItem else Color.Transparent),
-                    colors = IconButtonDefaults.iconButtonColors(contentColor = if (isSelected) SidebarColors.textStrong else SidebarColors.text),
-                ) {
-                    Icon(Icons.Outlined.PhoneAndroid, contentDescription = "${device.label}, $status", modifier = Modifier.size(20.dp))
-                }
                 // While the phone transfers, a ring around it fills with the batch's progress.
                 if (activity != null) {
                     CircularProgressIndicator(
                         progress = { activity.batchFraction },
-                        modifier = Modifier.size(40.dp).padding(2.dp),
+                        modifier = Modifier.size(42.dp).padding(2.dp),
                         color = SidebarColors.activeIcon,
                         trackColor = SidebarColors.cardBorder,
                         strokeWidth = 2.dp,
                         gapSize = 0.dp,
                     )
                 }
-                Box(
-                    Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp, y = (-6).dp).size(9.dp)
-                        .background(SidebarColors.background, CircleShape).padding(1.5.dp)
-                        .background(if (device.isConnected) SidebarColors.online else SidebarColors.textMuted, CircleShape),
-                )
-            }
+                CornerDot(if (device.isConnected) SidebarColors.online else SidebarColors.textMuted)
             }
         }
     }
+}
+
+@Composable
+private fun RailDivider() {
+    HorizontalDivider(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), color = SidebarColors.divider)
 }
 
 /** The ink sidebar: dark in light and dark mode alike. */
@@ -464,59 +566,39 @@ private fun Sidebar(
     onNavigate: (Destination) -> Unit,
     devices: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 16.dp)) {
+        // Brand on the left, the dock controls on the right of the same row.
         Row(
-            Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 14.dp),
+            Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SidebarLogo()
-            Column {
-                Text("HHTransfer", style = MaterialTheme.typography.titleMedium, color = SidebarColors.textStrong, maxLines = 1)
-                Text("Handheld provisioning", style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted, maxLines = 1)
+            Text(
+                "HHTransfer",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = SidebarColors.textStrong,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            DockButtons(layout, onLayoutChange, vertical = false)
+        }
+
+        SidebarLabel("Workspace")
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Destination.entries.forEach { item ->
+                SidebarNavItem(item.icon, item.title, selected = item == selected, onClick = { onNavigate(item) }) {
+                    if (item == Destination.Transfers && activeTransfers > 0) CountBadge(activeTransfers)
+                }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SidebarLabel("Workspace", Modifier.weight(1f))
-            Box(Modifier.padding(end = 4.dp)) { DockButtons(layout, onLayoutChange, vertical = false) }
-        }
-        Destination.entries.forEach { item ->
-            val isSelected = item == selected
-            NavigationDrawerItem(
-                label = {
-                    Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium)
-                },
-                icon = { Icon(item.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                selected = isSelected,
-                onClick = { onNavigate(item) },
-                badge = {
-                    if (item == Destination.Transfers && activeTransfers > 0) {
-                        Text(
-                            "$activeTransfers",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = SidebarColors.textStrong,
-                            modifier = Modifier.background(SidebarColors.logo, CircleShape).padding(horizontal = 7.dp, vertical = 1.dp),
-                        )
-                    }
-                },
-                shape = MaterialTheme.shapes.small,
-                colors = NavigationDrawerItemDefaults.colors(
-                    selectedContainerColor = SidebarColors.activeItem,
-                    unselectedContainerColor = SidebarColors.background,
-                    selectedIconColor = SidebarColors.activeIcon,
-                    unselectedIconColor = SidebarColors.text,
-                    selectedTextColor = SidebarColors.textStrong,
-                    unselectedTextColor = SidebarColors.text,
-                ),
-                modifier = Modifier.height(40.dp),
-            )
-        }
-        SidebarLabel("Tools", Modifier.padding(top = 10.dp))
+
+        SidebarLabel("Tools", Modifier.padding(top = 16.dp))
         FlashStationItem(flashStation, onOpenFlashStation)
-        HorizontalDivider(Modifier.padding(horizontal = 4.dp, vertical = 14.dp), color = SidebarColors.divider)
+
+        HorizontalDivider(Modifier.padding(horizontal = 4.dp, vertical = 16.dp), color = SidebarColors.divider)
         devices()
     }
 }
@@ -528,41 +610,29 @@ private fun Sidebar(
 @Composable
 private fun FlashStationItem(state: FlashStationUiState, onOpen: () -> Unit) {
     Column {
-        NavigationDrawerItem(
-            label = {
-                Text("OS Flash Station", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 1)
-            },
-            icon = { Icon(Icons.Outlined.InstallDesktop, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            selected = false,
-            onClick = onOpen,
-            badge = {
-                when {
-                    state.isRunning -> Row(
-                        Modifier.background(SidebarColors.encrypted.container, CircleShape).padding(horizontal = 7.dp, vertical = 1.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(6.dp).background(SidebarColors.online, CircleShape))
-                        Text("Running", style = MaterialTheme.typography.labelSmall, color = SidebarColors.encrypted.content)
-                    }
-                    !state.isAvailable -> Text("Unavailable", style = MaterialTheme.typography.labelSmall, color = SidebarColors.textMuted)
-                    else -> Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Opens in its own window", tint = SidebarColors.textMuted, modifier = Modifier.size(14.dp))
+        SidebarNavItem(
+            Icons.Outlined.InstallDesktop, "OS Flash Station",
+            selected = false, onClick = onOpen, role = Role.Button, dimmed = !state.isAvailable,
+        ) {
+            when {
+                state.isRunning -> Row(
+                    Modifier.background(SidebarColors.encrypted.container, CircleShape).padding(horizontal = 7.dp, vertical = 1.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(6.dp).background(SidebarColors.online, CircleShape))
+                    Text("Running", style = MaterialTheme.typography.labelSmall, color = SidebarColors.encrypted.content)
                 }
-            },
-            shape = MaterialTheme.shapes.small,
-            colors = NavigationDrawerItemDefaults.colors(
-                unselectedContainerColor = SidebarColors.background,
-                unselectedIconColor = if (state.isAvailable) SidebarColors.text else SidebarColors.textMuted,
-                unselectedTextColor = if (state.isAvailable) SidebarColors.text else SidebarColors.textMuted,
-            ),
-            modifier = Modifier.height(40.dp),
-        )
+                !state.isAvailable -> Text("Unavailable", style = MaterialTheme.typography.labelSmall, color = SidebarColors.textMuted)
+                else -> Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Opens in its own window", tint = SidebarColors.textMuted, modifier = Modifier.size(14.dp))
+            }
+        }
         state.message?.let { message ->
             Text(
                 message,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (state.isError) SidebarColors.error else SidebarColors.textMuted,
-                modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 2.dp, bottom = 4.dp),
+                modifier = Modifier.padding(start = 14.dp, end = 12.dp, top = 2.dp, bottom = 4.dp),
             )
         }
     }
@@ -579,7 +649,8 @@ internal fun SidebarLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
         style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
         color = SidebarColors.textMuted,
-        modifier = modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 6.dp),
+        modifier = modifier.padding(start = 14.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
     )
 }
