@@ -80,15 +80,15 @@ internal enum class SmartNavPage(val title: String) {
     Transfer("File transfer"),
     Clone("Clone to device"),
     Maps("Maps"),
-    Updates("App & firmware updates"),
     Credentials("Credentials"),
+    Updates("App & firmware updates"),
     Logs("Logs & storage"),
     MapPreview("Map preview"),
     Navigation("Waypoints & routes"),
     Tracks("Track replay"),
     DeviceManagement("Device management");
 
-    /** The page one level up: maps and credentials open from File transfer, map preview from Maps. */
+    /** The page one level up: Clone, Maps and Credentials open from File transfer; map preview from Maps. */
     val parent: SmartNavPage? get() = when (this) {
         Overview -> null
         Clone, Maps, Credentials -> Transfer
@@ -158,7 +158,8 @@ fun SmartNavScreen(
         }
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 1120.dp).fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 28.dp, bottom = 48.dp),
+                // The Overview and File transfer (whose sections sit side by side) may use more of the window; other task pages keep a readable width.
+                Modifier.widthIn(max = if (page == SmartNavPage.Overview || page == SmartNavPage.Transfer) 1600.dp else 1120.dp).fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 28.dp, bottom = 48.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 state.error?.let { ErrorBanner(it, onDismiss = viewModel::dismissMessage) }
@@ -167,19 +168,19 @@ fun SmartNavScreen(
                 val backLabel = page.parent?.takeIf { it != SmartNavPage.Overview }?.title ?: "Overview"
                 CompositionLocalProvider(LocalBackLabel provides backLabel) {
                 when (page) {
-                    SmartNavPage.Overview -> OverviewPage(state, viewModel, formatter, open, onOpenTransfers, navigationState, tracksState, onOpenSettings)
+                    SmartNavPage.Overview -> OverviewPage(state, formatter, open, onOpenTransfers, navigationState, tracksState, onOpenSettings)
                     SmartNavPage.MapPreview, SmartNavPage.Navigation, SmartNavPage.Tracks, SmartNavPage.DeviceManagement -> Unit
                     SmartNavPage.Transfer -> TransferPage(
-                        state, viewModel, formatter, back,
+                        state, viewModel, back,
                         onOpenClone = { open(SmartNavPage.Clone) },
                         onOpenMaps = { open(SmartNavPage.Maps) },
                         onOpenCredentials = { open(SmartNavPage.Credentials) },
                         onOpenSettings = onOpenSettings,
                     )
-                    SmartNavPage.Maps -> MapsPage(state, viewModel, formatter, back) { open(SmartNavPage.MapPreview) }
                     SmartNavPage.Clone -> ClonePage(state, viewModel, back)
-                    SmartNavPage.Updates -> UpdatesPage(state, viewModel, appUpdates, formatter, back)
+                    SmartNavPage.Maps -> MapsPage(state, viewModel, formatter, back) { open(SmartNavPage.MapPreview) }
                     SmartNavPage.Credentials -> CredentialsPage(state, viewModel, back)
+                    SmartNavPage.Updates -> UpdatesPage(state, viewModel, appUpdates, formatter, back)
                     SmartNavPage.Logs -> LogsPage(state, viewModel, formatter, back)
                 }
                 }

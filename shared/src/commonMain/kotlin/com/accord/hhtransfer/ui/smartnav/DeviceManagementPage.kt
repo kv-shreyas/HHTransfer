@@ -123,14 +123,14 @@ internal fun DeviceManagementPage(
                 DeviceScreen.ThisComputer -> CompositionLocalProvider(LocalBackLabel provides "Device management") {
                     PageHeading(
                         Icons.Outlined.Computer, HHTheme.colors.info, "This Computer",
-                        "The work directory's database and folders. Edits are saved here straight away.",
+                        "Edits are saved straight away.",
                     ) { screen = DeviceScreen.Home }
                     ManagementTabs(tab, { tab = it }, dbState, fileState, database, files, formatter)
                 }
                 DeviceScreen.ConnectedDevices -> CompositionLocalProvider(LocalBackLabel provides "Device management") {
                     PageHeading(
                         Icons.Outlined.PhoneAndroid, HHTheme.colors.info, "Connected devices",
-                        "Fetched fresh from the phone and held temporarily. Nothing is saved to this computer unless you choose to.",
+                        "Nothing is saved to this computer unless you choose to.",
                     ) { screen = DeviceScreen.Home }
                     PhonePicker(dbState) { selectSource(DataSource.Phone(it)) }
                     when {
@@ -154,7 +154,7 @@ private fun Home(dbState: DeviceDatabaseUiState, workDirectory: String, onBack: 
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         PageHeading(
             Icons.Outlined.PhonelinkSetup, HHTheme.colors.info, "Device management",
-            "SmartNav's database and folders: this computer's work directory, or what is on a connected phone.",
+            null,
             onBack,
         )
         Columns(minWidth = 320, balanced = true) {
@@ -186,8 +186,7 @@ private fun Home(dbState: DeviceDatabaseUiState, workDirectory: String, onBack: 
             )
         }
         InfoCallout(
-            "A phone's data is fetched fresh each time it connects and is cleared when it is unplugged. " +
-                "To keep it, use Save to this computer on the phone's Database tab, or Copy to this computer on its Files tab.",
+            "A phone's data is cleared when it is unplugged. To keep it, use Save or Copy to this computer.",
         )
     }
 }

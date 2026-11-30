@@ -77,7 +77,7 @@ internal fun SecureQtUpdateSection(viewModel: SecureQtUpdateViewModel, formatter
     Section("SecureQT on the phones") {
         SettingRow(
             "Update on the Go",
-            "Updates the SecureQuickTransfer app on the connected phones, with no taps on them. The app restarts as it updates, then reconnects.",
+            "The app restarts as it updates, then reconnects.",
         ) { Pill("No taps on the phone", HHTheme.colors.info) }
 
         ApkPicker(state, formatter, viewModel)

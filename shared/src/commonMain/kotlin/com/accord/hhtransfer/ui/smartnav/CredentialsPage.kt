@@ -2,16 +2,19 @@ package com.accord.hhtransfer.ui.smartnav
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -22,8 +25,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.accord.hhtransfer.domain.model.SmartNavCredential
@@ -33,66 +38,97 @@ import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 
+/** Credentials, opened from File transfer. */
 @Composable
-internal fun CredentialsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, onOverview: () -> Unit) {
-    PageHeading(
-        Icons.Outlined.Key, HHTheme.colors.credentialsTile, "Credentials",
-        "Each value is written as a text file in ${displayPath(SmartNavCredential.REMOTE_DIRECTORY)}.",
-        onOverview,
-    )
+internal fun CredentialsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, onBack: () -> Unit) {
+    PageHeading(Icons.Outlined.Key, HHTheme.colors.credentialsTile, "Credentials", null, onBack)
     CredentialsEditor(state, viewModel)
 }
 
-/** The defaults warning and the four password fields, each writable on its own or all at once. */
+/**
+ * The four device passwords in a two-by-two grid on a wide window, each with the file it is written
+ * to under it, and one footer that writes them all. A count up top says how many still hold the default.
+ */
 @Composable
 internal fun CredentialsEditor(state: SmartNavUiState, viewModel: SmartNavViewModel) {
-    val defaults = SmartNavCredential.entries.count { state.credentials[it] == it.defaultValue }
+    val all = SmartNavCredential.entries
+    val defaults = all.count { state.credentials[it] == it.defaultValue }
+    val targets = state.targets.size
+    val enabled = targets > 0 && !state.isWorking
+
     if (defaults > 0) {
         InfoCallout(
-            if (defaults == SmartNavCredential.entries.size) {
-                "All four fields still hold the SmartNav defaults. Change them before handing the device over."
-            } else {
-                "${plural(defaults, "field")} still ${if (defaults == 1) "holds" else "hold"} the SmartNav default. Change them before handing the device over."
-            },
+            if (defaults == all.size) "All four passwords are still the SmartNav defaults." else "${plural(defaults, "password")} still ${if (defaults == 1) "is" else "are"} the default.",
             tone = HHTheme.colors.warning,
             icon = Icons.Outlined.WarningAmber,
         )
     }
 
-    val targets = state.targets.size
-    val enabled = targets > 0 && !state.isWorking
-    Card(Modifier.fillMaxWidth()) {
-        CardHeader("Device passwords") {
-            TextAction("Reset to defaults", viewModel::resetCredentials, enabled = defaults < SmartNavCredential.entries.size)
-        }
-        SmartNavCredential.entries.forEachIndexed { index, credential ->
-            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
-            CredentialRow(
-                credential,
-                value = state.credentials.getValue(credential),
-                onValueChange = { viewModel.updateCredential(credential, it) },
-                onWrite = { viewModel.uploadCredentials(listOf(credential)) },
-                enabled = enabled,
-            )
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Muted("If a password file already exists on the device, you are asked before it is replaced.", Modifier.weight(1f))
-            PrimaryButton(
-                "Write all 4 to ${plural(targets, "phone")}",
-                { viewModel.uploadCredentials() },
-                enabled = enabled,
-                icon = Icons.Outlined.Edit,
-                busy = state.isWorking,
-            )
+    Card(Modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
+        Column {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Device passwords", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Pill(
+                    "${all.size - defaults} of ${all.size} changed",
+                    if (defaults == 0) HHTheme.colors.success else HHTheme.colors.neutral,
+                    dot = true,
+                )
+                Spacer(Modifier.weight(1f))
+                TextAction("Reset to defaults", viewModel::resetCredentials, enabled = defaults < all.size)
+            }
+
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
+                val perRow = if (maxWidth >= 760.dp) 2 else 1
+                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    all.chunked(perRow).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                            row.forEach { credential ->
+                                Box(Modifier.weight(1f)) {
+                                    CredentialField(
+                                        credential,
+                                        value = state.credentials.getValue(credential),
+                                        onValueChange = { viewModel.updateCredential(credential, it) },
+                                        onWrite = { viewModel.uploadCredentials(listOf(credential)) },
+                                        enabled = enabled,
+                                    )
+                                }
+                            }
+                            repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+
+            ActionFooter(
+                "Write all ${all.size} passwords",
+                // Only when it explains why the button is off; existing files are asked about at the time.
+                if (targets == 0) "Tick a target device first." else null,
+            ) {
+                PrimaryButton(
+                    "Write to ${plural(targets, "phone")}",
+                    { viewModel.uploadCredentials() },
+                    enabled = enabled,
+                    icon = Icons.Outlined.Edit,
+                    busy = state.isWorking,
+                )
+            }
         }
     }
 }
 
+/**
+ * One password: the field (labelled, with show/hide), its file and whether it is still the default
+ * underneath, and a Write button level with the field.
+ */
 @Composable
-private fun CredentialRow(credential: SmartNavCredential, value: String, onValueChange: (String) -> Unit, onWrite: () -> Unit, enabled: Boolean) {
+private fun CredentialField(credential: SmartNavCredential, value: String, onValueChange: (String) -> Unit, onWrite: () -> Unit, enabled: Boolean) {
     var visible by remember { mutableStateOf(false) }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    val isDefault = value == credential.defaultValue
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
@@ -108,17 +144,27 @@ private fun CredentialRow(credential: SmartNavCredential, value: String, onValue
                     { visible = !visible },
                 )
             },
+            supportingText = {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        credential.fileName,
+                        style = CodeTextStyle.copy(fontSize = 12.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        if (isDefault) "Default" else "Changed",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isDefault) HHTheme.colors.warning.content else HHTheme.colors.success.content,
+                    )
+                }
+            },
             modifier = Modifier.weight(1f),
         )
-        Text(
-            credential.fileName,
-            style = CodeTextStyle.copy(fontSize = 12.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(190.dp),
-        )
-        Box(Modifier.width(80.dp)) {
-            if (value == credential.defaultValue) Pill("Default", HHTheme.colors.warning) else Pill("Changed", HHTheme.colors.success)
-        }
-        SecondaryButton("Write", onWrite, enabled = enabled && value.isNotEmpty(), icon = Icons.Outlined.Edit)
+        // The field's box is 56 dp tall and the button 40 dp, so 8 dp sets it level with the field.
+        SecondaryButton("Write", onWrite, enabled = enabled && value.isNotEmpty(), icon = Icons.Outlined.Edit, modifier = Modifier.padding(top = 8.dp))
     }
 }

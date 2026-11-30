@@ -46,7 +46,7 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 internal fun LogsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, formatter: DisplayFormatter, onOverview: () -> Unit) {
     PageHeading(
         Icons.AutoMirrored.Outlined.Article, HHTheme.colors.logsTile, "Logs & storage",
-        "Download device logs for support, and check how much space each SmartNav folder takes up.",
+        null,
         onOverview,
     )
     if (state.targets.size > 1) InfoCallout("Logs from each device are saved in a folder named after that device.")
@@ -76,8 +76,8 @@ internal fun LogsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, form
             "Device storage",
             when (state.targets.size) {
                 0 -> "Tick a target device on the overview to check its storage."
-                1 -> "Space used under the SmartNav root on ${state.targets.single().label}. Check before uploading large maps."
-                else -> "Space used under the SmartNav root on each target device. Check before uploading large maps."
+                1 -> state.targets.single().label
+                else -> null
             },
         ) {
             SecondaryButton(
@@ -89,7 +89,7 @@ internal fun LogsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, form
         }
         if (state.isCalculatingStorage) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (state.storage.isEmpty() && !state.isCalculatingStorage) {
-            Muted("Not calculated yet. This lists every folder on the device, so it can take a while for large maps.")
+            Muted("Not calculated yet. Can take a while with large maps.")
         }
         state.storage.values.forEach { device ->
             if (state.storage.size > 1) Text(device.deviceName, style = MaterialTheme.typography.titleSmall)

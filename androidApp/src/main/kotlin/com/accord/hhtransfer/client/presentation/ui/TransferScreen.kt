@@ -3,22 +3,30 @@ package com.accord.hhtransfer.client.presentation.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -27,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudDownload
@@ -34,11 +43,11 @@ import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material.icons.outlined.UsbOff
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -55,9 +64,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,6 +94,16 @@ import com.accord.hhtransfer.client.presentation.ui.components.PrimaryButton
 import com.accord.hhtransfer.client.presentation.ui.components.SecondaryButton
 import com.accord.hhtransfer.client.presentation.ui.components.Tile
 import com.accord.hhtransfer.client.presentation.viewmodel.UsbTransferViewModel
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+
+// Layout rhythm for the home screen: one gutter, one gap between sections, one gap under a section label.
+private val ScreenGutter = 16.dp
+private val SectionGap = 20.dp // matches SettingsScreen
+private val LabelGap = 8.dp
+private val CardInset = 20.dp
 
 /** The client's home: the link to the desktop host, what it is doing, and diagnostics. */
 @Composable
@@ -108,7 +131,7 @@ fun TransferScreen(viewModel: UsbTransferViewModel = hiltViewModel()) {
             body = "Ends the session with the desktop host, stops the background service and clears saved state, so the next connection starts fresh.",
             confirmLabel = "Reset",
             destructive = true,
-            icon = Icons.Outlined.Refresh,
+            icon = Icons.Outlined.RestartAlt,
             onResult = { ok ->
                 confirmReset = false
                 if (ok) viewModel.resetConnection()
@@ -147,33 +170,47 @@ fun TransferScreen(viewModel: UsbTransferViewModel = hiltViewModel()) {
         // Updates from the desktop show here, at the bottom, without blocking the screen.
         snackbarHost = { UpdateSnackbar(updateActivity, onDismiss = viewModel::dismissUpdate) },
     ) { padding ->
+        // Scaffold's padding already includes the system bars, so the column adds only its own gutter.
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 16.dp).navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(horizontal = ScreenGutter, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(SectionGap),
             ) {
-                Eyebrow("Connection")
-                ConnectionCard(
-                    state = state,
-                    link = link,
-                    isCableConnected = isCableConnected,
-                    onConnect = viewModel::requestPermissionAndConnect,
-                    onReset = { confirmReset = true },
-                )
-
-                AnimatedVisibility(progress.isVisible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                    TransferCard(progress, onDismiss = viewModel::dismissProgress)
+                Section("Connection") {
+                    ConnectionCard(
+                        state = state,
+                        link = link,
+                        isCableConnected = isCableConnected,
+                        onRetry = viewModel::requestPermissionAndConnect,
+                        onReset = { confirmReset = true },
+                    )
                 }
 
-                if (link.step == LinkStep.Secured) SessionCard(hostName ?: "Desktop host")
+                AnimatedVisibility(progress.isVisible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                    Section("Activity") { TransferCard(progress, onDismiss = viewModel::dismissProgress) }
+                }
 
-                Eyebrow("Diagnostics")
-                DiagnosticsCard(logLines = logLines, logFilePath = viewModel.getLogFilePath(), onClear = viewModel::clearLogs)
+                AnimatedVisibility(link.step == LinkStep.Secured, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                    Section("Session") { SessionCard(hostName ?: "Desktop host") }
+                }
+
+                Section("Diagnostics") {
+                    DiagnosticsCard(logLines = logLines, logFilePath = viewModel.getLogFilePath(), onClear = viewModel::clearLogs)
+                }
 
                 EncryptionFooter()
             }
         }
+    }
+}
+
+/** A labelled group on the home screen: the label sits close to its card, far from the one above. */
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LabelGap)) {
+        Box(Modifier.padding(start = 4.dp).semantics { heading() }) { Eyebrow(title) }
+        content()
     }
 }
 
@@ -217,7 +254,7 @@ private fun describeLink(state: UsbUiState, cable: Boolean, hostName: String?): 
         UsbUiState.Transferring -> LinkView(Icons.Outlined.Sync, c.info, "Working", "Handling a request from $host…", LinkStep.Secured, busy = true, header = LinkStatus.Online to "Connected to $host")
         is UsbUiState.Receiving -> LinkView(
             Icons.Outlined.CloudDownload, c.info, "Receiving a file",
-            "${state.fileName} · ${(state.progress.coerceIn(0f, 1f) * 100).toInt()}%", LinkStep.Secured,
+            state.fileName, LinkStep.Secured,
             header = LinkStatus.Online to "Connected to $host",
         )
         is UsbUiState.Success -> LinkView(
@@ -235,50 +272,141 @@ private fun describeLink(state: UsbUiState, cable: Boolean, hostName: String?): 
 
 // ---- Connection card -----------------------------------------------------------------------------
 
+/**
+ * The hero card. Its top is a soft wash in the status colour with a large badge, so the state reads
+ * from across the room; below a divider sit the step tracker and, only on failure, the actions.
+ */
 @Composable
-private fun ConnectionCard(state: UsbUiState, link: LinkView, isCableConnected: Boolean, onConnect: () -> Unit, onReset: () -> Unit) {
-    Card(Modifier.fillMaxWidth().animateContentSize()) {
+private fun ConnectionCard(state: UsbUiState, link: LinkView, isCableConnected: Boolean, onRetry: () -> Unit, onReset: () -> Unit) {
+    val accent by animateColorAsState(link.tone.content, label = "accent")
+    val wash by animateColorAsState(link.tone.container, label = "wash")
+
+    Card(
+        Modifier.fillMaxWidth().animateContentSize(),
+        padding = PaddingValues(0.dp),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+    ) {
         AnimatedContent(
             targetState = link,
-            contentKey = { it.title + it.step },
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            contentKey = { it.title + it.step + it.failed },
+            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
             label = "link",
+            modifier = Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(wash.copy(alpha = 0.85f), wash.copy(alpha = 0f)))),
         ) { view ->
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(contentAlignment = Alignment.Center) {
-                    Tile(view.icon, view.tone, size = 52.dp)
-                    if (view.busy) CircularProgressIndicator(Modifier.size(60.dp), strokeWidth = 2.dp, color = view.tone.content)
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(view.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Muted(view.detail)
-                }
+            Column(
+                Modifier.fillMaxWidth().padding(start = CardInset, end = CardInset, top = 24.dp, bottom = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                StatusBadge(view)
+                Text(
+                    view.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    // Announced when it changes, so a screen reader hears "Connected" without hunting for it.
+                    modifier = Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                Text(
+                    view.detail,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    // An error message is the user's only clue, so it is never cut short.
+                    maxLines = if (view.failed) Int.MAX_VALUE else 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp).widthIn(max = 420.dp),
+                )
             }
         }
 
-        (state as? UsbUiState.Receiving)?.let { receiving ->
-            LinearProgressIndicator(
-                progress = { receiving.progress.coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(6.dp),
-                trackColor = MaterialTheme.colorScheme.surfaceContainer,
-                drawStopIndicator = {},
-                gapSize = 0.dp,
-            )
-        }
+        (state as? UsbUiState.Receiving)?.let { ReceivingProgress(it.progress, link.tone) }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
-        StepTracker(link.step, cable = isCableConnected || link.step >= LinkStep.Handshake, failed = link.failed, busy = link.busy)
 
-        // Connecting is automatic: the cable monitor picks up the accessory as soon as the host opens it.
-        // Only a failure waits for the user, so that is the only time actions are shown.
-        if (link.failed) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PrimaryButton("Retry", onConnect, Modifier.weight(1f), icon = Icons.Outlined.Refresh)
-                SecondaryButton("Reset", onReset, Modifier.height(48.dp))
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = CardInset, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            StepTracker(link.step, cable = isCableConnected || link.step >= LinkStep.Handshake, failed = link.failed, busy = link.busy)
+
+            // Connecting is automatic: the cable monitor picks up the accessory as soon as the host opens it.
+            // Only a failure waits for the user, so that is the only time actions are shown.
+            if (link.failed) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SecondaryButton("Reset", onReset, Modifier.weight(1f).height(48.dp), icon = Icons.Outlined.RestartAlt)
+                    PrimaryButton("Try again", onRetry, Modifier.weight(1f), icon = Icons.Outlined.Refresh)
+                }
             }
         }
     }
 }
+
+/** A file coming in on the link itself: the percentage on the right of a thin bar in the status colour. */
+@Composable
+private fun ReceivingProgress(progress: Float, tone: Tone) {
+    val fraction = progress.coerceIn(0f, 1f)
+    Column(Modifier.fillMaxWidth().padding(start = CardInset, end = CardInset, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Muted("Progress", Modifier.weight(1f))
+            Text("${(fraction * 100).toInt()}%", style = MaterialTheme.typography.titleSmall, color = tone.content)
+        }
+        LinearProgressIndicator(
+            progress = { fraction },
+            modifier = Modifier.fillMaxWidth().height(6.dp),
+            color = tone.content,
+            trackColor = MaterialTheme.colorScheme.surfaceContainer,
+            drawStopIndicator = {},
+            gapSize = 0.dp,
+        )
+    }
+}
+
+/**
+ * A large status icon. While the app is working a ring spins around it; while it is only waiting for
+ * the user or the host a soft ring pulses out instead. Connected and failed states sit still.
+ */
+@Composable
+private fun StatusBadge(view: LinkView) {
+    val waiting = !view.busy && !view.failed && view.step != LinkStep.Secured
+    Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+        if (waiting) {
+            val pulse = rememberInfiniteTransition(label = "pulse")
+            val t by pulse.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart),
+                label = "ring",
+            )
+            Box(
+                Modifier.size(76.dp)
+                    .graphicsLayer { scaleX = 1f + 0.35f * t; scaleY = 1f + 0.35f * t; alpha = (1f - t) * 0.8f }
+                    .background(view.tone.content.copy(alpha = 0.3f), CircleShape),
+            )
+        }
+        if (view.busy) {
+            CircularProgressIndicator(
+                Modifier.size(92.dp),
+                strokeWidth = 3.dp,
+                color = view.tone.content,
+                trackColor = view.tone.content.copy(alpha = 0.12f),
+            )
+        }
+        Box(
+            Modifier.size(76.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape)
+                .border(1.5.dp, view.tone.content.copy(alpha = 0.4f), CircleShape)
+                .padding(6.dp)
+                .background(view.tone.container, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(view.icon, contentDescription = null, tint = view.tone.content, modifier = Modifier.size(34.dp))
+        }
+    }
+}
+
+// ---- Step tracker --------------------------------------------------------------------------------
 
 /** Three steps in a row, each with words under it, so progress never rests on colour alone. */
 @Composable
@@ -291,7 +419,13 @@ private fun StepTracker(step: LinkStep, cable: Boolean, failed: Boolean, busy: B
         LinkStep.Handshake -> 2
         LinkStep.Secured -> 3
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+    Row(
+        // One announcement for the whole tracker instead of three loose labels.
+        Modifier.fillMaxWidth().clearAndSetSemantics {
+            contentDescription = if (current >= steps.size) "All steps complete" else "Step ${current + 1} of ${steps.size}: ${steps[current]}"
+        },
+        verticalAlignment = Alignment.Top,
+    ) {
         steps.forEachIndexed { i, label ->
             val nodeState = when {
                 i < current -> NodeState.Done
@@ -300,7 +434,7 @@ private fun StepTracker(step: LinkStep, cable: Boolean, failed: Boolean, busy: B
                 i == current -> NodeState.Next
                 else -> NodeState.Pending
             }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     // Each link between two steps is drawn as two halves; both go green once the earlier step is done.
                     Connector(visible = i > 0, done = i - 1 < current, modifier = Modifier.weight(1f))
@@ -310,8 +444,13 @@ private fun StepTracker(step: LinkStep, cable: Boolean, failed: Boolean, busy: B
                 Text(
                     label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (nodeState == NodeState.Pending) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    color = when (nodeState) {
+                        NodeState.Pending -> MaterialTheme.colorScheme.onSurfaceVariant
+                        NodeState.Failed -> HHTheme.colors.danger.content
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
                     textAlign = TextAlign.Center,
+                    maxLines = 1,
                 )
             }
         }
@@ -320,66 +459,81 @@ private fun StepTracker(step: LinkStep, cable: Boolean, failed: Boolean, busy: B
 
 private enum class NodeState { Done, Active, Next, Failed, Pending }
 
+private val NodeSize = 24.dp
+
 @Composable
 private fun StepNode(state: NodeState) {
     val c = HHTheme.colors
-    val size = 26.dp
+    val primary = MaterialTheme.colorScheme.primary
     when (state) {
-        NodeState.Done -> Box(Modifier.size(size).background(c.success.content, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Check, contentDescription = null, tint = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.size(16.dp))
+        NodeState.Done -> Box(Modifier.size(NodeSize).background(c.success.content, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Check, contentDescription = null, tint = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.size(15.dp))
         }
-        NodeState.Failed -> Box(Modifier.size(size).background(c.danger.container, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Close, contentDescription = null, tint = c.danger.content, modifier = Modifier.size(16.dp))
+        NodeState.Failed -> Box(Modifier.size(NodeSize).background(c.danger.content, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Close, contentDescription = null, tint = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.size(15.dp))
         }
-        NodeState.Active -> Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(Modifier.size(size), strokeWidth = 2.5.dp, color = MaterialTheme.colorScheme.primary)
+        NodeState.Active -> Box(Modifier.size(NodeSize), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(Modifier.size(NodeSize), strokeWidth = 2.5.dp, color = primary, trackColor = primary.copy(alpha = 0.15f))
         }
         NodeState.Next -> Box(
-            Modifier.size(size).border(2.dp, MaterialTheme.colorScheme.primary, CircleShape).padding(7.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
+            Modifier.size(NodeSize).border(2.dp, primary, CircleShape).padding(6.dp).background(primary, CircleShape),
         )
-        NodeState.Pending -> Box(Modifier.size(size).border(2.dp, MaterialTheme.colorScheme.outline, CircleShape))
+        NodeState.Pending -> Box(Modifier.size(NodeSize).border(2.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f), CircleShape))
     }
 }
 
 @Composable
 private fun Connector(visible: Boolean, done: Boolean, modifier: Modifier) {
-    Box(
-        modifier.height(2.dp).background(
-            when {
-                !visible -> Color.Transparent
-                done -> HHTheme.colors.success.content
-                else -> MaterialTheme.colorScheme.outlineVariant
-            },
-        ),
+    val color by animateColorAsState(
+        when {
+            !visible -> Color.Transparent
+            done -> HHTheme.colors.success.content
+            else -> MaterialTheme.colorScheme.outlineVariant
+        },
+        label = "connector",
     )
+    Box(modifier.height(2.dp).background(color))
 }
 
 // ---- Session -------------------------------------------------------------------------------------
 
 @Composable
 private fun SessionCard(hostName: String) {
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), padding = PaddingValues(CardInset)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Tile(Icons.Outlined.Computer, HHTheme.colors.transferTile, size = 40.dp)
             Column(Modifier.weight(1f)) {
-                Text("Session", style = MaterialTheme.typography.titleMedium)
+                Text("Active session", style = MaterialTheme.typography.titleMedium)
                 Muted("The host drives everything from the computer.")
             }
             Pill("Live", HHTheme.colors.success, dot = true)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            InfoRow("Host", hostName)
-            InfoRow("This device", "Client")
-            InfoRow("Encryption", "ECDH · AES-256")
+        Column(
+            Modifier.fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+        ) {
+            DetailRow("Host", hostName)
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
+            DetailRow("Role", "Client")
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
+            DetailRow("Transport", "USB accessory")
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
+            DetailRow("Encryption", "ECDH · AES-256")
         }
         InfoCallout("You can switch to another app: the host keeps working with this device in the background.")
     }
 }
 
 @Composable
+private fun DetailRow(label: String, value: String) {
+    Box(Modifier.padding(vertical = 10.dp)) { InfoRow(label, value) }
+}
+
+@Composable
 private fun EncryptionFooter() {
     Row(
-        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().padding(bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {

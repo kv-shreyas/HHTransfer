@@ -184,10 +184,7 @@ private fun ListPanel(
         Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Tile(Icons.Outlined.AddLocationAlt, HHTheme.colors.mapsTile, size = 40.dp)
-                Column(Modifier.weight(1f)) {
-                    Text("Waypoints & routes", style = MaterialTheme.typography.titleMedium)
-                    Muted("Edited here, then pushed to the phones.")
-                }
+                Text("Waypoints & routes", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 NavigationTab.entries.forEachIndexed { index, tab ->
@@ -424,7 +421,7 @@ private fun SyncPanel(state: NavigationUiState, viewModel: NavigationDataViewMod
         }
         when {
             state.editor != null -> Muted("Save or close the editor before pushing.")
-            state.checkedCount > 0 -> Muted("Only the ticked items go to the phone; the rest of the phone's waypoints and routes stay. Clear the ticks to push everything.")
+            state.checkedCount > 0 -> Muted("Only ticked items are pushed; the rest stay on the phone.")
         }
     }
 }
@@ -568,7 +565,7 @@ private fun NoDatabase(viewModel: NavigationDataViewModel, targets: List<UsbDevi
         Column(Modifier.widthIn(max = 460.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile(Icons.Outlined.Storage, HHTheme.colors.mapsTile, size = 48.dp)
             Text("No SmartNav database on this computer yet", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-            Muted("Waypoints and routes are kept in the work directory's database/smartnav.db, the copy every phone gets. Start from a phone's database, a file, or an empty one.")
+            Muted("No database yet. Start from a phone's, a file, or an empty one.")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PullButton(targets, enabled = true, onPull = viewModel::askPull)
                 SecondaryButton("Use a file…", viewModel::importFromDisk, icon = Icons.Outlined.FolderOpen)
@@ -613,7 +610,7 @@ private fun ColumnScope.WaypointEditor(draft: WaypointDraft, state: NavigationUi
             Field("Longitude", draft.longitude, { v -> viewModel.updateWaypointDraft { it.copy(longitude = v) } }, Modifier.weight(1f), code = true)
         }
         Field("Altitude (m)", draft.altitude, { v -> viewModel.updateWaypointDraft { it.copy(altitude = v) } }, code = true)
-        Muted("Decimal degrees, WGS 84. Click the map or drag the marker to set them.")
+        Muted("Decimal degrees (WGS 84). Click the map or drag the marker.")
 
         Text("Category", style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -634,7 +631,6 @@ private fun ColumnScope.WaypointEditor(draft: WaypointDraft, state: NavigationUi
                 }
             }
         }
-        Muted("The icon SmartNav shows for this waypoint, on its map and in its lists (${draft.subCategory}).")
 
         Field("Note", draft.note, { v -> viewModel.updateWaypointDraft { it.copy(note = v) } }, singleLine = false)
         SwitchRow("Show on SmartNav's map", draft.isOnMap) { v -> viewModel.updateWaypointDraft { it.copy(isOnMap = v) } }
@@ -699,7 +695,6 @@ private fun ColumnScope.RouteEditor(draft: RouteDraft, state: NavigationUiState,
         }
         Field("Note", draft.note, { v -> viewModel.updateRouteDraft { it.copy(note = v) } }, singleLine = false)
         SwitchRow("Show on SmartNav's map", draft.isOnMap) { v -> viewModel.updateRouteDraft { it.copy(isOnMap = v) } }
-        Muted("Distance is measured point to point in a straight line, as SmartNav measures it.")
     }
     EditorFooter(
         canDelete = !draft.isNew,

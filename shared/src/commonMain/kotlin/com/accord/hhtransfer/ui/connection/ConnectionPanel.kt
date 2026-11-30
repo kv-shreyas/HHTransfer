@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -22,6 +23,8 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +50,17 @@ import com.accord.hhtransfer.presentation.connection.ConnectionUiState
 import com.accord.hhtransfer.ui.SidebarLabel
 import com.accord.hhtransfer.ui.theme.SidebarColors
 
+/**
+ * Which connected phones SmartNav sends to. The sidebar is the one place they are ticked: [ticked] holds
+ * their IDs, and the callbacks change the selection.
+ */
+class SidebarTargets(
+    val ticked: Set<String>,
+    val onToggle: (String) -> Unit,
+    val onTickAll: () -> Unit,
+    val onUntickAll: () -> Unit,
+)
+
 /** The sidebar's device list. It sits on the ink sidebar, so it uses [SidebarColors]. */
 @Composable
 fun ConnectionPanel(
@@ -58,6 +72,8 @@ fun ConnectionPanel(
     modifier: Modifier = Modifier,
     /** Each device's share of the transfer queue, by device ID, to show its progress on its card. */
     transfers: Map<String, DeviceTransferActivity> = emptyMap(),
+    /** SmartNav's target phones. Null (the other screens) hides the tick boxes. */
+    targets: SidebarTargets? = null,
 ) {
     val connected = state.connectedDevices.size
     val notConnected = state.devices.count { !it.isConnected && it.connection != ConnectionState.Connecting }
@@ -80,6 +96,7 @@ fun ConnectionPanel(
             state.devices.isEmpty() -> Hint("No phones found. Connect Android phones with USB cables.")
             connected > 1 -> Hint("Files and Commands use the active phone.")
         }
+        if (targets != null && connected > 0) TargetSummary(targets, state.connectedDevices)
         LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(state.devices, key = { it.id }) { device ->
                 DeviceCard(
@@ -89,6 +106,8 @@ fun ConnectionPanel(
                     onConnect = { onConnect(device.id) },
                     onDisconnect = { onDisconnect(device.id) },
                     transfers = transfers[device.id]?.takeIf { it.isActive },
+                    ticked = targets?.takeIf { device.isConnected }?.let { device.id in it.ticked },
+                    onToggleTicked = { targets?.onToggle?.invoke(device.id) },
                 )
             }
         }
@@ -117,6 +136,9 @@ private fun DeviceCard(
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
     transfers: DeviceTransferActivity?,
+    /** Whether SmartNav sends to this phone, or null when the phone isn't a SmartNav target. */
+    ticked: Boolean?,
+    onToggleTicked: () -> Unit,
 ) {
     val (status, dot) = when (device.connection) {
         ConnectionState.Connected -> (if (selected) "Active" else "Connected") to SidebarColors.online
@@ -166,7 +188,48 @@ private fun DeviceCard(
                     else -> SidebarAction("Connect", onConnect)
                 }
             }
+            ticked?.let { TargetCheckbox(it, onToggleTicked) }
             transfers?.let { TransferProgressStrip(it) }
+        }
+    }
+}
+
+/** "Send to this phone": ticked phones get everything SmartNav sends. */
+@Composable
+private fun TargetCheckbox(ticked: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(ticked, role = Role.Checkbox, onValueChange = { onToggle() }).padding(start = 8.dp, end = 12.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            ticked,
+            onCheckedChange = null,
+            colors = CheckboxDefaults.colors(
+                checkedColor = SidebarColors.activeIcon,
+                uncheckedColor = SidebarColors.textMuted,
+                checkmarkColor = SidebarColors.background,
+            ),
+            modifier = Modifier.padding(8.dp),
+        )
+        Text("Send to this phone", style = MaterialTheme.typography.bodySmall, color = if (ticked) SidebarColors.textStrong else SidebarColors.text)
+    }
+}
+
+/** How many connected phones are ticked, with a shortcut to tick or untick them all. */
+@Composable
+private fun TargetSummary(targets: SidebarTargets, connected: List<UsbDevice>) {
+    val count = connected.count { it.id in targets.ticked }
+    Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (count == 0) "None ticked" else "$count of ${connected.size} ticked",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (count == 0) SidebarColors.error else SidebarColors.textMuted,
+            modifier = Modifier.weight(1f),
+        )
+        if (connected.size > 1) {
+            val all = count == connected.size
+            SidebarAction(if (all) "Untick all" else "Tick all", if (all) targets.onUntickAll else targets.onTickAll)
         }
     }
 }

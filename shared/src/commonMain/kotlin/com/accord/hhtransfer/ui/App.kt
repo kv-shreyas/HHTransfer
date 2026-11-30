@@ -58,6 +58,7 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,6 +96,7 @@ import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.presentation.transfer.byDevice
 import com.accord.hhtransfer.ui.command.CommandScreen
 import com.accord.hhtransfer.ui.connection.ConnectionPanel
+import com.accord.hhtransfer.ui.connection.SidebarTargets
 import com.accord.hhtransfer.ui.dock.DockSide
 import com.accord.hhtransfer.ui.dock.SidebarLayout
 import com.accord.hhtransfer.ui.dock.SidebarLayoutStore
@@ -138,6 +140,9 @@ fun App(
     val transfers by transferViewModel.items.collectAsState()
     val settings by settingsViewModel.state.collectAsState()
     val flashStation by flashStationViewModel.state.collectAsState()
+    // The one source of SmartNav's target phones: the sidebar ticks them, SmartNavViewModel keeps them.
+    val smartNav by smartNavViewModel.state.collectAsState()
+    val targetIds by remember { derivedStateOf { smartNav.targetDeviceIds } }
     val darkTheme = when (settings.settings.themeMode) {
         ThemeMode.System -> isSystemInDarkTheme()
         ThemeMode.Light -> false
@@ -190,6 +195,16 @@ fun App(
                             onDisconnect = connectionViewModel::disconnect,
                             modifier = Modifier.weight(1f),
                             transfers = transfersByDevice,
+                            targets = if (destination == Destination.SmartNav) {
+                                SidebarTargets(
+                                    ticked = targetIds,
+                                    onToggle = smartNavViewModel::toggleTarget,
+                                    onTickAll = smartNavViewModel::selectAllTargets,
+                                    onUntickAll = smartNavViewModel::clearTargets,
+                                )
+                            } else {
+                                null
+                            },
                         )
                     }
                 }

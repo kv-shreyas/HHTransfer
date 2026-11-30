@@ -121,10 +121,7 @@ private fun MapPanel(
         Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Tile(Icons.Outlined.TravelExplore, HHTheme.colors.mapsTile, size = 40.dp)
-                Column(Modifier.weight(1f)) {
-                    Text("Map preview", style = MaterialTheme.typography.titleMedium)
-                    Muted("Drawn from the file, offline.")
-                }
+                Text("Map preview", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 TooltipIconButton(Icons.AutoMirrored.Outlined.MenuOpen, "Hide the list so the map fills the screen", onHide)
             }
             Box(Modifier.padding(end = 8.dp)) {
@@ -194,7 +191,7 @@ private fun MapFileList(
 ) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (maps.isEmpty()) {
-            Muted("No .map or .mbtiles files in the workspace's maps folder. Use Open file… to preview one from elsewhere.", Modifier.padding(8.dp))
+            Muted("No map files staged. Use Open file… to preview one.", Modifier.padding(8.dp))
         }
         OfflineMapKind.entries.forEach { kind ->
             val ofKind = maps.filter { it.kind == kind }

@@ -278,7 +278,7 @@ private fun CategoryHeading(category: SettingsCategory) {
 @Composable
 private fun AppearanceSection(settings: AppSettings, darkTheme: Boolean, viewModel: SettingsViewModel) {
     Section("Theme") {
-        SettingRow("Colour mode", "Follow the system, or always use light or dark.") {
+        SettingRow("Colour mode", null) {
             SingleChoiceSegmentedButtonRow {
                 ThemeMode.entries.forEachIndexed { i, mode ->
                     SegmentedButton(
@@ -292,10 +292,7 @@ private fun AppearanceSection(settings: AppSettings, darkTheme: Boolean, viewMod
         }
     }
     Section("Accent colour") {
-        Column {
-            Text("Accent", style = MaterialTheme.typography.titleSmall)
-            Muted("Used across the app: the sidebar, buttons, links, highlights and selection.")
-        }
+        Text("Accent", style = MaterialTheme.typography.titleSmall)
         AccentPicker(settings.accent, darkTheme, viewModel::setAccent)
     }
 }
@@ -307,7 +304,7 @@ private fun AppearanceSection(settings: AppSettings, darkTheme: Boolean, viewMod
 @Composable
 private fun WorkDirectorySection(path: String, viewModel: SettingsViewModel) {
     Section("Work directory") {
-        SettingRow("This computer's data", "The SmartNav database (waypoints, routes, zones), fetched track logs, and anything saved to This Computer from a phone.") {
+        SettingRow("This computer's data", "Database, track logs and data saved from phones.") {
             Pill("Used by Waypoints, Tracks, Device management", HHTheme.colors.info)
         }
         Text(
@@ -332,7 +329,7 @@ private fun WorkDirectorySection(path: String, viewModel: SettingsViewModel) {
 @Composable
 private fun WorkspaceSection(smartNav: SmartNavUiState, viewModel: SmartNavViewModel, onOpenFolder: () -> Unit) {
     Section("SmartNav staging") {
-        SettingRow("Staging folder for Clone", "Mirrors SmartNav's folders on the phone: base folders, maps, passwords and update packages that Clone sends to the phones.") {
+        SettingRow("Staging folder for Clone", "What Clone sends to the phones.") {
             if (smartNav.baseStructureReady) {
                 Pill("Base structure ready", HHTheme.colors.success, dot = true)
             } else {
@@ -393,12 +390,12 @@ internal fun Section(title: String, content: @Composable () -> Unit) {
 
 /** A setting's name and description with its control beside it, or below it when the card is narrow. */
 @Composable
-internal fun SettingRow(title: String, description: String, control: @Composable () -> Unit) {
+internal fun SettingRow(title: String, description: String?, control: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val label: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
-                Muted(description)
+                description?.let { Muted(it) }
             }
         }
         if (maxWidth < STACKED_ROW_MAX_WIDTH) {

@@ -54,13 +54,13 @@ internal fun UpdatesPage(
 ) {
     PageHeading(
         Icons.Outlined.Inventory2, HHTheme.colors.updatesTile, "App & firmware updates",
-        "Send update packages from your workspace to the handheld, or install them there straight away.",
+        null,
         onOverview,
     )
 
     Section(
         "Push packages",
-        "Copies each ticked package to its folder on the phone, to be installed there later.",
+        null,
     ) {
         PackageTable(state, viewModel)
     }
@@ -71,7 +71,7 @@ internal fun UpdatesPage(
     val apks = staged(SmartNavPackage.App, ".apk")
     Section(
         "Install on the Go",
-        "The SecureQT transfer app on each ticked phone installs the update itself, on every phone at once.",
+        null,
         actions = { Pill("No taps on the phone", HHTheme.colors.info) },
     ) {
         UpdateOnTheGoCards(
@@ -145,8 +145,7 @@ private fun PackageTable(state: SmartNavUiState, viewModel: SmartNavViewModel) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         ActionFooter(
             "${plural(chosen.size, "package")} selected · ${plural(files, "file")}",
-            if (state.targets.isEmpty()) "Tick a target phone on the overview first."
-            else "Files that already exist on the phone are listed first, so you can skip or replace them.",
+            if (state.targets.isEmpty()) "Tick a target phone on the overview first." else null,
         ) {
             PrimaryButton(
                 "Push to ${plural(state.targets.size, "phone")}",

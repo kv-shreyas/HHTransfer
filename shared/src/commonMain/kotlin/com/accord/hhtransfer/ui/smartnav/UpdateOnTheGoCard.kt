@@ -370,7 +370,7 @@ private fun OnTheGoCard(spec: OnTheGoSpec, targets: List<UsbDevice>, busy: Boole
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         ActionFooter(
             spec.file?.let { "Ready to update ${plural(targets.size, "phone")}" } ?: "Choose an update file first",
-            "Runs on all phones side by side; each reports its own result.",
+            if (targets.isEmpty()) "Tick the phones to update on the overview." else null,
         ) {
             spec.onCheck?.let { SecondaryButton("Check versions", it, enabled = targets.isNotEmpty() && !busy, icon = Icons.Outlined.Refresh) }
             PrimaryButton(spec.primaryLabel, spec.onPrimary, enabled = spec.file != null && targets.isNotEmpty() && !busy, icon = Icons.Outlined.SystemUpdateAlt, busy = busy)

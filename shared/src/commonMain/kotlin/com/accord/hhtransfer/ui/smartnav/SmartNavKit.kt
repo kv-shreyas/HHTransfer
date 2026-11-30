@@ -38,6 +38,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
+import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +61,8 @@ import com.accord.hhtransfer.presentation.smartnav.ConflictChoice
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.Tone
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 
 // Building blocks shared by the SmartNav screens, following the canvas's design system.
 
@@ -128,12 +138,12 @@ internal val LocalBackLabel = staticCompositionLocalOf { "Overview" }
 
 /** A task screen's title row, with its category tile and a button back to the page above it. */
 @Composable
-internal fun PageHeading(icon: ImageVector, tone: Tone, title: String, subtitle: String, onOverview: () -> Unit) {
+internal fun PageHeading(icon: ImageVector, tone: Tone, title: String, subtitle: String?, onOverview: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Tile(icon, tone, size = 48.dp)
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall)
-            Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+            subtitle?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         SecondaryButton(LocalBackLabel.current, onOverview, icon = Icons.AutoMirrored.Outlined.ArrowBack)
     }
@@ -200,7 +210,7 @@ internal fun TextAction(text: String, onClick: () -> Unit, enabled: Boolean = tr
 
 /** Bottom bar of a task card: what the action will do, then the action itself. */
 @Composable
-internal fun ActionFooter(summary: String, detail: String, actions: @Composable RowScope.() -> Unit) {
+internal fun ActionFooter(summary: String, detail: String?, actions: @Composable RowScope.() -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -208,7 +218,7 @@ internal fun ActionFooter(summary: String, detail: String, actions: @Composable 
     ) {
         Column(Modifier.weight(1f)) {
             Text(summary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Muted(detail)
+            detail?.let { Muted(it) }
         }
         actions()
     }
@@ -374,5 +384,54 @@ internal fun ConfirmDialog(
                 }
             }
         }
+    }
+}
+
+// ---- The staging folder: one quiet line under a page heading
+
+/**
+ * Which staging folder is in use, what is in it and whether the base structure is there. It is chosen
+ * in Settings, so this only names it and links there; the full path shows on hover. Pages that list
+ * its contents pass [onRescan] to pick up files added on disk.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun StagingInfo(state: SmartNavUiState, onOpenSettings: () -> Unit, onRescan: (() -> Unit)? = null) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val path = state.workspacePath.trimEnd('/')
+    val folders = state.cloneableFolders
+    val status = if (state.baseStructureReady) "Ready" to HHTheme.colors.success else "No base structure" to HHTheme.colors.warning
+    Row(
+        Modifier.padding(top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Folder, contentDescription = null, tint = muted, modifier = Modifier.size(16.dp))
+        Text("Staging folder", style = MaterialTheme.typography.bodySmall, color = muted)
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+            tooltip = { PlainTooltip { Text(path.ifEmpty { "Choose one in Settings" }) } },
+            state = rememberTooltipState(),
+        ) {
+            Text(
+                path.substringAfterLast('/').ifEmpty { path.ifEmpty { "Not chosen" } },
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 260.dp),
+            )
+        }
+        Text("·", style = MaterialTheme.typography.bodySmall, color = muted)
+        Text(
+            "${plural(folders.size, "folder")}, ${plural(folders.sumOf { it.contentFiles.size }, "file")}",
+            style = MaterialTheme.typography.bodySmall,
+            color = muted,
+        )
+        Text("·", style = MaterialTheme.typography.bodySmall, color = muted)
+        // A pill, not bare tinted text: amber on the canvas falls short of 4.5:1, on its container it passes.
+        Pill(status.first, status.second, dot = true)
+        onRescan?.let { TextAction("Rescan", it) }
+        TextAction("Change", onOpenSettings)
     }
 }
