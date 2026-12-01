@@ -1,6 +1,7 @@
 package com.accord.hhtransfer.data.map
 
 import com.accord.hhtransfer.domain.model.HostError
+import com.accord.hhtransfer.domain.model.MapStyle
 import com.accord.hhtransfer.domain.model.OfflineMap
 import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.OfflineMapKind
@@ -11,14 +12,21 @@ import kotlinx.coroutines.withContext
 
 class FileOfflineMapRepository : OfflineMapRepository {
 
-    override suspend fun open(file: OfflineMapFile): Result<OfflineMap> = withContext(Dispatchers.IO) {
+    override suspend fun open(file: OfflineMapFile): Result<OfflineMap> = opening {
+        when (file.kind) {
+            OfflineMapKind.Vector -> MapsforgeMap.open(file)
+            OfflineMapKind.Raster -> MbTilesMap.open(file)
+        }
+    }
+
+    override suspend fun openStyled(file: OfflineMapFile, style: MapStyle): Result<OfflineMap> = opening {
+        if (file.kind != OfflineMapKind.Vector) throw HostError.InvalidInput("${file.name} is a raster map; only vector maps have a theme.")
+        MapsforgeMap.open(file, style)
+    }
+
+    private suspend fun opening(block: () -> OfflineMap): Result<OfflineMap> = withContext(Dispatchers.IO) {
         try {
-            Result.success(
-                when (file.kind) {
-                    OfflineMapKind.Vector -> MapsforgeMap.open(file)
-                    OfflineMapKind.Raster -> MbTilesMap.open(file)
-                },
-            )
+            Result.success(block())
         } catch (error: CancellationException) {
             throw error
         } catch (error: HostError) {

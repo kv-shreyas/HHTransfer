@@ -2,6 +2,7 @@ package com.accord.hhtransfer.presentation.maps
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.accord.hhtransfer.domain.model.MapStyle
 import com.accord.hhtransfer.domain.model.OfflineMap
 import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.OfflineMapKind
@@ -13,9 +14,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** [file] is the map chosen; [map] is set once it has opened. */
+/**
+ * [file] is the map chosen; [map] is set once it has opened. [style] names the theme a vector map is
+ * drawn with when it isn't the map's own (a saved theme, or the one being edited).
+ */
 data class MapViewerUiState(
     val file: OfflineMapFile? = null,
+    val style: String? = null,
     val map: OfflineMap? = null,
     val isOpening: Boolean = false,
     val error: String? = null,
@@ -30,22 +35,42 @@ class MapViewerViewModel(
     private val _state = MutableStateFlow(MapViewerUiState())
     val state: StateFlow<MapViewerUiState> = _state.asStateFlow()
 
-    fun open(file: OfflineMapFile) {
+    // Counts opens, so one that finishes after a newer one was asked for is closed, not shown.
+    private var request = 0
+
+    /** Opens [file], drawn with [style] instead of its own theme when given. */
+    fun open(file: OfflineMapFile, style: MapStyle? = null) {
         val current = _state.value
-        if (current.file?.path == file.path && current.error == null) return
+        if (style == null && current.style == null && current.file?.path == file.path && current.error == null) return
         current.map?.close()
-        _state.value = MapViewerUiState(file = file, isOpening = true)
+        _state.value = MapViewerUiState(file = file, style = style?.name, isOpening = true)
+        load(file, style)
+    }
+
+    /**
+     * Draws the open vector map with [style], or its own theme again when null. The map stays on
+     * screen until the new look is ready, so editing a theme doesn't make the map flash.
+     */
+    fun restyle(style: MapStyle?) {
+        val file = _state.value.file ?: return
+        _state.update { it.copy(style = style?.name, isOpening = true, error = null) }
+        load(file, style)
+    }
+
+    private fun load(file: OfflineMapFile, style: MapStyle?) {
+        val id = ++request
         viewModelScope.launch {
-            val result = repository.open(file)
-            // Another map may have been chosen while this one was opening.
-            if (_state.value.file?.path != file.path) {
+            val result = if (style == null) repository.open(file) else repository.openStyled(file, style)
+            if (id != request) {
                 result.getOrNull()?.close()
                 return@launch
             }
+            // The map that stayed on screen while this one opened.
+            _state.value.map?.close()
             _state.update { state ->
                 result.fold(
                     onSuccess = { state.copy(map = it, isOpening = false) },
-                    onFailure = { state.copy(isOpening = false, error = it.message ?: "Couldn't open ${file.name}.") },
+                    onFailure = { state.copy(map = null, isOpening = false, error = it.message ?: "Couldn't open ${file.name}.") },
                 )
             }
         }
@@ -67,6 +92,7 @@ class MapViewerViewModel(
     fun dismissError() = _state.update { it.copy(error = null) }
 
     fun close() {
+        request++
         _state.value.map?.close()
         _state.value = MapViewerUiState()
     }

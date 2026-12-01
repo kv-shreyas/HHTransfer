@@ -5,6 +5,7 @@ import com.accord.hhtransfer.domain.model.GeoPoint
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.LocalFile
 import com.accord.hhtransfer.domain.model.LocalFolder
+import com.accord.hhtransfer.domain.model.MapStyle
 import com.accord.hhtransfer.domain.model.OfflineMap
 import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.OfflineMapInfo
@@ -59,6 +60,10 @@ private class ControlledMaps : OfflineMapRepository {
     val pending = mutableMapOf<String, CompletableDeferred<Result<OfflineMap>>>()
     override suspend fun open(file: OfflineMapFile): Result<OfflineMap> =
         pending.getOrPut(file.path) { CompletableDeferred() }.await()
+    override suspend fun openStyled(file: OfflineMapFile, style: MapStyle): Result<OfflineMap> =
+        pending.getOrPut(file.path + "@" + style.name) { CompletableDeferred() }.await()
+    fun finish(file: OfflineMapFile, style: String, result: Result<OfflineMap>) =
+        pending.getOrPut(file.path + "@" + style) { CompletableDeferred() }.complete(result)
     fun finish(file: OfflineMapFile, result: Result<OfflineMap>) = pending.getOrPut(file.path) { CompletableDeferred() }.complete(result)
 }
 
@@ -228,5 +233,63 @@ class OfflineMapTest {
         val fromDisk = MapViewerViewModel(maps, OnePick(LocalPath("/data/maps/Pune.mbtiles", "Pune.mbtiles")))
         fromDisk.openFromDisk()
         assertEquals(OfflineMapFile("Pune.mbtiles", "/data/maps/Pune.mbtiles", OfflineMapKind.Raster, location = "/data/maps"), fromDisk.state.value.file)
+    }
+
+    @Test
+    fun restylingKeepsTheMapShownUntilTheNewLookIsReadyAndCanGoBackToItsOwnTheme() = runTest {
+        val maps = ControlledMaps()
+        val vm = MapViewerViewModel(maps, OnePick(null))
+        vm.open(india)
+        val own = FakeMap(india)
+        maps.finish(india, Result.success(own))
+
+        vm.restyle(MapStyle("Night", byteArrayOf(1)))
+        assertEquals("Night", vm.state.value.style)
+        assertSame(own, vm.state.value.map, "the map stays on screen while the new style draws")
+        val night = FakeMap(india)
+        maps.finish(india, "Night", Result.success(night))
+        assertTrue(own.closed)
+        assertSame(night, vm.state.value.map)
+
+        maps.pending.remove(india.path)
+        vm.restyle(null)
+        assertNull(vm.state.value.style)
+        val again = FakeMap(india)
+        maps.finish(india, Result.success(again))
+        assertTrue(night.closed)
+        assertSame(again, vm.state.value.map)
+    }
+
+    @Test
+    fun aStyleThatFinishesAfterANewerOneIsClosedNotShown() = runTest {
+        val maps = ControlledMaps()
+        val vm = MapViewerViewModel(maps, OnePick(null))
+        vm.open(india)
+        maps.finish(india, Result.success(FakeMap(india)))
+        vm.restyle(MapStyle("A", byteArrayOf(1)))
+        vm.restyle(MapStyle("B", byteArrayOf(2)))
+        val b = FakeMap(india)
+        maps.finish(india, "B", Result.success(b))
+        val a = FakeMap(india)
+        maps.finish(india, "A", Result.success(a))
+        assertTrue(a.closed)
+        assertSame(b, vm.state.value.map)
+        assertEquals("B", vm.state.value.style)
+    }
+
+    @Test
+    fun openingWithAStyleShowsItsName() = runTest {
+        val maps = ControlledMaps()
+        val vm = MapViewerViewModel(maps, OnePick(null))
+        vm.open(india, MapStyle("Night", byteArrayOf(1)))
+        assertEquals("Night", vm.state.value.style)
+        val night = FakeMap(india)
+        maps.finish(india, "Night", Result.success(night))
+        assertSame(night, vm.state.value.map)
+
+        // The same map without a style is a different look, so it opens again.
+        vm.open(india)
+        assertTrue(night.closed)
+        assertNull(vm.state.value.style)
     }
 }

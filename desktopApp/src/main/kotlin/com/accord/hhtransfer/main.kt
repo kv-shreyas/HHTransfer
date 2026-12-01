@@ -43,6 +43,7 @@ fun main() {
                 commandViewModel = koin.get(),
                 smartNavViewModel = koin.get(),
                 mapViewerViewModel = koin.get(),
+                themeEditorViewModel = koin.get(),
                 tracksViewModel = koin.get(),
                 navigationViewModel = koin.get(),
                 appUpdateViewModel = koin.get(),

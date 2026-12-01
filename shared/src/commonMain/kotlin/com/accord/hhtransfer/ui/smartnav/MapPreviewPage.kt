@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -23,16 +24,21 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.SatelliteAlt
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material.icons.outlined.ViewSidebar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,8 +59,17 @@ import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.OfflineMapKind
 import com.accord.hhtransfer.presentation.maps.MapViewerUiState
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
+import com.accord.hhtransfer.presentation.maps.ThemeEditorUiState
+import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
+import com.accord.hhtransfer.domain.model.themeMapName
+import com.accord.hhtransfer.ui.components.dialog.DialogAction
+import com.accord.hhtransfer.ui.components.dialog.ErrorDialog
+import com.accord.hhtransfer.ui.components.dialog.SuccessDialog
+import com.accord.hhtransfer.ui.smartnav.theme.SavedThemeRow
+import com.accord.hhtransfer.ui.smartnav.theme.ThemeEditorPanel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.ui.components.TooltipIconButton
+import com.accord.hhtransfer.ui.smartnav.map.MapMarker
 import com.accord.hhtransfer.ui.smartnav.map.MapViewport
 import com.accord.hhtransfer.ui.smartnav.map.formatLatitude
 import com.accord.hhtransfer.ui.smartnav.map.formatLongitude
@@ -71,19 +86,38 @@ internal fun MapPreviewPage(
     maps: List<OfflineMapFile>,
     viewer: MapViewerUiState,
     viewModel: MapViewerViewModel,
+    themes: ThemeEditorViewModel,
+    /** Where the theme library is kept. */
+    workDirectory: String,
     formatter: DisplayFormatter,
     modifier: Modifier = Modifier,
 ) {
     var panelOpen by rememberSaveable { mutableStateOf(true) }
+    val editor by themes.state.collectAsState()
+    LaunchedEffect(workDirectory, maps) { themes.refresh(workDirectory, maps) }
+    val session = editor.session
+
     Row(modifier.fillMaxSize()) {
         if (panelOpen) {
-            MapPanel(maps, viewer, viewModel, formatter, onHide = { panelOpen = false }, Modifier.width(320.dp).fillMaxHeight())
+            if (session != null) {
+                ThemeEditorPanel(session, editor, themes, onHide = { panelOpen = false }, Modifier.width(420.dp).fillMaxHeight())
+            } else {
+                MapPanel(maps, viewer, viewModel, editor, themes, formatter, onHide = { panelOpen = false }, Modifier.width(340.dp).fillMaxHeight())
+            }
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
         Box(Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer), contentAlignment = Alignment.Center) {
             val map = viewer.map
             when {
-                map != null -> MapViewport(map, Modifier.fillMaxSize())
+                // Keyed by file, so a new style keeps the view where it is.
+                map != null -> MapViewport(
+                    map,
+                    Modifier.fillMaxSize(),
+                    viewKey = viewer.file?.path,
+                    // While a theme is edited, a click finds what is there and opens its styles.
+                    markers = editor.pick?.takeIf { session != null }?.let { listOf(MapMarker("picked", it.point, MaterialTheme.colorScheme.primary, selected = true)) }.orEmpty(),
+                    onMapTap = if (session != null) themes::pickAt else null,
+                )
                 viewer.isOpening -> ViewportMessage(null, "Opening ${viewer.file?.name.orEmpty()}…", "Large maps take a moment.", busy = true)
                 viewer.file != null && viewer.error != null ->
                     ViewportMessage(Icons.Outlined.ErrorOutline, "Couldn't open ${viewer.file.name}", viewer.error, HHTheme.colors.danger)
@@ -93,6 +127,22 @@ internal fun MapPreviewPage(
                     HHTheme.colors.mapsTile,
                 )
             }
+            // Which theme the map is drawn with, when it isn't the map's own.
+            if (map != null && viewer.style != null) {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(12.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = cardBorder(),
+                    shadowElevation = 2.dp,
+                ) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (viewer.isOpening) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Outlined.Palette, contentDescription = null, modifier = Modifier.size(16.dp), tint = HHTheme.colors.mapsTile.content)
+                        Text(viewer.style, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
             if (!panelOpen) {
                 Surface(
                     modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
@@ -101,9 +151,24 @@ internal fun MapPreviewPage(
                     border = cardBorder(),
                     shadowElevation = 2.dp,
                 ) {
-                    TooltipIconButton(Icons.Outlined.ViewSidebar, "Show the list of maps", { panelOpen = true })
+                    TooltipIconButton(Icons.Outlined.ViewSidebar, if (session != null) "Show the theme editor" else "Show the list of maps", { panelOpen = true })
                 }
             }
+        }
+    }
+
+    editor.notice?.let { notice ->
+        if (notice.isError) {
+            ErrorDialog(notice.title, notice.message, onDismiss = themes::dismissNotice)
+        } else {
+            SuccessDialog(
+                notice.title,
+                notice.message,
+                onDismiss = themes::dismissNotice,
+                action = notice.offerHandhelds?.let { saved ->
+                    DialogAction("Use on handhelds", icon = Icons.Outlined.PhoneAndroid) { themes.useOnHandhelds(saved) }
+                },
+            )
         }
     }
 }
@@ -113,6 +178,8 @@ private fun MapPanel(
     maps: List<OfflineMapFile>,
     viewer: MapViewerUiState,
     viewModel: MapViewerViewModel,
+    editor: ThemeEditorUiState,
+    themes: ThemeEditorViewModel,
     formatter: DisplayFormatter,
     onHide: () -> Unit,
     modifier: Modifier,
@@ -133,16 +200,16 @@ private fun MapPanel(
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        MapFileList(maps, viewer.file, formatter, viewModel::open, Modifier.weight(1f).fillMaxWidth())
+        MapFileList(maps, viewer, editor, themes, formatter, { viewModel.open(it) }, Modifier.weight(1f).fillMaxWidth())
         viewer.map?.let { map ->
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            MapDetails(map, onClose = viewModel::close)
+            MapDetails(map, viewer, editor, viewModel, themes)
         }
     }
 }
 
 @Composable
-private fun MapDetails(map: OfflineMap, onClose: () -> Unit) {
+private fun MapDetails(map: OfflineMap, viewer: MapViewerUiState, editor: ThemeEditorUiState, viewModel: MapViewerViewModel, themes: ThemeEditorViewModel) {
     val info = map.info
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 10.dp),
@@ -159,13 +226,26 @@ private fun MapDetails(map: OfflineMap, onClose: () -> Unit) {
             )
             Pill(map.file.kind.title, if (map.file.kind == OfflineMapKind.Vector) HHTheme.colors.mapsTile else HHTheme.colors.updatesTile)
         }
-        Detail(if (map.file.kind == OfflineMapKind.Vector) "Style" else "Tiles", info.style)
+        Detail(if (map.file.kind == OfflineMapKind.Vector) "Theme" else "Tiles", info.style)
         Detail("Zoom levels", "${info.minZoom} to ${info.maxZoom}")
         info.bounds?.let {
             Detail("North / south", "${formatLatitude(it.north)}\n${formatLatitude(it.south)}", code = true)
             Detail("West / east", "${formatLongitude(it.west)}\n${formatLongitude(it.east)}", code = true)
         }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { TextAction("Close map", onClose) }
+        if (map.file.kind == OfflineMapKind.Vector) {
+            // The saved theme on screen, so editing carries on from it rather than from the map's own.
+            val shownTheme = editor.library.firstOrNull { it.name == viewer.style && it.mapName == map.file.themeMapName }
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                SecondaryButton(
+                    if (shownTheme != null) "Edit ${shownTheme.name}" else "Edit theme",
+                    { if (shownTheme != null) themes.editSaved(shownTheme, map.file) else themes.startEditing(map.file, info.themePath) },
+                    enabled = !editor.isOpening,
+                    icon = Icons.Outlined.Palette,
+                )
+                if (viewer.style != null) TextAction("Map's own theme", { viewModel.restyle(null) })
+            }
+        }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { TextAction("Close map", viewModel::close) }
     }
 }
 
@@ -184,11 +264,15 @@ private fun Detail(label: String, value: String, code: Boolean = false) {
 @Composable
 private fun MapFileList(
     maps: List<OfflineMapFile>,
-    selected: OfflineMapFile?,
+    viewer: MapViewerUiState,
+    editor: ThemeEditorUiState,
+    themes: ThemeEditorViewModel,
     formatter: DisplayFormatter,
     onOpen: (OfflineMapFile) -> Unit,
     modifier: Modifier,
 ) {
+    // A map drawn with a saved theme highlights that theme, not the map row.
+    val selected = viewer.file?.takeIf { viewer.style == null }
     Column(modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (maps.isEmpty()) {
             Muted("No map files staged. Use Open file… to preview one.", Modifier.padding(8.dp))
@@ -204,6 +288,20 @@ private fun MapFileList(
         if (selected != null && maps.none { it.path == selected.path }) {
             ListLabel("Opened from disk")
             MapFileRow(selected, selected = true, formatter) { onOpen(selected) }
+        }
+        if (editor.library.isNotEmpty()) {
+            ListLabel("Saved themes · ${editor.library.size}")
+            editor.library.forEach { theme ->
+                SavedThemeRow(
+                    theme = theme,
+                    selected = viewer.style == theme.name && viewer.file?.themeMapName == theme.mapName,
+                    staged = editor.stagedMapFor(theme) != null,
+                    onPreview = { themes.preview(theme, viewer.file) },
+                    onEdit = { themes.editSaved(theme, viewer.file) },
+                    onUseOnHandhelds = { themes.useOnHandhelds(theme) },
+                    onDelete = { themes.delete(theme) },
+                )
+            }
         }
     }
 }

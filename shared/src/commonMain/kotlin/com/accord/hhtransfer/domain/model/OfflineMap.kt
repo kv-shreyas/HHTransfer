@@ -45,7 +45,23 @@ data class OfflineMapInfo(
     val style: String,
     /** How far in the map may be zoomed, when it says so (SmartNav's raster .json `zoom_max`). */
     val maxViewZoom: Int? = null,
+    /** The theme file a vector map is drawn with on the handhelds, when it has one. */
+    val themePath: String? = null,
 )
+
+enum class MapHitKind { Point, Line, Area }
+
+/** One thing in a vector map file: its OpenStreetMap tags, like `highway=motorway` and `name=NH 48`. */
+data class MapHit(val tags: Map<String, String>, val kind: MapHitKind) {
+    val name: String? get() = tags["name"]?.substringBefore('\r')?.takeIf { it.isNotBlank() }
+
+    /** The tag that says what it is (`highway=motorway`), passing over names, numbers and heights. */
+    val mainTag: String? get() = tags.entries.firstOrNull { it.key !in descriptiveKeys }?.let { "${it.key}=${it.value}" }
+
+    private companion object {
+        val descriptiveKeys = setOf("name", "ref", "ele", "layer", "addr:housenumber", "addr:street", "int_name", "loc_name", "alt_name")
+    }
+}
 
 /** An open offline map. Tiles use the usual Web Mercator XYZ numbering, 256 pixels square. */
 interface OfflineMap {
@@ -54,6 +70,12 @@ interface OfflineMap {
 
     /** The encoded image (PNG, JPEG or WebP) for one tile, or null where the map has nothing. */
     suspend fun tile(zoom: Int, x: Int, y: Int): ByteArray?
+
+    /**
+     * What the map file has at [point], as seen at [zoom]: nearest first, with the areas the point is
+     * inside last. Only vector maps know; a raster map is just pictures.
+     */
+    suspend fun featuresAt(point: GeoPoint, zoom: Int): List<MapHit> = emptyList()
 
     /** Releases the file. Tiles asked for afterwards come back null. */
     fun close()

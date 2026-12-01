@@ -3,9 +3,12 @@ package com.accord.hhtransfer.data.map
 import com.accord.hhtransfer.domain.model.GeoBounds
 import com.accord.hhtransfer.domain.model.GeoPoint
 import com.accord.hhtransfer.domain.model.HostError
+import com.accord.hhtransfer.domain.model.MapHit
+import com.accord.hhtransfer.domain.model.MapStyle
 import com.accord.hhtransfer.domain.model.OfflineMap
 import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.OfflineMapInfo
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.logging.Level
@@ -13,7 +16,10 @@ import java.util.logging.Logger
 import javax.imageio.ImageIO
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.mapsforge.core.model.LatLong
+import org.mapsforge.core.model.Tag
 import org.mapsforge.core.model.Tile
+import org.mapsforge.core.util.MercatorProjection
 import org.mapsforge.map.awt.graphics.AwtGraphicFactory
 import org.mapsforge.map.layer.cache.InMemoryTileCache
 import org.mapsforge.map.layer.renderer.DatabaseRenderer
@@ -21,6 +27,7 @@ import org.mapsforge.map.layer.renderer.RendererJob
 import org.mapsforge.map.model.DisplayModel
 import org.mapsforge.map.reader.MapFile
 import org.mapsforge.map.rendertheme.ExternalRenderTheme
+import org.mapsforge.map.rendertheme.StreamRenderTheme
 import org.mapsforge.map.rendertheme.internal.MapsforgeThemes
 import org.mapsforge.map.rendertheme.XmlRenderTheme
 import org.mapsforge.map.rendertheme.rule.RenderThemeFuture
@@ -41,6 +48,29 @@ internal class MapsforgeMap private constructor(
     private var closed = false
     // Mapsforge keeps state per render, so tiles are drawn one at a time.
     private val renderer = DatabaseRenderer(mapFile, AwtGraphicFactory.INSTANCE, InMemoryTileCache(16), null, true, true, null)
+
+    override suspend fun featuresAt(point: GeoPoint, zoom: Int): List<MapHit> = withContext(Dispatchers.IO) {
+        synchronized(lock) {
+            if (closed) return@withContext emptyList()
+            val level = zoom.coerceIn(MIN_ZOOM, MAX_ZOOM).toByte()
+            val mapSize = MercatorProjection.getMapSize(level, TILE_SIZE)
+            fun px(latLong: LatLong) = MercatorProjection.getPixel(latLong, mapSize).let { Px(it.x, it.y) }
+            val at = px(LatLong(point.latitude.coerceIn(-85.0, 85.0), point.longitude.coerceIn(-180.0, 180.0)))
+            // The tile clicked and those around it, so a road just over a tile edge is still found.
+            val column = MercatorProjection.pixelXToTileX(at.x, level, TILE_SIZE)
+            val row = MercatorProjection.pixelYToTileY(at.y, level, TILE_SIZE)
+            val last = (1 shl level.toInt()) - 1
+            val data = mapFile.readMapData(
+                Tile((column - 1).coerceAtLeast(0), (row - 1).coerceAtLeast(0), level, TILE_SIZE),
+                Tile((column + 1).coerceAtMost(last), (row + 1).coerceAtMost(last), level, TILE_SIZE),
+            ) ?: return@withContext emptyList()
+            val shapes = data.pois.map { poi -> HitTest.Shape(poi.tags.toMap(), listOf(listOf(px(poi.position))), isPoint = true) } +
+                data.ways.map { way -> HitTest.Shape(way.tags.toMap(), way.latLongs.map { ring -> ring.map(::px) }) }
+            HitTest.rank(at, shapes)
+        }
+    }
+
+    private fun List<Tag>.toMap(): Map<String, String> = associate { it.key to it.value.orEmpty() }
 
     override suspend fun tile(zoom: Int, x: Int, y: Int): ByteArray? = withContext(Dispatchers.IO) {
         val image = synchronized(lock) {
@@ -74,7 +104,8 @@ internal class MapsforgeMap private constructor(
         private const val MIN_ZOOM = 2
         private const val MAX_ZOOM = 20
 
-        fun open(file: OfflineMapFile): MapsforgeMap {
+        /** [style] replaces the map's own theme, for previewing an edited or saved one. */
+        fun open(file: OfflineMapFile, style: MapStyle? = null): MapsforgeMap {
             val source = File(file.path)
             if (!source.isFile) throw HostError.InvalidInput("${file.name} no longer exists.")
             // A file still being copied, or one that isn't a Mapsforge map, fails this before anything is read.
@@ -87,7 +118,8 @@ internal class MapsforgeMap private constructor(
             }
             try {
                 val displayModel = DisplayModel().apply { setFixedTileSize(TILE_SIZE) }
-                val (theme, style) = loadTheme(themeFileFor(source), displayModel)
+                val themeFile = themeFileFor(source)
+                val (theme, styleName) = if (style == null) loadTheme(themeFile, displayModel) else loadStyle(style, source, displayModel)
                 val box = mapFile.boundingBox()
                 val info = OfflineMapInfo(
                     bounds = GeoBounds(box.minLatitude, box.minLongitude, box.maxLatitude, box.maxLongitude),
@@ -95,7 +127,8 @@ internal class MapsforgeMap private constructor(
                     maxZoom = MAX_ZOOM,
                     start = mapFile.startPosition()?.let { GeoPoint(it.latitude, it.longitude) },
                     startZoom = mapFile.startZoomLevel()?.toInt(),
-                    style = style,
+                    style = styleName,
+                    themePath = themeFile?.path,
                 )
                 return MapsforgeMap(file, mapFile, theme, displayModel, info)
             } catch (error: Exception) {
@@ -126,6 +159,17 @@ internal class MapsforgeMap private constructor(
                 return parse(MapsforgeThemes.DEFAULT, displayModel) to "Mapsforge default (${themeFile.name} couldn't be read)"
             }
             return parse(MapsforgeThemes.DEFAULT, displayModel) to "Mapsforge default"
+        }
+
+        /**
+         * A theme from memory. Its icons are looked up next to the map, where SmartNav keeps them, so it
+         * draws the same wherever it was saved. Unlike the map's own theme, a broken one is an error:
+         * falling back to the default would make an edit look like it did something else.
+         */
+        private fun loadStyle(style: MapStyle, map: File, displayModel: DisplayModel): Pair<RenderThemeFuture, String> = try {
+            parse(StreamRenderTheme(map.absoluteFile.parent, ByteArrayInputStream(style.xml)), displayModel) to style.name
+        } catch (error: Exception) {
+            throw HostError.InvalidInput("The theme ${style.name} couldn't be read: ${error.cause?.message ?: error.message}")
         }
 
         private fun parse(theme: XmlRenderTheme, displayModel: DisplayModel): RenderThemeFuture =

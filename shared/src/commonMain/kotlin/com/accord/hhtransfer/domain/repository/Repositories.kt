@@ -19,6 +19,10 @@ import com.accord.hhtransfer.domain.model.NavigationData
 import com.accord.hhtransfer.domain.model.RouteStop
 import com.accord.hhtransfer.domain.model.OfflineMap
 import com.accord.hhtransfer.domain.model.OfflineMapFile
+import com.accord.hhtransfer.domain.model.MapStyle
+import com.accord.hhtransfer.domain.model.SavedTheme
+import com.accord.hhtransfer.domain.model.ThemeEdit
+import com.accord.hhtransfer.domain.model.ThemeSource
 import com.accord.hhtransfer.domain.model.Track
 import com.accord.hhtransfer.domain.model.TrackFile
 import com.accord.hhtransfer.domain.model.RemoteFile
@@ -77,6 +81,38 @@ interface LocalWorkspaceRepository {
 /** Opens offline map files on this computer for previewing. */
 interface OfflineMapRepository {
     suspend fun open(file: OfflineMapFile): Result<OfflineMap>
+
+    /**
+     * Opens a vector map drawn with [style] instead of its own theme. Icons the theme names are looked
+     * up next to the map, as SmartNav does, wherever the theme came from.
+     */
+    suspend fun openStyled(file: OfflineMapFile, style: MapStyle): Result<OfflineMap>
+}
+
+/**
+ * Reads and edits vector map themes, and keeps the theme library: themes saved in the work directory
+ * under `map-themes/<map name>/`, one of which can be staged next to its map for the handhelds.
+ */
+interface MapThemeRepository {
+    suspend fun read(path: String): Result<ThemeSource>
+
+    /** [xml] with [edits] made in order. */
+    suspend fun apply(xml: ByteArray, edits: List<ThemeEdit>): Result<ThemeSource>
+
+    /** The saved themes, by map then name; [stagedMaps] decide which are on the handhelds. */
+    suspend fun library(workDirectory: String, stagedMaps: List<OfflineMapFile>): Result<List<SavedTheme>>
+
+    /** Saves [xml] as [name] for [mapName], replacing a saved theme of that name. */
+    suspend fun save(workDirectory: String, mapName: String, name: String, xml: ByteArray): Result<SavedTheme>
+
+    suspend fun delete(theme: SavedTheme): Result<Unit>
+
+    /**
+     * Stages [theme] as the theme SmartNav draws [map] with (`India_latest.xml` next to
+     * `India_latest.map`), so the next Clone sends it. A staged theme that isn't in the library yet is
+     * saved there as "Original" first, so it can always be put back.
+     */
+    suspend fun useOnHandhelds(workDirectory: String, theme: SavedTheme, map: OfflineMapFile): Result<Unit>
 }
 
 /** Reads SmartNav track logs (`.atf`) on this computer. */

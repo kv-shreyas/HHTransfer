@@ -131,19 +131,29 @@ internal fun MapViewport(
     showMapArea: Boolean = true,
     attribution: Boolean = true,
     overlay: MapOverlay? = null,
+    /**
+     * What the view belongs to. A new [map] with the same key (the same file in another style) keeps
+     * the view where it is, and its old tiles show until the new ones are drawn.
+     */
+    viewKey: Any? = map,
+    /** Like [onMapClick], with the zoom the map is shown at, for asking what is at that spot. */
+    onMapTap: ((GeoPoint, Double) -> Unit)? = null,
 ) {
     val info = map.info
     val textMeasurer = rememberTextMeasurer()
     val currentMarkers by rememberUpdatedState(markers)
     val mapClick by rememberUpdatedState(onMapClick)
+    val mapTap by rememberUpdatedState(onMapTap)
     val markerClick by rememberUpdatedState(onMarkerClick)
     val markerDrag by rememberUpdatedState(onMarkerDrag)
     val tilePx = with(LocalDensity.current) { TILE_SIZE.toPx() }
     val zoomRange = remember(info) { info.zoomRange() }
     val tiles = remember(map) { TileImages(map) }
+    val history = remember(viewKey) { TileHistory() }
+    val stale = history.previousOf(tiles)
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
-    var camera by remember(map) { mutableStateOf<MapCamera?>(null) }
-    var pointer by remember(map) { mutableStateOf<Offset?>(null) }
+    var camera by remember(viewKey) { mutableStateOf<MapCamera?>(null) }
+    var pointer by remember(viewKey) { mutableStateOf<Offset?>(null) }
     var loading by remember(map) { mutableStateOf(false) }
 
     fun wholeMap(size: IntSize): MapCamera =
@@ -194,7 +204,7 @@ internal fun MapViewport(
             // Tiles reach past the edges of the view; keep them inside it.
             .clipToBounds()
             .onSizeChanged { viewSize = it }
-            .pointerHoverIcon(if (onMapClick != null) PointerIcon.Crosshair else PointerIcon.Hand)
+            .pointerHoverIcon(if (onMapClick != null || onMapTap != null) PointerIcon.Crosshair else PointerIcon.Hand)
             .pointerInput(map, tilePx) {
                 // Dragging a draggable marker moves it; dragging anywhere else moves the map.
                 var dragging: String? = null
@@ -216,7 +226,14 @@ internal fun MapViewport(
                 detectTapGestures(
                     onTap = { at ->
                         val marker = markerAt(at, MARKER_HIT_DP.dp.toPx())
-                        if (marker != null && markerClick != null) markerClick?.invoke(marker.id) else pointAt(at)?.let { mapClick?.invoke(it) }
+                        if (marker != null && markerClick != null) {
+                            markerClick?.invoke(marker.id)
+                        } else {
+                            pointAt(at)?.let { point ->
+                                mapClick?.invoke(point)
+                                camera?.let { mapTap?.invoke(point, it.zoom) }
+                            }
+                        }
                     },
                     onDoubleTap = { at -> camera = camera?.let { zoomTo(it, at, it.zoom + 1) } },
                 )
@@ -245,7 +262,7 @@ internal fun MapViewport(
             drawRect(background)
             val current = camera ?: return@Canvas
             tiles.version // Redraw as tiles arrive.
-            drawTiles(current, tiles, info.tileZoomFor(current.zoom), tilePx)
+            drawTiles(current, tiles, info.tileZoomFor(current.zoom), tilePx, stale)
             info.bounds?.takeIf { showMapArea }?.let { bounds ->
                 val (left, top) = current.offsetOf(Mercator.x(bounds.west), Mercator.y(bounds.north), tilePx)
                 val (right, bottom) = current.offsetOf(Mercator.x(bounds.east), Mercator.y(bounds.south), tilePx)
@@ -363,7 +380,7 @@ private fun DrawScope.drawMarker(camera: MapCamera, marker: MapMarker, tilePx: F
     }
 }
 
-private fun DrawScope.drawTiles(camera: MapCamera, tiles: TileImages, tileZoom: Int, tilePx: Float) {
+private fun DrawScope.drawTiles(camera: MapCamera, tiles: TileImages, tileZoom: Int, tilePx: Float, stale: TileImages? = null) {
     val count = 1 shl tileZoom
     val tileOnScreen = tilePx * 2.0.pow(camera.zoom - tileZoom)
     val originX = size.width / 2 - camera.x * count * tileOnScreen
@@ -377,7 +394,8 @@ private fun DrawScope.drawTiles(camera: MapCamera, tiles: TileImages, tileZoom: 
         val dstOffset = IntOffset(left, top)
         val dstSize = IntSize(right - left, bottom - top)
 
-        val image = tiles.get(key)
+        // A tile not drawn yet in the new style shows in the old one meanwhile.
+        val image = if (tiles.has(key)) tiles.get(key) else stale?.get(key)
         if (image != null) {
             drawImage(image, dstOffset = dstOffset, dstSize = dstSize)
             continue
@@ -389,6 +407,23 @@ private fun DrawScope.drawTiles(camera: MapCamera, tiles: TileImages, tileZoom: 
             drawImage(parent, srcOffset = srcOffset, srcSize = IntSize(part, part), dstOffset = dstOffset, dstSize = dstSize)
             break
         }
+    }
+}
+
+/**
+ * The tiles before the current ones, while the same view gets a new map. Only the one before is kept,
+ * so restyling again and again doesn't hold every old style's tiles.
+ */
+private class TileHistory {
+    private var current: TileImages? = null
+    private var previous: TileImages? = null
+
+    fun previousOf(tiles: TileImages): TileImages? {
+        if (tiles !== current) {
+            previous = current
+            current = tiles
+        }
+        return previous
     }
 }
 
