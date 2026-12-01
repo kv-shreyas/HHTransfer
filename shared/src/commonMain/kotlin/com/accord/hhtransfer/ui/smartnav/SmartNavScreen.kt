@@ -216,10 +216,12 @@ private fun TopBar(
 ) {
     // The Overview has the phone list in its banner; Device management picks a phone of its own.
     val showTargets = page != SmartNavPage.Overview && page != SmartNavPage.DeviceManagement
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+    // A light, slightly see-through bar that lets the canvas's tint through, with a soft shadow under
+    // it instead of a hard rule, so the page reads as scrolling beneath it.
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.9f), shadowElevation = 3.dp) {
         Column {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 24.dp, end = 32.dp, top = 8.dp, bottom = 8.dp),
+                Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 24.dp, end = 32.dp, top = 10.dp, bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -238,7 +240,6 @@ private fun TopBar(
                 HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
                 TargetStrip(state, onToggleTarget, onTickAll, onUntickAll)
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
@@ -252,9 +253,14 @@ private fun Breadcrumb(page: SmartNavPage, onOpen: (SmartNavPage) -> Unit, modif
     val trail = generateSequence(page.parent) { it.parent }.toList().asReversed()
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Outlined.Explore, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp, end = 4.dp).size(18.dp))
+        Box(
+            Modifier.padding(start = 8.dp, end = 6.dp).size(32.dp).background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.small),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Outlined.Explore, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        }
         if (page == SmartNavPage.Overview) {
-            Text("SmartNav", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+            CurrentPage("SmartNav")
             return@Row
         }
         trail.forEach { level ->
@@ -263,15 +269,24 @@ private fun Breadcrumb(page: SmartNavPage, onOpen: (SmartNavPage) -> Unit, modif
             }
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
         }
-        Text(
-            page.title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 6.dp),
-        )
+        CurrentPage(page.title)
     }
+}
+
+/** Where you are, as the breadcrumb's last step: bold, in an accent-tinted pill, and not a link. */
+@Composable
+private fun CurrentPage(title: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = 4.dp)
+            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f), MaterialTheme.shapes.small)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    )
 }
 
 /** A read-only status in a tinted pill, e.g. how many phones are targeted. */

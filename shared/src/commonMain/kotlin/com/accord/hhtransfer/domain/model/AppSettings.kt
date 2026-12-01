@@ -15,6 +15,13 @@ enum class AccentColor(val label: String) {
     Magenta("Magenta"),
     Orange("Orange"),
     Slate("Slate"),
+    // Premium matte accents.
+    Indigo("Indigo"),
+    Sage("Sage"),
+    Bronze("Bronze"),
+    Wine("Wine"),
+    Copper("Copper"),
+    Graphite("Graphite"),
 }
 
 /**
@@ -26,7 +33,7 @@ enum class AccentColor(val label: String) {
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.System,
-    val accent: AccentColor = AccentColor.Cobalt,
+    val accent: AccentColor = AccentColor.Graphite,
     val workspacePath: String? = null,
     val workDirectory: String? = null,
 )

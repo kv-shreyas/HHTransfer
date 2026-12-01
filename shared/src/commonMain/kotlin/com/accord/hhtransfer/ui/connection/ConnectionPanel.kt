@@ -61,6 +61,8 @@ import com.accord.hhtransfer.presentation.connection.ConnectionUiState
 import com.accord.hhtransfer.presentation.transfer.DeviceTransferActivity
 import com.accord.hhtransfer.ui.SidebarLabel
 import com.accord.hhtransfer.ui.theme.SidebarColors
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Brush
 
 /**
  * Which connected phones SmartNav sends to. The sidebar is the one place they are ticked: [ticked] holds
@@ -165,7 +167,7 @@ private fun EncryptedBadge(count: Int) {
 private fun EmptyDevices() {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 4.dp)
-            .background(SidebarColors.card.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+            .background(SidebarColors.cardSubtle, RoundedCornerShape(12.dp))
             .padding(vertical = 20.dp, horizontal = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -205,20 +207,38 @@ private fun DeviceCard(
     val background by animateColorAsState(
         when {
             selected -> SidebarColors.card
-            hovered -> SidebarColors.card.copy(alpha = 0.6f)
-            else -> Color.Transparent
+            hovered -> SidebarColors.cardHover
+            else -> SidebarColors.cardSubtle
         },
         label = "deviceCard",
     )
-    val border by animateColorAsState(if (selected) SidebarColors.cardBorderSelected else SidebarColors.cardBorder, label = "deviceBorder")
+    val border by animateColorAsState(
+        when {
+            selected -> SidebarColors.cardBorderSelected
+            hovered -> SidebarColors.cardBorder
+            else -> SidebarColors.cardBorder.copy(alpha = 0.7f)
+        },
+        label = "deviceBorder",
+    )
+    val shape = RoundedCornerShape(12.dp)
 
     Surface(
         color = background,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, border),
+        shape = shape,
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp, border),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
             .selectable(selected = selected, interactionSource = interaction, indication = LocalIndication.current, role = Role.RadioButton, onClick = onSelect),
     ) {
+        // The active phone wears the nav items' look: a flat accent fill and the accent bar.
+        Box(
+            if (selected) Modifier.background(SidebarColors.selected) else Modifier,
+        ) {
+        if (selected) {
+            Box(
+                Modifier.align(Alignment.CenterStart).padding(vertical = 14.dp).width(3.dp).height(28.dp)
+                    .background(SidebarColors.activeIcon, RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)),
+            )
+        }
         Column {
             Row(
                 Modifier.padding(start = 10.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
@@ -248,6 +268,7 @@ private fun DeviceCard(
             ticked?.let { TargetCheckbox(it, onToggleTicked) }
             transfers?.let { TransferProgressStrip(it) }
         }
+        }
     }
 }
 
@@ -256,19 +277,26 @@ private fun DeviceCard(
 private fun DeviceTile(selected: Boolean, statusColor: Color) {
     Box {
         Box(
-            Modifier.size(34.dp).background(if (selected) SidebarColors.activeItem else SidebarColors.cardBorder, RoundedCornerShape(9.dp)),
+            Modifier.size(34.dp).background(
+                if (selected) {
+                    SolidColor(SidebarColors.logo)
+                } else {
+                    SolidColor(SidebarColors.cardBorder)
+                },
+                RoundedCornerShape(9.dp),
+            ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 Icons.Outlined.PhoneAndroid,
                 contentDescription = null,
-                tint = if (selected) SidebarColors.activeIcon else SidebarColors.textSubtle,
+                tint = if (selected) SidebarColors.textStrong else SidebarColors.textSubtle,
                 modifier = Modifier.size(18.dp),
             )
         }
         Box(
             Modifier.align(Alignment.BottomEnd).offset(x = 3.dp, y = 3.dp).size(11.dp)
-                .background(SidebarColors.background, CircleShape).padding(2.dp)
+                .background(SidebarColors.surface, CircleShape).padding(2.dp)
                 .background(statusColor, CircleShape),
         )
     }
@@ -280,7 +308,7 @@ private fun ConnectChip(onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.extraSmall,
-        color = SidebarColors.activeItem,
+        color = Color.Transparent,
         modifier = Modifier.padding(end = 6.dp),
     ) {
         Text(
@@ -288,7 +316,9 @@ private fun ConnectChip(onClick: () -> Unit) {
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = SidebarColors.textStrong,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier
+                .background(SidebarColors.logo)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
         )
     }
 }
@@ -320,7 +350,7 @@ private fun TargetCheckbox(ticked: Boolean, onToggle: () -> Unit) {
 private fun TargetSummary(targets: SidebarTargets, connected: List<UsbDevice>) {
     val count = connected.count { it.id in targets.ticked }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 4.dp).background(SidebarColors.card.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp).background(SidebarColors.cardSubtle, RoundedCornerShape(8.dp))
             .padding(start = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

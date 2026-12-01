@@ -115,6 +115,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.SolidColor
 
 private enum class Destination(val title: String, val icon: ImageVector) {
     Files("Files", Icons.Outlined.FolderOpen),
@@ -179,7 +180,20 @@ fun App(
 
     HHTransferTheme(darkTheme = darkTheme, accent = settings.settings.accent) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Row {
+            // A soft wash over the canvas, running from the bottom up: the accent's tint along the bottom,
+            // fading through the plain background to a quiet slate tint at the top. It follows the accent
+            // colour and the light or dark theme, and the cards and sidebar sit on top of it unchanged.
+            val canvas = Brush.verticalGradient(
+                colorStops = arrayOf(
+                    0f to MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    0.70f to MaterialTheme.colorScheme.background.copy(alpha = 0f),
+                    1f to MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                ),
+                // Start at the bottom edge and end at the top.
+                startY = Float.POSITIVE_INFINITY,
+                endY = 0f,
+            )
+            Row(Modifier.fillMaxSize().background(canvas)) {
                 val sidebar: @Composable () -> Unit = {
                     DockedSidebar(
                         layout = layout,
@@ -282,7 +296,7 @@ private fun DockedSidebar(
     }
     val innerEdge = if (layout.side == DockSide.Left) Alignment.CenterEnd else Alignment.CenterStart
 
-    Box(Modifier.width(width).fillMaxHeight().background(SidebarColors.background)) {
+    Box(Modifier.width(width).fillMaxHeight().background(SidebarColors.surface)) {
         if (layout.collapsed) {
             SidebarRail(layout, onLayoutChange, selected, activeTransfers, connection, transfersByDevice, flashStation, onOpenFlashStation, onNavigate, onSelectDevice)
         } else {
@@ -352,7 +366,7 @@ private fun SidebarIconButton(icon: ImageVector, description: String, onClick: (
 private fun SidebarLogo() {
     Box(
         Modifier.size(34.dp).background(
-            Brush.linearGradient(listOf(SidebarColors.logo, SidebarColors.activeIcon.copy(alpha = 0.85f))),
+            SidebarColors.logo,
             RoundedCornerShape(10.dp),
         ),
         contentAlignment = Alignment.Center,
@@ -373,6 +387,10 @@ private fun CountBadge(count: Int, modifier: Modifier = Modifier) {
     )
 }
 
+/** The selected item's fill: one flat accent tint, lighter than the sidebar so the selection shows. */
+@Composable
+private fun selectedFill(): Brush = SolidColor(SidebarColors.selected)
+
 /**
  * One row of the expanded sidebar: an accent bar on its outer edge and a tint while selected, a
  * softer tint on hover. Used for the pages and for the Flash Station, so they all look and act alike.
@@ -391,7 +409,7 @@ private fun SidebarNavItem(
     val hovered by interaction.collectIsHoveredAsState()
     val background by animateColorAsState(
         when {
-            selected -> SidebarColors.activeItem
+            selected -> Color.Transparent
             hovered -> SidebarColors.card
             else -> Color.Transparent
         },
@@ -404,6 +422,7 @@ private fun SidebarNavItem(
     }
     Row(
         Modifier.fillMaxWidth().height(40.dp).clip(MaterialTheme.shapes.small).background(background)
+            .then(if (selected) Modifier.background(selectedFill()) else Modifier)
             .selectable(selected, interactionSource = interaction, indication = LocalIndication.current, role = role, onClick = onClick)
             .padding(end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -454,7 +473,7 @@ private fun RailButton(
                 IconButton(
                     onClick = onClick,
                     modifier = Modifier.size(42.dp).clip(MaterialTheme.shapes.small)
-                        .background(if (selected) SidebarColors.activeItem else Color.Transparent),
+                        .then(if (selected) Modifier.background(selectedFill()) else Modifier),
                     colors = IconButtonDefaults.iconButtonColors(contentColor = tint),
                 ) {
                     Icon(icon, contentDescription = description, modifier = Modifier.size(20.dp))
@@ -470,7 +489,7 @@ private fun RailButton(
 private fun BoxScope.CornerDot(color: Color) {
     Box(
         Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp, y = (-6).dp).size(10.dp)
-            .background(SidebarColors.background, CircleShape).padding(2.dp)
+            .background(SidebarColors.surface, CircleShape).padding(2.dp)
             .background(color, CircleShape),
     )
 }
