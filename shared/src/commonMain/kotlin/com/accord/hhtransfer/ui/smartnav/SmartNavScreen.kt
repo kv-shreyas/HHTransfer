@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
+import com.accord.hhtransfer.presentation.maps.RasterCombineViewModel
 import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.ui.tracks.TracksPage
@@ -114,6 +115,7 @@ fun SmartNavScreen(
     viewModel: SmartNavViewModel,
     mapViewer: MapViewerViewModel,
     themes: ThemeEditorViewModel,
+    combine: RasterCombineViewModel,
     tracks: TracksViewModel,
     navigation: NavigationDataViewModel,
     appUpdates: AppUpdateViewModel,
@@ -154,7 +156,7 @@ fun SmartNavScreen(
         )
         // The map needs the whole area, so it doesn't sit in the scrolling page column.
         if (page == SmartNavPage.MapPreview) {
-            MapPreviewPage(state.offlineMaps, mapViewerState, mapViewer, themes, workDirectory, formatter, Modifier.weight(1f))
+            MapPreviewPage(state.offlineMaps, mapViewerState, mapViewer, themes, combine, workDirectory, formatter, onMapsChanged = viewModel::reloadWorkspace, modifier = Modifier.weight(1f))
             return@Column
         }
         if (page == SmartNavPage.Tracks) {

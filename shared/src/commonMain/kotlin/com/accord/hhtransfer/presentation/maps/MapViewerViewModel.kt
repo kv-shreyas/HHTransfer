@@ -57,10 +57,22 @@ class MapViewerViewModel(
         load(file, style)
     }
 
-    private fun load(file: OfflineMapFile, style: MapStyle?) {
+    /**
+     * Shows a map opened another way, such as several raster maps combined, named [file]. The map on
+     * screen stays until it is ready.
+     */
+    fun show(file: OfflineMapFile, open: suspend () -> Result<OfflineMap>) {
+        _state.update { it.copy(file = file, style = null, isOpening = true, error = null) }
+        load(file, open)
+    }
+
+    private fun load(file: OfflineMapFile, style: MapStyle?) =
+        load(file) { if (style == null) repository.open(file) else repository.openStyled(file, style) }
+
+    private fun load(file: OfflineMapFile, open: suspend () -> Result<OfflineMap>) {
         val id = ++request
         viewModelScope.launch {
-            val result = if (style == null) repository.open(file) else repository.openStyled(file, style)
+            val result = open()
             if (id != request) {
                 result.getOrNull()?.close()
                 return@launch

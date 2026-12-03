@@ -78,6 +78,7 @@ import com.accord.hhtransfer.presentation.connection.ConnectionUiState
 import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
+import com.accord.hhtransfer.presentation.maps.RasterCombineViewModel
 import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
@@ -135,6 +136,7 @@ fun App(
     smartNavViewModel: SmartNavViewModel,
     mapViewerViewModel: MapViewerViewModel,
     themeEditorViewModel: ThemeEditorViewModel,
+    rasterCombineViewModel: RasterCombineViewModel,
     tracksViewModel: TracksViewModel,
     navigationViewModel: NavigationDataViewModel,
     appUpdateViewModel: AppUpdateViewModel,
@@ -247,6 +249,7 @@ fun App(
                             smartNavViewModel,
                             mapViewerViewModel,
                             themeEditorViewModel,
+                            rasterCombineViewModel,
                             tracksViewModel,
                             navigationViewModel,
                             appUpdateViewModel,

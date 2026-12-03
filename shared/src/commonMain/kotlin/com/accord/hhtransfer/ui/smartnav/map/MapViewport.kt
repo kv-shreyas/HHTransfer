@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.accord.hhtransfer.domain.model.GeoPoint
+import com.accord.hhtransfer.domain.model.MapView
 import com.accord.hhtransfer.domain.model.OfflineMap
 import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
@@ -78,6 +79,7 @@ import kotlin.math.roundToLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.withContext
 
 private val TILE_SIZE = 256.dp
@@ -101,9 +103,9 @@ internal data class MapMarker(
     val draggable: Boolean = false,
 )
 
-/** A line through points, such as a route. */
+/** A line through points, such as a route. A [dashed] line is drawn fainter, for something not shown. */
 @Immutable
-internal data class MapLine(val points: List<GeoPoint>, val color: Color, val selected: Boolean = false)
+internal data class MapLine(val points: List<GeoPoint>, val color: Color, val selected: Boolean = false, val dashed: Boolean = false)
 
 /** Asks the map to show a point (at least [minZoom]) or an area. A new instance moves the map again. */
 internal class MapFocus(val point: GeoPoint? = null, val area: GeoBounds? = null, val minZoom: Double = 0.0)
@@ -138,12 +140,15 @@ internal fun MapViewport(
     viewKey: Any? = map,
     /** Like [onMapClick], with the zoom the map is shown at, for asking what is at that spot. */
     onMapTap: ((GeoPoint, Double) -> Unit)? = null,
+    /** Told the area on screen and the zoom whenever the map is moved or zoomed. */
+    onViewChange: ((MapView) -> Unit)? = null,
 ) {
     val info = map.info
     val textMeasurer = rememberTextMeasurer()
     val currentMarkers by rememberUpdatedState(markers)
     val mapClick by rememberUpdatedState(onMapClick)
     val mapTap by rememberUpdatedState(onMapTap)
+    val viewChange by rememberUpdatedState(onViewChange)
     val markerClick by rememberUpdatedState(onMarkerClick)
     val markerDrag by rememberUpdatedState(onMarkerDrag)
     val tilePx = with(LocalDensity.current) { TILE_SIZE.toPx() }
@@ -186,6 +191,22 @@ internal fun MapViewport(
             x * x + y * y <= radiusPx * radiusPx
         }
     }
+    LaunchedEffect(tilePx, info) {
+        snapshotFlow {
+            val current = camera ?: return@snapshotFlow null
+            if (viewSize == IntSize.Zero) return@snapshotFlow null
+            val halfWidth = viewSize.width / 2f
+            val halfHeight = viewSize.height / 2f
+            val northWest = current.pointAt(-halfWidth, -halfHeight, tilePx)
+            val southEast = current.pointAt(halfWidth, halfHeight, tilePx)
+            MapView(
+                GeoBounds(south = southEast.latitude, west = northWest.longitude, north = northWest.latitude, east = southEast.longitude),
+                current.zoom,
+                info.tileZoomFor(current.zoom),
+            )
+        }.filterNotNull().distinctUntilChanged().collect { viewChange?.invoke(it) }
+    }
+
     // Moving the map drops tiles that are no longer wanted, so loading follows the view.
     LaunchedEffect(tiles, tilePx) {
         snapshotFlow {
@@ -326,8 +347,13 @@ private fun DrawScope.drawLine(camera: MapCamera, line: MapLine, tilePx: Float) 
         }
     }
     val width = (if (line.selected) 4 else 3).dp.toPx()
-    drawPath(path, Color.White.copy(alpha = 0.9f), style = Stroke(width + 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-    drawPath(path, line.color.copy(alpha = if (line.selected) 1f else 0.75f), style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    val dash = if (line.dashed) PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())) else null
+    drawPath(path, Color.White.copy(alpha = if (line.dashed) 0.6f else 0.9f), style = Stroke(width + 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dash))
+    drawPath(
+        path,
+        line.color.copy(alpha = if (line.dashed) 0.55f else if (line.selected) 1f else 0.75f),
+        style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dash),
+    )
 }
 
 /** The marker's symbol or dot, with its name beside it on a light chip. */

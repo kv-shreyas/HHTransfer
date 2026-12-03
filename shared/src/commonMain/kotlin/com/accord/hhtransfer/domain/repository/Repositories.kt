@@ -19,6 +19,9 @@ import com.accord.hhtransfer.domain.model.NavigationData
 import com.accord.hhtransfer.domain.model.RouteStop
 import com.accord.hhtransfer.domain.model.OfflineMap
 import com.accord.hhtransfer.domain.model.OfflineMapFile
+import com.accord.hhtransfer.domain.model.OfflineMapInfo
+import com.accord.hhtransfer.domain.model.CombineLayer
+import com.accord.hhtransfer.domain.model.CombineProgress
 import com.accord.hhtransfer.domain.model.MapStyle
 import com.accord.hhtransfer.domain.model.SavedTheme
 import com.accord.hhtransfer.domain.model.ThemeEdit
@@ -87,6 +90,25 @@ interface OfflineMapRepository {
      * up next to the map, as SmartNav does, wherever the theme came from.
      */
     suspend fun openStyled(file: OfflineMapFile, style: MapStyle): Result<OfflineMap>
+}
+
+/**
+ * Joins raster (MBTiles) maps into one. [layers] are top first: where maps overlap at the same zoom, a
+ * map at full opacity covers those below it, and a see-through one is mixed with them. A tile only one
+ * map has is kept as it is.
+ */
+interface RasterMapCombiner {
+    /** One map's area and zoom levels, to show where and when it is drawn. */
+    suspend fun describe(file: OfflineMapFile): Result<OfflineMapInfo>
+
+    /** The maps drawn as one, for previewing before saving. */
+    suspend fun open(layers: List<CombineLayer>): Result<OfflineMap>
+
+    /**
+     * Writes [layers] as one new `<name>.mbtiles`, with the `.json` SmartNav keeps beside it, in the
+     * folder of the first map, so the next Clone sends it. An existing file of that name is refused.
+     */
+    suspend fun save(layers: List<CombineLayer>, name: String, onProgress: (CombineProgress) -> Unit): Result<OfflineMapFile>
 }
 
 /**
