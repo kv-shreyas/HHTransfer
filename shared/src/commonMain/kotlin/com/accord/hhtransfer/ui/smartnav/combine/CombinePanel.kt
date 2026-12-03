@@ -58,7 +58,6 @@ import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.LayerVisibility
 import com.accord.hhtransfer.domain.model.MapView
 import com.accord.hhtransfer.domain.model.OfflineMapInfo
-import com.accord.hhtransfer.domain.model.visibilityIn
 import com.accord.hhtransfer.presentation.maps.CombineUiState
 import com.accord.hhtransfer.presentation.maps.RasterCombineViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
@@ -85,8 +84,6 @@ internal fun CombinePanel(
     state: CombineUiState,
     viewModel: RasterCombineViewModel,
     preview: OfflineMapInfo?,
-    /** What the map beside the panel shows now, to say which maps are drawn there. */
-    view: MapView?,
     formatter: DisplayFormatter,
     onSaved: () -> Unit,
     onHide: () -> Unit,
@@ -113,12 +110,13 @@ internal fun CombinePanel(
 
             if (state.selected.isNotEmpty()) {
                 Label("In the combined map · ${state.selected.size}")
+                val view = state.view
                 view?.let { ViewLine(it, state) }
                 state.selected.forEachIndexed { index, file ->
-                    val visibility = state.coverage[file.path]?.let { info -> view?.let { info.visibilityIn(it) } }
+                    val visibility = state.visibilityOf(file)
                     // A fully opaque map above that also shows here covers this one where they overlap.
                     val coveredBy = state.selected.take(index).withIndex().firstOrNull { (_, above) ->
-                        state.opacityOf(above) >= 1f && view != null && state.coverage[above.path]?.visibilityIn(view) == LayerVisibility.Showing
+                        state.opacityOf(above) >= 1f && state.visibilityOf(above) == LayerVisibility.Showing
                     }?.index
                     SelectedRow(
                         index, state.selected.size, file, state.opacityOf(file), formatter, enabled = !state.isSaving, viewModel,
@@ -242,7 +240,7 @@ private fun SelectedRow(
 /** The zoom the map beside the panel is at, and which tile level it draws. */
 @Composable
 private fun ViewLine(view: MapView, state: CombineUiState) {
-    val showing = state.selected.count { state.coverage[it.path]?.visibilityIn(view) == LayerVisibility.Showing }
+    val showing = state.selected.count { state.visibilityOf(it) == LayerVisibility.Showing }
     Text(
         "At zoom ${oneDecimal(view.zoom)} (tiles of level ${view.tileZoom}): ${showing} of ${plural(state.selected.size, "map")} drawn here",
         style = MaterialTheme.typography.bodySmall,
@@ -265,6 +263,7 @@ private fun Visibility(index: Int, info: OfflineMapInfo?, view: MapView?, visibi
             visibility == LayerVisibility.OutOfView -> HHTheme.colors.neutral to "Not in view: it covers somewhere else"
             visibility == LayerVisibility.ZoomInToSee -> HHTheme.colors.warning to "Hidden: zoom in to level ${info.minZoom} to see it"
             visibility == LayerVisibility.ZoomOutToSee -> HHTheme.colors.warning to "Hidden: its tiles stop at level ${info.maxZoom}, zoom out to see it"
+            visibility == LayerVisibility.NoTilesHere -> HHTheme.colors.warning to "Hidden: its level ${view.tileZoom} covers only part of its area, not this part"
             coveredBy != null -> HHTheme.colors.info to "Drawn, but map ${coveredBy + 1} above covers it where they overlap"
             else -> HHTheme.colors.success to "Drawn here"
         }

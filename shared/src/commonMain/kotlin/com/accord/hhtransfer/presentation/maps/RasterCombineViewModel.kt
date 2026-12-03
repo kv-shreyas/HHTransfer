@@ -5,11 +5,16 @@ import androidx.lifecycle.viewModelScope
 import com.accord.hhtransfer.domain.model.CombineLayer
 import com.accord.hhtransfer.domain.model.CombineProgress
 import com.accord.hhtransfer.domain.model.CombinedMapNames
+import com.accord.hhtransfer.domain.model.GeoBounds
+import com.accord.hhtransfer.domain.model.LayerVisibility
+import com.accord.hhtransfer.domain.model.MapView
 import com.accord.hhtransfer.domain.model.OfflineMapFile
+import com.accord.hhtransfer.domain.model.visibilityIn
 import com.accord.hhtransfer.domain.model.OfflineMapInfo
 import com.accord.hhtransfer.domain.model.OfflineMapKind
 import com.accord.hhtransfer.domain.repository.RasterMapCombiner
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +36,12 @@ data class CombineUiState(
     val opacity: Map<String, Float> = emptyMap(),
     /** Each chosen map's area and zoom levels by path, once read, to show where and when it is drawn. */
     val coverage: Map<String, OfflineMapInfo> = emptyMap(),
+    /** What the map beside the panel shows now. */
+    val view: MapView? = null,
+    /** For one view: which maps (by path) have tiles on screen at the level drawn. */
+    val tilesCheck: TilesCheck? = null,
+    /** The area each map's tiles cover at a zoom level, by path and level; null when it has none there. */
+    val levelAreas: Map<Pair<String, Int>, GeoBounds?> = emptyMap(),
     val name: String = "",
     /** Once the name is typed, it is no longer suggested from the maps chosen. */
     val nameTyped: Boolean = false,
@@ -46,7 +57,29 @@ data class CombineUiState(
     val blends: Boolean get() = layers.dropLast(1).any { it.isSeeThrough }
 
     fun opacityOf(file: OfflineMapFile): Float = opacity[file.path] ?: 1f
+
+    /**
+     * Whether [file] is drawn in the view: from its area and zoom levels, then, once checked for this
+     * view, from whether it really has tiles on screen at the level drawn. Null until both are known.
+     */
+    fun visibilityOf(file: OfflineMapFile): LayerVisibility? {
+        val info = coverage[file.path] ?: return null
+        val view = view ?: return null
+        val likely = info.visibilityIn(view)
+        if (likely != LayerVisibility.Showing) return likely
+        val found = tilesCheck?.takeIf { it.view == view }?.found?.get(file.path)
+        return if (found == false) LayerVisibility.NoTilesHere else likely
+    }
+
+    /** The area to outline for [file]: what its tiles cover at the level drawn, or its whole area. */
+    fun outlineOf(file: OfflineMapFile): GeoBounds? {
+        val level = view?.let { file.path to it.tileZoom }
+        return if (level != null && levelAreas.containsKey(level)) levelAreas[level] ?: coverage[file.path]?.bounds else coverage[file.path]?.bounds
+    }
 }
+
+/** For [view], whether each map (by path) has any tile on screen at the level drawn. */
+data class TilesCheck(val view: MapView, val found: Map<String, Boolean>)
 
 /**
  * The Map preview's "Combine raster maps": tick maps, put them in order, see them drawn as one, and
@@ -61,6 +94,7 @@ class RasterCombineViewModel(
     val state: StateFlow<CombineUiState> = _state.asStateFlow()
 
     private var saving: Job? = null
+    private var checking: Job? = null
 
     /** The staging folder's maps; only its raster ones can be combined. */
     fun setMaps(maps: List<OfflineMapFile>) {
@@ -82,9 +116,45 @@ class RasterCombineViewModel(
         if (file.path !in _state.value.coverage && _state.value.selected.any { it.path == file.path }) {
             viewModelScope.launch {
                 combiner.describe(file).onSuccess { info -> _state.update { it.copy(coverage = it.coverage + (file.path to info)) } }
+                checkTiles()
             }
         }
         preview()
+        checkTiles()
+    }
+
+    /** The map beside the panel was moved or zoomed. */
+    fun setView(view: MapView) {
+        if (_state.value.view == view) return
+        _state.update { it.copy(view = view) }
+        checkTiles()
+    }
+
+    /**
+     * Asks each map that should be drawn in the view whether it really has tiles there, and the area
+     * its tiles cover at the level drawn. Waits for the map to settle, so panning asks once, not on
+     * every step; until then the panel goes by each map's overall area.
+     */
+    private fun checkTiles() {
+        checking?.cancel()
+        checking = viewModelScope.launch {
+            delay(CHECK_DELAY_MS)
+            val state = _state.value
+            val view = state.view ?: return@launch
+            val found = mutableMapOf<String, Boolean>()
+            val areas = mutableMapOf<Pair<String, Int>, GeoBounds?>()
+            for (file in state.selected) {
+                val info = state.coverage[file.path] ?: continue
+                val level = file.path to view.tileZoom
+                if (!state.levelAreas.containsKey(level) && view.tileZoom in info.minZoom..info.maxZoom) {
+                    combiner.levelArea(file, view.tileZoom).onSuccess { areas[level] = it }
+                }
+                if (info.visibilityIn(view) == LayerVisibility.Showing) {
+                    combiner.hasTiles(file, view.tileZoom, view.area).onSuccess { found[file.path] = it }
+                }
+            }
+            _state.update { it.copy(tilesCheck = TilesCheck(view, found), levelAreas = it.levelAreas + areas) }
+        }
     }
 
     /** Moves [file] up ([by] < 0) or down the list. Higher wins where maps overlap. */
@@ -166,9 +236,14 @@ class RasterCombineViewModel(
             _state.update { it.copy(isSaving = false, progress = null) }
             return
         }
-        _state.update { it.copy(isActive = false, selected = emptyList()) }
+        checking?.cancel()
+        _state.update { it.copy(isActive = false, selected = emptyList(), view = null, tilesCheck = null) }
         viewer.close()
     }
 
     fun dismissNotice() = _state.update { it.copy(notice = null) }
+
+    private companion object {
+        const val CHECK_DELAY_MS = 250L
+    }
 }

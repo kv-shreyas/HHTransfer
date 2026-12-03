@@ -2,6 +2,7 @@ package com.accord.hhtransfer.domain.repository
 
 import com.accord.hhtransfer.domain.model.AppSettings
 import com.accord.hhtransfer.domain.model.FileEntry
+import com.accord.hhtransfer.domain.model.GeoBounds
 import com.accord.hhtransfer.domain.model.FirmwareOutcome
 import com.accord.hhtransfer.domain.model.IgrsZone
 import com.accord.hhtransfer.domain.model.ProjectionZone
@@ -22,6 +23,7 @@ import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.OfflineMapInfo
 import com.accord.hhtransfer.domain.model.CombineLayer
 import com.accord.hhtransfer.domain.model.CombineProgress
+import com.accord.hhtransfer.domain.model.MapMetadata
 import com.accord.hhtransfer.domain.model.MapStyle
 import com.accord.hhtransfer.domain.model.SavedTheme
 import com.accord.hhtransfer.domain.model.ThemeEdit
@@ -92,6 +94,11 @@ interface OfflineMapRepository {
     suspend fun openStyled(file: OfflineMapFile, style: MapStyle): Result<OfflineMap>
 }
 
+/** Reads what a map file says about itself: an MBTiles file's metadata and tiles, a Mapsforge file's header. */
+interface MapMetadataReader {
+    suspend fun read(file: OfflineMapFile): Result<MapMetadata>
+}
+
 /**
  * Joins raster (MBTiles) maps into one. [layers] are top first: where maps overlap at the same zoom, a
  * map at full opacity covers those below it, and a see-through one is mixed with them. A tile only one
@@ -100,6 +107,12 @@ interface OfflineMapRepository {
 interface RasterMapCombiner {
     /** One map's area and zoom levels, to show where and when it is drawn. */
     suspend fun describe(file: OfflineMapFile): Result<OfflineMapInfo>
+
+    /** Whether [file] has any tile at [zoom] inside [area]: a zoom level may cover only part of a map. */
+    suspend fun hasTiles(file: OfflineMapFile, zoom: Int, area: GeoBounds): Result<Boolean>
+
+    /** The area [file]'s tiles at [zoom] cover, or null when it has none at that level. */
+    suspend fun levelArea(file: OfflineMapFile, zoom: Int): Result<GeoBounds?>
 
     /** The maps drawn as one, for previewing before saving. */
     suspend fun open(layers: List<CombineLayer>): Result<OfflineMap>

@@ -3,6 +3,7 @@ package com.accord.hhtransfer.di
 import com.accord.hhtransfer.domain.usecase.UpdateOsOnTheGoUseCase
 import com.accord.hhtransfer.domain.repository.OsUpdateRepository
 import com.accord.hhtransfer.data.repository.SdkOsUpdateRepository
+import com.accord.hhtransfer.data.map.FileMapMetadataReader
 import com.accord.hhtransfer.data.map.FileMapThemeRepository
 import com.accord.hhtransfer.data.map.MbTilesCombiner
 import com.accord.hhtransfer.data.map.FileOfflineMapRepository
@@ -27,6 +28,7 @@ import com.accord.hhtransfer.domain.repository.FileTransferRepository
 import com.accord.hhtransfer.domain.repository.FirmwareUpdateRepository
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.repository.NavigationDataRepository
+import com.accord.hhtransfer.domain.repository.MapMetadataReader
 import com.accord.hhtransfer.domain.repository.MapThemeRepository
 import com.accord.hhtransfer.domain.repository.RasterMapCombiner
 import com.accord.hhtransfer.domain.repository.OfflineMapRepository
@@ -67,6 +69,7 @@ import com.accord.hhtransfer.presentation.command.CommandViewModel
 import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
+import com.accord.hhtransfer.presentation.maps.MapInfoViewModel
 import com.accord.hhtransfer.presentation.maps.RasterCombineViewModel
 import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
@@ -148,6 +151,7 @@ private val repositoryModule = module {
     singleOf(::FileOfflineMapRepository) { bindAs<OfflineMapRepository>() }
     singleOf(::FileMapThemeRepository) { bindAs<MapThemeRepository>() }
     singleOf(::MbTilesCombiner) { bindAs<RasterMapCombiner>() }
+    singleOf(::FileMapMetadataReader) { bindAs<MapMetadataReader>() }
     single<TrackRepository> { CachingTrackRepository(FileTrackRepository()) }
     single<TrackFileRemover> { FileTrackRemover() }
     // One SQLite repository serves both: waypoints and routes, and the rest of smartnav.db.
@@ -206,6 +210,7 @@ private val viewModelModule = module {
     singleOf(::MapViewerViewModel)
     singleOf(::ThemeEditorViewModel)
     singleOf(::RasterCombineViewModel)
+    singleOf(::MapInfoViewModel)
     single { TracksViewModel(get(), get(), get(), get(), get<TransferViewModel>(), get()) }
     single {
         AppUpdateViewModel(

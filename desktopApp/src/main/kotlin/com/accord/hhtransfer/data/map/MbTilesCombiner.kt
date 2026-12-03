@@ -9,6 +9,7 @@ import com.accord.hhtransfer.domain.model.OfflineMap
 import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.OfflineMapInfo
 import com.accord.hhtransfer.domain.model.OfflineMapKind
+import com.accord.hhtransfer.domain.model.TileGrid
 import com.accord.hhtransfer.domain.repository.RasterMapCombiner
 import java.io.File
 import java.nio.file.Files
@@ -20,6 +21,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.sqlite.SQLiteConfig
 
 /**
  * Joins MBTiles maps. The preview reads every map's tiles live. Saving first copies all tiles with
@@ -31,6 +33,45 @@ class MbTilesCombiner : RasterMapCombiner {
 
     override suspend fun describe(file: OfflineMapFile): Result<OfflineMapInfo> = withContext(Dispatchers.IO) {
         guarded { MbTilesMap.open(file).let { map -> map.info.also { map.close() } } }
+    }
+
+    override suspend fun hasTiles(file: OfflineMapFile, zoom: Int, area: GeoBounds): Result<Boolean> = withContext(Dispatchers.IO) {
+        guarded {
+            val (columns, rows) = TileGrid.tmsRange(area, zoom)
+            reading(file) { db ->
+                // The (zoom, column, row) index every MBTiles file has makes this one quick look-up.
+                db.prepareStatement("SELECT 1 FROM tiles WHERE zoom_level = ? AND tile_column BETWEEN ? AND ? AND tile_row BETWEEN ? AND ? LIMIT 1").use { query ->
+                    query.setInt(1, zoom)
+                    query.setInt(2, columns.first)
+                    query.setInt(3, columns.last)
+                    query.setInt(4, rows.first)
+                    query.setInt(5, rows.last)
+                    query.executeQuery().use { it.next() }
+                }
+            }
+        }
+    }
+
+    override suspend fun levelArea(file: OfflineMapFile, zoom: Int): Result<GeoBounds?> = withContext(Dispatchers.IO) {
+        guarded {
+            reading(file) { db ->
+                db.prepareStatement("SELECT MIN(tile_column), MAX(tile_column), MIN(tile_row), MAX(tile_row) FROM tiles WHERE zoom_level = ?").use { query ->
+                    query.setInt(1, zoom)
+                    query.executeQuery().use { rows ->
+                        if (!rows.next() || rows.getObject(1) == null) null
+                        else TileGrid.area(zoom, rows.getInt(1)..rows.getInt(2), rows.getInt(3)..rows.getInt(4))
+                    }
+                }
+            }
+        }
+    }
+
+    /** A short read-only look into [file], without reading its details as opening a map does. */
+    private inline fun <T> reading(file: OfflineMapFile, block: (Connection) -> T): T {
+        val source = File(file.path)
+        if (!source.isFile) throw HostError.InvalidInput("${file.name} no longer exists.")
+        val config = SQLiteConfig().apply { setReadOnly(true) }
+        return DriverManager.getConnection("jdbc:sqlite:${source.absolutePath}", config.toProperties()).use(block)
     }
 
     override suspend fun open(layers: List<CombineLayer>): Result<OfflineMap> = withContext(Dispatchers.IO) {

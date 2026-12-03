@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,7 +42,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,7 +60,9 @@ import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.OfflineMapKind
 import com.accord.hhtransfer.presentation.maps.MapViewerUiState
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
+import com.accord.hhtransfer.presentation.maps.MapInfoViewModel
 import com.accord.hhtransfer.presentation.maps.RasterCombineViewModel
+import com.accord.hhtransfer.ui.smartnav.info.MapInfoDialog
 import com.accord.hhtransfer.presentation.maps.ThemeEditorUiState
 import com.accord.hhtransfer.ui.smartnav.combine.CombinePanel
 import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
@@ -78,8 +80,6 @@ import com.accord.hhtransfer.ui.smartnav.combine.layerColor
 import com.accord.hhtransfer.presentation.maps.CombineUiState
 import com.accord.hhtransfer.domain.model.GeoPoint
 import com.accord.hhtransfer.domain.model.LayerVisibility
-import com.accord.hhtransfer.domain.model.MapView
-import com.accord.hhtransfer.domain.model.visibilityIn
 import com.accord.hhtransfer.ui.smartnav.map.MapViewport
 import com.accord.hhtransfer.ui.smartnav.map.formatLatitude
 import com.accord.hhtransfer.ui.smartnav.map.formatLongitude
@@ -98,6 +98,7 @@ internal fun MapPreviewPage(
     viewModel: MapViewerViewModel,
     themes: ThemeEditorViewModel,
     combine: RasterCombineViewModel,
+    info: MapInfoViewModel,
     /** Where the theme library is kept. */
     workDirectory: String,
     formatter: DisplayFormatter,
@@ -108,22 +109,21 @@ internal fun MapPreviewPage(
     var panelOpen by rememberSaveable { mutableStateOf(true) }
     val editor by themes.state.collectAsState()
     val combining by combine.state.collectAsState()
+    val mapInfo by info.state.collectAsState()
     LaunchedEffect(workDirectory, maps) { themes.refresh(workDirectory, maps) }
     LaunchedEffect(maps) { combine.setMaps(maps) }
     val session = editor.session
-    // What the map shows, for the combine panel to say which maps are drawn at this zoom and place.
-    var view by remember { mutableStateOf<MapView?>(null) }
 
     Row(modifier.fillMaxSize()) {
         if (panelOpen) {
             if (combining.isActive) {
                 // The preview's area and zooms, once the maps are drawn as one.
                 val preview = viewer.map?.takeIf { viewer.file?.path?.startsWith("combined:") == true }?.info
-                CombinePanel(combining, combine, preview, view, formatter, onSaved = onMapsChanged, onHide = { panelOpen = false }, Modifier.width(380.dp).fillMaxHeight())
+                CombinePanel(combining, combine, preview, formatter, onSaved = onMapsChanged, onHide = { panelOpen = false }, Modifier.width(380.dp).fillMaxHeight())
             } else if (session != null) {
                 ThemeEditorPanel(session, editor, themes, onHide = { panelOpen = false }, Modifier.width(420.dp).fillMaxHeight())
             } else {
-                MapPanel(maps, viewer, viewModel, editor, themes, onCombine = combine::start, formatter, onHide = { panelOpen = false }, Modifier.width(340.dp).fillMaxHeight())
+                MapPanel(maps, viewer, viewModel, editor, themes, onCombine = combine::start, onInfo = info::show, formatter, onHide = { panelOpen = false }, Modifier.width(340.dp).fillMaxHeight())
             }
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
@@ -139,9 +139,10 @@ internal fun MapPreviewPage(
                     // While a theme is edited, a click finds what is there and opens its styles.
                     markers = editor.pick?.takeIf { session != null }?.let { listOf(MapMarker("picked", it.point, MaterialTheme.colorScheme.primary, selected = true)) }.orEmpty(),
                     onMapTap = if (session != null) themes::pickAt else null,
-                    onViewChange = { view = it },
-                    // While combining, each map's area in its own colour, dashed when it isn't drawn here.
-                    lines = if (combining.isActive) combineOutlines(combining, view) else emptyList(),
+                    // While combining, the panel says which maps are drawn at this zoom and place.
+                    onViewChange = if (combining.isActive) combine::setView else null,
+                    // Each map's area in its own colour, dashed when it isn't drawn here.
+                    lines = if (combining.isActive) combineOutlines(combining) else emptyList(),
                     showMapArea = !combining.isActive,
                 )
                 viewer.isOpening -> ViewportMessage(null, "Opening ${viewer.file?.name.orEmpty()}…", "Large maps take a moment.", busy = true)
@@ -183,6 +184,8 @@ internal fun MapPreviewPage(
         }
     }
 
+    MapInfoDialog(mapInfo, onClose = info::close)
+
     combining.notice?.let { notice ->
         if (notice.isError) ErrorDialog(notice.title, notice.message, onDismiss = combine::dismissNotice)
         else SuccessDialog(notice.title, notice.message, onDismiss = combine::dismissNotice)
@@ -204,15 +207,18 @@ internal fun MapPreviewPage(
     }
 }
 
-/** Each chosen map's area as a rectangle in its list colour; dashed where it isn't drawn at this zoom. */
-private fun combineOutlines(state: CombineUiState, view: MapView?): List<MapLine> =
+/**
+ * Each chosen map's area as a rectangle in its list colour: the part its tiles cover at the level
+ * drawn, when known; dashed where it isn't drawn here.
+ */
+private fun combineOutlines(state: CombineUiState): List<MapLine> =
     state.selected.mapIndexedNotNull { index, file ->
-        val info = state.coverage[file.path] ?: return@mapIndexedNotNull null
-        val b = info.bounds ?: return@mapIndexedNotNull null
+        val b = state.outlineOf(file) ?: return@mapIndexedNotNull null
         val corners = listOf(
             GeoPoint(b.north, b.west), GeoPoint(b.north, b.east), GeoPoint(b.south, b.east), GeoPoint(b.south, b.west), GeoPoint(b.north, b.west),
         )
-        MapLine(corners, layerColor(index), dashed = view != null && info.visibilityIn(view) != LayerVisibility.Showing)
+        val visibility = state.visibilityOf(file)
+        MapLine(corners, layerColor(index), dashed = visibility != null && visibility != LayerVisibility.Showing)
     }
 
 @Composable
@@ -223,6 +229,7 @@ private fun MapPanel(
     editor: ThemeEditorUiState,
     themes: ThemeEditorViewModel,
     onCombine: () -> Unit,
+    onInfo: (OfflineMapFile) -> Unit,
     formatter: DisplayFormatter,
     onHide: () -> Unit,
     modifier: Modifier,
@@ -247,13 +254,20 @@ private fun MapPanel(
         MapFileList(maps, viewer, editor, themes, formatter, { viewModel.open(it) }, Modifier.weight(1f).fillMaxWidth())
         viewer.map?.let { map ->
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            MapDetails(map, viewer, editor, viewModel, themes)
+            MapDetails(map, viewer, editor, viewModel, themes, onInfo)
         }
     }
 }
 
 @Composable
-private fun MapDetails(map: OfflineMap, viewer: MapViewerUiState, editor: ThemeEditorUiState, viewModel: MapViewerViewModel, themes: ThemeEditorViewModel) {
+private fun MapDetails(
+    map: OfflineMap,
+    viewer: MapViewerUiState,
+    editor: ThemeEditorUiState,
+    viewModel: MapViewerViewModel,
+    themes: ThemeEditorViewModel,
+    onInfo: (OfflineMapFile) -> Unit,
+) {
     val info = map.info
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 10.dp),
@@ -289,7 +303,11 @@ private fun MapDetails(map: OfflineMap, viewer: MapViewerUiState, editor: ThemeE
                 if (viewer.style != null) TextAction("Map's own theme", { viewModel.restyle(null) })
             }
         }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { TextAction("Close map", viewModel::close) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            // Several maps drawn together aren't one file, so they have no information of their own.
+            if (!map.file.path.startsWith("combined:")) TextAction("Map information", { onInfo(map.file) }) else Spacer(Modifier.width(1.dp))
+            TextAction("Close map", viewModel::close)
+        }
     }
 }
 
