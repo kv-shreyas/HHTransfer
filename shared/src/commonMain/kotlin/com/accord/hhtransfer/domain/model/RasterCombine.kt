@@ -49,7 +49,7 @@ enum class VectorFill(val title: String, val description: String) {
         /** The deepest level a vector map fills to. Each level is four times the tiles of the one above. */
         const val MAX_LEVEL = 20
 
-        /** More tiles than this to fill is refused: it would take days and tens of gigabytes. */
+        /** More tiles than this to fill is warned about, and saved only once agreed to: it takes days and tens of gigabytes. */
         const val MAX_TILES = 5_000_000L
     }
 }
@@ -91,7 +91,18 @@ enum class TileResolution(val pixels: Int, val title: String) {
  * What saving a combination with vector maps will take: [tiles] tile images to draw (the places the
  * raster maps have tiles, at their zoom levels), and roughly how long.
  */
-data class CombineEstimate(val tiles: Long, val seconds: Long)
+data class CombineEstimate(
+    val tiles: Long,
+    val seconds: Long,
+    /** Tiles filling vector maps make of their own. */
+    val filledTiles: Long = 0,
+) {
+    /** Past [VectorFill.MAX_TILES]: saving is allowed, but only once agreed to. */
+    val isOverLimit: Boolean get() = filledTiles > VectorFill.MAX_TILES
+
+    /** Roughly how much space the drawn tiles take, in bytes: PNGs of a map, about 12 kB at 256 px. */
+    fun approxBytes(tileSize: Int): Long = tiles * 12_000L * (tileSize.toLong() * tileSize) / (256L * 256)
+}
 
 object CombineRules {
     /** Why [layers] can't be combined, or null when they can. Vector maps go where raster maps are. */
@@ -250,3 +261,37 @@ fun vectorGaps(layers: List<CombineLayer>, rasterLevels: IntRange?): List<Pair<C
 /** The levels from the lowest to the highest of [ranges], or null when there are none. */
 fun spanOf(ranges: List<IntRange>): IntRange? =
     ranges.filterNot { it.isEmpty() }.takeIf { it.isNotEmpty() }?.let { all -> all.minOf { it.first }..all.maxOf { it.last } }
+
+/** The part of this area inside [other], or null when they don't meet. */
+fun GeoBounds.intersect(other: GeoBounds): GeoBounds? {
+    val result = GeoBounds(maxOf(south, other.south), maxOf(west, other.west), minOf(north, other.north), minOf(east, other.east))
+    return result.takeIf { it.south < it.north && it.west < it.east }
+}
+
+/** About how wide and tall the area is on the ground, in kilometres (the width at its middle). */
+fun GeoBounds.sizeKm(): Pair<Double, Double> {
+    val kmPerDegree = 111.32
+    val width = (east - west) * kmPerDegree * cos(center.latitude * PI / 180)
+    return width to (north - south) * kmPerDegree
+}
+
+/**
+ * The area to save typed as four numbers in degrees, or why it can't be: the order and the range
+ * of each are checked, so a swapped north and south is caught before saving.
+ */
+fun cropFrom(north: String, south: String, west: String, east: String): Result<GeoBounds> {
+    fun number(text: String, name: String, limit: Double): Double {
+        val value = text.trim().replace(',', '.').toDoubleOrNull() ?: throw IllegalArgumentException("Type a number for $name.")
+        if (value < -limit || value > limit) throw IllegalArgumentException("$name must be between -$limit and $limit.")
+        return value
+    }
+    return runCatching {
+        val n = number(north, "north", 85.0)
+        val s = number(south, "south", 85.0)
+        val w = number(west, "west", 180.0)
+        val e = number(east, "east", 180.0)
+        require(n > s) { "North must be more than south." }
+        require(e > w) { "East must be more than west." }
+        GeoBounds(s, w, n, e)
+    }
+}

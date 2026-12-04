@@ -140,6 +140,9 @@ internal fun MapPreviewPage(
                     // Each map's area in its own colour, dashed when it isn't drawn here.
                     lines = if (combining.isActive) combineOutlines(combining) else emptyList(),
                     showMapArea = !combining.isActive,
+                    // While combining, the part to save, and drawing it when asked.
+                    focusArea = combining.crop.takeIf { combining.isActive },
+                    onAreaDrawn = if (combining.isActive && combining.drawingCrop) combine::setCrop else null,
                 )
                 viewer.isOpening -> ViewportMessage(null, "Opening ${viewer.file?.name.orEmpty()}…", "Large maps take a moment.", busy = true)
                 viewer.file != null && viewer.error != null ->

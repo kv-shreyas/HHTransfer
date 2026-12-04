@@ -142,6 +142,10 @@ internal fun MapViewport(
     onMapTap: ((GeoPoint, Double) -> Unit)? = null,
     /** Told the area on screen and the zoom whenever the map is moved or zoomed. */
     onViewChange: ((MapView) -> Unit)? = null,
+    /** While set, a drag draws a rectangle (the map stays put) and the area drawn is passed here. */
+    onAreaDrawn: ((GeoBounds) -> Unit)? = null,
+    /** An area to pick out, such as the part to save: outlined, with the rest of the map dimmed. */
+    focusArea: GeoBounds? = null,
 ) {
     val info = map.info
     val textMeasurer = rememberTextMeasurer()
@@ -151,6 +155,10 @@ internal fun MapViewport(
     val viewChange by rememberUpdatedState(onViewChange)
     val markerClick by rememberUpdatedState(onMarkerClick)
     val markerDrag by rememberUpdatedState(onMarkerDrag)
+    val areaDrawn by rememberUpdatedState(onAreaDrawn)
+    // The corners of the rectangle being drawn, on screen.
+    var drawFrom by remember(viewKey) { mutableStateOf<Offset?>(null) }
+    var drawTo by remember(viewKey) { mutableStateOf<Offset?>(null) }
     val tilePx = with(LocalDensity.current) { TILE_SIZE.toPx() }
     val zoomRange = remember(info) { info.zoomRange() }
     val tiles = remember(map) { TileImages(map) }
@@ -225,18 +233,48 @@ internal fun MapViewport(
             // Tiles reach past the edges of the view; keep them inside it.
             .clipToBounds()
             .onSizeChanged { viewSize = it }
-            .pointerHoverIcon(if (onMapClick != null || onMapTap != null) PointerIcon.Crosshair else PointerIcon.Hand)
+            .pointerHoverIcon(if (onMapClick != null || onMapTap != null || onAreaDrawn != null) PointerIcon.Crosshair else PointerIcon.Hand)
             .pointerInput(map, tilePx) {
                 // Dragging a draggable marker moves it; dragging anywhere else moves the map.
                 var dragging: String? = null
+                // While drawing an area, a drag draws it instead.
+                fun finishDrawing() {
+                    val from = drawFrom
+                    val to = drawTo
+                    drawFrom = null
+                    drawTo = null
+                    if (from == null || to == null || abs(from.x - to.x) < 4 || abs(from.y - to.y) < 4) return
+                    val a = pointAt(from) ?: return
+                    val b = pointAt(to) ?: return
+                    areaDrawn?.invoke(
+                        GeoBounds(minOf(a.latitude, b.latitude), minOf(a.longitude, b.longitude), maxOf(a.latitude, b.latitude), maxOf(a.longitude, b.longitude)),
+                    )
+                }
                 detectDragGestures(
-                    onDragStart = { at -> dragging = markerAt(at, MARKER_HIT_DP.dp.toPx())?.takeIf { it.draggable && markerDrag != null }?.id },
-                    onDragEnd = { dragging = null },
-                    onDragCancel = { dragging = null },
+                    onDragStart = { at ->
+                        if (areaDrawn != null) {
+                            drawFrom = at
+                            drawTo = at
+                            dragging = null
+                        } else {
+                            dragging = markerAt(at, MARKER_HIT_DP.dp.toPx())?.takeIf { it.draggable && markerDrag != null }?.id
+                        }
+                    },
+                    onDragEnd = {
+                        finishDrawing()
+                        dragging = null
+                    },
+                    onDragCancel = {
+                        drawFrom = null
+                        drawTo = null
+                        dragging = null
+                    },
                 ) { change, drag ->
                     change.consume()
                     val id = dragging
-                    if (id != null) {
+                    if (drawFrom != null) {
+                        drawTo = change.position
+                    } else if (id != null) {
                         pointAt(change.position)?.let { markerDrag?.invoke(id, it) }
                     } else {
                         camera = camera?.pan(drag.x, drag.y, tilePx)
@@ -294,8 +332,33 @@ internal fun MapViewport(
                     style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
                 )
             }
+            focusArea?.let { area ->
+                val (left, top) = current.offsetOf(Mercator.x(area.west), Mercator.y(area.north), tilePx)
+                val (right, bottom) = current.offsetOf(Mercator.x(area.east), Mercator.y(area.south), tilePx)
+                val l = size.width / 2 + left
+                val t = size.height / 2 + top
+                val r = size.width / 2 + right
+                val b = size.height / 2 + bottom
+                // Dim around it: above, below, left and right.
+                val dim = Color.Black.copy(alpha = 0.4f)
+                drawRect(dim, Offset.Zero, Size(size.width, t.coerceIn(0f, size.height)))
+                drawRect(dim, Offset(0f, b.coerceIn(0f, size.height)), Size(size.width, (size.height - b).coerceAtLeast(0f)))
+                val bandTop = t.coerceIn(0f, size.height)
+                val bandHeight = (b.coerceIn(0f, size.height) - bandTop).coerceAtLeast(0f)
+                drawRect(dim, Offset(0f, bandTop), Size(l.coerceIn(0f, size.width), bandHeight))
+                drawRect(dim, Offset(r.coerceIn(0f, size.width), bandTop), Size((size.width - r).coerceAtLeast(0f), bandHeight))
+                drawRect(outline, Offset(l, t), Size(r - l, b - t), style = Stroke(2.dp.toPx()))
+            }
             lines.forEach { drawLine(current, it, tilePx) }
             overlay?.invoke(this, current.projection(tilePx, size.width, size.height))
+            val from = drawFrom
+            val to = drawTo
+            if (from != null && to != null) {
+                val topLeft = Offset(minOf(from.x, to.x), minOf(from.y, to.y))
+                val box = Size(abs(from.x - to.x), abs(from.y - to.y))
+                drawRect(outline.copy(alpha = 0.15f), topLeft, box)
+                drawRect(outline, topLeft, box, style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx()))))
+            }
             markers.forEach { drawMarker(current, it, tilePx, textMeasurer) }
         }
 
@@ -323,8 +386,12 @@ internal fun MapViewport(
 
         if (current != null) {
             val under = pointer?.let { current.pointAt(it.x - viewSize.width / 2f, it.y - viewSize.height / 2f, tilePx) } ?: current.center
+            val from = drawFrom?.let(::pointAt)
             MapLabel(
-                "${formatLatitude(under.latitude)}  ${formatLongitude(under.longitude)}  ·  zoom ${oneDecimal(current.zoom)}",
+                // While drawing, where the rectangle starts and where it reaches.
+                if (from != null) "From ${formatLatitude(from.latitude)} ${formatLongitude(from.longitude)}  to  ${formatLatitude(under.latitude)} ${formatLongitude(under.longitude)}"
+                else if (onAreaDrawn != null) "Drag a rectangle over the area  ·  ${formatLatitude(under.latitude)}  ${formatLongitude(under.longitude)}"
+                else "${formatLatitude(under.latitude)}  ${formatLongitude(under.longitude)}  ·  zoom ${oneDecimal(current.zoom)}",
                 Modifier.align(Alignment.BottomStart).padding(12.dp),
             )
         }

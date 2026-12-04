@@ -17,6 +17,7 @@ import com.accord.hhtransfer.domain.model.TileResolution
 import com.accord.hhtransfer.domain.model.VectorFill
 import com.accord.hhtransfer.domain.model.tilesToFill
 import com.accord.hhtransfer.domain.model.hasLevels
+import com.accord.hhtransfer.domain.model.intersect
 import com.accord.hhtransfer.domain.model.limitedTo
 import com.accord.hhtransfer.domain.model.settingsText
 import com.accord.hhtransfer.domain.model.spanOf
@@ -116,12 +117,12 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
         return DriverManager.getConnection("jdbc:sqlite:${source.absolutePath}", config.toProperties()).use(block)
     }
 
-    override suspend fun open(layers: List<CombineLayer>, tileSize: Int): Result<OfflineMap> = withContext(Dispatchers.IO) {
+    override suspend fun open(layers: List<CombineLayer>, tileSize: Int, crop: GeoBounds?): Result<OfflineMap> = withContext(Dispatchers.IO) {
         guarded {
             checkLayers(layers)
             val maps = openAll(layers, tileSize)
-            val rasterBounds = union(maps.indices.filter { !layers[it].isVector }.mapNotNull { maps[it].info.limitedTo(layers[it].zoomRange).takeIf { info -> info.hasLevels }?.bounds })
-            StackedMap(maps, layers, tileSize, fillAreas(layers, rasterBounds))
+            val rasterBounds = union(maps.indices.filter { !layers[it].isVector }.mapNotNull { maps[it].info.limitedTo(layers[it].zoomRange).croppedTo(crop).takeIf { info -> info.hasLevels }?.bounds })
+            StackedMap(maps, layers, tileSize, fillAreas(layers, rasterBounds, crop), crop)
         }
     }
 
@@ -140,7 +141,7 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
         }
     }
 
-    override suspend fun estimate(layers: List<CombineLayer>, tileSize: Int): Result<CombineEstimate> = withContext(Dispatchers.IO) {
+    override suspend fun estimate(layers: List<CombineLayer>, tileSize: Int, crop: GeoBounds?): Result<CombineEstimate> = withContext(Dispatchers.IO) {
         guarded {
             checkLayers(layers)
             // The places the raster maps have tiles, each counted once, as the save will have them.
@@ -148,28 +149,32 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
                 db.run("CREATE TABLE spots (z INTEGER, x INTEGER, y INTEGER, PRIMARY KEY (z, x, y)) WITHOUT ROWID")
                 layers.filterNot { it.isVector }.forEach { layer ->
                     coroutineContext.ensureActive()
-                    db.attached(layer.file) { db.run("INSERT OR IGNORE INTO spots SELECT zoom_level, tile_column, tile_row FROM source.tiles ${levels(layer)}") }
+                    db.attached(layer.file) { db.run("INSERT OR IGNORE INTO spots SELECT zoom_level, tile_column, tile_row FROM source.tiles ${where(layer, crop)}") }
                 }
                 // And where filling vector maps draw tiles of their own.
-                val areas = fillAreas(layers, union(layers.filterNot { it.isVector }.mapNotNull { rasterInfo(it).takeIf { info -> info.hasLevels }?.bounds }))
-                checkFillSize(layers, areas)
-                insertFill(db, "INSERT OR IGNORE INTO spots (z, x, y) VALUES (?, ?, ?)", layers, areas)
+                val areas = fillAreas(layers, union(layers.filterNot { it.isVector }.mapNotNull { rasterInfo(it, crop).takeIf { info -> info.hasLevels }?.bounds }), crop)
+                val filled = fillTiles(layers, areas)
+                // Past the warning size the places aren't listed one by one (that alone could take
+                // gigabytes): the fill is added to the count, so where it lies over raster tiles they
+                // are counted twice, and the estimate errs on the long side.
+                val listed = filled <= VectorFill.MAX_TILES
+                if (listed) insertFill(db, "INSERT OR IGNORE INTO spots (z, x, y) VALUES (?, ?, ?)", layers, areas)
                 fun count(where: String) = db.createStatement().use { statement -> statement.executeQuery("SELECT COUNT(*) FROM spots $where").use { it.next(); it.getLong(1) } }
                 // Vector maps are drawn only at their own zoom levels.
                 val drawnLevels = (0..MAX_LEVEL).filter { zoom -> layers.any { it.isVector && it.showsAt(zoom) } }
-                val drawn = if (drawnLevels.isEmpty()) 0L else count("WHERE z IN (${drawnLevels.joinToString(",")})")
+                val drawn = (if (drawnLevels.isEmpty()) 0L else count("WHERE z IN (${drawnLevels.joinToString(",")})")) + (if (listed) 0L else filled)
                 // Larger tiles: every other tile is enlarged too, so all are redrawn.
-                val enlarged = if (tileSize != TileResolution.STANDARD_TILE) count("") - drawn else 0L
-                drawn to enlarged
+                val enlarged = if (tileSize != TileResolution.STANDARD_TILE) (count("") + (if (listed) 0L else filled) - drawn).coerceAtLeast(0) else 0L
+                Triple(drawn, enlarged, filled)
             }
-            val (drawn, enlarged) = tiles
+            val (drawn, enlarged, filled) = tiles
             val scale = (tileSize.toLong() * tileSize) / (TileResolution.STANDARD_TILE.toLong() * TileResolution.STANDARD_TILE)
             val millis = drawn * MILLIS_PER_DRAWN_TILE * scale + enlarged * MILLIS_PER_ENLARGED_TILE
-            CombineEstimate(drawn + enlarged, (millis + 999) / 1000)
+            CombineEstimate(drawn + enlarged, (millis + 999) / 1000, filledTiles = filled)
         }
     }
 
-    override suspend fun save(layers: List<CombineLayer>, name: String, tileSize: Int, onProgress: (CombineProgress) -> Unit): Result<OfflineMapFile> =
+    override suspend fun save(layers: List<CombineLayer>, name: String, tileSize: Int, crop: GeoBounds?, onProgress: (CombineProgress) -> Unit): Result<OfflineMapFile> =
         withContext(Dispatchers.IO) {
             val job = coroutineContext
             guarded {
@@ -182,12 +187,18 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
                 CombinedMapNames.problem(name, existing)?.let { throw HostError.InvalidInput(it) }
                 val target = File(folder, "${name.trim()}.mbtiles")
                 // Each raster map's levels as chosen for it: the saved map's levels, area and .json come from these.
-                val usedInfos = rasterLayers.associateWith(::rasterInfo)
+                // Within the area to save, when one is chosen: the saved map's area and .json are that part.
+                val usedInfos = rasterLayers.associateWith { rasterInfo(it, crop) }
                 val rasterInfos = usedInfos.values.filter { it.hasLevels }
-                if (rasterInfos.isEmpty()) throw HostError.InvalidInput("The zoom levels chosen leave no raster map with any tiles to save.")
+                if (rasterInfos.isEmpty()) {
+                    throw HostError.InvalidInput(
+                        if (crop != null) "The area chosen has none of the raster maps' tiles at the zoom levels chosen. Move it over the maps."
+                        else "The zoom levels chosen leave no raster map with any tiles to save.",
+                    )
+                }
                 // Filling vector maps add levels and area of their own; the saved map's levels, area and .json include them.
-                val areas = fillAreas(layers, union(rasterInfos.mapNotNull { it.bounds }))
-                checkFillSize(layers, areas)
+                val areas = fillAreas(layers, union(rasterInfos.mapNotNull { it.bounds }), crop)
+                // How many tiles filling makes was shown, and agreed to past the warning size, before saving.
                 val infos = rasterInfos + areas.map { (index, area) -> filledInfo(area, layers[index].zoomRange!!) }
 
                 // Written under another name first, so a failed or cancelled save leaves nothing behind
@@ -206,7 +217,7 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
                             db.attached(layer.file) {
                                 if (index == 0) firstMetadata = readMetadata(db)
                                 db.inTransaction {
-                                    db.run("INSERT OR IGNORE INTO tiles (zoom_level, tile_column, tile_row, tile_data) SELECT zoom_level, tile_column, tile_row, tile_data FROM source.tiles ${levels(layer)}")
+                                    db.run("INSERT OR IGNORE INTO tiles (zoom_level, tile_column, tile_row, tile_data) SELECT zoom_level, tile_column, tile_row, tile_data FROM source.tiles ${where(layer, crop)}")
                                 }
                             }
                         }
@@ -250,6 +261,8 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
                 for (below in i + 1..layers.lastIndex) {
                     db.attached(layers[below].file) { db.run("UPDATE temp.spots SET below = 1 WHERE below = 0 AND EXISTS (SELECT 1 FROM source.tiles t WHERE t.zoom_level = spots.z AND t.tile_column = spots.x AND t.tile_row = spots.y)") }
                 }
+                // Only tiles the saved map holds: outside the area to save, there is nothing to mix.
+                db.run("DELETE FROM temp.spots WHERE NOT EXISTS (SELECT 1 FROM main.tiles t WHERE t.zoom_level = spots.z AND t.tile_column = spots.x AND t.tile_row = spots.y)")
                 val spots = db.createStatement().use { statement ->
                     statement.executeQuery("SELECT z, x, y FROM temp.spots WHERE below = 1").use { rows ->
                         buildList { while (rows.next()) add(Triple(rows.getInt(1), rows.getInt(2), rows.getInt(3))) }
@@ -292,38 +305,47 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
      * covers. Where the top tile there is a raster tile that covers, the copied tile is already right.
      */
     private suspend fun drawVectors(db: Connection, layers: List<CombineLayer>, tileSize: Int, job: CoroutineContext, onProgress: (CombineProgress) -> Unit) {
-        val spots = db.createStatement().use { statement ->
-            statement.executeQuery("SELECT zoom_level, tile_column, tile_row FROM tiles").use { rows ->
-                buildList { while (rows.next()) add(Triple(rows.getInt(1), rows.getInt(2), rows.getInt(3))) }
-            }
-        }
+        // Read a page of places at a time: a large fill has millions, too many to hold at once.
+        val total = db.createStatement().use { statement -> statement.executeQuery("SELECT COUNT(*) FROM tiles").use { it.next(); it.getLong(1) } }.toInt()
         val name = layers.filter { it.isVector }.joinToString(", ") { it.file.name }
         val maps = openAll(layers, tileSize)
         try {
-            onProgress(CombineProgress(layers.size, layers.size, name, CombineProgress.Blending(0, spots.size)))
-            db.prepareStatement("UPDATE tiles SET tile_data = ? WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?").use { update ->
-                spots.chunked(BATCH).forEachIndexed { batch, chunk ->
-                    job.ensureActive()
-                    db.inTransaction {
-                        chunk.forEach { (z, x, row) ->
-                            val y = (1 shl z) - 1 - row
-                            val tiles = stackAt(maps, layers, z, x, y)
-                            // The top raster tile was copied already; only a vector map above it, or another
-                            // tile size, changes anything.
-                            val topIsCopied = tileSize == TileResolution.STANDARD_TILE &&
-                                (tiles.size == 1 && !tiles.single().second.isVector || tiles.firstOrNull()?.let { !it.second.isVector && it.second.covers } == true)
-                            if (!topIsCopied) {
-                                TileBlender.blend(tiles.map { it.first }, tileSize)?.let { bytes ->
-                                    update.setBytes(1, bytes)
-                                    update.setInt(2, z)
-                                    update.setInt(3, x)
-                                    update.setInt(4, row)
-                                    update.executeUpdate()
+            onProgress(CombineProgress(layers.size, layers.size, name, CombineProgress.Blending(0, total)))
+            var done = 0
+            var after = 0L
+            db.prepareStatement("SELECT rowid, zoom_level, tile_column, tile_row FROM tiles WHERE rowid > ? ORDER BY rowid LIMIT $PAGE").use { query ->
+                db.prepareStatement("UPDATE tiles SET tile_data = ? WHERE rowid = ?").use { update ->
+                    while (true) {
+                        job.ensureActive()
+                        query.setLong(1, after)
+                        val page = query.executeQuery().use { rows ->
+                            buildList { while (rows.next()) add(Spot(rows.getLong(1), rows.getInt(2), rows.getInt(3), rows.getInt(4))) }
+                        }
+                        if (page.isEmpty()) break
+                        after = page.last().rowid
+                        for (chunk in page.chunked(BATCH)) {
+                            job.ensureActive()
+                            db.inTransaction {
+                                chunk.forEach { (rowid, z, x, row) ->
+                                    val y = (1 shl z) - 1 - row
+                                    val tiles = stackAt(maps, layers, z, x, y)
+                                    // The top raster tile was copied already; only a vector map above it, or another
+                                    // tile size, changes anything.
+                                    val topIsCopied = tileSize == TileResolution.STANDARD_TILE &&
+                                        (tiles.size == 1 && !tiles.single().second.isVector || tiles.firstOrNull()?.let { !it.second.isVector && it.second.covers } == true)
+                                    if (!topIsCopied) {
+                                        TileBlender.blend(tiles.map { it.first }, tileSize)?.let { bytes ->
+                                            update.setBytes(1, bytes)
+                                            update.setLong(2, rowid)
+                                            update.executeUpdate()
+                                        }
+                                    }
                                 }
                             }
+                            done += chunk.size
+                            onProgress(CombineProgress(layers.size, layers.size, name, CombineProgress.Blending(done, total)))
                         }
                     }
-                    onProgress(CombineProgress(layers.size, layers.size, name, CombineProgress.Blending(minOf((batch + 1) * BATCH, spots.size), spots.size)))
                 }
             }
         } finally {
@@ -331,37 +353,37 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
         }
     }
 
+    /** A place in the file being saved: its row, zoom, column and TMS row. */
+    private data class Spot(val rowid: Long, val z: Int, val x: Int, val row: Int)
+
     /** A raster layer's map info within its chosen levels. */
-    private fun rasterInfo(layer: CombineLayer): OfflineMapInfo = MbTilesMap.open(layer.file).let { map -> map.info.also { map.close() } }.limitedTo(layer.zoomRange)
+    private fun rasterInfo(layer: CombineLayer, crop: GeoBounds?): OfflineMapInfo =
+        MbTilesMap.open(layer.file).let { map -> map.info.also { map.close() } }.limitedTo(layer.zoomRange).croppedTo(crop)
 
     /**
      * Where each filling vector layer (by its place in [layers]) draws tiles of its own: the raster
      * maps' area ([rasterBounds]) or its own.
      */
-    private fun fillAreas(layers: List<CombineLayer>, rasterBounds: GeoBounds?): Map<Int, GeoBounds> =
+    private fun fillAreas(layers: List<CombineLayer>, rasterBounds: GeoBounds?, crop: GeoBounds?): Map<Int, GeoBounds> =
         layers.withIndex().filter { it.value.fills }.mapNotNull { (index, layer) ->
             val area = when (layer.fill) {
                 VectorFill.RasterArea -> rasterBounds
                 VectorFill.VectorArea -> layerMaps.vectorBounds(layer.file)
                 VectorFill.None -> null
             }
-            area?.let { index to it }
+            // Only inside the area to save, when one is chosen.
+            area?.let { if (crop == null) it else it.intersect(crop) }?.let { index to it }
         }.toMap()
 
-    private fun checkFillSize(layers: List<CombineLayer>, areas: Map<Int, GeoBounds>) {
-        val total = areas.entries.sumOf { (index, area) -> tilesToFill(area, layers[index].zoomRange!!) }
-        if (total > VectorFill.MAX_TILES) {
-            throw HostError.InvalidInput(
-                "Filling would make ${"%,d".format(total)} tiles, more than ${"%,d".format(VectorFill.MAX_TILES)}. " +
-                    "Fill fewer zoom levels, or over the raster maps' area rather than the vector map's own.",
-            )
-        }
-    }
+    /** How many tiles the filling layers make of their own (some may lie over raster tiles). */
+    private fun fillTiles(layers: List<CombineLayer>, areas: Map<Int, GeoBounds>): Long =
+        areas.entries.sumOf { (index, area) -> tilesToFill(area, layers[index].zoomRange!!) }
 
     /** Puts every place the filling layers cover into the table [insert] writes to: zoom, column, TMS row. */
     private fun insertFill(db: Connection, insert: String, layers: List<CombineLayer>, areas: Map<Int, GeoBounds>) {
         if (areas.isEmpty()) return
         db.prepareStatement(insert).use { statement ->
+            var pending = 0
             db.inTransaction {
                 for ((index, area) in areas) {
                     for (zoom in layers[index].zoomRange!!) {
@@ -371,8 +393,14 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
                             statement.setInt(2, x)
                             statement.setInt(3, row)
                             statement.addBatch()
+                            // Sent in parts: a deep level of a large fill is millions of rows.
+                            if (++pending == PAGE) {
+                                statement.executeBatch()
+                                pending = 0
+                            }
                         }
                         statement.executeBatch()
+                        pending = 0
                     }
                 }
             }
@@ -380,7 +408,16 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
     }
 
     /** The SQL that keeps only [layer]'s chosen zoom levels, or nothing when it uses them all. */
-    private fun levels(layer: CombineLayer): String = layer.zoomRange?.let { "WHERE zoom_level BETWEEN ${it.first} AND ${it.last}" }.orEmpty()
+    /** The SQL that keeps only [layer]'s chosen zoom levels and the tiles touching [crop], or nothing when it uses all. */
+    private fun where(layer: CombineLayer, crop: GeoBounds?): String = listOfNotNull(
+        layer.zoomRange?.let { "zoom_level BETWEEN ${it.first} AND ${it.last}" },
+        crop?.let { area ->
+            (0..MAX_LEVEL).joinToString(" OR ", prefix = "(", postfix = ")") { zoom ->
+                val (columns, rows) = TileGrid.tmsRange(area, zoom)
+                "(zoom_level = $zoom AND tile_column BETWEEN ${columns.first} AND ${columns.last} AND tile_row BETWEEN ${rows.first} AND ${rows.last})"
+            }
+        },
+    ).takeIf { it.isNotEmpty() }?.joinToString(" AND ", prefix = "WHERE ").orEmpty()
 
     private fun checkLayers(layers: List<CombineLayer>) {
         CombineRules.problem(layers)?.let { throw HostError.InvalidInput(it) }
@@ -495,6 +532,8 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
 
     companion object {
         private const val BATCH = 200
+        /** Places read, or written, at a time when there are many. */
+        private const val PAGE = 10_000
         private const val VECTOR_MAX_ZOOM = 22
         private const val MAX_LEVEL = 22
         /** Roughly how long drawing one vector tile and mixing it takes, for the estimate. */
@@ -536,12 +575,14 @@ internal class StackedMap(
     private val tileSize: Int = TileResolution.STANDARD_TILE,
     /** Where filling vector layers (by place in [layers]) draw tiles of their own. */
     private val fillAreas: Map<Int, GeoBounds> = emptyMap(),
+    /** Only the tiles touching this area, as the save keeps them; null for all. */
+    private val crop: GeoBounds? = null,
 ) : OfflineMap {
 
     private val rasterIndices = maps.indices.filter { !layers[it].isVector }
     // Each raster map's levels as chosen for it; the combination's levels and area come from these.
     // Each raster map's levels as chosen for it, and each filling vector map's: the combination's levels and area.
-    private val rasterInfos = (rasterIndices.map { maps[it].info.limitedTo(layers[it].zoomRange) } + fillAreas.map { (index, area) -> filledInfo(area, layers[index].zoomRange!!) })
+    private val rasterInfos = (rasterIndices.map { maps[it].info.limitedTo(layers[it].zoomRange).croppedTo(crop) } + fillAreas.map { (index, area) -> filledInfo(area, layers[index].zoomRange!!) })
         .filter { it.hasLevels }
         .ifEmpty { rasterIndices.map { maps[it].info } }
 
@@ -560,6 +601,7 @@ internal class StackedMap(
     )
 
     override suspend fun tile(zoom: Int, x: Int, y: Int): ByteArray? {
+        if (crop != null && !covers(crop, zoom, x, y)) return null
         // Only where a raster map used at this level has a tile, or a vector map fills, as the save holds them.
         val filled = fillAreas.any { (index, area) -> layers[index].showsAt(zoom) && covers(area, zoom, x, y) }
         if (!filled && rasterIndices.none { layers[it].showsAt(zoom) && maps[it].tile(zoom, x, y) != null }) return null
@@ -568,6 +610,13 @@ internal class StackedMap(
     }
 
     override fun close() = maps.forEach { it.close() }
+}
+
+/** This map's info within [crop]: its area cut down to it, and no levels when it lies outside. */
+internal fun OfflineMapInfo.croppedTo(crop: GeoBounds?): OfflineMapInfo {
+    if (crop == null) return this
+    val inside = bounds?.intersect(crop) ?: return copy(bounds = null, minZoom = maxZoom + 1)
+    return copy(bounds = inside)
 }
 
 /** The levels and area a filling vector layer adds to a combination. */

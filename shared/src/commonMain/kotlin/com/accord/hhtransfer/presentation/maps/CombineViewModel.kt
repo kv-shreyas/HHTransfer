@@ -55,6 +55,12 @@ data class CombineUiState(
     val estimate: CombineEstimate? = null,
     /** How big the saved tiles are when a vector map is drawn in; High keeps text sharp on the handhelds. */
     val resolution: TileResolution = TileResolution.High,
+    /** The area to save, or null for all of it. Tiles touching its edge are kept whole. */
+    val crop: GeoBounds? = null,
+    /** Whether a drag on the map draws the area to save, rather than moving the map. */
+    val drawingCrop: Boolean = false,
+    /** A save past the fill warning size, waiting to be agreed to or called off. */
+    val largeSave: CombineEstimate? = null,
     /** Each chosen map's area and zoom levels by path, once read, to show where and when it is drawn. */
     val coverage: Map<String, OfflineMapInfo> = emptyMap(),
     /** What the map beside the panel shows now. */
@@ -178,7 +184,7 @@ class CombineViewModel(
         _state.update {
             it.copy(
                 isActive = true, selected = emptyList(), opacity = emptyMap(), labelsOnly = emptySet(), zoomRanges = emptyMap(), fills = emptyMap(),
-                estimate = null, name = "", nameTyped = false, notice = null,
+                estimate = null, name = "", nameTyped = false, notice = null, crop = null, drawingCrop = false,
             )
         }
     }
@@ -211,7 +217,7 @@ class CombineViewModel(
         if (layers.none { it.isVector } || CombineRules.problem(layers) != null) return
         val tileSize = _state.value.tileSize
         estimating = viewModelScope.launch {
-            combiner.estimate(layers, tileSize).onSuccess { estimate ->
+            combiner.estimate(layers, tileSize, _state.value.crop).onSuccess { estimate ->
                 _state.update { state -> if (state.selected == layers.map { it.file }) state.copy(estimate = estimate) else state }
             }
         }
@@ -281,6 +287,22 @@ class CombineViewModel(
         estimateSave()
     }
 
+    /** Saves only the tiles touching [area], or everything when null; the preview shows just that part. */
+    fun setCrop(area: GeoBounds?) {
+        val value = area?.takeIf { it.north > it.south && it.east > it.west }
+        _state.update { it.copy(crop = value, drawingCrop = false) }
+        if (_state.value.selected.size >= 2) preview()
+        estimateSave()
+    }
+
+    /** The next drag on the map draws the area to save; [drawing] false goes back to moving the map. */
+    fun drawCrop(drawing: Boolean) = _state.update { it.copy(drawingCrop = drawing) }
+
+    /** Saves what the map beside the panel shows now. */
+    fun cropToView() {
+        _state.value.view?.area?.let(::setCrop)
+    }
+
     /** Saves, and previews, tiles at [resolution]. */
     fun setResolution(resolution: TileResolution) {
         if (_state.value.resolution == resolution) return
@@ -329,24 +351,36 @@ class CombineViewModel(
             selected.size == 1 || CombineRules.problem(layers) != null -> viewer.open(selected.first())
             else -> viewer.show(
                 OfflineMapFile("${selected.size} maps combined", selected.joinToString("+", prefix = "combined:") { it.path }, OfflineMapKind.Raster),
-            ) { combiner.open(layers, _state.value.tileSize) }
+            ) { combiner.open(layers, _state.value.tileSize, _state.value.crop) }
         }
     }
 
     /** Saves the maps as one; [onSaved] lets the staging folder be read again so the new map is listed. */
-    fun save(onSaved: () -> Unit) {
+    /**
+     * Saves the maps as one. A save that fills more than [VectorFill.MAX_TILES] tiles waits in
+     * [CombineUiState.largeSave] to be agreed to ([confirmed]) first, as it takes days and a lot of space.
+     */
+    fun save(onSaved: () -> Unit, confirmed: Boolean = false) {
         val state = _state.value
         if (!state.canSave) return
         val layers = state.layers
         val name = state.name.trim()
-        _state.update { it.copy(isSaving = true, progress = CombineProgress(1, layers.size, layers.first().file.name)) }
+        _state.update { it.copy(isSaving = true, largeSave = null, progress = CombineProgress(1, layers.size, layers.first().file.name)) }
         saving = viewModelScope.launch {
-            val result = combiner.save(layers, name, state.tileSize) { progress -> _state.update { it.copy(progress = progress) } }
+            if (!confirmed && layers.any { it.fills }) {
+                // The estimate may still be being worked out; then it is worked out now.
+                val estimate = state.estimate ?: combiner.estimate(layers, state.tileSize, state.crop).getOrNull()
+                if (estimate != null && estimate.isOverLimit) {
+                    _state.update { it.copy(isSaving = false, progress = null, largeSave = estimate) }
+                    return@launch
+                }
+            }
+            val result = combiner.save(layers, name, state.tileSize, state.crop) { progress -> _state.update { it.copy(progress = progress) } }
             result.fold(
                 onSuccess = { saved ->
                     _state.update {
                         it.copy(
-                            isActive = false, isSaving = false, progress = null, selected = emptyList(),
+                            isActive = false, isSaving = false, progress = null, selected = emptyList(), crop = null, drawingCrop = false,
                             notice = CombineNotice(
                                 "Combined map saved",
                                 "${saved.name} and its .json are in the staging folder next to the other raster maps. Clone the maps to send it to the handhelds.",
@@ -374,11 +408,14 @@ class CombineViewModel(
             return
         }
         checking?.cancel()
-        _state.update { it.copy(isActive = false, selected = emptyList(), view = null, tilesCheck = null) }
+        _state.update { it.copy(isActive = false, selected = emptyList(), view = null, tilesCheck = null, crop = null, drawingCrop = false) }
         viewer.close()
     }
 
     fun dismissNotice() = _state.update { it.copy(notice = null) }
+
+    /** Calls off a save past the fill warning size, to change the settings instead. */
+    fun dismissLargeSave() = _state.update { it.copy(largeSave = null) }
 
     private companion object {
         const val CHECK_DELAY_MS = 250L

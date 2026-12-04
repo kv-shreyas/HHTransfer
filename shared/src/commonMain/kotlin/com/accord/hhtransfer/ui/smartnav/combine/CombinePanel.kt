@@ -1,5 +1,13 @@
 package com.accord.hhtransfer.ui.smartnav.combine
 
+import com.accord.hhtransfer.ui.components.dialog.ConfirmationDialog
+import com.accord.hhtransfer.ui.smartnav.generation.NumberField
+import com.accord.hhtransfer.domain.model.sizeKm
+import com.accord.hhtransfer.domain.model.intersect
+import com.accord.hhtransfer.domain.model.cropFrom
+import com.accord.hhtransfer.domain.model.GeoBounds
+import androidx.compose.material.icons.outlined.CropFree
+import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -88,6 +96,7 @@ import com.accord.hhtransfer.ui.smartnav.plural
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.cardBorder
+import kotlin.math.round
 import kotlin.math.roundToInt
 
 /**
@@ -157,6 +166,7 @@ internal fun CombinePanel(
             if (state.selected.size >= 2) {
                 Spacer(Modifier.size(4.dp))
                 Summary(state, preview)
+                if (state.selectionProblem == null) CropSection(state, viewModel)
                 if (state.hasVector && state.selectionProblem == null) {
                     ResolutionChoice(state.resolution, enabled = !state.isSaving, onChoose = viewModel::setResolution)
                     EstimateCard(state)
@@ -220,7 +230,28 @@ internal fun CombinePanel(
             }
         }
     }
+
+    // Past the fill warning size: saving is still possible, once agreed to.
+    state.largeSave?.let { estimate ->
+        ConfirmationDialog(
+            title = "Save a very large map?",
+            message = "Filling makes ${"%,d".format(estimate.filledTiles)} tiles, past the ${"%,d".format(VectorFill.MAX_TILES)} this is meant for. " +
+                "It can be stopped at any time, and nothing is left behind if it is.",
+            confirmLabel = "Save anyway",
+            details = listOf(
+                "Takes ${duration(estimate.seconds)}, roughly, with this computer busy all the while.",
+                "Needs about ${gigabytes(estimate.approxBytes(state.tileSize))} of space in the staging folder, and as much again to send to each handheld.",
+                "To make it smaller: lower the vector map's top zoom level, fill over the raster maps' area, or save a smaller area.",
+            ),
+            icon = Icons.Outlined.WarningAmber,
+            onResult = { save -> if (save) viewModel.save(onSaved, confirmed = true) else viewModel.dismissLargeSave() },
+        )
+    }
 }
+
+/** A size in bytes as gigabytes, or megabytes when under one. */
+private fun gigabytes(bytes: Long): String =
+    if (bytes >= 1_000_000_000L) "${(bytes + 500_000_000L) / 1_000_000_000L} GB" else "${(bytes + 500_000L) / 1_000_000L} MB"
 
 @Composable
 private fun Label(text: String) {
@@ -473,10 +504,15 @@ private fun EstimateCard(state: CombineUiState) {
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        if (large) "That's a large job. Fewer or smaller raster maps, or ones with fewer zoom levels, make it quicker."
-                        else "Only where the raster maps have tiles, at their zoom levels.",
+                        when {
+                            estimate.isOverLimit ->
+                                "Filling makes ${"%,d".format(estimate.filledTiles)} tiles, past the ${"%,d".format(VectorFill.MAX_TILES)} warning size: " +
+                                    "about ${gigabytes(estimate.approxBytes(state.tileSize))}. You'll be asked before it saves."
+                            large -> "That's a large job. Fewer or smaller raster maps, or ones with fewer zoom levels, make it quicker."
+                            else -> "Only where the raster maps have tiles, at their zoom levels."
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (estimate.isOverLimit) HHTheme.colors.warning.content else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -512,6 +548,79 @@ private fun ResolutionChoice(resolution: TileResolution, enabled: Boolean, onCho
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/**
+ * The part of the maps to save: drawn on the map, taken from the view, or typed in degrees, with the
+ * maps' own area beside it for reference.
+ */
+@Composable
+private fun CropSection(state: CombineUiState, viewModel: CombineViewModel) {
+    val crop = state.crop
+    // What is typed, until it is applied; set again when the area changes another way.
+    var north by remember(crop) { mutableStateOf(crop?.north?.let(::degrees).orEmpty()) }
+    var south by remember(crop) { mutableStateOf(crop?.south?.let(::degrees).orEmpty()) }
+    var west by remember(crop) { mutableStateOf(crop?.west?.let(::degrees).orEmpty()) }
+    var east by remember(crop) { mutableStateOf(crop?.east?.let(::degrees).orEmpty()) }
+    val typed = listOf(north, south, west, east)
+    val changed = typed != listOf(crop?.north, crop?.south, crop?.west, crop?.east).map { it?.let(::degrees).orEmpty() }
+    val parsed = if (typed.all { it.isBlank() }) null else cropFrom(north, south, west, east)
+    val mapsArea = union(state.selected.mapNotNull { state.coverage[it.path]?.bounds })
+    val busy = state.isSaving
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Area to save", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (crop != null) TextAction("Save all of it", { viewModel.setCrop(null) }, enabled = !busy)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state.drawingCrop) {
+                SecondaryButton("Stop drawing", { viewModel.drawCrop(false) }, icon = Icons.Outlined.Close, modifier = Modifier.weight(1f))
+            } else {
+                SecondaryButton("Draw on map", { viewModel.drawCrop(true) }, enabled = !busy, icon = Icons.Outlined.Crop, modifier = Modifier.weight(1f))
+            }
+            SecondaryButton("Use the view", viewModel::cropToView, enabled = !busy && state.view != null, icon = Icons.Outlined.CropFree, modifier = Modifier.weight(1f))
+        }
+        if (state.drawingCrop) InfoCallout("Drag a rectangle on the map over the part to keep. The map doesn't move while you draw.", tone = HHTheme.colors.info)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumberField("North", north, Modifier.weight(1f)) { north = it }
+            NumberField("South", south, Modifier.weight(1f)) { south = it }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumberField("West", west, Modifier.weight(1f)) { west = it }
+            NumberField("East", east, Modifier.weight(1f)) { east = it }
+        }
+        if (changed && parsed != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    parsed.exceptionOrNull()?.message ?: "Not applied yet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (parsed.isFailure) HHTheme.colors.danger.content else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextAction("Apply", { parsed.getOrNull()?.let(viewModel::setCrop) }, enabled = parsed.isSuccess && !busy)
+            }
+        }
+        val outside = crop != null && mapsArea != null && crop.intersect(mapsArea) == null
+        Muted(
+            when {
+                crop == null -> "All of the maps' area is saved."
+                outside -> "This area is outside the maps: nothing would be saved."
+                else -> {
+                    val (width, height) = crop.sizeKm()
+                    "About ${oneDecimal(width)} × ${oneDecimal(height)} km. Only tiles touching it are saved; those on its edge are kept whole."
+                }
+            },
+        )
+        mapsArea?.let { Muted("The maps cover ${formatLatitude(it.south)} to ${formatLatitude(it.north)}, ${formatLongitude(it.west)} to ${formatLongitude(it.east)}.") }
+    }
+}
+
+/** Degrees to five places (about a metre), as typed. */
+private fun degrees(value: Double): String = (round(value * 100_000) / 100_000).toString()
+
+private fun union(bounds: List<GeoBounds>): GeoBounds? = bounds.reduceOrNull { a, b ->
+    GeoBounds(minOf(a.south, b.south), minOf(a.west, b.west), maxOf(a.north, b.north), maxOf(a.east, b.east))
 }
 
 /**

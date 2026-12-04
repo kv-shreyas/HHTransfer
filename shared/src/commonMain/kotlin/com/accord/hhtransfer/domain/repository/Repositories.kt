@@ -158,11 +158,14 @@ interface MapCombiner {
     /** The area [file]'s tiles at [zoom] cover, or null when it has none at that level. */
     suspend fun levelArea(file: OfflineMapFile, zoom: Int): Result<GeoBounds?>
 
-    /** The maps drawn as one, at [tileSize] pixels a tile, for previewing before saving. */
-    suspend fun open(layers: List<CombineLayer>, tileSize: Int = TileResolution.STANDARD_TILE): Result<OfflineMap>
+    /**
+     * The maps drawn as one, at [tileSize] pixels a tile, for previewing before saving; with [crop],
+     * only the tiles touching that area, as the save will have them.
+     */
+    suspend fun open(layers: List<CombineLayer>, tileSize: Int = TileResolution.STANDARD_TILE, crop: GeoBounds? = null): Result<OfflineMap>
 
-    /** How many tiles saving [layers] at [tileSize] means drawing again, and roughly how long it takes. */
-    suspend fun estimate(layers: List<CombineLayer>, tileSize: Int = TileResolution.STANDARD_TILE): Result<CombineEstimate>
+    /** How many tiles saving [layers] at [tileSize] (within [crop]) means drawing again, and roughly how long it takes. */
+    suspend fun estimate(layers: List<CombineLayer>, tileSize: Int = TileResolution.STANDARD_TILE, crop: GeoBounds? = null): Result<CombineEstimate>
 
     /**
      * Writes [layers] as one new `<name>.mbtiles`, with the `.json` SmartNav keeps beside it, in the
@@ -173,6 +176,8 @@ interface MapCombiner {
         name: String,
         /** Each tile image's width and height. Every tile in the file is this size. */
         tileSize: Int = TileResolution.STANDARD_TILE,
+        /** Only the tiles touching this area are saved; null for all of it. Tiles on its edge are kept whole. */
+        crop: GeoBounds? = null,
         onProgress: (CombineProgress) -> Unit,
     ): Result<OfflineMapFile>
 }

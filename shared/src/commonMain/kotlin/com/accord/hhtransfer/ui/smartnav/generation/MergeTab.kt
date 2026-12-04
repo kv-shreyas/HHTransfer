@@ -79,6 +79,8 @@ internal fun MergeTab(
                     MapViewport(
                         map, Modifier.fillMaxSize(), viewKey = "combine",
                         onViewChange = combine::setView, lines = combineOutlines(combining), showMapArea = false,
+                        // The part to save, and drawing it when asked.
+                        focusArea = combining.crop, onAreaDrawn = if (combining.drawingCrop) combine::setCrop else null,
                     )
                 } else {
                     Muted("Tick maps on the left to see them merged here.", Modifier.padding(24.dp))
