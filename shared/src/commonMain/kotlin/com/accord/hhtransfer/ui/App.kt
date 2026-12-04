@@ -78,8 +78,9 @@ import com.accord.hhtransfer.presentation.connection.ConnectionUiState
 import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
+import com.accord.hhtransfer.presentation.maps.MapGenerationViewModel
 import com.accord.hhtransfer.presentation.maps.MapInfoViewModel
-import com.accord.hhtransfer.presentation.maps.RasterCombineViewModel
+import com.accord.hhtransfer.presentation.maps.CombineViewModel
 import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
@@ -137,8 +138,12 @@ fun App(
     smartNavViewModel: SmartNavViewModel,
     mapViewerViewModel: MapViewerViewModel,
     themeEditorViewModel: ThemeEditorViewModel,
-    rasterCombineViewModel: RasterCombineViewModel,
+    combineViewModel: CombineViewModel,
     mapInfoViewModel: MapInfoViewModel,
+    mapGenerationViewModel: MapGenerationViewModel,
+    /** Map generation's Merge tab: its own combine state and map viewer, apart from Map preview's. */
+    mergeCombineViewModel: CombineViewModel,
+    mergeMapViewerViewModel: MapViewerViewModel,
     tracksViewModel: TracksViewModel,
     navigationViewModel: NavigationDataViewModel,
     appUpdateViewModel: AppUpdateViewModel,
@@ -251,8 +256,11 @@ fun App(
                             smartNavViewModel,
                             mapViewerViewModel,
                             themeEditorViewModel,
-                            rasterCombineViewModel,
+                            combineViewModel,
                             mapInfoViewModel,
+                            mapGenerationViewModel,
+                            mergeCombineViewModel,
+                            mergeMapViewerViewModel,
                             tracksViewModel,
                             navigationViewModel,
                             appUpdateViewModel,

@@ -62,8 +62,10 @@ import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
+import com.accord.hhtransfer.presentation.maps.MapGenerationViewModel
 import com.accord.hhtransfer.presentation.maps.MapInfoViewModel
-import com.accord.hhtransfer.presentation.maps.RasterCombineViewModel
+import com.accord.hhtransfer.ui.smartnav.generation.MapGenerationPage
+import com.accord.hhtransfer.presentation.maps.CombineViewModel
 import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.ui.tracks.TracksPage
@@ -95,17 +97,18 @@ internal enum class SmartNavPage(val title: String) {
     Updates("App & firmware updates"),
     Logs("Logs & storage"),
     MapPreview("Map preview"),
+    MapGeneration("Map generation"),
     Navigation("Waypoints & routes"),
     Tracks("Track replay"),
     DeviceManagement("Device management");
 
     /**
-     * The page one level up. Every page opens from the Overview, except Map file transfer and Map
-     * preview, which open from Maps; so no breadcrumb is deeper than SmartNav › Maps › Map preview.
+     * The page one level up. Every page opens from the Overview, except Map file transfer, Map preview
+     * and Map generation, which open from Maps; so no breadcrumb is deeper than SmartNav › Maps › Map preview.
      */
     val parent: SmartNavPage? get() = when (this) {
         Overview -> null
-        MapTransfer, MapPreview -> Maps
+        MapTransfer, MapPreview, MapGeneration -> Maps
         else -> Overview
     }
 }
@@ -116,8 +119,12 @@ fun SmartNavScreen(
     viewModel: SmartNavViewModel,
     mapViewer: MapViewerViewModel,
     themes: ThemeEditorViewModel,
-    combine: RasterCombineViewModel,
+    combine: CombineViewModel,
     mapInfo: MapInfoViewModel,
+    generation: MapGenerationViewModel,
+    /** Map generation's Merge tab: its own combine state and map viewer, apart from Map preview's. */
+    mergeCombine: CombineViewModel,
+    mergeViewer: MapViewerViewModel,
     tracks: TracksViewModel,
     navigation: NavigationDataViewModel,
     appUpdates: AppUpdateViewModel,
@@ -161,6 +168,17 @@ fun SmartNavScreen(
             MapPreviewPage(state.offlineMaps, mapViewerState, mapViewer, themes, combine, mapInfo, workDirectory, formatter, onMapsChanged = viewModel::reloadWorkspace, modifier = Modifier.weight(1f))
             return@Column
         }
+        if (page == SmartNavPage.MapGeneration) {
+            MapGenerationPage(
+                generation, mergeCombine, mergeViewer, state.offlineMaps, state.workspacePath, workDirectory, formatter,
+                onBack = back,
+                onMapsChanged = viewModel::reloadWorkspace,
+                // A made map is previewed like any other, on Map preview.
+                onPreview = { file -> mapViewer.open(file); page = SmartNavPage.MapPreview },
+                modifier = Modifier.weight(1f),
+            )
+            return@Column
+        }
         if (page == SmartNavPage.Tracks) {
             TracksPage(tracks, workDirectory, state.targets, state.offlineMaps, mapViewerState, mapViewer, formatter, Modifier.weight(1f))
             return@Column
@@ -186,12 +204,13 @@ fun SmartNavScreen(
                 CompositionLocalProvider(LocalBackLabel provides backLabel) {
                 when (page) {
                     SmartNavPage.Overview -> OverviewPage(state, formatter, open, onOpenTransfers, navigationState, tracksState, onOpenSettings)
-                    SmartNavPage.MapPreview, SmartNavPage.Navigation, SmartNavPage.Tracks, SmartNavPage.DeviceManagement -> Unit
+                    SmartNavPage.MapPreview, SmartNavPage.MapGeneration, SmartNavPage.Navigation, SmartNavPage.Tracks, SmartNavPage.DeviceManagement -> Unit
                     SmartNavPage.Clone -> ClonePage(state, viewModel, back, onOpenTransfers, onOpenSettings)
                     SmartNavPage.Maps -> MapsPage(
                         state, formatter, back, onOpenTransfers,
                         onOpenTransfer = { open(SmartNavPage.MapTransfer) },
                         onOpenPreview = { open(SmartNavPage.MapPreview) },
+                        onOpenGeneration = { open(SmartNavPage.MapGeneration) },
                     )
                     SmartNavPage.MapTransfer -> MapTransferPage(state, viewModel, formatter, back, onOpenTransfers)
                     SmartNavPage.Credentials -> CredentialsPage(state, viewModel, back, onOpenTransfers)

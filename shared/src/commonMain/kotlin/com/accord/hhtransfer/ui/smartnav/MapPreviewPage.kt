@@ -61,10 +61,11 @@ import com.accord.hhtransfer.domain.model.OfflineMapKind
 import com.accord.hhtransfer.presentation.maps.MapViewerUiState
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
 import com.accord.hhtransfer.presentation.maps.MapInfoViewModel
-import com.accord.hhtransfer.presentation.maps.RasterCombineViewModel
+import com.accord.hhtransfer.presentation.maps.CombineViewModel
 import com.accord.hhtransfer.ui.smartnav.info.MapInfoDialog
 import com.accord.hhtransfer.presentation.maps.ThemeEditorUiState
 import com.accord.hhtransfer.ui.smartnav.combine.CombinePanel
+import com.accord.hhtransfer.ui.smartnav.combine.combineOutlines
 import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
 import com.accord.hhtransfer.domain.model.themeMapName
 import com.accord.hhtransfer.ui.components.dialog.DialogAction
@@ -74,12 +75,7 @@ import com.accord.hhtransfer.ui.smartnav.theme.SavedThemeRow
 import com.accord.hhtransfer.ui.smartnav.theme.ThemeEditorPanel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.ui.components.TooltipIconButton
-import com.accord.hhtransfer.ui.smartnav.map.MapLine
 import com.accord.hhtransfer.ui.smartnav.map.MapMarker
-import com.accord.hhtransfer.ui.smartnav.combine.layerColor
-import com.accord.hhtransfer.presentation.maps.CombineUiState
-import com.accord.hhtransfer.domain.model.GeoPoint
-import com.accord.hhtransfer.domain.model.LayerVisibility
 import com.accord.hhtransfer.ui.smartnav.map.MapViewport
 import com.accord.hhtransfer.ui.smartnav.map.formatLatitude
 import com.accord.hhtransfer.ui.smartnav.map.formatLongitude
@@ -97,7 +93,7 @@ internal fun MapPreviewPage(
     viewer: MapViewerUiState,
     viewModel: MapViewerViewModel,
     themes: ThemeEditorViewModel,
-    combine: RasterCombineViewModel,
+    combine: CombineViewModel,
     info: MapInfoViewModel,
     /** Where the theme library is kept. */
     workDirectory: String,
@@ -206,20 +202,6 @@ internal fun MapPreviewPage(
         }
     }
 }
-
-/**
- * Each chosen map's area as a rectangle in its list colour: the part its tiles cover at the level
- * drawn, when known; dashed where it isn't drawn here.
- */
-private fun combineOutlines(state: CombineUiState): List<MapLine> =
-    state.selected.mapIndexedNotNull { index, file ->
-        val b = state.outlineOf(file) ?: return@mapIndexedNotNull null
-        val corners = listOf(
-            GeoPoint(b.north, b.west), GeoPoint(b.north, b.east), GeoPoint(b.south, b.east), GeoPoint(b.south, b.west), GeoPoint(b.north, b.west),
-        )
-        val visibility = state.visibilityOf(file)
-        MapLine(corners, layerColor(index), dashed = visibility != null && visibility != LayerVisibility.Showing)
-    }
 
 @Composable
 private fun MapPanel(

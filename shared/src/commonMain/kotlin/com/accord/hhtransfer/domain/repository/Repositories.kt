@@ -2,6 +2,11 @@ package com.accord.hhtransfer.domain.repository
 
 import com.accord.hhtransfer.domain.model.AppSettings
 import com.accord.hhtransfer.domain.model.FileEntry
+import com.accord.hhtransfer.domain.model.GenerationEvent
+import com.accord.hhtransfer.domain.model.MapTool
+import com.accord.hhtransfer.domain.model.RasterMapRequest
+import com.accord.hhtransfer.domain.model.ToolStatus
+import com.accord.hhtransfer.domain.model.VectorMapRequest
 import com.accord.hhtransfer.domain.model.GeoBounds
 import com.accord.hhtransfer.domain.model.FirmwareOutcome
 import com.accord.hhtransfer.domain.model.IgrsZone
@@ -38,6 +43,7 @@ import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.model.Waypoint
 import com.accord.hhtransfer.domain.model.WorkspaceFile
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 interface ConnectionRepository {
@@ -96,6 +102,40 @@ interface OfflineMapRepository {
     suspend fun openStyled(file: OfflineMapFile, style: MapStyle): Result<OfflineMap>
 }
 
+/**
+ * Finds the outside programs map generation runs (Osmosis and its plug-ins, osmium, GDAL,
+ * GraphHopper) on this computer, or where they were chosen, and remembers choices between runs.
+ */
+interface MapToolsRepository {
+    suspend fun check(): List<ToolStatus>
+
+    /**
+     * Uses [path] for [tool]. A map-writer or POI-writer plug-in is copied into Osmosis, where Osmosis
+     * finds it; a GraphHopper `.yml` becomes the routing configuration instead of the built-in one.
+     */
+    suspend fun choose(tool: MapTool, path: String): Result<ToolStatus>
+
+    /** Goes back to finding [tool] by itself. */
+    suspend fun forget(tool: MapTool)
+}
+
+/**
+ * Builds maps with the outside tools. Each job is a flow of [GenerationEvent]s ending in
+ * [GenerationEvent.Finished]; stopping the collection stops the tools and removes the job's unfinished
+ * files. A job that can't be done ends the flow with a [com.accord.hhtransfer.domain.model.HostError].
+ * Results go in [workDirectory]'s `map-generation` folder, never straight into the staging folder.
+ */
+interface MapGenerator {
+    fun generateVector(request: VectorMapRequest, workDirectory: String): Flow<GenerationEvent>
+
+    fun generateRaster(request: RasterMapRequest, workDirectory: String): Flow<GenerationEvent>
+
+    /** About how many seconds [request] would take on this computer, or null when it can't be told. */
+    suspend fun estimateVector(request: VectorMapRequest, workDirectory: String): Long?
+
+    suspend fun estimateRaster(request: RasterMapRequest, workDirectory: String): Long?
+}
+
 /** Reads what a map file says about itself: an MBTiles file's metadata and tiles, a Mapsforge file's header. */
 interface MapMetadataReader {
     suspend fun read(file: OfflineMapFile): Result<MapMetadata>
@@ -108,7 +148,7 @@ interface MapMetadataReader {
  * it is. The result has tiles exactly where the raster maps have them: vector maps are drawn there,
  * at the raster maps' zoom levels, never across their whole area.
  */
-interface RasterMapCombiner {
+interface MapCombiner {
     /** One map's area and zoom levels, to show where and when it is drawn. */
     suspend fun describe(file: OfflineMapFile): Result<OfflineMapInfo>
 

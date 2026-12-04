@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Map
@@ -58,8 +59,9 @@ import com.accord.hhtransfer.ui.theme.Tone
 import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
 
 /**
- * Maps, opened from the Overview: a small hub with two cards. Map file transfer stages map sets,
- * compares them with the phone and uploads what is missing; Map preview checks a map renders first.
+ * Maps, opened from the Overview: a small hub with three cards. Map file transfer stages map sets,
+ * compares them with the phone and uploads what is missing; Map preview checks a map renders first;
+ * Map generation builds new maps and merges them.
  */
 @Composable
 internal fun MapsPage(
@@ -69,6 +71,7 @@ internal fun MapsPage(
     onOpenTransfers: () -> Unit,
     onOpenTransfer: () -> Unit,
     onOpenPreview: () -> Unit,
+    onOpenGeneration: () -> Unit,
 ) {
     PageHeading(Icons.Outlined.Map, HHTheme.colors.mapsTile, "Maps", null, onBack)
     TaskBanner(state, SmartNavTask.Maps, onOpenTransfers)
@@ -88,6 +91,11 @@ internal fun MapsPage(
                 if (found.isEmpty()) "No map files" else
                     "${found.count { it.kind == OfflineMapKind.Vector }} vector · ${found.count { it.kind == OfflineMapKind.Raster }} raster",
                 onClick = onOpenPreview,
+            ),
+            DashCardData(
+                Icons.Outlined.Build, HHTheme.colors.mapsTile, "Map generation",
+                "Build vector and raster maps, and merge them",
+                onClick = onOpenGeneration,
             ),
         ),
     )

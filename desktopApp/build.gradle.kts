@@ -9,6 +9,8 @@ plugins {
 dependencies {
     implementation(project(":shared"))
     implementation(project(":usb-driver-installer"))
+    // Map generation: runs Osmosis, osmium, GDAL and GraphHopper to build and merge maps.
+    implementation(project(":mapgen"))
 
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutinesSwing)

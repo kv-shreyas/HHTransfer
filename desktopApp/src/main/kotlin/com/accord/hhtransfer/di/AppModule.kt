@@ -28,9 +28,13 @@ import com.accord.hhtransfer.domain.repository.FileTransferRepository
 import com.accord.hhtransfer.domain.repository.FirmwareUpdateRepository
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.repository.NavigationDataRepository
+import com.accord.hhtransfer.domain.repository.MapGenerator
 import com.accord.hhtransfer.domain.repository.MapMetadataReader
+import com.accord.hhtransfer.domain.repository.MapToolsRepository
+import com.accord.hhtransfer.mapgen.CommandMapGenerator
+import com.accord.hhtransfer.mapgen.FileMapToolsRepository
 import com.accord.hhtransfer.domain.repository.MapThemeRepository
-import com.accord.hhtransfer.domain.repository.RasterMapCombiner
+import com.accord.hhtransfer.domain.repository.MapCombiner
 import com.accord.hhtransfer.domain.repository.OfflineMapRepository
 import com.accord.hhtransfer.domain.repository.TrackFileRemover
 import com.accord.hhtransfer.domain.repository.TrackRepository
@@ -69,8 +73,9 @@ import com.accord.hhtransfer.presentation.command.CommandViewModel
 import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
+import com.accord.hhtransfer.presentation.maps.MapGenerationViewModel
 import com.accord.hhtransfer.presentation.maps.MapInfoViewModel
-import com.accord.hhtransfer.presentation.maps.RasterCombineViewModel
+import com.accord.hhtransfer.presentation.maps.CombineViewModel
 import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.domain.usecase.ListWorkspaceTracksUseCase
@@ -100,6 +105,7 @@ import java.io.File
 import org.koin.core.module.dsl.bind as bindAs
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
+import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import kotlinx.coroutines.flow.map
 import org.koin.dsl.module
@@ -112,6 +118,9 @@ internal val DEFAULT_SMARTNAV_WORKSPACE = File(System.getProperty("user.home"), 
 
 /** The work directory: this computer's database, fetched tracks, and what Device management saves here. */
 internal val DEFAULT_WORK_DIRECTORY = File(System.getProperty("user.home"), "Documents/HHTransfer").path
+
+/** Map generation's Merge tab has its own map viewer and combine state, so it never changes Map preview's. */
+internal val MAP_GENERATION = named("mapGeneration")
 
 // What Device management fetches from phones. Temporary storage of its own, outside the workspace, so
 // nothing fetched becomes This Computer's data unless saved there on purpose; it is emptied at start.
@@ -150,8 +159,11 @@ private val repositoryModule = module {
     singleOf(::FileLocalWorkspaceRepository) { bindAs<LocalWorkspaceRepository>() }
     singleOf(::FileOfflineMapRepository) { bindAs<OfflineMapRepository>() }
     singleOf(::FileMapThemeRepository) { bindAs<MapThemeRepository>() }
-    singleOf(::MbTilesCombiner) { bindAs<RasterMapCombiner>() }
+    single { MbTilesCombiner() } bind MapCombiner::class
     singleOf(::FileMapMetadataReader) { bindAs<MapMetadataReader>() }
+    // Map generation runs outside tools; :mapgen finds them and runs them.
+    single { FileMapToolsRepository() } bind MapToolsRepository::class
+    single<MapGenerator> { CommandMapGenerator(get<FileMapToolsRepository>(), get<AppLogger>()) }
     single<TrackRepository> { CachingTrackRepository(FileTrackRepository()) }
     single<TrackFileRemover> { FileTrackRemover() }
     // One SQLite repository serves both: waypoints and routes, and the rest of smartnav.db.
@@ -209,8 +221,11 @@ private val viewModelModule = module {
     singleOf(::CommandViewModel)
     singleOf(::MapViewerViewModel)
     singleOf(::ThemeEditorViewModel)
-    singleOf(::RasterCombineViewModel)
+    singleOf(::CombineViewModel)
+    single(MAP_GENERATION) { MapViewerViewModel(get(), get()) }
+    single(MAP_GENERATION) { CombineViewModel(get(), get(MAP_GENERATION)) }
     singleOf(::MapInfoViewModel)
+    singleOf(::MapGenerationViewModel)
     single { TracksViewModel(get(), get(), get(), get(), get<TransferViewModel>(), get()) }
     single {
         AppUpdateViewModel(

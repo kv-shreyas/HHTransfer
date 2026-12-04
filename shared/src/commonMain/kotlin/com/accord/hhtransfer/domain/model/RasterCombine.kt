@@ -19,6 +19,8 @@ data class CombineLayer(
     val labelsOnly: Boolean = false,
     /** The zoom levels it is used at in the combination; null for every level it has. */
     val zoomRange: IntRange? = null,
+    /** For a vector map: whether it fills the levels of its [zoomRange] that no raster map has, and where. */
+    val fill: VectorFill = VectorFill.None,
 ) {
     val isVector: Boolean get() = file.kind == OfflineMapKind.Vector
     val isSeeThrough: Boolean get() = opacity < 1f
@@ -27,6 +29,29 @@ data class CombineLayer(
 
     /** Whether it is used at [zoom]. Outside its range it is left out, as if it had no tile there. */
     fun showsAt(zoom: Int): Boolean = zoomRange?.contains(zoom) ?: true
+
+    /** Whether it draws tiles of its own where no raster map has any, rather than only into theirs. */
+    val fills: Boolean get() = isVector && fill != VectorFill.None && zoomRange != null
+}
+
+/**
+ * Where a vector map draws at levels the raster maps don't have. A combination normally has tiles
+ * only where its raster maps do; a filling vector map adds its own, so it can show alone at, say,
+ * levels 0 to 10, with a raster map taking over from 11.
+ */
+enum class VectorFill(val title: String, val description: String) {
+    None("Leave empty", "Only drawn into the raster maps' tiles"),
+    RasterArea("Raster maps' area", "fills levels without raster tiles over the raster maps' area"),
+    VectorArea("Its own area", "fills levels without raster tiles over its own area"),
+    ;
+
+    companion object {
+        /** The deepest level a vector map fills to. Each level is four times the tiles of the one above. */
+        const val MAX_LEVEL = 20
+
+        /** More tiles than this to fill is refused: it would take days and tens of gigabytes. */
+        const val MAX_TILES = 5_000_000L
+    }
 }
 
 /**
@@ -187,7 +212,14 @@ fun CombineLayer.settingsText(levels: IntRange?): String = listOfNotNull(
     if (isVector) (if (labelsOnly) "labels only" else "in full") else null,
     if (isSeeThrough) "${kotlin.math.round(opacity * 100).toInt()}% opacity" else null,
     levels?.takeIf { !it.isEmpty() }?.let { "levels ${it.first}–${it.last}" } ?: "no levels left",
+    if (fills) fill.description else null,
 ).joinToString(", ")
+
+/** How many tiles cover [area] at each of [levels]: what filling it means. */
+fun tilesToFill(area: GeoBounds, levels: IntRange): Long = levels.sumOf { zoom ->
+    val (columns, rows) = TileGrid.tmsRange(area, zoom)
+    (columns.last - columns.first + 1).toLong() * (rows.last - rows.first + 1)
+}
 
 /** Zoom levels as runs: 4, 7, 8, 9, 12 is "4, 7–9, 12". */
 fun formatLevels(levels: List<Int>): String {

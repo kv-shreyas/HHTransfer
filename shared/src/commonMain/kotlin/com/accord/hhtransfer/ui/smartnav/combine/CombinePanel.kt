@@ -71,8 +71,9 @@ import com.accord.hhtransfer.domain.model.MapView
 import com.accord.hhtransfer.domain.model.OfflineMapInfo
 import com.accord.hhtransfer.domain.model.OfflineMapKind
 import com.accord.hhtransfer.domain.model.TileResolution
+import com.accord.hhtransfer.domain.model.VectorFill
 import com.accord.hhtransfer.presentation.maps.CombineUiState
-import com.accord.hhtransfer.presentation.maps.RasterCombineViewModel
+import com.accord.hhtransfer.presentation.maps.CombineViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.smartnav.InfoCallout
@@ -97,7 +98,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun CombinePanel(
     state: CombineUiState,
-    viewModel: RasterCombineViewModel,
+    viewModel: CombineViewModel,
     preview: OfflineMapInfo?,
     formatter: DisplayFormatter,
     onSaved: () -> Unit,
@@ -136,7 +137,8 @@ internal fun CombinePanel(
                     SelectedRow(
                         index, state.selected.size, file, state.opacityOf(file), formatter, enabled = !state.isSaving, viewModel,
                         info = state.coverage[file.path], view = view, visibility = visibility, coveredBy = coveredBy,
-                        labelsOnly = file.path in state.labelsOnly, zoomRange = state.zoomRanges[file.path], bounds = state.rangeBoundsOf(file),
+                        labelsOnly = file.path in state.labelsOnly, zoomRange = state.zoomRanges[file.path], bounds = state.rangeBoundsOf(file), fill = state.fillOf(file),
+                        unsetLevels = state.rasterLevels.takeIf { state.fillOf(file) != VectorFill.None },
                     )
                 }
             }
@@ -234,15 +236,18 @@ private fun SelectedRow(
     opacity: Float,
     formatter: DisplayFormatter,
     enabled: Boolean,
-    viewModel: RasterCombineViewModel,
+    viewModel: CombineViewModel,
     info: OfflineMapInfo?,
     view: MapView?,
     visibility: LayerVisibility?,
     coveredBy: Int?,
     labelsOnly: Boolean,
     zoomRange: IntRange?,
-    /** The levels its zoom slider runs over; for a vector map, the raster maps' levels. */
+    /** The levels its zoom slider runs over; for a vector map, the raster maps' levels unless it fills. */
     bounds: IntRange?,
+    fill: VectorFill,
+    /** What its zoom slider shows with no range, when that isn't [bounds]. */
+    unsetLevels: IntRange?,
 ) {
     Surface(shape = RoundedCornerShape(10.dp), color = HHTheme.colors.info.container.copy(alpha = 0.5f), border = cardBorder()) {
         Column {
@@ -265,8 +270,11 @@ private fun SelectedRow(
                 TooltipIconButton(Icons.Outlined.ArrowDownward, "Move down", { viewModel.move(file, 1) }, enabled = enabled && index < count - 1)
             }
             Visibility(index, info, view, visibility, coveredBy, zoomRange)
-            bounds?.let { ZoomRangeControl(file, it, zoomRange, enabled, viewModel) }
-            if (file.kind == OfflineMapKind.Vector) LabelsOnlySwitch(file, labelsOnly, enabled, viewModel)
+            bounds?.let { ZoomRangeControl(file, it, zoomRange, unsetLevels ?: it, enabled, viewModel) }
+            if (file.kind == OfflineMapKind.Vector) {
+                LabelsOnlySwitch(file, labelsOnly, enabled, viewModel)
+                FillChoice(file, fill, enabled, viewModel)
+            }
             // The bottom map has nothing under it to show through, so its opacity would change nothing.
             if (index < count - 1) OpacitySlider(file, opacity, enabled, viewModel)
         }
@@ -358,17 +366,29 @@ private fun ZoomStrip(has: IntRange, used: IntRange, view: MapView?, color: Colo
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ZoomRangeControl(file: OfflineMapFile, all: IntRange, range: IntRange?, enabled: Boolean, viewModel: RasterCombineViewModel) {
+private fun ZoomRangeControl(
+    file: OfflineMapFile,
+    all: IntRange,
+    range: IntRange?,
+    /** What no range means: every level it has, or for a filling vector map, the raster maps' levels. */
+    unset: IntRange,
+    enabled: Boolean,
+    viewModel: CombineViewModel,
+) {
     if (all.first >= all.last) return
     // A range set before the raster maps' levels changed is shown within them.
-    val current = range?.let { maxOf(it.first, all.first)..minOf(it.last, all.last) }?.takeIf { !it.isEmpty() } ?: all
+    val current = range?.let { maxOf(it.first, all.first)..minOf(it.last, all.last) }?.takeIf { !it.isEmpty() } ?: unset
     var value by remember(file.path, current) { mutableStateOf(current.first.toFloat()..current.last.toFloat()) }
     val chosen = value.start.roundToInt()..value.endInclusive.roundToInt()
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, bottom = 2.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.ZoomIn, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                if (chosen == all) "Used at every level it has (${all.first} to ${all.last})" else "Used at levels ${chosen.first} to ${chosen.last}",
+                when {
+                    range == null && chosen == unset && unset != all -> "At the raster maps' levels (${unset.first} to ${unset.last}); move a handle past them to fill"
+                    chosen == all -> "Used at every level it has (${all.first} to ${all.last})"
+                    else -> "Used at levels ${chosen.first} to ${chosen.last}"
+                },
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.weight(1f),
             )
@@ -403,7 +423,7 @@ private fun oneDecimal(value: Double): String = ((value * 10).roundToInt() / 10.
  * names and icons only, over the maps below.
  */
 @Composable
-private fun LabelsOnlySwitch(file: OfflineMapFile, labelsOnly: Boolean, enabled: Boolean, viewModel: RasterCombineViewModel) {
+private fun LabelsOnlySwitch(file: OfflineMapFile, labelsOnly: Boolean, enabled: Boolean, viewModel: CombineViewModel) {
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, bottom = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -522,9 +542,40 @@ private fun duration(seconds: Long): String = when {
     else -> "about ${"%.1f".format(seconds / 3600.0)} hours"
 }
 
+/**
+ * Whether a vector map draws tiles of its own at its levels that no raster map has (say, 0 to 10, with
+ * a raster map from 11), and over which area. Filling lets its zoom slider reach any level.
+ */
+@Composable
+private fun FillChoice(file: OfflineMapFile, fill: VectorFill, enabled: Boolean, viewModel: CombineViewModel) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Levels without raster tiles", style = MaterialTheme.typography.bodySmall)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            VectorFill.entries.forEachIndexed { index, entry ->
+                SegmentedButton(
+                    selected = fill == entry,
+                    onClick = { viewModel.setFill(file, entry) },
+                    enabled = enabled,
+                    shape = SegmentedButtonDefaults.itemShape(index, VectorFill.entries.size),
+                    modifier = Modifier.height(32.dp),
+                ) { Text(entry.title, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
+            }
+        }
+        Text(
+            when (fill) {
+                VectorFill.None -> "Drawn only into the raster maps' tiles, at their levels."
+                VectorFill.RasterArea -> "Shows alone at its levels the raster maps don't have, over their area. Set its levels below."
+                VectorFill.VectorArea -> "Shows alone at its levels the raster maps don't have, over all of its own area. Large areas at deep levels make many tiles."
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** How much of the maps below show through this one. Set on letting go, so the preview redraws once. */
 @Composable
-private fun OpacitySlider(file: OfflineMapFile, opacity: Float, enabled: Boolean, viewModel: RasterCombineViewModel) {
+private fun OpacitySlider(file: OfflineMapFile, opacity: Float, enabled: Boolean, viewModel: CombineViewModel) {
     var value by remember(file.path, opacity) { mutableFloatStateOf(opacity) }
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, bottom = 6.dp),

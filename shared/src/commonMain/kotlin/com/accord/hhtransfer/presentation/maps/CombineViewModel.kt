@@ -20,8 +20,9 @@ import com.accord.hhtransfer.domain.model.vectorGaps
 import com.accord.hhtransfer.domain.model.visibilityIn
 import com.accord.hhtransfer.domain.model.OfflineMapInfo
 import com.accord.hhtransfer.domain.model.TileResolution
+import com.accord.hhtransfer.domain.model.VectorFill
 import com.accord.hhtransfer.domain.model.OfflineMapKind
-import com.accord.hhtransfer.domain.repository.RasterMapCombiner
+import com.accord.hhtransfer.domain.repository.MapCombiner
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +49,8 @@ data class CombineUiState(
     val labelsOnly: Set<String> = emptySet(),
     /** The zoom levels chosen for each map, by path; a map without one is used at every level it has. */
     val zoomRanges: Map<String, IntRange> = emptyMap(),
+    /** Where each vector map (by path) fills levels without raster tiles; not there means it doesn't. */
+    val fills: Map<String, VectorFill> = emptyMap(),
     /** What saving will take, when vector maps have to be drawn; null while it is worked out. */
     val estimate: CombineEstimate? = null,
     /** How big the saved tiles are when a vector map is drawn in; High keeps text sharp on the handhelds. */
@@ -73,7 +76,11 @@ data class CombineUiState(
     val canSave: Boolean get() = selected.size >= 2 && selectionProblem == null && nameProblem == null && !isSaving
     val hasVector: Boolean get() = selected.any { it.kind == OfflineMapKind.Vector }
     val unselected: List<OfflineMapFile> get() = available.filter { file -> selected.none { it.path == file.path } }
-    val layers: List<CombineLayer> get() = selected.map { CombineLayer(it, opacityOf(it), labelsOnly = it.path in labelsOnly, zoomRange = zoomRanges[it.path]) }
+    val layers: List<CombineLayer> get() = selected.map {
+        CombineLayer(it, opacityOf(it), labelsOnly = it.path in labelsOnly, zoomRange = zoomRanges[it.path], fill = fillOf(it))
+    }
+
+    fun fillOf(file: OfflineMapFile): VectorFill = fills[file.path] ?: VectorFill.None
 
     /** Each saved tile's size, in pixels, for the maps chosen. */
     val tileSize: Int get() = resolution.tileSizeFor(layers)
@@ -90,15 +97,20 @@ data class CombineUiState(
      * The levels [file]'s zoom slider runs over: a raster map's own levels; for a vector map, the raster
      * maps' levels, as it is only ever drawn there.
      */
-    fun rangeBoundsOf(file: OfflineMapFile): IntRange? =
-        if (file.kind == OfflineMapKind.Vector) rasterLevels
-        else coverage[file.path]?.let { it.minZoom..it.maxZoom }
+    fun rangeBoundsOf(file: OfflineMapFile): IntRange? = when {
+        // Filling, it can show where no raster map does, so at any level.
+        file.kind == OfflineMapKind.Vector && fillOf(file) != VectorFill.None -> 0..VectorFill.MAX_LEVEL
+        file.kind == OfflineMapKind.Vector -> rasterLevels
+        else -> coverage[file.path]?.let { it.minZoom..it.maxZoom }
+    }
 
     /** The levels [file] is drawn at in the saved map, or null when none are left. */
     fun levelsUsedBy(file: OfflineMapFile): IntRange? {
         if (file.kind == OfflineMapKind.Raster) return usedInfoOf(file)?.takeIf { it.hasLevels }?.let { it.minZoom..it.maxZoom }
         val raster = rasterLevels ?: return null
         val range = zoomRanges[file.path] ?: return raster
+        // A filling vector map is drawn at all its levels, with the raster maps or without.
+        if (fillOf(file) != VectorFill.None) return range
         return (maxOf(raster.first, range.first)..minOf(raster.last, range.last)).takeIf { !it.isEmpty() }
     }
 
@@ -139,11 +151,12 @@ data class CombineUiState(
 data class TilesCheck(val view: MapView, val found: Map<String, Boolean>)
 
 /**
- * The Map preview's "Combine raster maps": tick maps, put them in order, see them drawn as one, and
- * save them as one new `.mbtiles` in the staging folder for the handhelds.
+ * Combining maps: tick raster maps (and vector maps to draw into them), put them in order, see them
+ * drawn as one, and save them as one new `.mbtiles` in the staging folder for the handhelds. Used by
+ * Map preview and by Map generation's Merge tab, each with an instance of its own.
  */
-class RasterCombineViewModel(
-    private val combiner: RasterMapCombiner,
+class CombineViewModel(
+    private val combiner: MapCombiner,
     private val viewer: MapViewerViewModel,
 ) : ViewModel() {
 
@@ -163,7 +176,10 @@ class RasterCombineViewModel(
     fun start() {
         if (_state.value.isActive) return
         _state.update {
-            it.copy(isActive = true, selected = emptyList(), opacity = emptyMap(), labelsOnly = emptySet(), zoomRanges = emptyMap(), estimate = null, name = "", nameTyped = false, notice = null)
+            it.copy(
+                isActive = true, selected = emptyList(), opacity = emptyMap(), labelsOnly = emptySet(), zoomRanges = emptyMap(), fills = emptyMap(),
+                estimate = null, name = "", nameTyped = false, notice = null,
+            )
         }
     }
 
@@ -255,7 +271,8 @@ class RasterCombineViewModel(
      * covers every level the map has is the same as none.
      */
     fun setZoomRange(file: OfflineMapFile, range: IntRange?) {
-        val all = _state.value.rangeBoundsOf(file)
+        // For a filling vector map, "every level" means the raster maps' levels: filling needs a range.
+        val all = if (_state.value.fillOf(file) != VectorFill.None) _state.value.rasterLevels else _state.value.rangeBoundsOf(file)
         val value = range?.takeIf { it != all && !it.isEmpty() }
         if (_state.value.zoomRanges[file.path] == value) return
         _state.update { it.copy(zoomRanges = if (value == null) it.zoomRanges - file.path else it.zoomRanges + (file.path to value)) }
@@ -269,6 +286,18 @@ class RasterCombineViewModel(
         if (_state.value.resolution == resolution) return
         _state.update { it.copy(resolution = resolution) }
         if (_state.value.selected.size >= 2) preview()
+        estimateSave()
+    }
+
+    /**
+     * Has the vector map [file] draw tiles of its own at its levels that no raster map has, over [fill]'s
+     * area, so it can show alone at some zoom levels.
+     */
+    fun setFill(file: OfflineMapFile, fill: VectorFill) {
+        if (file.kind != OfflineMapKind.Vector || _state.value.fillOf(file) == fill) return
+        _state.update { it.copy(fills = if (fill == VectorFill.None) it.fills - file.path else it.fills + (file.path to fill)) }
+        if (_state.value.selected.size >= 2) preview()
+        checkTiles()
         estimateSave()
     }
 

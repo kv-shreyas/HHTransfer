@@ -33,5 +33,6 @@ plugins {
 
 include(":androidApp")
 include(":desktopApp")
+include(":mapgen")
 include(":shared")
 include(":usb-driver-installer")
