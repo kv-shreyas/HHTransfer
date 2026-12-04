@@ -9,11 +9,72 @@ import kotlin.math.sinh
 import kotlin.math.tan
 
 /**
- * One map in a combination, at [opacity] (0 to 1) where it lies over a map below it. At 1 it covers
- * what is below, as a map does on its own.
+ * One map in a combination, at [opacity] (0 to 1) where it lies over a map below it. A raster map, or
+ * a vector map drawn in full, at 1 covers what is below, as a map does on its own. A vector map drawn
+ * [labelsOnly] is just names and icons, so the maps below always show around them.
  */
-data class CombineLayer(val file: OfflineMapFile, val opacity: Float = 1f) {
+data class CombineLayer(
+    val file: OfflineMapFile,
+    val opacity: Float = 1f,
+    val labelsOnly: Boolean = false,
+    /** The zoom levels it is used at in the combination; null for every level it has. */
+    val zoomRange: IntRange? = null,
+) {
+    val isVector: Boolean get() = file.kind == OfflineMapKind.Vector
     val isSeeThrough: Boolean get() = opacity < 1f
+    /** Whether its tile hides everything below it. */
+    val covers: Boolean get() = opacity >= 1f && !(isVector && labelsOnly)
+
+    /** Whether it is used at [zoom]. Outside its range it is left out, as if it had no tile there. */
+    fun showsAt(zoom: Int): Boolean = zoomRange?.contains(zoom) ?: true
+}
+
+/**
+ * This map's info within the zoom levels [range] chosen for it: its levels narrowed to the range, and
+ * how far in it may be zoomed no further than the range. Null leaves it as it is. The levels can end
+ * up empty (min above max) when the range misses every level the map has.
+ */
+fun OfflineMapInfo.limitedTo(range: IntRange?): OfflineMapInfo {
+    if (range == null) return this
+    val min = maxOf(minZoom, range.first)
+    val max = minOf(maxZoom, range.last)
+    return copy(minZoom = min, maxZoom = max, maxViewZoom = minOf(maxViewZoom ?: maxZoom, range.last).coerceAtLeast(max))
+}
+
+val OfflineMapInfo.hasLevels: Boolean get() = minZoom <= maxZoom
+
+/**
+ * How big each saved tile image is. Handhelds have dense screens and stretch a 256-pixel tile to fit,
+ * which blurs text a vector map was drawn with; at [High] the vector map is drawn at twice the size,
+ * so it stays sharp. Raster tiles have no more detail to give, so only a combination with a vector
+ * map is saved at [High]; see [tileSizeFor].
+ */
+enum class TileResolution(val pixels: Int, val title: String) {
+    Standard(256, "Standard (256 px)"),
+    High(512, "High (512 px)"),
+    ;
+
+    /** The tile size [layers] are saved at with this resolution. */
+    fun tileSizeFor(layers: List<CombineLayer>): Int = if (layers.any { it.isVector }) pixels else Standard.pixels
+
+    companion object {
+        const val STANDARD_TILE = 256
+    }
+}
+
+/**
+ * What saving a combination with vector maps will take: [tiles] tile images to draw (the places the
+ * raster maps have tiles, at their zoom levels), and roughly how long.
+ */
+data class CombineEstimate(val tiles: Long, val seconds: Long)
+
+object CombineRules {
+    /** Why [layers] can't be combined, or null when they can. Vector maps go where raster maps are. */
+    fun problem(layers: List<CombineLayer>): String? = when {
+        layers.size < 2 -> "Choose at least two maps to combine."
+        layers.none { !it.isVector } -> "Add at least one raster map: vector maps are drawn where the raster maps have tiles."
+        else -> null
+    }
 }
 
 /**
@@ -116,3 +177,44 @@ object TileGrid {
         )
     }
 }
+
+/**
+ * How this map is used, in one line, given the zoom [levels] it is drawn at (null when none are left):
+ * "vector, labels only, 50% opacity, levels 12–15". Shown before saving and kept in the saved map.
+ */
+fun CombineLayer.settingsText(levels: IntRange?): String = listOfNotNull(
+    if (isVector) "vector" else "raster",
+    if (isVector) (if (labelsOnly) "labels only" else "in full") else null,
+    if (isSeeThrough) "${kotlin.math.round(opacity * 100).toInt()}% opacity" else null,
+    levels?.takeIf { !it.isEmpty() }?.let { "levels ${it.first}–${it.last}" } ?: "no levels left",
+).joinToString(", ")
+
+/** Zoom levels as runs: 4, 7, 8, 9, 12 is "4, 7–9, 12". */
+fun formatLevels(levels: List<Int>): String {
+    val sorted = levels.distinct().sorted()
+    if (sorted.isEmpty()) return ""
+    val runs = mutableListOf<IntRange>()
+    var start = sorted.first()
+    var end = start
+    for (level in sorted.drop(1)) {
+        if (level == end + 1) end = level else { runs += start..end; start = level; end = level }
+    }
+    runs += start..end
+    return runs.joinToString(", ") { if (it.first == it.last) "${it.first}" else "${it.first}–${it.last}" }
+}
+
+/**
+ * The vector maps whose zoom range leaves them out of some of the raster maps' [rasterLevels], with
+ * those levels. A vector map there is missing from part of the saved map, which is easy to set by
+ * accident and hard to see, so it is warned of before saving.
+ */
+fun vectorGaps(layers: List<CombineLayer>, rasterLevels: IntRange?): List<Pair<CombineLayer, List<Int>>> {
+    if (rasterLevels == null || rasterLevels.isEmpty()) return emptyList()
+    return layers.filter { it.isVector }.mapNotNull { layer ->
+        rasterLevels.filterNot { layer.showsAt(it) }.takeIf { it.isNotEmpty() }?.let { layer to it }
+    }
+}
+
+/** The levels from the lowest to the highest of [ranges], or null when there are none. */
+fun spanOf(ranges: List<IntRange>): IntRange? =
+    ranges.filterNot { it.isEmpty() }.takeIf { it.isNotEmpty() }?.let { all -> all.minOf { it.first }..all.maxOf { it.last } }

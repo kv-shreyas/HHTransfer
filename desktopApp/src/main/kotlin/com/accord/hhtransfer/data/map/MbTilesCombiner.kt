@@ -1,7 +1,9 @@
 package com.accord.hhtransfer.data.map
 
+import com.accord.hhtransfer.domain.model.CombineEstimate
 import com.accord.hhtransfer.domain.model.CombineLayer
 import com.accord.hhtransfer.domain.model.CombineProgress
+import com.accord.hhtransfer.domain.model.CombineRules
 import com.accord.hhtransfer.domain.model.CombinedMapNames
 import com.accord.hhtransfer.domain.model.GeoBounds
 import com.accord.hhtransfer.domain.model.HostError
@@ -10,6 +12,12 @@ import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.OfflineMapInfo
 import com.accord.hhtransfer.domain.model.OfflineMapKind
 import com.accord.hhtransfer.domain.model.TileGrid
+import com.accord.hhtransfer.domain.model.TileResolution
+import com.accord.hhtransfer.domain.model.hasLevels
+import com.accord.hhtransfer.domain.model.limitedTo
+import com.accord.hhtransfer.domain.model.settingsText
+import com.accord.hhtransfer.domain.model.spanOf
+import com.accord.hhtransfer.domain.model.intersects
 import com.accord.hhtransfer.domain.repository.RasterMapCombiner
 import java.io.File
 import java.nio.file.Files
@@ -21,21 +29,49 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.mapsforge.map.reader.MapFile
 import org.sqlite.SQLiteConfig
 
 /**
- * Joins MBTiles maps. The preview reads every map's tiles live. Saving first copies all tiles with
- * SQLite itself (`INSERT OR IGNORE`, top map first, so the top map's tile is kept where two have the
- * same one), which is far faster than tile by tile; then, only where a see-through map lies over
- * another, the tiles are mixed with [TileBlender] and written over the copied ones.
+ * Joins MBTiles maps, and Mapsforge vector maps drawn into them. The preview reads every map's tiles
+ * live (drawing vector tiles as needed). Saving first copies the raster maps' tiles with SQLite itself
+ * (`INSERT OR IGNORE`, top map first, so the top map's tile is kept where two have the same one), which
+ * is far faster than tile by tile. Then:
+ * - with no vector maps, only where a see-through map lies over another are tiles mixed with
+ *   [TileBlender] and written over the copied ones;
+ * - with vector maps, every copied tile where a vector map shows is drawn again with the vector map
+ *   in its place. The raster maps' tiles decide where and at which zoom levels: a vector map is never
+ *   drawn across its whole area.
  */
 class MbTilesCombiner : RasterMapCombiner {
 
     override suspend fun describe(file: OfflineMapFile): Result<OfflineMapInfo> = withContext(Dispatchers.IO) {
-        guarded { MbTilesMap.open(file).let { map -> map.info.also { map.close() } } }
+        guarded { if (file.kind == OfflineMapKind.Vector) vectorInfo(file) else MbTilesMap.open(file).let { map -> map.info.also { map.close() } } }
+    }
+
+    /**
+     * A vector map's area from its header, without reading its theme. It can be drawn at any zoom
+     * level; in a combination it is drawn at the raster maps' levels.
+     */
+    private fun vectorInfo(file: OfflineMapFile): OfflineMapInfo {
+        val source = File(file.path)
+        if (!source.isFile) throw HostError.InvalidInput("${file.name} no longer exists.")
+        val mapFile = try {
+            MapFile(source)
+        } catch (error: Exception) {
+            throw HostError.InvalidInput("${file.name} isn't a Mapsforge map, or it is incomplete.")
+        }
+        try {
+            val box = mapFile.boundingBox()
+            return OfflineMapInfo(GeoBounds(box.minLatitude, box.minLongitude, box.maxLatitude, box.maxLongitude), 0, VECTOR_MAX_ZOOM, style = "Vector map")
+        } finally {
+            mapFile.close()
+        }
     }
 
     override suspend fun hasTiles(file: OfflineMapFile, zoom: Int, area: GeoBounds): Result<Boolean> = withContext(Dispatchers.IO) {
+        // A vector map draws wherever it has data, at any zoom level.
+        if (file.kind == OfflineMapKind.Vector) return@withContext guarded { vectorInfo(file).bounds?.intersects(area) != false }
         guarded {
             val (columns, rows) = TileGrid.tmsRange(area, zoom)
             reading(file) { db ->
@@ -53,6 +89,7 @@ class MbTilesCombiner : RasterMapCombiner {
     }
 
     override suspend fun levelArea(file: OfflineMapFile, zoom: Int): Result<GeoBounds?> = withContext(Dispatchers.IO) {
+        if (file.kind == OfflineMapKind.Vector) return@withContext guarded { vectorInfo(file).bounds }
         guarded {
             reading(file) { db ->
                 db.prepareStatement("SELECT MIN(tile_column), MAX(tile_column), MIN(tile_row), MAX(tile_row) FROM tiles WHERE zoom_level = ?").use { query ->
@@ -74,31 +111,71 @@ class MbTilesCombiner : RasterMapCombiner {
         return DriverManager.getConnection("jdbc:sqlite:${source.absolutePath}", config.toProperties()).use(block)
     }
 
-    override suspend fun open(layers: List<CombineLayer>): Result<OfflineMap> = withContext(Dispatchers.IO) {
+    override suspend fun open(layers: List<CombineLayer>, tileSize: Int): Result<OfflineMap> = withContext(Dispatchers.IO) {
         guarded {
             checkLayers(layers)
-            val opened = mutableListOf<MbTilesMap>()
-            try {
-                layers.forEach { opened += MbTilesMap.open(it.file) }
-                StackedRasterMap(opened, layers.map { it.opacity })
-            } catch (error: Exception) {
-                opened.forEach { it.close() }
-                throw error
-            }
+            StackedMap(openAll(layers, tileSize), layers, tileSize)
         }
     }
 
-    override suspend fun save(layers: List<CombineLayer>, name: String, onProgress: (CombineProgress) -> Unit): Result<OfflineMapFile> =
+    /**
+     * Each layer as a map to read tiles from: raster maps as they are, vector maps drawn with their
+     * theme at [tileSize], so a large tile gets more detail rather than being stretched.
+     */
+    private fun openAll(layers: List<CombineLayer>, tileSize: Int): List<OfflineMap> {
+        val opened = mutableListOf<OfflineMap>()
+        try {
+            layers.forEach { layer ->
+                opened += if (layer.isVector) MapsforgeMap.open(layer.file, labelsOnly = layer.labelsOnly, tileSize = tileSize) else MbTilesMap.open(layer.file)
+            }
+            return opened
+        } catch (error: Exception) {
+            opened.forEach { it.close() }
+            throw error
+        }
+    }
+
+    override suspend fun estimate(layers: List<CombineLayer>, tileSize: Int): Result<CombineEstimate> = withContext(Dispatchers.IO) {
+        guarded {
+            checkLayers(layers)
+            // The places the raster maps have tiles, each counted once, as the save will have them.
+            val tiles = DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+                db.run("CREATE TABLE spots (z INTEGER, x INTEGER, y INTEGER, PRIMARY KEY (z, x, y)) WITHOUT ROWID")
+                layers.filterNot { it.isVector }.forEach { layer ->
+                    coroutineContext.ensureActive()
+                    db.attached(layer.file) { db.run("INSERT OR IGNORE INTO spots SELECT zoom_level, tile_column, tile_row FROM source.tiles ${levels(layer)}") }
+                }
+                fun count(where: String) = db.createStatement().use { statement -> statement.executeQuery("SELECT COUNT(*) FROM spots $where").use { it.next(); it.getLong(1) } }
+                // Vector maps are drawn only at their own zoom levels.
+                val drawnLevels = (0..MAX_LEVEL).filter { zoom -> layers.any { it.isVector && it.showsAt(zoom) } }
+                val drawn = if (drawnLevels.isEmpty()) 0L else count("WHERE z IN (${drawnLevels.joinToString(",")})")
+                // Larger tiles: every other tile is enlarged too, so all are redrawn.
+                val enlarged = if (tileSize != TileResolution.STANDARD_TILE) count("") - drawn else 0L
+                drawn to enlarged
+            }
+            val (drawn, enlarged) = tiles
+            val scale = (tileSize.toLong() * tileSize) / (TileResolution.STANDARD_TILE.toLong() * TileResolution.STANDARD_TILE)
+            val millis = drawn * MILLIS_PER_DRAWN_TILE * scale + enlarged * MILLIS_PER_ENLARGED_TILE
+            CombineEstimate(drawn + enlarged, (millis + 999) / 1000)
+        }
+    }
+
+    override suspend fun save(layers: List<CombineLayer>, name: String, tileSize: Int, onProgress: (CombineProgress) -> Unit): Result<OfflineMapFile> =
         withContext(Dispatchers.IO) {
             val job = coroutineContext
             guarded {
                 checkLayers(layers)
-                val sources = layers.map { it.file }
-                val folder = File(sources.first().path).absoluteFile.parentFile
+                // Only raster maps hold tiles to copy; vector maps are drawn into them afterwards.
+                val rasterLayers = layers.filterNot { it.isVector }
+                val rasters = rasterLayers.map { it.file }
+                val folder = File(rasters.first().path).absoluteFile.parentFile
                 val existing = folder.listFiles().orEmpty().map { OfflineMapFile(it.name, it.path, OfflineMapKind.Raster) }
                 CombinedMapNames.problem(name, existing)?.let { throw HostError.InvalidInput(it) }
                 val target = File(folder, "${name.trim()}.mbtiles")
-                val infos = sources.map { source -> MbTilesMap.open(source).let { map -> map.info.also { map.close() } } }
+                // Each raster map's levels as chosen for it: the saved map's levels, area and .json come from these.
+                val usedInfos = rasterLayers.associateWith { layer -> MbTilesMap.open(layer.file).let { map -> map.info.also { map.close() } }.limitedTo(layer.zoomRange) }
+                val infos = usedInfos.values.filter { it.hasLevels }
+                if (infos.isEmpty()) throw HostError.InvalidInput("The zoom levels chosen leave no raster map with any tiles to save.")
 
                 // Written under another name first, so a failed or cancelled save leaves nothing behind
                 // that Clone would send.
@@ -110,18 +187,22 @@ class MbTilesCombiner : RasterMapCombiner {
                         db.run("CREATE TABLE metadata (name TEXT, value TEXT)")
                         db.run("CREATE TABLE tiles (zoom_level INTEGER NOT NULL, tile_column INTEGER NOT NULL, tile_row INTEGER NOT NULL, tile_data BLOB NOT NULL, UNIQUE (zoom_level, tile_column, tile_row))")
                         var firstMetadata = emptyMap<String, String>()
-                        sources.forEachIndexed { index, source ->
+                        rasterLayers.forEachIndexed { index, layer ->
                             job.ensureActive()
-                            onProgress(CombineProgress(index + 1, sources.size, source.name))
-                            db.attached(source) {
+                            onProgress(CombineProgress(index + 1, rasterLayers.size, layer.file.name))
+                            db.attached(layer.file) {
                                 if (index == 0) firstMetadata = readMetadata(db)
                                 db.inTransaction {
-                                    db.run("INSERT OR IGNORE INTO tiles (zoom_level, tile_column, tile_row, tile_data) SELECT zoom_level, tile_column, tile_row, tile_data FROM source.tiles")
+                                    db.run("INSERT OR IGNORE INTO tiles (zoom_level, tile_column, tile_row, tile_data) SELECT zoom_level, tile_column, tile_row, tile_data FROM source.tiles ${levels(layer)}")
                                 }
                             }
                         }
-                        blendOverlaps(db, layers, job, onProgress)
-                        writeMetadata(db, name.trim(), sources, infos, firstMetadata)
+                        // Mixing see-through maps by SQL doesn't know about zoom ranges; drawing tile by tile does.
+                        // So does another tile size, which every copied tile has to be made.
+                        val redraw = tileSize != TileResolution.STANDARD_TILE || layers.any { it.isVector } ||
+                            (layers.any { it.zoomRange != null } && layers.dropLast(1).any { it.isSeeThrough })
+                        if (redraw) drawVectors(db, layers, tileSize, job, onProgress) else blendOverlaps(db, layers, job, onProgress)
+                        writeMetadata(db, name.trim(), layers, levelsUsed(layers, usedInfos), infos, firstMetadata, tileSize)
                     }
                     job.ensureActive()
                     Files.move(part.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
@@ -169,7 +250,7 @@ class MbTilesCombiner : RasterMapCombiner {
                                 // MbTilesMap numbers rows from the top, as the viewer does; the file from the bottom.
                                 val y = (1 shl z) - 1 - row
                                 val tiles = layers.indices.drop(i).mapNotNull { index ->
-                                    maps[index].tile(z, x, y)?.let { it to layers[index].opacity }
+                                    maps[index].tile(z, x, y)?.let { LayerTile(it, layers[index].opacity, layers[index].covers) }
                                 }
                                 TileBlender.blend(tiles)?.let { bytes ->
                                     update.setBytes(1, bytes)
@@ -189,9 +270,55 @@ class MbTilesCombiner : RasterMapCombiner {
         }
     }
 
+    /**
+     * Draws the vector maps into every copied tile where one of them shows: above the top tile that
+     * covers. Where the top tile there is a raster tile that covers, the copied tile is already right.
+     */
+    private suspend fun drawVectors(db: Connection, layers: List<CombineLayer>, tileSize: Int, job: CoroutineContext, onProgress: (CombineProgress) -> Unit) {
+        val spots = db.createStatement().use { statement ->
+            statement.executeQuery("SELECT zoom_level, tile_column, tile_row FROM tiles").use { rows ->
+                buildList { while (rows.next()) add(Triple(rows.getInt(1), rows.getInt(2), rows.getInt(3))) }
+            }
+        }
+        val name = layers.filter { it.isVector }.joinToString(", ") { it.file.name }
+        val maps = openAll(layers, tileSize)
+        try {
+            onProgress(CombineProgress(layers.size, layers.size, name, CombineProgress.Blending(0, spots.size)))
+            db.prepareStatement("UPDATE tiles SET tile_data = ? WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?").use { update ->
+                spots.chunked(BATCH).forEachIndexed { batch, chunk ->
+                    job.ensureActive()
+                    db.inTransaction {
+                        chunk.forEach { (z, x, row) ->
+                            val y = (1 shl z) - 1 - row
+                            val tiles = stackAt(maps, layers, z, x, y)
+                            // The top raster tile was copied already; only a vector map above it, or another
+                            // tile size, changes anything.
+                            val topIsCopied = tileSize == TileResolution.STANDARD_TILE &&
+                                (tiles.size == 1 && !tiles.single().second.isVector || tiles.firstOrNull()?.let { !it.second.isVector && it.second.covers } == true)
+                            if (!topIsCopied) {
+                                TileBlender.blend(tiles.map { it.first }, tileSize)?.let { bytes ->
+                                    update.setBytes(1, bytes)
+                                    update.setInt(2, z)
+                                    update.setInt(3, x)
+                                    update.setInt(4, row)
+                                    update.executeUpdate()
+                                }
+                            }
+                        }
+                    }
+                    onProgress(CombineProgress(layers.size, layers.size, name, CombineProgress.Blending(minOf((batch + 1) * BATCH, spots.size), spots.size)))
+                }
+            }
+        } finally {
+            maps.forEach { it.close() }
+        }
+    }
+
+    /** The SQL that keeps only [layer]'s chosen zoom levels, or nothing when it uses them all. */
+    private fun levels(layer: CombineLayer): String = layer.zoomRange?.let { "WHERE zoom_level BETWEEN ${it.first} AND ${it.last}" }.orEmpty()
+
     private fun checkLayers(layers: List<CombineLayer>) {
-        if (layers.size < 2) throw HostError.InvalidInput("Choose at least two raster maps to combine.")
-        layers.firstOrNull { it.file.kind != OfflineMapKind.Raster }?.let { throw HostError.InvalidInput("${it.file.name} isn't a raster map. Only .mbtiles maps can be combined.") }
+        CombineRules.problem(layers)?.let { throw HostError.InvalidInput(it) }
     }
 
     /** Runs [block] with [map] attached as `source`. SQLite can't attach inside a transaction. */
@@ -226,14 +353,46 @@ class MbTilesCombiner : RasterMapCombiner {
     }.getOrDefault(emptyMap())
 
     /** What MBTiles readers (SmartNav among them) look for: name, type, format, area and zoom range. */
-    private fun writeMetadata(db: Connection, name: String, sources: List<OfflineMapFile>, infos: List<OfflineMapInfo>, first: Map<String, String>) {
+    /**
+     * The levels each layer is drawn at in the saved map: a raster map's chosen levels; a vector map's,
+     * within the raster maps' levels, as it is drawn nowhere else.
+     */
+    private fun levelsUsed(layers: List<CombineLayer>, rasterInfos: Map<CombineLayer, OfflineMapInfo>): List<IntRange?> {
+        val rasterLevels = rasterInfos.mapValues { (_, info) -> (info.minZoom..info.maxZoom).takeIf { info.hasLevels } }
+        val span = spanOf(rasterLevels.values.filterNotNull())
+        return layers.map { layer ->
+            if (!layer.isVector) rasterLevels[layer]
+            else span?.let { raster ->
+                val range = layer.zoomRange ?: raster
+                (maxOf(raster.first, range.first)..minOf(raster.last, range.last)).takeIf { !it.isEmpty() }
+            }
+        }
+    }
+
+    private fun writeMetadata(
+        db: Connection,
+        name: String,
+        layers: List<CombineLayer>,
+        levels: List<IntRange?>,
+        infos: List<OfflineMapInfo>,
+        first: Map<String, String>,
+        tileSize: Int,
+    ) {
+        val sources = layers.map { it.file }
         val bounds = union(infos.mapNotNull { it.bounds })
         val values = buildMap {
             put("name", name)
-            put("description", "Combined from ${sources.joinToString(", ") { it.name }}")
+            // How it was made, so Map information shows each map's settings later.
+            put(
+                "description",
+                "Combined at $tileSize px tiles, top first: " +
+                    layers.mapIndexed { index, layer -> "${layer.file.name} (${layer.settingsText(levels[index])})" }.joinToString("; "),
+            )
             put("type", first["type"]?.takeIf { it.isNotBlank() } ?: "overlay")
             put("version", first["version"]?.takeIf { it.isNotBlank() } ?: "1.1")
-            put("format", first["format"]?.takeIf { it.isNotBlank() } ?: "png")
+            // Every tile is a PNG once anything has been drawn into it.
+            val redrawn = tileSize != TileResolution.STANDARD_TILE || sources.any { it.kind == OfflineMapKind.Vector }
+            put("format", if (redrawn) "png" else first["format"]?.takeIf { it.isNotBlank() } ?: "png")
             put("minzoom", infos.minOf { it.minZoom }.toString())
             put("maxzoom", infos.maxOf { it.maxZoom }.toString())
             bounds?.let {
@@ -283,6 +442,28 @@ class MbTilesCombiner : RasterMapCombiner {
 
     companion object {
         private const val BATCH = 200
+        private const val VECTOR_MAX_ZOOM = 22
+        private const val MAX_LEVEL = 22
+        /** Roughly how long drawing one vector tile and mixing it takes, for the estimate. */
+        private const val MILLIS_PER_DRAWN_TILE = 40L
+        /** Enlarging a raster tile and saving it as PNG, for the estimate. */
+        private const val MILLIS_PER_ENLARGED_TILE = 15L
+
+        /**
+         * The tiles the [layers] have at one spot, top first, down to the first that covers, each with
+         * its layer. Vector maps are drawn only when reached, so one below a covering tile costs nothing.
+         */
+        internal suspend fun stackAt(maps: List<OfflineMap>, layers: List<CombineLayer>, zoom: Int, x: Int, y: Int): List<Pair<LayerTile, CombineLayer>> {
+            val found = mutableListOf<Pair<LayerTile, CombineLayer>>()
+            for (index in maps.indices) {
+                val layer = layers[index]
+                if (!layer.showsAt(zoom)) continue
+                val bytes = maps[index].tile(zoom, x, y) ?: continue
+                found += LayerTile(bytes, layer.opacity, layer.covers) to layer
+                if (layer.covers) break
+            }
+            return found
+        }
 
         fun union(bounds: List<GeoBounds>): GeoBounds? = bounds.reduceOrNull { a, b ->
             GeoBounds(minOf(a.south, b.south), minOf(a.west, b.west), maxOf(a.north, b.north), maxOf(a.east, b.east))
@@ -291,10 +472,21 @@ class MbTilesCombiner : RasterMapCombiner {
 }
 
 /**
- * Several raster maps drawn as one, top first, by the same rule the saved file is made with
- * ([TileBlender]). Maps below a fully opaque tile are never read.
+ * Several maps drawn as one, top first, by the same rule the saved file is made with ([TileBlender]).
+ * It has tiles where the raster maps have them, at their zoom levels, as the saved file will; vector
+ * maps are drawn there. Maps below a tile that covers are never read.
  */
-internal class StackedRasterMap(private val maps: List<MbTilesMap>, private val opacities: List<Float>) : OfflineMap {
+internal class StackedMap(
+    private val maps: List<OfflineMap>,
+    private val layers: List<CombineLayer>,
+    /** Each tile's size, as the save makes them. */
+    private val tileSize: Int = TileResolution.STANDARD_TILE,
+) : OfflineMap {
+
+    private val rasterIndices = maps.indices.filter { !layers[it].isVector }
+    // Each raster map's levels as chosen for it; the combination's levels and area come from these.
+    private val rasterInfos = rasterIndices.map { maps[it].info.limitedTo(layers[it].zoomRange) }.filter { it.hasLevels }
+        .ifEmpty { rasterIndices.map { maps[it].info } }
 
     override val file = OfflineMapFile(
         name = "${maps.size} maps combined",
@@ -303,21 +495,18 @@ internal class StackedRasterMap(private val maps: List<MbTilesMap>, private val 
     )
 
     override val info = OfflineMapInfo(
-        bounds = MbTilesCombiner.union(maps.mapNotNull { it.info.bounds }),
-        minZoom = maps.minOf { it.info.minZoom },
-        maxZoom = maps.maxOf { it.info.maxZoom },
+        bounds = MbTilesCombiner.union(rasterInfos.mapNotNull { it.bounds }),
+        minZoom = rasterInfos.minOf { it.minZoom },
+        maxZoom = rasterInfos.maxOf { it.maxZoom },
         style = "Tiles from ${maps.joinToString(", ") { it.file.name }}",
-        maxViewZoom = maps.maxOf { it.info.maxViewZoom ?: it.info.maxZoom },
+        maxViewZoom = rasterInfos.maxOf { it.maxViewZoom ?: it.maxZoom },
     )
 
     override suspend fun tile(zoom: Int, x: Int, y: Int): ByteArray? {
-        val found = mutableListOf<Pair<ByteArray, Float>>()
-        for (index in maps.indices) {
-            val bytes = maps[index].tile(zoom, x, y) ?: continue
-            found += bytes to opacities[index]
-            if (opacities[index] >= 1f) break
-        }
-        return withContext(Dispatchers.IO) { TileBlender.blend(found) }
+        // Only where a raster map used at this level has a tile, so vector maps aren't drawn beyond what the save holds.
+        if (rasterIndices.none { layers[it].showsAt(zoom) && maps[it].tile(zoom, x, y) != null }) return null
+        val stack = MbTilesCombiner.stackAt(maps, layers, zoom, x, y)
+        return withContext(Dispatchers.IO) { TileBlender.blend(stack.map { it.first }, tileSize.takeIf { it != TileResolution.STANDARD_TILE }) }
     }
 
     override fun close() = maps.forEach { it.close() }

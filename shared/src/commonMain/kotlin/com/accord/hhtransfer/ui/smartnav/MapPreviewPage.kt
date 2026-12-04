@@ -243,7 +243,8 @@ private fun MapPanel(
             }
             Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SecondaryButton("Open file…", viewModel::openFromDisk, icon = Icons.Outlined.FolderOpen)
-                SecondaryButton("Combine…", onCombine, enabled = maps.count { it.kind == OfflineMapKind.Raster } >= 2, icon = Icons.Outlined.Layers)
+                // Raster maps can be joined with each other or with vector maps drawn into them.
+                SecondaryButton("Combine…", onCombine, enabled = maps.any { it.kind == OfflineMapKind.Raster } && maps.size >= 2, icon = Icons.Outlined.Layers)
             }
             // A failed map shows its reason in the map area; this is for a file that isn't a map at all.
             viewer.error?.takeIf { viewer.file == null }?.let {

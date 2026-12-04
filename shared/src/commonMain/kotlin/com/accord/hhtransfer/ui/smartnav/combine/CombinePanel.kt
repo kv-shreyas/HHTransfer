@@ -25,11 +25,21 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Opacity
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,13 +69,17 @@ import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.LayerVisibility
 import com.accord.hhtransfer.domain.model.MapView
 import com.accord.hhtransfer.domain.model.OfflineMapInfo
+import com.accord.hhtransfer.domain.model.OfflineMapKind
+import com.accord.hhtransfer.domain.model.TileResolution
 import com.accord.hhtransfer.presentation.maps.CombineUiState
 import com.accord.hhtransfer.presentation.maps.RasterCombineViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.ui.components.TooltipIconButton
+import com.accord.hhtransfer.ui.smartnav.InfoCallout
 import com.accord.hhtransfer.ui.smartnav.Muted
 import com.accord.hhtransfer.ui.smartnav.PrimaryButton
 import com.accord.hhtransfer.ui.smartnav.SecondaryButton
+import com.accord.hhtransfer.ui.smartnav.TextAction
 import com.accord.hhtransfer.ui.smartnav.Tile
 import com.accord.hhtransfer.ui.smartnav.map.formatLatitude
 import com.accord.hhtransfer.ui.smartnav.map.formatLongitude
@@ -95,8 +110,8 @@ internal fun CombinePanel(
             Tile(Icons.Outlined.Layers, HHTheme.colors.updatesTile, size = 36.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Combine raster maps", style = MaterialTheme.typography.titleMedium)
-                Text("Join them into one .mbtiles for the handhelds", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Combine maps", style = MaterialTheme.typography.titleMedium)
+                Text("Raster maps, and vector maps drawn into them, as one .mbtiles", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             TooltipIconButton(Icons.AutoMirrored.Outlined.MenuOpen, "Hide the panel so the map fills the screen", onHide)
         }
@@ -106,7 +121,7 @@ internal fun CombinePanel(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Muted("Tick two or more maps. Where they overlap, the map higher in the list is drawn over the ones below; lower its opacity to let them show through.")
+            Muted("Tick two or more maps, at least one of them raster. Where they overlap, the map higher in the list is drawn over the ones below; lower its opacity to let them show through. Vector maps are drawn where the raster maps have tiles, at their zoom levels.")
 
             if (state.selected.isNotEmpty()) {
                 Label("In the combined map · ${state.selected.size}")
@@ -116,25 +131,34 @@ internal fun CombinePanel(
                     val visibility = state.visibilityOf(file)
                     // A fully opaque map above that also shows here covers this one where they overlap.
                     val coveredBy = state.selected.take(index).withIndex().firstOrNull { (_, above) ->
-                        state.opacityOf(above) >= 1f && state.visibilityOf(above) == LayerVisibility.Showing
+                        state.layers.first { it.file.path == above.path }.covers && state.visibilityOf(above) == LayerVisibility.Showing
                     }?.index
                     SelectedRow(
                         index, state.selected.size, file, state.opacityOf(file), formatter, enabled = !state.isSaving, viewModel,
                         info = state.coverage[file.path], view = view, visibility = visibility, coveredBy = coveredBy,
+                        labelsOnly = file.path in state.labelsOnly, zoomRange = state.zoomRanges[file.path], bounds = state.rangeBoundsOf(file),
                     )
                 }
             }
-            if (state.unselected.isNotEmpty()) {
-                Label(if (state.selected.isEmpty()) "Raster maps in the staging folder" else "Add more")
-                state.unselected.forEach { file -> AvailableRow(file, formatter, enabled = !state.isSaving) { viewModel.toggle(file) } }
+            state.selectionProblem?.let { InfoCallout(it, tone = HHTheme.colors.warning) }
+            OfflineMapKind.entries.forEach { kind ->
+                val choices = state.unselected.filter { it.kind == kind }
+                if (choices.isNotEmpty()) {
+                    Label(if (kind == OfflineMapKind.Raster) "Raster maps" else "Vector maps")
+                    choices.forEach { file -> AvailableRow(file, formatter, enabled = !state.isSaving) { viewModel.toggle(file) } }
+                }
             }
-            if (state.available.size < 2) {
-                Muted("Combining needs at least two raster maps in the staging folder's maps/raster.")
+            if (state.available.none { it.kind == OfflineMapKind.Raster }) {
+                Muted("Combining needs at least one raster map in the staging folder's maps/raster.")
             }
 
             if (state.selected.size >= 2) {
                 Spacer(Modifier.size(4.dp))
                 Summary(state, preview)
+                if (state.hasVector && state.selectionProblem == null) {
+                    ResolutionChoice(state.resolution, enabled = !state.isSaving, onChoose = viewModel::setResolution)
+                    EstimateCard(state)
+                }
                 OutlinedTextField(
                     value = state.name,
                     onValueChange = viewModel::rename,
@@ -163,7 +187,8 @@ internal fun CombinePanel(
                     LinearProgressIndicator(progress = { (progress.index - 1f) / progress.count }, modifier = Modifier.fillMaxWidth())
                 } else {
                     Text(
-                        "Mixing ${progress.sourceName} with the maps below: ${blending.done} of ${plural(blending.total, "tile")}",
+                        if (state.hasVector) "Drawing ${progress.sourceName} into the tiles: ${"%,d".format(blending.done)} of ${plural(blending.total, "tile")}"
+                        else "Mixing ${progress.sourceName} with the maps below: ${blending.done} of ${plural(blending.total, "tile")}",
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -175,6 +200,8 @@ internal fun CombinePanel(
                     SecondaryButton("Cancel", viewModel::cancel, icon = Icons.Outlined.Close)
                 }
             } else {
+                // How each map will be used, so nothing set by accident goes unnoticed.
+                if (state.selected.size >= 2 && state.selectionProblem == null) SaveSummary(state)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -212,6 +239,10 @@ private fun SelectedRow(
     view: MapView?,
     visibility: LayerVisibility?,
     coveredBy: Int?,
+    labelsOnly: Boolean,
+    zoomRange: IntRange?,
+    /** The levels its zoom slider runs over; for a vector map, the raster maps' levels. */
+    bounds: IntRange?,
 ) {
     Surface(shape = RoundedCornerShape(10.dp), color = HHTheme.colors.info.container.copy(alpha = 0.5f), border = cardBorder()) {
         Column {
@@ -222,15 +253,20 @@ private fun SelectedRow(
                     Text("${index + 1}", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.width(10.dp))
-                FileText(file, formatter, Modifier.weight(1f), hint = when (index) {
-                    0 -> "Top: drawn over the others"
-                    count - 1 -> "Bottom: the others go over it"
-                    else -> null
-                })
+                FileText(file, formatter, Modifier.weight(1f), hint = listOfNotNull(
+                    if (file.kind == OfflineMapKind.Vector) "Vector" else "Raster",
+                    when (index) {
+                        0 -> "Top: drawn over the others"
+                        count - 1 -> "Bottom: the others go over it"
+                        else -> null
+                    },
+                ).joinToString(" · "))
                 TooltipIconButton(Icons.Outlined.ArrowUpward, "Move up: shown over the maps below", { viewModel.move(file, -1) }, enabled = enabled && index > 0)
                 TooltipIconButton(Icons.Outlined.ArrowDownward, "Move down", { viewModel.move(file, 1) }, enabled = enabled && index < count - 1)
             }
-            Visibility(index, info, view, visibility, coveredBy)
+            Visibility(index, info, view, visibility, coveredBy, zoomRange)
+            bounds?.let { ZoomRangeControl(file, it, zoomRange, enabled, viewModel) }
+            if (file.kind == OfflineMapKind.Vector) LabelsOnlySwitch(file, labelsOnly, enabled, viewModel)
             // The bottom map has nothing under it to show through, so its opacity would change nothing.
             if (index < count - 1) OpacitySlider(file, opacity, enabled, viewModel)
         }
@@ -255,12 +291,17 @@ private fun ViewLine(view: MapView, state: CombineUiState) {
  * one marked.
  */
 @Composable
-private fun Visibility(index: Int, info: OfflineMapInfo?, view: MapView?, visibility: LayerVisibility?, coveredBy: Int?) {
+private fun Visibility(index: Int, info: OfflineMapInfo?, view: MapView?, visibility: LayerVisibility?, coveredBy: Int?, range: IntRange?) {
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val (tone, text) = when {
             info == null -> HHTheme.colors.neutral to "Reading its zoom levels…"
             view == null || visibility == null -> HHTheme.colors.neutral to "Zoom levels ${info.minZoom} to ${info.maxZoom}"
             visibility == LayerVisibility.OutOfView -> HHTheme.colors.neutral to "Not in view: it covers somewhere else"
+            // Hidden by the levels chosen for it, or by the levels the file has.
+            visibility == LayerVisibility.ZoomInToSee && range != null && range.first > info.minZoom ->
+                HHTheme.colors.warning to "Hidden: set to start at level ${range.first}"
+            visibility == LayerVisibility.ZoomOutToSee && range != null && range.last < info.maxZoom ->
+                HHTheme.colors.warning to "Hidden: set to stop at level ${range.last}"
             visibility == LayerVisibility.ZoomInToSee -> HHTheme.colors.warning to "Hidden: zoom in to level ${info.minZoom} to see it"
             visibility == LayerVisibility.ZoomOutToSee -> HHTheme.colors.warning to "Hidden: its tiles stop at level ${info.maxZoom}, zoom out to see it"
             visibility == LayerVisibility.NoTilesHere -> HHTheme.colors.warning to "Hidden: its level ${view.tileZoom} covers only part of its area, not this part"
@@ -271,32 +312,77 @@ private fun Visibility(index: Int, info: OfflineMapInfo?, view: MapView?, visibi
             Box(Modifier.size(8.dp).background(tone.content, CircleShape))
             Text(text, style = MaterialTheme.typography.bodySmall, color = tone.content, maxLines = 2)
         }
-        if (info != null) ZoomStrip(info.minZoom, info.maxZoom, view, layerColor(index))
+        if (info != null) ZoomStrip(info.minZoom..info.maxZoom, range ?: (info.minZoom..info.maxZoom), view, layerColor(index))
     }
 }
 
-/** Zoom levels 0 to 22 as a track, this map's levels filled in its colour, and a tick at the view's level. */
+/**
+ * Zoom levels 0 to 22 as a track: the levels the map [has] faintly in its colour, the levels it is
+ * [used] at solidly, and a tick at the view's level.
+ */
 @Composable
-private fun ZoomStrip(minZoom: Int, maxZoom: Int, view: MapView?, color: Color) {
+private fun ZoomStrip(has: IntRange, used: IntRange, view: MapView?, color: Color) {
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     val tick = MaterialTheme.colorScheme.onSurface
+    val shown = maxOf(has.first, used.first)..minOf(has.last, used.last)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("$minZoom", style = CodeTextStyle.copy(fontSize = 10.sp, lineHeight = 12.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("${shown.first}", style = CodeTextStyle.copy(fontSize = 10.sp, lineHeight = 12.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Canvas(
-            Modifier.weight(1f).height(12.dp).semantics { contentDescription = "Zoom levels $minZoom to $maxZoom" + (view?.let { ", viewing level ${it.tileZoom}" } ?: "") },
+            Modifier.weight(1f).height(12.dp).semantics {
+                contentDescription = "Used at zoom levels ${shown.first} to ${shown.last} of ${has.first} to ${has.last}" + (view?.let { ", viewing level ${it.tileZoom}" } ?: "")
+            },
         ) {
             fun x(level: Float) = size.width * (level / MAX_LEVEL).coerceIn(0f, 1f)
             val bar = 6.dp.toPx()
             val top = (size.height - bar) / 2
             drawRoundRect(track, Offset(0f, top), Size(size.width, bar), CornerRadius(bar / 2))
-            val from = x(minZoom.toFloat())
-            drawRoundRect(color, Offset(from, top), Size((x(maxZoom + 1f) - from).coerceAtLeast(bar), bar), CornerRadius(bar / 2))
+            val hasFrom = x(has.first.toFloat())
+            drawRoundRect(color.copy(alpha = 0.3f), Offset(hasFrom, top), Size((x(has.last + 1f) - hasFrom).coerceAtLeast(bar), bar), CornerRadius(bar / 2))
+            if (!shown.isEmpty()) {
+                val from = x(shown.first.toFloat())
+                drawRoundRect(color, Offset(from, top), Size((x(shown.last + 1f) - from).coerceAtLeast(bar), bar), CornerRadius(bar / 2))
+            }
             view?.let {
                 val at = x(it.tileZoom + 0.5f)
                 drawLine(tick, Offset(at, 0f), Offset(at, size.height), strokeWidth = 2.dp.toPx())
             }
         }
-        Text("$maxZoom", style = CodeTextStyle.copy(fontSize = 10.sp, lineHeight = 12.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("${shown.last}", style = CodeTextStyle.copy(fontSize = 10.sp, lineHeight = 12.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * Chooses the zoom levels a map is used at, within [all]: a raster map's own levels, or for a vector
+ * map the raster maps' levels, since it is only ever drawn there. Set on letting go, so the preview
+ * redraws once.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ZoomRangeControl(file: OfflineMapFile, all: IntRange, range: IntRange?, enabled: Boolean, viewModel: RasterCombineViewModel) {
+    if (all.first >= all.last) return
+    // A range set before the raster maps' levels changed is shown within them.
+    val current = range?.let { maxOf(it.first, all.first)..minOf(it.last, all.last) }?.takeIf { !it.isEmpty() } ?: all
+    var value by remember(file.path, current) { mutableStateOf(current.first.toFloat()..current.last.toFloat()) }
+    val chosen = value.start.roundToInt()..value.endInclusive.roundToInt()
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, bottom = 2.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.ZoomIn, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                if (chosen == all) "Used at every level it has (${all.first} to ${all.last})" else "Used at levels ${chosen.first} to ${chosen.last}",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            if (range != null) TextAction("All levels", { viewModel.setZoomRange(file, null) }, enabled = enabled)
+        }
+        RangeSlider(
+            value = value,
+            onValueChange = { value = it },
+            onValueChangeFinished = { viewModel.setZoomRange(file, value.start.roundToInt()..value.endInclusive.roundToInt()) },
+            valueRange = all.first.toFloat()..all.last.toFloat(),
+            steps = (all.last - all.first - 1).coerceAtLeast(0),
+            enabled = enabled,
+            modifier = Modifier.semantics { contentDescription = "Zoom levels for ${file.name}" },
+        )
     }
 }
 
@@ -311,6 +397,130 @@ private val LAYER_COLORS = listOf(
 )
 
 private fun oneDecimal(value: Double): String = ((value * 10).roundToInt() / 10.0).toString()
+
+/**
+ * A vector map in full (its areas, roads and labels, covering what is below at full opacity) or as
+ * names and icons only, over the maps below.
+ */
+@Composable
+private fun LabelsOnlySwitch(file: OfflineMapFile, labelsOnly: Boolean, enabled: Boolean, viewModel: RasterCombineViewModel) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.TextFields, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text("Labels only", style = MaterialTheme.typography.bodySmall)
+            Text(
+                if (labelsOnly) "Just names and icons; the maps below show around them" else "The whole map: areas, roads and names",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = labelsOnly,
+            onCheckedChange = { viewModel.setLabelsOnly(file, it) },
+            enabled = enabled,
+            modifier = Modifier.semantics { contentDescription = "Labels only for ${file.name}" },
+        )
+    }
+}
+
+/**
+ * What saving will take: vector maps are drawn into each tile, which is far slower than copying.
+ * A large job says so before it is started.
+ */
+@Composable
+private fun EstimateCard(state: CombineUiState) {
+    val estimate = state.estimate
+    val large = estimate != null && estimate.tiles > LARGE_JOB_TILES
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (large) HHTheme.colors.warning.container else MaterialTheme.colorScheme.surfaceContainerLow,
+        border = cardBorder(),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(18.dp), tint = if (large) HHTheme.colors.warning.content else MaterialTheme.colorScheme.secondary)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (estimate == null) {
+                    Text("Working out the size…", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    val vectors = state.selected.filter { it.kind == OfflineMapKind.Vector }.joinToString(", ") { it.name }
+                    Text(
+                        "Saving draws $vectors into ${"%,d".format(estimate.tiles)} tiles at ${state.tileSize} px: ${duration(estimate.seconds)}.",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        if (large) "That's a large job. Fewer or smaller raster maps, or ones with fewer zoom levels, make it quicker."
+                        else "Only where the raster maps have tiles, at their zoom levels.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * How big the saved tiles are. The handhelds' dense screens stretch a 256-pixel tile, which blurs the
+ * vector map's text; 512 pixels keeps it sharp, at the cost of a larger file and a longer save.
+ */
+@Composable
+private fun ResolutionChoice(resolution: TileResolution, enabled: Boolean, onChoose: (TileResolution) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Tile resolution", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            TileResolution.entries.forEachIndexed { index, entry ->
+                SegmentedButton(
+                    selected = resolution == entry,
+                    onClick = { onChoose(entry) },
+                    enabled = enabled,
+                    shape = SegmentedButtonDefaults.itemShape(index, TileResolution.entries.size),
+                    modifier = Modifier.height(36.dp),
+                ) { Text(entry.title, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+            }
+        }
+        Text(
+            when (resolution) {
+                TileResolution.High -> "Sharp text and lines on the handhelds' screens. Files are about three to four times larger, and saving takes longer."
+                TileResolution.Standard -> "Smaller files and quicker saves, but text looks soft on the handhelds' dense screens."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * Each map's settings, top first, as they will be saved and recorded in the map, with a warning when a
+ * vector map is left out of some of the raster maps' levels.
+ */
+@Composable
+private fun SaveSummary(state: CombineUiState) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Will be saved as", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        state.summary.forEachIndexed { index, line ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(16.dp).background(layerColor(index), CircleShape), contentAlignment = Alignment.Center) {
+                    Text("${index + 1}", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = Color.White, fontWeight = FontWeight.Bold)
+                }
+                Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        state.gapWarning?.let { InfoCallout(it, tone = HHTheme.colors.warning, icon = Icons.Outlined.WarningAmber) }
+    }
+}
+
+private const val LARGE_JOB_TILES = 20_000L
+
+private fun duration(seconds: Long): String = when {
+    seconds < 60 -> "under a minute"
+    seconds < 3600 -> "about ${(seconds + 30) / 60} minutes"
+    else -> "about ${"%.1f".format(seconds / 3600.0)} hours"
+}
 
 /** How much of the maps below show through this one. Set on letting go, so the preview redraws once. */
 @Composable

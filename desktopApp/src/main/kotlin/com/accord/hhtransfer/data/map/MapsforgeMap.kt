@@ -16,17 +16,24 @@ import java.util.logging.Logger
 import javax.imageio.ImageIO
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.mapsforge.core.graphics.Curve
+import org.mapsforge.core.graphics.Paint
 import org.mapsforge.core.model.LatLong
 import org.mapsforge.core.model.Tag
 import org.mapsforge.core.model.Tile
 import org.mapsforge.core.util.MercatorProjection
+import org.mapsforge.core.util.Parameters
+import org.mapsforge.map.datastore.PointOfInterest
 import org.mapsforge.map.awt.graphics.AwtGraphicFactory
 import org.mapsforge.map.layer.cache.InMemoryTileCache
 import org.mapsforge.map.layer.renderer.DatabaseRenderer
+import org.mapsforge.map.layer.renderer.PolylineContainer
 import org.mapsforge.map.layer.renderer.RendererJob
 import org.mapsforge.map.model.DisplayModel
 import org.mapsforge.map.reader.MapFile
 import org.mapsforge.map.rendertheme.ExternalRenderTheme
+import org.mapsforge.map.rendertheme.RenderCallback
+import org.mapsforge.map.rendertheme.RenderContext
 import org.mapsforge.map.rendertheme.StreamRenderTheme
 import org.mapsforge.map.rendertheme.internal.MapsforgeThemes
 import org.mapsforge.map.rendertheme.XmlRenderTheme
@@ -35,6 +42,9 @@ import org.mapsforge.map.rendertheme.rule.RenderThemeFuture
 /**
  * A Mapsforge vector map, drawn tile by tile with the render theme SmartNav keeps next to it
  * (`India_latest.map` uses `India_latest.xml` and its `symbols` folder), or Mapsforge's own theme.
+ *
+ * Opened [labelsOnly], it draws only the theme's names and icons on a see-through tile, to lay over
+ * another map.
  */
 internal class MapsforgeMap private constructor(
     override val file: OfflineMapFile,
@@ -42,12 +52,17 @@ internal class MapsforgeMap private constructor(
     private val theme: RenderThemeFuture,
     private val displayModel: DisplayModel,
     override val info: OfflineMapInfo,
+    val labelsOnly: Boolean,
+    /** Each tile image's size; above 256 the theme is drawn larger to match, so detail is added, not stretched. */
+    private val tileSize: Int,
 ) : OfflineMap {
 
     private val lock = Any()
     private var closed = false
     // Mapsforge keeps state per render, so tiles are drawn one at a time.
-    private val renderer = DatabaseRenderer(mapFile, AwtGraphicFactory.INSTANCE, InMemoryTileCache(16), null, true, true, null)
+    private val renderer =
+        if (labelsOnly) LabelRenderer(mapFile)
+        else DatabaseRenderer(mapFile, AwtGraphicFactory.INSTANCE, InMemoryTileCache(16), null, true, true, null)
 
     override suspend fun featuresAt(point: GeoPoint, zoom: Int): List<MapHit> = withContext(Dispatchers.IO) {
         synchronized(lock) {
@@ -75,7 +90,8 @@ internal class MapsforgeMap private constructor(
     override suspend fun tile(zoom: Int, x: Int, y: Int): ByteArray? = withContext(Dispatchers.IO) {
         val image = synchronized(lock) {
             if (closed) return@withContext null
-            val job = RendererJob(Tile(x, y, zoom.toByte(), TILE_SIZE), mapFile, theme, displayModel, 1f, false, false)
+            // A labels-only tile is see-through wherever there is no label.
+            val job = RendererJob(Tile(x, y, zoom.toByte(), tileSize), mapFile, theme, displayModel, 1f, labelsOnly, false)
             renderer.executeJob(job)?.let(AwtGraphicFactory::getBitmap)
         } ?: return@withContext null
         ByteArrayOutputStream().use { out ->
@@ -105,7 +121,11 @@ internal class MapsforgeMap private constructor(
         private const val MAX_ZOOM = 20
 
         /** [style] replaces the map's own theme, for previewing an edited or saved one. */
-        fun open(file: OfflineMapFile, style: MapStyle? = null): MapsforgeMap {
+        /**
+         * [tileSize] above 256 draws each tile with more pixels: lines, text and icons at the same size
+         * on the map, but sharper, as for a dense screen.
+         */
+        fun open(file: OfflineMapFile, style: MapStyle? = null, labelsOnly: Boolean = false, tileSize: Int = TILE_SIZE): MapsforgeMap {
             val source = File(file.path)
             if (!source.isFile) throw HostError.InvalidInput("${file.name} no longer exists.")
             // A file still being copied, or one that isn't a Mapsforge map, fails this before anything is read.
@@ -117,7 +137,11 @@ internal class MapsforgeMap private constructor(
                 throw HostError.InvalidInput("${file.name} couldn't be read: ${error.message}")
             }
             try {
-                val displayModel = DisplayModel().apply { setFixedTileSize(TILE_SIZE) }
+                // The theme is read with this model, so its widths, text and icons are scaled with the tile.
+                val displayModel = DisplayModel().apply {
+                    setFixedTileSize(tileSize)
+                    setUserScaleFactor(tileSize.toFloat() / TILE_SIZE)
+                }
                 val themeFile = themeFileFor(source)
                 val (theme, styleName) = if (style == null) loadTheme(themeFile, displayModel) else loadStyle(style, source, displayModel)
                 val box = mapFile.boundingBox()
@@ -130,7 +154,7 @@ internal class MapsforgeMap private constructor(
                     style = styleName,
                     themePath = themeFile?.path,
                 )
-                return MapsforgeMap(file, mapFile, theme, displayModel, info)
+                return MapsforgeMap(file, mapFile, theme, displayModel, info, labelsOnly, tileSize)
             } catch (error: Exception) {
                 runCatching { mapFile.close() }
                 throw error
@@ -183,4 +207,40 @@ internal class MapsforgeMap private constructor(
             file.inputStream().use { it.read(header) } == header.size && String(header, Charsets.US_ASCII) == MAGIC
         }.getOrDefault(false)
     }
+}
+
+/**
+ * Renders only what a theme puts on top of the map: place and street names, POI icons and symbols
+ * along ways. Area fills, road and boundary lines, POI dots and the sea are skipped, so the rest of
+ * the tile stays see-through.
+ *
+ * Mapsforge's own `labelsOnly` job flag doesn't do this: it returns no image at all and expects a
+ * separate label layer, which tile-by-tile drawing doesn't have.
+ */
+private class LabelRenderer(mapFile: MapFile) :
+    DatabaseRenderer(mapFile, AwtGraphicFactory.INSTANCE, null, null, true, false, null) {
+
+    private val labelCallback: RenderCallback = object : RenderCallback by renderCallback {
+        override fun renderArea(renderContext: RenderContext, fill: Paint, stroke: Paint, level: Int, way: PolylineContainer) = Unit
+        override fun renderWay(renderContext: RenderContext, stroke: Paint, dy: Float, curveStyle: Curve, level: Int, way: PolylineContainer) = Unit
+        override fun renderPointOfInterestCircle(renderContext: RenderContext, radius: Float, fill: Paint, stroke: Paint, level: Int, poi: PointOfInterest) = Unit
+    }
+
+    override fun renderPointOfInterest(renderContext: RenderContext, pointOfInterest: PointOfInterest) {
+        renderContext.setDrawingLayer(pointOfInterest.layer)
+        renderContext.renderTheme.matchNode(labelCallback, renderContext, pointOfInterest)
+    }
+
+    // The same choice StandardRenderer makes, with the callback above.
+    override fun renderWay(renderContext: RenderContext, way: PolylineContainer) {
+        renderContext.setDrawingLayer(way.layer)
+        if (!way.isClosedWay) {
+            renderContext.renderTheme.matchLinearWay(labelCallback, renderContext, way)
+        } else if (renderContext.rendererJob.tile.zoomLevel >= Parameters.POLYGON_ZOOM_MIN || Parameters.POLYGON_EXCEPTIONS.any { it in way.tags }) {
+            renderContext.renderTheme.matchClosedWay(labelCallback, renderContext, way)
+        }
+    }
+
+    /** The sea is a fill, so there is nothing to label. */
+    override fun renderWaterBackground(renderContext: RenderContext) = Unit
 }

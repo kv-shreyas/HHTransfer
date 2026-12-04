@@ -8,36 +8,51 @@ import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 
 /**
- * The one rule for what a combined raster tile looks like, used by both the preview and the save so
- * they always match.
+ * One map's tile at a spot: its image, its map's [opacity], and whether it [covers] what is below
+ * (a raster tile or a fully drawn vector tile at full opacity; never a labels-only tile).
+ */
+internal data class LayerTile(val bytes: ByteArray, val opacity: Float, val covers: Boolean)
+
+/**
+ * The one rule for what a combined tile looks like, used by both the preview and the save so they
+ * always match.
  *
- * [tiles] are the tiles the maps have at one spot, top map first, each with its map's opacity:
- * - A map at full opacity covers everything below it, so its tile is used as it is.
- * - A tile only one map has is used as it is, whatever that map's opacity.
- * - Otherwise the lowest tile that shows (the first fully opaque one, or the bottom one) is the base,
- *   and each see-through tile above it is drawn over it at its opacity.
+ * [tiles] are the tiles the maps have at one spot, top map first:
+ * - A tile that covers hides everything below it, so the top one, if it covers, is used as it is.
+ * - A tile only one map has is used as it is.
+ * - Otherwise the lowest tile that shows (the first that covers, or the bottom one) is the base, and
+ *   each tile above it is drawn over it at its map's opacity.
+ *
+ * With a [size][blend], the result is that many pixels square whatever its tiles were: a smaller tile
+ * is enlarged smoothly, so one file never mixes tile sizes.
  */
 internal object TileBlender {
 
-    /** Whether [tiles] need mixing, or one of them can be used as it is. */
-    fun needsBlend(opacities: List<Float>): Boolean = opacities.size > 1 && opacities.first() < 1f
-
-    /** The tiles that show: down to and including the first fully opaque one. */
-    fun visible(opacities: List<Float>): Int = opacities.indexOfFirst { it >= 1f }.let { if (it < 0) opacities.size else it + 1 }
-
-    fun blend(tiles: List<Pair<ByteArray, Float>>): ByteArray? {
+    fun blend(tiles: List<LayerTile>, size: Int? = null): ByteArray? {
         if (tiles.isEmpty()) return null
-        if (!needsBlend(tiles.map { it.second })) return tiles.first().first
-        val shown = tiles.take(visible(tiles.map { it.second }))
+        if (tiles.size == 1 || tiles.first().covers) {
+            val only = tiles.first().bytes
+            // Used as it is, unless it has to be made another size.
+            if (size == null || widthOf(only) == size) return only
+            return decode(only)?.let { encode(drawn(listOf(it to 1f), size)) } ?: only
+        }
+        val shown = tiles.indexOfFirst { it.covers }.let { if (it < 0) tiles else tiles.take(it + 1) }
         // Bottom up. A tile that isn't a readable image is left out rather than spoiling the rest.
-        val images = shown.asReversed().mapNotNull { (bytes, opacity) -> decode(bytes)?.let { it to opacity } }
-        val base = images.firstOrNull()?.first ?: return tiles.first().first
-        if (images.size == 1) return encode(base)
+        val images = shown.asReversed().mapNotNull { tile -> decode(tile.bytes)?.let { it to tile.opacity } }
+        val base = images.firstOrNull()?.first ?: return tiles.first().bytes
+        if (images.size == 1 && (size == null || base.width == size)) return encode(base)
+        return encode(drawn(images, size ?: base.width))
+    }
 
-        val out = BufferedImage(base.width, base.height, BufferedImage.TYPE_INT_ARGB)
+    /** [images] bottom up, the first at full strength and each above it at its opacity, [size] pixels square. */
+    private fun drawn(images: List<Pair<BufferedImage, Float>>, size: Int): BufferedImage {
+        val out = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
         val g = out.createGraphics()
         try {
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+            // Bicubic, so an enlarged raster tile is smooth rather than blocky.
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+            val base = images.first().first
             g.drawImage(base, 0, 0, out.width, out.height, null)
             images.drop(1).forEach { (image, opacity) ->
                 g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, opacity.coerceIn(0f, 1f))
@@ -46,8 +61,21 @@ internal object TileBlender {
         } finally {
             g.dispose()
         }
-        return encode(out)
+        return out
     }
+
+    /** The image's width from its header, without decoding it. */
+    private fun widthOf(bytes: ByteArray): Int? = runCatching {
+        ImageIO.createImageInputStream(ByteArrayInputStream(bytes)).use { input ->
+            val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return null
+            try {
+                reader.input = input
+                reader.getWidth(0)
+            } finally {
+                reader.dispose()
+            }
+        }
+    }.getOrNull()
 
     private fun decode(bytes: ByteArray): BufferedImage? = runCatching { ImageIO.read(ByteArrayInputStream(bytes)) }.getOrNull()
 

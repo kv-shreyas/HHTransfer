@@ -2,15 +2,24 @@ package com.accord.hhtransfer.presentation.maps
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.accord.hhtransfer.domain.model.CombineEstimate
 import com.accord.hhtransfer.domain.model.CombineLayer
+import com.accord.hhtransfer.domain.model.CombineRules
 import com.accord.hhtransfer.domain.model.CombineProgress
 import com.accord.hhtransfer.domain.model.CombinedMapNames
 import com.accord.hhtransfer.domain.model.GeoBounds
 import com.accord.hhtransfer.domain.model.LayerVisibility
 import com.accord.hhtransfer.domain.model.MapView
 import com.accord.hhtransfer.domain.model.OfflineMapFile
+import com.accord.hhtransfer.domain.model.formatLevels
+import com.accord.hhtransfer.domain.model.hasLevels
+import com.accord.hhtransfer.domain.model.limitedTo
+import com.accord.hhtransfer.domain.model.settingsText
+import com.accord.hhtransfer.domain.model.spanOf
+import com.accord.hhtransfer.domain.model.vectorGaps
 import com.accord.hhtransfer.domain.model.visibilityIn
 import com.accord.hhtransfer.domain.model.OfflineMapInfo
+import com.accord.hhtransfer.domain.model.TileResolution
 import com.accord.hhtransfer.domain.model.OfflineMapKind
 import com.accord.hhtransfer.domain.repository.RasterMapCombiner
 import kotlinx.coroutines.Job
@@ -30,10 +39,19 @@ data class CombineNotice(val title: String, val message: String, val isError: Bo
  */
 data class CombineUiState(
     val isActive: Boolean = false,
+    /** The staging folder's raster maps, then its vector maps. */
     val available: List<OfflineMapFile> = emptyList(),
     val selected: List<OfflineMapFile> = emptyList(),
     /** Each chosen map's opacity (0 to 1) by path, where it lies over a map below; 1 when not set. */
     val opacity: Map<String, Float> = emptyMap(),
+    /** Paths of the chosen vector maps drawn as names and icons only. */
+    val labelsOnly: Set<String> = emptySet(),
+    /** The zoom levels chosen for each map, by path; a map without one is used at every level it has. */
+    val zoomRanges: Map<String, IntRange> = emptyMap(),
+    /** What saving will take, when vector maps have to be drawn; null while it is worked out. */
+    val estimate: CombineEstimate? = null,
+    /** How big the saved tiles are when a vector map is drawn in; High keeps text sharp on the handhelds. */
+    val resolution: TileResolution = TileResolution.High,
     /** Each chosen map's area and zoom levels by path, once read, to show where and when it is drawn. */
     val coverage: Map<String, OfflineMapInfo> = emptyMap(),
     /** What the map beside the panel shows now. */
@@ -50,9 +68,48 @@ data class CombineUiState(
     val notice: CombineNotice? = null,
 ) {
     val nameProblem: String? get() = if (selected.size < 2) null else CombinedMapNames.problem(name, available)
-    val canSave: Boolean get() = selected.size >= 2 && nameProblem == null && !isSaving
+    /** Why the chosen maps can't be combined yet, or null when they can. */
+    val selectionProblem: String? get() = if (selected.isEmpty()) null else CombineRules.problem(layers)
+    val canSave: Boolean get() = selected.size >= 2 && selectionProblem == null && nameProblem == null && !isSaving
+    val hasVector: Boolean get() = selected.any { it.kind == OfflineMapKind.Vector }
     val unselected: List<OfflineMapFile> get() = available.filter { file -> selected.none { it.path == file.path } }
-    val layers: List<CombineLayer> get() = selected.map { CombineLayer(it, opacityOf(it)) }
+    val layers: List<CombineLayer> get() = selected.map { CombineLayer(it, opacityOf(it), labelsOnly = it.path in labelsOnly, zoomRange = zoomRanges[it.path]) }
+
+    /** Each saved tile's size, in pixels, for the maps chosen. */
+    val tileSize: Int get() = resolution.tileSizeFor(layers)
+
+    /** [file]'s info within the zoom levels chosen for it, once read. */
+    fun usedInfoOf(file: OfflineMapFile): OfflineMapInfo? = coverage[file.path]?.limitedTo(zoomRanges[file.path])
+
+    private val rasters: List<OfflineMapFile> get() = selected.filter { it.kind == OfflineMapKind.Raster }
+
+    /** The levels the saved map will have: from the lowest to the highest the raster maps are used at. */
+    val rasterLevels: IntRange? get() = spanOf(rasters.mapNotNull { file -> usedInfoOf(file)?.takeIf { it.hasLevels }?.let { it.minZoom..it.maxZoom } })
+
+    /**
+     * The levels [file]'s zoom slider runs over: a raster map's own levels; for a vector map, the raster
+     * maps' levels, as it is only ever drawn there.
+     */
+    fun rangeBoundsOf(file: OfflineMapFile): IntRange? =
+        if (file.kind == OfflineMapKind.Vector) rasterLevels
+        else coverage[file.path]?.let { it.minZoom..it.maxZoom }
+
+    /** The levels [file] is drawn at in the saved map, or null when none are left. */
+    fun levelsUsedBy(file: OfflineMapFile): IntRange? {
+        if (file.kind == OfflineMapKind.Raster) return usedInfoOf(file)?.takeIf { it.hasLevels }?.let { it.minZoom..it.maxZoom }
+        val raster = rasterLevels ?: return null
+        val range = zoomRanges[file.path] ?: return raster
+        return (maxOf(raster.first, range.first)..minOf(raster.last, range.last)).takeIf { !it.isEmpty() }
+    }
+
+    /** How each chosen map will be used, top first, one line each: shown under Save before saving. */
+    val summary: List<String> get() = layers.map { layer -> "${layer.file.name}: ${layer.settingsText(levelsUsedBy(layer.file))}" }
+
+    /** A vector map left out of some of the raster levels, which is easy to set by accident; null when none is. */
+    val gapWarning: String?
+        get() = vectorGaps(layers, rasterLevels).takeIf { it.isNotEmpty() }?.joinToString(" ") { (layer, levels) ->
+            "${layer.file.name} isn't drawn at levels ${formatLevels(levels)}, where the raster maps have tiles."
+        }
     /** Whether saving will mix tiles, which takes longer than copying them. */
     val blends: Boolean get() = layers.dropLast(1).any { it.isSeeThrough }
 
@@ -63,7 +120,7 @@ data class CombineUiState(
      * view, from whether it really has tiles on screen at the level drawn. Null until both are known.
      */
     fun visibilityOf(file: OfflineMapFile): LayerVisibility? {
-        val info = coverage[file.path] ?: return null
+        val info = usedInfoOf(file) ?: return null
         val view = view ?: return null
         val likely = info.visibilityIn(view)
         if (likely != LayerVisibility.Showing) return likely
@@ -95,16 +152,19 @@ class RasterCombineViewModel(
 
     private var saving: Job? = null
     private var checking: Job? = null
+    private var estimating: Job? = null
 
     /** The staging folder's maps; only its raster ones can be combined. */
     fun setMaps(maps: List<OfflineMapFile>) {
-        val rasters = maps.filter { it.kind == OfflineMapKind.Raster }
-        _state.update { state -> state.copy(available = rasters, selected = state.selected.filter { chosen -> rasters.any { it.path == chosen.path } }) }
+        val usable = maps.filter { it.kind == OfflineMapKind.Raster } + maps.filter { it.kind == OfflineMapKind.Vector }
+        _state.update { state -> state.copy(available = usable, selected = state.selected.filter { chosen -> usable.any { it.path == chosen.path } }) }
     }
 
     fun start() {
         if (_state.value.isActive) return
-        _state.update { it.copy(isActive = true, selected = emptyList(), opacity = emptyMap(), name = "", nameTyped = false, notice = null) }
+        _state.update {
+            it.copy(isActive = true, selected = emptyList(), opacity = emptyMap(), labelsOnly = emptySet(), zoomRanges = emptyMap(), estimate = null, name = "", nameTyped = false, notice = null)
+        }
     }
 
     /** Adds [file] at the bottom of the list (lowest priority), or takes it out. */
@@ -121,6 +181,24 @@ class RasterCombineViewModel(
         }
         preview()
         checkTiles()
+        estimateSave()
+    }
+
+    /**
+     * Works out how many tiles saving means drawing vector maps into. Only the choice of maps changes
+     * that, so it is worked out again when maps are added or taken out.
+     */
+    private fun estimateSave() {
+        estimating?.cancel()
+        _state.update { it.copy(estimate = null) }
+        val layers = _state.value.layers
+        if (layers.none { it.isVector } || CombineRules.problem(layers) != null) return
+        val tileSize = _state.value.tileSize
+        estimating = viewModelScope.launch {
+            combiner.estimate(layers, tileSize).onSuccess { estimate ->
+                _state.update { state -> if (state.selected == layers.map { it.file }) state.copy(estimate = estimate) else state }
+            }
+        }
     }
 
     /** The map beside the panel was moved or zoomed. */
@@ -144,7 +222,7 @@ class RasterCombineViewModel(
             val found = mutableMapOf<String, Boolean>()
             val areas = mutableMapOf<Pair<String, Int>, GeoBounds?>()
             for (file in state.selected) {
-                val info = state.coverage[file.path] ?: continue
+                val info = state.usedInfoOf(file) ?: continue
                 val level = file.path to view.tileZoom
                 if (!state.levelAreas.containsKey(level) && view.tileZoom in info.minZoom..info.maxZoom) {
                     combiner.levelArea(file, view.tileZoom).onSuccess { areas[level] = it }
@@ -172,6 +250,35 @@ class RasterCombineViewModel(
 
     fun rename(name: String) = _state.update { it.copy(name = name, nameTyped = true) }
 
+    /**
+     * Uses [file] only at the zoom levels [range], or at every level it has when null. A range that
+     * covers every level the map has is the same as none.
+     */
+    fun setZoomRange(file: OfflineMapFile, range: IntRange?) {
+        val all = _state.value.rangeBoundsOf(file)
+        val value = range?.takeIf { it != all && !it.isEmpty() }
+        if (_state.value.zoomRanges[file.path] == value) return
+        _state.update { it.copy(zoomRanges = if (value == null) it.zoomRanges - file.path else it.zoomRanges + (file.path to value)) }
+        if (_state.value.selected.size >= 2) preview()
+        checkTiles()
+        estimateSave()
+    }
+
+    /** Saves, and previews, tiles at [resolution]. */
+    fun setResolution(resolution: TileResolution) {
+        if (_state.value.resolution == resolution) return
+        _state.update { it.copy(resolution = resolution) }
+        if (_state.value.selected.size >= 2) preview()
+        estimateSave()
+    }
+
+    /** Draws the vector map [file] as names and icons only, or in full. */
+    fun setLabelsOnly(file: OfflineMapFile, labelsOnly: Boolean) {
+        if (file.kind != OfflineMapKind.Vector || (file.path in _state.value.labelsOnly) == labelsOnly) return
+        _state.update { it.copy(labelsOnly = if (labelsOnly) it.labelsOnly + file.path else it.labelsOnly - file.path) }
+        if (_state.value.selected.size >= 2) preview()
+    }
+
     /** How see-through [file] is where it lies over the maps below it: 0 (not shown) to 1 (covers them). */
     fun setOpacity(file: OfflineMapFile, opacity: Float) {
         val value = opacity.coerceIn(0f, 1f)
@@ -187,12 +294,13 @@ class RasterCombineViewModel(
     private fun preview() {
         val layers = _state.value.layers
         val selected = _state.value.selected
-        when (selected.size) {
-            0 -> viewer.close()
-            1 -> viewer.open(selected.single())
+        when {
+            selected.isEmpty() -> viewer.close()
+            // One map, or maps that can't be combined yet (only vector maps): the top one alone.
+            selected.size == 1 || CombineRules.problem(layers) != null -> viewer.open(selected.first())
             else -> viewer.show(
                 OfflineMapFile("${selected.size} maps combined", selected.joinToString("+", prefix = "combined:") { it.path }, OfflineMapKind.Raster),
-            ) { combiner.open(layers) }
+            ) { combiner.open(layers, _state.value.tileSize) }
         }
     }
 
@@ -204,7 +312,7 @@ class RasterCombineViewModel(
         val name = state.name.trim()
         _state.update { it.copy(isSaving = true, progress = CombineProgress(1, layers.size, layers.first().file.name)) }
         saving = viewModelScope.launch {
-            val result = combiner.save(layers, name) { progress -> _state.update { it.copy(progress = progress) } }
+            val result = combiner.save(layers, name, state.tileSize) { progress -> _state.update { it.copy(progress = progress) } }
             result.fold(
                 onSuccess = { saved ->
                     _state.update {

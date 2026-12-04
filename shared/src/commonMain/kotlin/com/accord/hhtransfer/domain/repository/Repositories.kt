@@ -21,12 +21,14 @@ import com.accord.hhtransfer.domain.model.RouteStop
 import com.accord.hhtransfer.domain.model.OfflineMap
 import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.OfflineMapInfo
+import com.accord.hhtransfer.domain.model.CombineEstimate
 import com.accord.hhtransfer.domain.model.CombineLayer
 import com.accord.hhtransfer.domain.model.CombineProgress
 import com.accord.hhtransfer.domain.model.MapMetadata
 import com.accord.hhtransfer.domain.model.MapStyle
 import com.accord.hhtransfer.domain.model.SavedTheme
 import com.accord.hhtransfer.domain.model.ThemeEdit
+import com.accord.hhtransfer.domain.model.TileResolution
 import com.accord.hhtransfer.domain.model.ThemeSource
 import com.accord.hhtransfer.domain.model.Track
 import com.accord.hhtransfer.domain.model.TrackFile
@@ -100,9 +102,11 @@ interface MapMetadataReader {
 }
 
 /**
- * Joins raster (MBTiles) maps into one. [layers] are top first: where maps overlap at the same zoom, a
- * map at full opacity covers those below it, and a see-through one is mixed with them. A tile only one
- * map has is kept as it is.
+ * Joins raster (MBTiles) maps, and vector maps drawn into them, into one raster map. [layers] are top
+ * first: where maps overlap at the same zoom, a map that covers (see [CombineLayer.covers]) hides
+ * those below it, and a see-through one is mixed with them. A raster tile no other map has is kept as
+ * it is. The result has tiles exactly where the raster maps have them: vector maps are drawn there,
+ * at the raster maps' zoom levels, never across their whole area.
  */
 interface RasterMapCombiner {
     /** One map's area and zoom levels, to show where and when it is drawn. */
@@ -114,14 +118,23 @@ interface RasterMapCombiner {
     /** The area [file]'s tiles at [zoom] cover, or null when it has none at that level. */
     suspend fun levelArea(file: OfflineMapFile, zoom: Int): Result<GeoBounds?>
 
-    /** The maps drawn as one, for previewing before saving. */
-    suspend fun open(layers: List<CombineLayer>): Result<OfflineMap>
+    /** The maps drawn as one, at [tileSize] pixels a tile, for previewing before saving. */
+    suspend fun open(layers: List<CombineLayer>, tileSize: Int = TileResolution.STANDARD_TILE): Result<OfflineMap>
+
+    /** How many tiles saving [layers] at [tileSize] means drawing again, and roughly how long it takes. */
+    suspend fun estimate(layers: List<CombineLayer>, tileSize: Int = TileResolution.STANDARD_TILE): Result<CombineEstimate>
 
     /**
      * Writes [layers] as one new `<name>.mbtiles`, with the `.json` SmartNav keeps beside it, in the
      * folder of the first map, so the next Clone sends it. An existing file of that name is refused.
      */
-    suspend fun save(layers: List<CombineLayer>, name: String, onProgress: (CombineProgress) -> Unit): Result<OfflineMapFile>
+    suspend fun save(
+        layers: List<CombineLayer>,
+        name: String,
+        /** Each tile image's width and height. Every tile in the file is this size. */
+        tileSize: Int = TileResolution.STANDARD_TILE,
+        onProgress: (CombineProgress) -> Unit,
+    ): Result<OfflineMapFile>
 }
 
 /**
