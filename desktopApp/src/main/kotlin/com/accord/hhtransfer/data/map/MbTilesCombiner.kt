@@ -211,13 +211,44 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
                         db.run("CREATE TABLE metadata (name TEXT, value TEXT)")
                         db.run("CREATE TABLE tiles (zoom_level INTEGER NOT NULL, tile_column INTEGER NOT NULL, tile_row INTEGER NOT NULL, tile_data BLOB NOT NULL, UNIQUE (zoom_level, tile_column, tile_row))")
                         var firstMetadata = emptyMap<String, String>()
+                        // What each raster map has to copy, level by level, so it can be copied in parts and
+                        // how far it has got shown, with the time left.
+                        val plans = rasterLayers.map { layer ->
+                            var levels = emptyList<LevelToCopy>()
+                            db.attached(layer.file) { levels = levelsToCopy(db, where(layer, crop)) }
+                            levels
+                        }
+                        val total = plans.sumOf { levels -> levels.sumOf { it.tiles } }
+                        var done = 0L
                         rasterLayers.forEachIndexed { index, layer ->
                             job.ensureActive()
-                            onProgress(CombineProgress(index + 1, rasterLayers.size, layer.file.name))
+                            fun report() = onProgress(
+                                CombineProgress(index + 1, rasterLayers.size, layer.file.name, copying = CombineProgress.Blending(done.toInt(), total.toInt())),
+                            )
+                            report()
                             db.attached(layer.file) {
                                 if (index == 0) firstMetadata = readMetadata(db)
-                                db.inTransaction {
-                                    db.run("INSERT OR IGNORE INTO tiles (zoom_level, tile_column, tile_row, tile_data) SELECT zoom_level, tile_column, tile_row, tile_data FROM source.tiles ${where(layer, crop)}")
+                                val filter = where(layer, crop).ifEmpty { "WHERE 1" }
+                                for (level in plans[index]) {
+                                    // Slices of columns of about COPY_SLICE tiles each, as if spread evenly.
+                                    val columns = level.lastColumn - level.firstColumn + 1L
+                                    val width = (columns * COPY_SLICE / level.tiles.coerceAtLeast(1)).coerceIn(1, columns).toInt()
+                                    val before = done
+                                    var from = level.firstColumn
+                                    while (from <= level.lastColumn) {
+                                        job.ensureActive()
+                                        val to = minOf(level.lastColumn, from + width - 1)
+                                        db.inTransaction {
+                                            db.run(
+                                                "INSERT OR IGNORE INTO tiles (zoom_level, tile_column, tile_row, tile_data) SELECT zoom_level, tile_column, tile_row, tile_data " +
+                                                    "FROM source.tiles $filter AND zoom_level = ${level.zoom} AND tile_column BETWEEN $from AND $to",
+                                            )
+                                        }
+                                        done = before + level.tiles * (to - level.firstColumn + 1) / columns
+                                        report()
+                                        from = to + 1
+                                    }
+                                    done = before + level.tiles
                                 }
                             }
                         }
@@ -350,6 +381,16 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
             }
         } finally {
             maps.forEach { it.close() }
+        }
+    }
+
+    /** How many tiles a map has to copy at one level, and the columns they lie in. */
+    private data class LevelToCopy(val zoom: Int, val tiles: Long, val firstColumn: Int, val lastColumn: Int)
+
+    /** The attached map's tiles that [filter] keeps, level by level. */
+    private fun levelsToCopy(db: Connection, filter: String): List<LevelToCopy> = db.createStatement().use { statement ->
+        statement.executeQuery("SELECT zoom_level, COUNT(*), MIN(tile_column), MAX(tile_column) FROM source.tiles $filter GROUP BY zoom_level ORDER BY zoom_level").use { rows ->
+            buildList { while (rows.next()) add(LevelToCopy(rows.getInt(1), rows.getLong(2), rows.getInt(3), rows.getInt(4))) }
         }
     }
 
@@ -534,6 +575,8 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
         private const val BATCH = 200
         /** Places read, or written, at a time when there are many. */
         private const val PAGE = 10_000
+        /** About how many tiles are copied at a time, between reports of how far copying has got. */
+        private const val COPY_SLICE = 20_000L
         private const val VECTOR_MAX_ZOOM = 22
         private const val MAX_LEVEL = 22
         /** Roughly how long drawing one vector tile and mixing it takes, for the estimate. */

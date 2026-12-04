@@ -186,8 +186,9 @@ internal fun MapPreviewPage(
     MapInfoDialog(mapInfo, onClose = info::close)
 
     combining.notice?.let { notice ->
-        if (notice.isError) ErrorDialog(notice.title, notice.message, onDismiss = combine::dismissNotice)
-        else SuccessDialog(notice.title, notice.message, onDismiss = combine::dismissNotice)
+        // A save's result stays until Done (or OK) is clicked, so a stray click doesn't lose it.
+        if (notice.isError) ErrorDialog(notice.title, notice.message, onDismiss = combine::dismissNotice, buttonsOnly = true)
+        else SuccessDialog(notice.title, notice.message, onDismiss = combine::dismissNotice, buttonsOnly = true)
     }
 
     editor.notice?.let { notice ->

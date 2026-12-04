@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.presentation.maps
 
+import kotlin.time.TimeMark
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.accord.hhtransfer.domain.model.CombineEstimate
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.TimeSource
 
 /** What to tell the person once a save has finished or failed. [saved] is the new map. */
 data class CombineNotice(val title: String, val message: String, val isError: Boolean = false, val saved: OfflineMapFile? = null)
@@ -61,6 +63,8 @@ data class CombineUiState(
     val drawingCrop: Boolean = false,
     /** A save past the fill warning size, waiting to be agreed to or called off. */
     val largeSave: CombineEstimate? = null,
+    /** When the save in progress started, to show how long it has run. */
+    val saveStartedAt: TimeMark? = null,
     /** Each chosen map's area and zoom levels by path, once read, to show where and when it is drawn. */
     val coverage: Map<String, OfflineMapInfo> = emptyMap(),
     /** What the map beside the panel shows now. */
@@ -375,15 +379,19 @@ class CombineViewModel(
                     return@launch
                 }
             }
+            // Timed from here: the check above is quick, and waiting on the dialog isn't saving.
+            val started = TimeSource.Monotonic.markNow()
+            _state.update { it.copy(saveStartedAt = started) }
             val result = combiner.save(layers, name, state.tileSize, state.crop) { progress -> _state.update { it.copy(progress = progress) } }
+            val took = timeTaken(started.elapsedNow().inWholeSeconds)
             result.fold(
                 onSuccess = { saved ->
                     _state.update {
                         it.copy(
-                            isActive = false, isSaving = false, progress = null, selected = emptyList(), crop = null, drawingCrop = false,
+                            isActive = false, isSaving = false, progress = null, saveStartedAt = null, selected = emptyList(), crop = null, drawingCrop = false,
                             notice = CombineNotice(
-                                "Combined map saved",
-                                "${saved.name} and its .json are in the staging folder next to the other raster maps. Clone the maps to send it to the handhelds.",
+                                "Combined map saved in $took",
+                                "${saved.name} and its .json are in the staging folder next to the other raster maps. Saving took $took. Clone the maps to send it to the handhelds.",
                                 saved = saved,
                             ),
                         )
@@ -393,7 +401,7 @@ class CombineViewModel(
                 },
                 onFailure = { error ->
                     _state.update {
-                        it.copy(isSaving = false, progress = null, notice = CombineNotice("Couldn't save the combined map", error.message ?: "The maps couldn't be combined.", isError = true))
+                        it.copy(isSaving = false, progress = null, saveStartedAt = null, notice = CombineNotice("Couldn't save the combined map", (error.message ?: "The maps couldn't be combined.") + " (after $took)", isError = true))
                     }
                 },
             )
@@ -404,7 +412,7 @@ class CombineViewModel(
     fun cancel() {
         if (_state.value.isSaving) {
             saving?.cancel()
-            _state.update { it.copy(isSaving = false, progress = null) }
+            _state.update { it.copy(isSaving = false, progress = null, saveStartedAt = null) }
             return
         }
         checking?.cancel()
@@ -420,4 +428,11 @@ class CombineViewModel(
     private companion object {
         const val CHECK_DELAY_MS = 250L
     }
+}
+
+/** A time taken, exactly enough to compare saves: "42 s", "12 min 4 s", "3 h 05 min". */
+fun timeTaken(seconds: Long): String = when {
+    seconds < 60 -> "$seconds s"
+    seconds < 3_600 -> "${seconds / 60} min ${seconds % 60} s"
+    else -> "${seconds / 3_600} h ${(seconds % 3_600 / 60).toString().padStart(2, '0')} min"
 }

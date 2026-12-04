@@ -1,5 +1,11 @@
 package com.accord.hhtransfer.ui.smartnav.combine
 
+import kotlin.time.TimeSource
+import com.accord.hhtransfer.presentation.maps.timeTaken
+import com.accord.hhtransfer.domain.model.CombineProgress
+import kotlin.time.TimeMark
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
 import com.accord.hhtransfer.ui.components.dialog.ConfirmationDialog
 import com.accord.hhtransfer.ui.smartnav.generation.NumberField
 import com.accord.hhtransfer.domain.model.sizeKm
@@ -194,9 +200,17 @@ internal fun CombinePanel(
             val progress = state.progress
             if (state.isSaving && progress != null) {
                 val blending = progress.blending
+                val copying = progress.copying
                 if (blending == null) {
-                    Text("Copying tiles from ${progress.sourceName} (${progress.index} of ${progress.count})", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    LinearProgressIndicator(progress = { (progress.index - 1f) / progress.count }, modifier = Modifier.fillMaxWidth())
+                    Text(
+                        "Copying tiles from ${progress.sourceName} (${progress.index} of ${progress.count})" +
+                            (copying?.let { ": ${"%,d".format(it.done)} of ${plural(it.total, "tile")}" } ?: ""),
+                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    LinearProgressIndicator(
+                        progress = { copying?.let { if (it.total == 0) 1f else it.done.toFloat() / it.total } ?: ((progress.index - 1f) / progress.count) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 } else {
                     Text(
                         if (state.hasVector) "Drawing ${progress.sourceName} into the tiles: ${"%,d".format(blending.done)} of ${plural(blending.total, "tile")}"
@@ -208,7 +222,7 @@ internal fun CombinePanel(
                     LinearProgressIndicator(progress = { if (blending.total == 0) 1f else blending.done.toFloat() / blending.total }, modifier = Modifier.fillMaxWidth())
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Muted("Large maps take a few minutes.", Modifier.weight(1f))
+                    Muted(saveTimeText(state.saveStartedAt, blending ?: progress.copying, stage = if (blending != null) "drawing" else "copying"), Modifier.weight(1f))
                     SecondaryButton("Cancel", viewModel::cancel, icon = Icons.Outlined.Close)
                 }
             } else {
@@ -247,6 +261,28 @@ internal fun CombinePanel(
             onResult = { save -> if (save) viewModel.save(onSaved, confirmed = true) else viewModel.dismissLargeSave() },
         )
     }
+}
+
+/**
+ * How long the save has run, moving on every second, and once tiles are being drawn, about how long
+ * is left at the speed so far.
+ */
+@Composable
+private fun saveTimeText(started: TimeMark?, blending: CombineProgress.Blending?, stage: String): String {
+    // Each stage is timed from its own start, so copying's pace doesn't skew drawing's.
+    val stageStarted = remember(started, stage) { TimeSource.Monotonic.markNow() }
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(started) {
+        while (started != null) {
+            delay(1_000)
+            tick++
+        }
+    }
+    if (started == null) return "Starting…"
+    val elapsed = remember(tick, started) { started.elapsedNow().inWholeSeconds }
+    val inStage = remember(tick, stageStarted) { stageStarted.elapsedNow().inWholeSeconds }
+    val left = blending?.takeIf { it.done > 0 && it.total > it.done && inStage >= 5 }?.let { inStage * (it.total - it.done) / it.done }
+    return "Saving for ${timeTaken(elapsed)}" + (left?.let { " · $stage: about ${timeTaken(it)} left" } ?: "")
 }
 
 /** A size in bytes as gigabytes, or megabytes when under one. */

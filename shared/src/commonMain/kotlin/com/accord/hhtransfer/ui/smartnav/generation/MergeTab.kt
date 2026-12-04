@@ -1,5 +1,7 @@
 package com.accord.hhtransfer.ui.smartnav.generation
 
+import com.accord.hhtransfer.ui.components.dialog.SuccessDialog
+import com.accord.hhtransfer.ui.components.dialog.ErrorDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +57,15 @@ internal fun MergeTab(
     val viewer by mapViewer.state.collectAsState()
     LaunchedEffect(maps) { combine.setMaps(maps) }
     LaunchedEffect(Unit) { combine.start() }
+    // A save's result stays until Done (or OK) is clicked; then the tab is ready for the next merge.
+    combining.notice?.let { notice ->
+        val done = {
+            combine.dismissNotice()
+            combine.start()
+        }
+        if (notice.isError) ErrorDialog(notice.title, notice.message, onDismiss = combine::dismissNotice, buttonsOnly = true)
+        else SuccessDialog(notice.title, notice.message, onDismiss = done, buttonsOnly = true)
+    }
 
     Column(modifier.fillMaxSize()) {
         Row(

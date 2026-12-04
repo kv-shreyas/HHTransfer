@@ -118,7 +118,8 @@ class DialogAction(
  * Cancel), [secondary] (outlined) and [primary] (filled; red for a destructive kind).
  *
  * [onDismissRequest] runs on Escape, and on a click outside unless [dismissOnClickOutside] is false
- * (keep it false while a choice must be made).
+ * (keep it false while a choice must be made). With [buttonsOnly], neither closes it: only its buttons
+ * do, for a result that shouldn't be missed by a stray click.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -133,13 +134,14 @@ fun HHDialog(
     secondary: DialogAction? = null,
     dismiss: DialogAction? = null,
     dismissOnClickOutside: Boolean = true,
+    buttonsOnly: Boolean = false,
     maxWidth: Dp = DIALOG_WIDTH,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val tone = kind.tone
     BasicAlertDialog(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(dismissOnClickOutside = dismissOnClickOutside),
+        properties = DialogProperties(dismissOnClickOutside = dismissOnClickOutside && !buttonsOnly, dismissOnBackPress = !buttonsOnly),
         modifier = Modifier.widthIn(max = maxWidth),
     ) {
         Surface(
@@ -307,10 +309,12 @@ fun SuccessDialog(
     details: List<String> = emptyList(),
     doneLabel: String = "Done",
     action: DialogAction? = null,
+    /** Closed only by its buttons: not by a click outside it, nor Escape. */
+    buttonsOnly: Boolean = false,
 ) {
     HHDialog(
         kind = DialogKind.Success, title = title, message = message, details = details, onDismissRequest = onDismiss,
-        primary = DialogAction(doneLabel, onClick = onDismiss), secondary = action,
+        primary = DialogAction(doneLabel, onClick = onDismiss), secondary = action, buttonsOnly = buttonsOnly,
     )
 }
 
@@ -359,9 +363,11 @@ fun ErrorDialog(
     onDismiss: () -> Unit,
     details: List<String> = emptyList(),
     onRetry: (() -> Unit)? = null,
+    /** Closed only by its buttons: not by a click outside it, nor Escape. */
+    buttonsOnly: Boolean = false,
 ) {
     HHDialog(
-        kind = DialogKind.Error, title = title, message = message, details = details, onDismissRequest = onDismiss,
+        kind = DialogKind.Error, title = title, message = message, details = details, onDismissRequest = onDismiss, buttonsOnly = buttonsOnly,
         primary = onRetry?.let { DialogAction("Try again", icon = Icons.Outlined.Refresh, onClick = it) } ?: DialogAction("OK", onClick = onDismiss),
         dismiss = if (onRetry != null) DialogAction("Close", onClick = onDismiss) else null,
     )

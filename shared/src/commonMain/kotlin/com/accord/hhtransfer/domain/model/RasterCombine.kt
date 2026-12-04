@@ -117,7 +117,14 @@ object CombineRules {
  * How far saving a combined raster map has got: copying the tiles of source [index] (from 1) of
  * [count], or, with [blending], mixing the tiles where the see-through map [sourceName] lies over others.
  */
-data class CombineProgress(val index: Int, val count: Int, val sourceName: String, val blending: Blending? = null) {
+data class CombineProgress(
+    val index: Int,
+    val count: Int,
+    val sourceName: String,
+    val blending: Blending? = null,
+    /** While copying: tiles copied so far from all the raster maps, of all there are to copy. */
+    val copying: Blending? = null,
+) {
     data class Blending(val done: Int, val total: Int)
 }
 
