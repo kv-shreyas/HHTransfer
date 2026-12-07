@@ -18,12 +18,12 @@ object AppUpdateTarget {
     const val SMARTNAV_PACKAGE = "com.example.smartnav_v3"
 
     /** The SecureQT transfer app's own folder, which it can always read; the APK waits here to be installed. */
-    const val INBOX = "/sdcard/Android/data/com.example.securequicktransferapp/files/HHTransfer"
+    const val INBOX = "/sdcard/Android/data/com.accord.hhtransfer.client/files/HHTransfer"
 
     const val APK_NAME = "smartnav_update.apk"
 
     /** The SecureQT transfer app itself: it can update itself, restarting as Android replaces it. */
-    const val SECUREQT_PACKAGE = "com.example.securequicktransferapp"
+    const val SECUREQT_PACKAGE = "com.accord.hhtransfer.client"
 
     /** The name a SecureQT update is uploaded under, in [INBOX]. */
     const val SECUREQT_APK_NAME = "secureqt_update.apk"

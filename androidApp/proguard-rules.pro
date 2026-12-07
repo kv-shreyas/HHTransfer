@@ -80,8 +80,8 @@
 ########################################
 # ✅ Usb Communication & SDK Data models
 ########################################
--keep class com.example.securequicktransferapp.domain.model.** { *; }
--keep class com.example.securequicktransferapp.data.usb.** { *; }
+-keep class com.accord.hhtransfer.client.domain.model.** { *; }
+-keep class com.accord.hhtransfer.client.data.usb.** { *; }
 -keep class com.example.secureqt.sdk.** { *; }
 -keep class android.hardware.usb.** { *; }
 

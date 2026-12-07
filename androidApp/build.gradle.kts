@@ -23,9 +23,8 @@ android {
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        // Kept from SecureQuickTransfer so installed devices update in place, and because the host
-        // still addresses the client by this id (shared/.../domain/model/AppUpdate.kt).
-        applicationId = "com.example.securequicktransferapp"
+        // The host addresses the client by this id (shared/.../domain/model/AppUpdate.kt); keep them in step.
+        applicationId = "com.accord.hhtransfer.client"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 2
