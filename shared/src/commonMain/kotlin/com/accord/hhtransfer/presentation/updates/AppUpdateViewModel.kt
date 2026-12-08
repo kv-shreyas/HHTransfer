@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.presentation.updates
 
+import com.accord.hhtransfer.presentation.transfer.TransferScheduler
 import com.accord.hhtransfer.domain.usecase.UpdateOsOnTheGoUseCase
 import com.accord.hhtransfer.domain.repository.OsUpdateRepository
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
@@ -81,6 +82,9 @@ enum class UpdateKind(val fileLabel: String, val extension: String) {
 /** An update waiting for the "are you sure" answer: what, where to, and from which file. */
 data class PendingUpdate(val kind: UpdateKind, val devices: List<UsbDevice>, val filePath: String)
 
+/** A [kind] update that wasn't started because [busy] phones (by label) are transferring data. */
+data class UpdateBlockedByTransfer(val kind: UpdateKind, val busy: List<String>)
+
 data class AppUpdateUiState(
     /** Which SmartNav each phone has, once asked. */
     val installed: Map<String, InstalledApp> = emptyMap(),
@@ -92,6 +96,8 @@ data class AppUpdateUiState(
     /** Restart each phone into the new OS as soon as it is applied. */
     val restartWhenDone: Boolean = true,
     val confirm: PendingUpdate? = null,
+    /** Shown instead of [confirm] while a target phone is transferring data; it only explains. */
+    val blockedByTransfer: UpdateBlockedByTransfer? = null,
     /** A file picked from this computer, used instead of the staged one. */
     val chosenFiles: Map<UpdateKind, LocalFile> = emptyMap(),
     /** Why the last pick wasn't taken, until the next pick. */
@@ -125,6 +131,8 @@ class AppUpdateViewModel(
     private val updateOs: UpdateOsOnTheGoUseCase? = null,
     private val osUpdates: OsUpdateRepository? = null,
     private val workspace: LocalWorkspaceRepository? = null,
+    /** The Transfers screen's queue, to tell when a phone is busy; null leaves the check out. */
+    private val transfers: TransferScheduler? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AppUpdateUiState())
@@ -239,9 +247,19 @@ class AppUpdateViewModel(
             logger.w(TAG, "$kind update for ${devices.ids()} ignored: another update is still running")
             return
         }
+        // An update mustn't share a phone's link with a transfer (SmartNav restarts, the receiver is
+        // flashed, update_engine writes the OS), so it isn't offered while one runs.
+        val busy = devices.filter { device -> transfers?.items?.value.orEmpty().any { it.deviceId == device.id && !it.status.isFinished } }
+        if (busy.isNotEmpty()) {
+            logger.w(TAG, "$kind update for ${devices.ids()} not started: ${busy.ids()} transferring data")
+            _state.update { it.copy(blockedByTransfer = UpdateBlockedByTransfer(kind, busy.map { d -> d.label })) }
+            return
+        }
         logger.i(TAG, "$kind update requested: $path -> ${devices.ids()}; waiting for confirmation")
         _state.update { it.copy(confirm = PendingUpdate(kind, devices, path)) }
     }
+
+    fun dismissBlockedByTransfer() = _state.update { it.copy(blockedByTransfer = null) }
 
     fun confirm(accept: Boolean) {
         val pending = _state.value.confirm ?: return

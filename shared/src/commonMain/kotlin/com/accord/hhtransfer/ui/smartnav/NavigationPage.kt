@@ -909,6 +909,13 @@ private fun Confirmation(confirmation: NavigationConfirmation, viewModel: Naviga
             icon = Icons.Outlined.Upload,
             onResult = viewModel::confirm,
         )
+        // A phone is already transferring: queue the push behind it, or leave it for now.
+        is NavigationConfirmation.TransferInProgress -> TransferInProgressDialog(
+            busy = confirmation.busy,
+            action = "push",
+            onClose = { viewModel.confirm(false) },
+            onAddToQueue = { viewModel.confirm(true) },
+        )
     }
 }
 

@@ -98,6 +98,18 @@ internal fun UpdateOnTheGoCards(
         viewModel.checkOs(targets)
     }
 
+    state.blockedByTransfer?.let { blocked ->
+        TransferInProgressDialog(
+            busy = blocked.busy,
+            action = when (blocked.kind) {
+                UpdateKind.App -> "SmartNav update"
+                UpdateKind.Firmware -> "firmware update"
+                UpdateKind.Os -> "OS update"
+            },
+            onClose = viewModel::dismissBlockedByTransfer,
+        )
+    }
+
     state.confirm?.let { pending ->
         val file = when (pending.kind) {
             UpdateKind.App -> appFile

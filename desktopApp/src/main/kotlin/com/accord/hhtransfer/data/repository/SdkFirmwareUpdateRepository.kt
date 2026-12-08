@@ -31,6 +31,7 @@ class SdkFirmwareUpdateRepository(
     private val logger: AppLogger = NoOpLogger,
     private val client: ClientProvider,
     private val timing: Timing = Timing(),
+    private val links: DeviceLinks = DeviceLinks(client, logger),
 ) : FirmwareUpdateRepository {
 
     /** How long to wait for the phone; tests shorten these. */
@@ -129,12 +130,14 @@ class SdkFirmwareUpdateRepository(
 
     /** Sends a command and waits up to [timeoutMs] for its answer; null when the phone doesn't answer in time. */
     private suspend fun command(deviceId: String, id: Byte, payload: ByteArray, timeoutMs: Long): ByteArray? =
-        withTimeoutOrNull(timeoutMs.milliseconds) {
-            val connected = client(deviceId) ?: run {
-                logger.w(TAG, "[$deviceId] not connected")
-                throw HostError.NotConnected()
+        links.exclusive(deviceId, "firmware command 0x%02x".format(id)) {
+            withTimeoutOrNull(timeoutMs.milliseconds) {
+                val connected = client(deviceId) ?: run {
+                    logger.w(TAG, "[$deviceId] not connected")
+                    throw HostError.NotConnected()
+                }
+                connected.executeCustomCommand(id, payload)
             }
-            connected.executeCustomCommand(id, payload)
         }
 
     private class Status(val phase: Int, val result: Int, val percent: Int, val step: String, val message: String, val version: String)

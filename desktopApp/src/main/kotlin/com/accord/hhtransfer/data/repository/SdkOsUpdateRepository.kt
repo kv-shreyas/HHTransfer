@@ -28,6 +28,7 @@ class SdkOsUpdateRepository(
     private val logger: AppLogger = NoOpLogger,
     private val client: ClientProvider,
     private val timing: Timing = Timing(),
+    private val links: DeviceLinks = DeviceLinks(client, logger),
 ) : OsUpdateRepository {
 
     data class Timing(
@@ -120,10 +121,13 @@ class SdkOsUpdateRepository(
         }
     }
 
+    /** One command at a time on the phone's link; [timeoutMs] counts from when it is this command's turn. */
     private suspend fun command(deviceId: String, id: Byte, payload: ByteArray, timeoutMs: Long): ByteArray? =
-        withTimeoutOrNull(timeoutMs.milliseconds) {
-            val connected = client(deviceId) ?: throw HostError.NotConnected()
-            connected.executeCustomCommand(id, payload)
+        links.exclusive(deviceId, "OS update command 0x%02x".format(id)) {
+            withTimeoutOrNull(timeoutMs.milliseconds) {
+                val connected = client(deviceId) ?: throw HostError.NotConnected()
+                connected.executeCustomCommand(id, payload)
+            }
         }
 
     private fun tooOld() = HostError.InvalidInput(

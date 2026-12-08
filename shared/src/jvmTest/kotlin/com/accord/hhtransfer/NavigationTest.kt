@@ -27,6 +27,10 @@ import com.accord.hhtransfer.presentation.navigation.NavigationEditor
 import com.accord.hhtransfer.presentation.navigation.NavigationTab
 import com.accord.hhtransfer.presentation.port.LocalPath
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
+import com.accord.hhtransfer.presentation.transfer.TransferItem
+import com.accord.hhtransfer.presentation.transfer.TransferScheduler
+import com.accord.hhtransfer.presentation.transfer.TransferStatus
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -74,6 +78,12 @@ private class FakePhone(var files: MutableMap<String, Long> = mutableMapOf("smar
         return Result.success(Unit)
     }
     override fun cancelActive(deviceId: String) = Unit
+}
+
+/** The Transfers queue, holding whatever each test puts in it. */
+private class FakeQueue(items: List<TransferItem> = emptyList()) : TransferScheduler {
+    override val items = MutableStateFlow(items)
+    override fun enqueue(deviceId: String, request: TransferRequest): Long = error("not used")
 }
 
 /** Keeps the data in memory and records what the view model asked for. */
@@ -134,9 +144,9 @@ class NavigationTest {
 
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(database: FakeDatabase, phone: FakePhone = FakePhone()): NavigationDataViewModel {
+    private fun viewModel(database: FakeDatabase, phone: FakePhone = FakePhone(), queue: TransferScheduler? = null): NavigationDataViewModel {
         val push = PushNavigationDatabaseUseCase(database, phone, phone)
-        return NavigationDataViewModel(database, push, PushSelectedNavigationUseCase(database, phone, push), PullNavigationDatabaseUseCase(database, phone), NoPicker) { 1_000L }
+        return NavigationDataViewModel(database, push, PushSelectedNavigationUseCase(database, phone, push), PullNavigationDatabaseUseCase(database, phone), NoPicker, queue) { 1_000L }
             .also { it.load("/ws") }
     }
 
@@ -390,5 +400,41 @@ class NavigationTest {
         vm.confirm(true)
         assertEquals(DeviceSync.Pushed(1_000L), vm.state.value.sync["a"])
         assertEquals("rename smartnav.db.incoming -> smartnav.db", phone.log.last())
+    }
+
+    @Test
+    fun pushingToAPhoneThatIsTransferringAsksToQueueOrClose() = runTest {
+        val phone = FakePhone()
+        val running = TransferItem(1, "a", "Phone", TransferRequest.SendDirectory("/l/maps", "/r", "maps"), TransferStatus.Running(TransferProgress(1, 10), 0))
+        val vm = viewModel(FakeDatabase(sample), phone, FakeQueue(listOf(running)))
+        val devices = listOf(UsbDevice("a", "Phone", isAccessoryMode = true))
+
+        vm.askPush(devices)
+        vm.confirm(true)
+        val alert = assertIs<NavigationConfirmation.TransferInProgress>(vm.state.value.confirmation)
+        assertEquals(listOf("Phone"), alert.busy)
+        assertTrue(phone.log.isEmpty(), "nothing is pushed until a choice is made")
+
+        // Close leaves it.
+        vm.confirm(false)
+        assertNull(vm.state.value.confirmation)
+        assertTrue(phone.log.isEmpty())
+
+        // Add to queue pushes, once the phone's link is free.
+        vm.askPush(devices)
+        vm.confirm(true)
+        vm.confirm(true)
+        assertEquals(DeviceSync.Pushed(1_000L), vm.state.value.sync["a"])
+        assertEquals("rename smartnav.db.incoming -> smartnav.db", phone.log.last())
+    }
+
+    @Test
+    fun finishedTransfersDontHoldUpAPush() = runTest {
+        val done = TransferItem(1, "a", "Phone", TransferRequest.SendFile("/l/a", "/r", "a"), TransferStatus.Completed(5))
+        val vm = viewModel(FakeDatabase(sample), FakePhone(), FakeQueue(listOf(done)))
+        vm.askPush(listOf(UsbDevice("a", "Phone", isAccessoryMode = true)))
+        vm.confirm(true)
+        assertNull(vm.state.value.confirmation)
+        assertEquals(DeviceSync.Pushed(1_000L), vm.state.value.sync["a"])
     }
 }

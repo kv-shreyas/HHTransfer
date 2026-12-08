@@ -498,6 +498,12 @@ private fun Confirmation(confirmation: SmartNavConfirmation, viewModel: SmartNav
             skipHint = "Skip existing keeps what is on each device and copies only new files.",
             onChoice = viewModel::resolveDeviceConflict,
         )
+        is SmartNavConfirmation.TransferInProgress -> TransferInProgressDialog(
+            busy = confirmation.busy,
+            action = confirmation.action,
+            onClose = { viewModel.resolveTransferInProgress(addToQueue = false) },
+            onAddToQueue = { viewModel.resolveTransferInProgress(addToQueue = true) },
+        )
         is SmartNavConfirmation.ReplaceLocalFiles -> ConflictDialog(
             title = "Base files already exist",
             intro = "The workspace already has these files.",

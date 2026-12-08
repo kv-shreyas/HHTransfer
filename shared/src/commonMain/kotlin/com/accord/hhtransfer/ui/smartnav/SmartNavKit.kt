@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AddToQueue
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.BasicAlertDialog
@@ -344,6 +345,37 @@ internal fun ConfirmDialog(
     icon: ImageVector? = null,
 ) {
     ConfirmationDialog(title, body, confirmLabel, onResult, details, destructive, icon)
+}
+
+/**
+ * "Data Transfer in Progress": the [busy] phones (by label) are already transferring data. With
+ * [onAddToQueue], the [action] (such as "push", "upload", "clone") can be queued to start once that
+ * transfer finishes, or the dialog closed. Without it the dialog only explains, with Close: for
+ * updates that mustn't share the phone's link with a transfer.
+ */
+@Composable
+internal fun TransferInProgressDialog(
+    busy: List<String>,
+    action: String,
+    onClose: () -> Unit,
+    onAddToQueue: (() -> Unit)? = null,
+) {
+    val who = if (busy.size == 1) "${busy.single()} is" else "These phones are"
+    HHDialog(
+        kind = DialogKind.Warning,
+        title = "Data Transfer in Progress",
+        message = if (onAddToQueue != null) {
+            "$who already transferring data. Add this $action to the queue to start it once that transfer finishes, or close and try later."
+        } else {
+            "$who already transferring data. Wait for the transfer to finish (see Transfers), then start the $action."
+        },
+        details = if (busy.size > 1) busy else emptyList(),
+        primary = onAddToQueue?.let { DialogAction("Add to queue", icon = Icons.Outlined.AddToQueue, onClick = it) }
+            ?: DialogAction("Close", onClick = onClose),
+        dismiss = if (onAddToQueue != null) DialogAction("Close", onClick = onClose) else null,
+        onDismissRequest = onClose,
+        dismissOnClickOutside = false,
+    )
 }
 
 // ---- The staging folder: one quiet line under a page heading

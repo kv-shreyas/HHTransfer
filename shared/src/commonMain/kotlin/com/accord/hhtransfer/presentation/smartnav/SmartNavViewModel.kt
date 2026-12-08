@@ -50,6 +50,12 @@ sealed interface SmartNavConfirmation {
     ) : SmartNavConfirmation {
         val count: Int get() = conflicts.values.sumOf { folders -> folders.values.sumOf { it.size } }
     }
+
+    /**
+     * An upload ([action]: "map upload", "clone") was asked for, but [busy] target phones (by label)
+     * are already transferring. Adding it to the queue checks and queues it once their link is free.
+     */
+    data class TransferInProgress(val busy: List<String>, val action: String) : SmartNavConfirmation
 }
 
 enum class ConflictChoice { Replace, Skip, Cancel }
@@ -175,6 +181,9 @@ class SmartNavViewModel(
     /** The upload waiting on a [SmartNavConfirmation.ReplaceDeviceFiles] answer, with each device's conflicts. */
     private var pendingUpload: PendingUpload? = null
 
+    /** The upload waiting on the "Data Transfer in Progress" choice. */
+    private var queuedUpload: (() -> Unit)? = null
+
     private class PendingUpload(val task: SmartNavTask, val items: List<UploadItem>, val conflicts: Map<String, Set<PlannedFile>>)
 
     // Devices seen connected before, so a reconnect does not re-tick one the user unticked.
@@ -271,7 +280,7 @@ class SmartNavViewModel(
 
     fun clearFolderSelection() = _state.update { it.copy(selectedFolders = emptySet()) }
 
-    fun cloneSelected() = upload(SmartNavTask.Clone, cloneSummary(), cloneItems())
+    fun cloneSelected() = upload(SmartNavTask.Clone, cloneSummary(), cloneItems(), askIfBusy = "clone")
 
     /** Checks the target devices for files that cloning would replace, without copying anything. */
     fun checkCloneConflicts() = upload(SmartNavTask.Clone, cloneSummary(), cloneItems(), dryRun = true)
@@ -330,7 +339,7 @@ class SmartNavViewModel(
         val items = chosen.flatMap { set ->
             set.files.map { file -> UploadItem.Single(PlannedFile(file.path, "$mapsOnDevice/${file.relativeDirectory}", file.name)) }
         }
-        upload(SmartNavTask.Maps, "Uploading ${if (chosen.size == 1) "1 map set" else "${chosen.size} map sets"}.", items)
+        upload(SmartNavTask.Maps, "Uploading ${if (chosen.size == 1) "1 map set" else "${chosen.size} map sets"}.", items, askIfBusy = "map upload")
     }
 
     // Updates
@@ -440,6 +449,14 @@ class SmartNavViewModel(
         }
     }
 
+    /** The "Data Transfer in Progress" choice: queue the upload behind the running transfer, or drop it. */
+    fun resolveTransferInProgress(addToQueue: Boolean) {
+        val upload = queuedUpload ?: return
+        queuedUpload = null
+        _state.update { it.copy(confirmation = null) }
+        if (addToQueue) upload()
+    }
+
     fun dismissMessage() = _state.update { it.copy(message = null, error = null) }
 
     private suspend fun writeBaseStructure(overwrite: Boolean) {
@@ -464,12 +481,38 @@ class SmartNavViewModel(
      * then queues the upload on each device. A device that cannot be checked stops the whole upload,
      * so nothing is overwritten without asking. A [dryRun] only reports what it found.
      */
-    private fun upload(task: SmartNavTask, summary: String, items: List<UploadItem>, dryRun: Boolean = false) {
+    /**
+     * With [askIfBusy] (what the upload is called, for the dialog), target phones that are already
+     * transferring get the "Data Transfer in Progress" choice first.
+     */
+    private fun upload(
+        task: SmartNavTask,
+        summary: String,
+        items: List<UploadItem>,
+        dryRun: Boolean = false,
+        askIfBusy: String? = null,
+    ) {
+        val targets = _state.value.targets
+        if (_state.value.isWorking || targets.isEmpty() || items.isEmpty()) return
+        if (askIfBusy != null && !dryRun) {
+            val busy = targets.filter { device -> transfers.items.value.any { it.deviceId == device.id && !it.status.isFinished } }
+            if (busy.isNotEmpty()) {
+                val labels = busy.map { it.label }
+                queuedUpload = { startUpload(task, summary, items, dryRun = false, note = "Queued: the $askIfBusy starts on ${labels.joinToString()} once the current transfer finishes.") }
+                _state.update { it.copy(confirmation = SmartNavConfirmation.TransferInProgress(labels, askIfBusy)) }
+                return
+            }
+        }
+        startUpload(task, summary, items, dryRun, note = null)
+    }
+
+    private fun startUpload(task: SmartNavTask, summary: String, items: List<UploadItem>, dryRun: Boolean, note: String?) {
         val targets = _state.value.targets
         if (_state.value.isWorking || targets.isEmpty() || items.isEmpty()) return
         val files = items.flatMap { it.files }
         viewModelScope.launch {
-            _state.update { it.copy(isWorking = true, message = null, error = null) }
+            // Checking the phones for existing files waits its turn behind the running transfer.
+            _state.update { it.copy(isWorking = true, message = note, error = null) }
             val results = coroutineScope {
                 targets.map { device -> async { device to findConflicts(device.id, files) } }.awaitAll()
             }

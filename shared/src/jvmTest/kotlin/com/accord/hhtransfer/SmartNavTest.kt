@@ -424,7 +424,18 @@ class SmartNavTest {
         assertEquals(2, sets.first().fileCount)
         assertEquals(15L, sets.first().sizeBytes)
         assertNull(sets.first().mapFile)
-        assertEquals(setOf("vector/north", "raster/sat"), vm.state.value.selectedMapSets, "new sets start ticked")
+        assertEquals(emptySet<String>(), vm.state.value.selectedMapSets, "new sets start unticked")
+    }
+
+    @Test
+    fun selectAllTicksAndUnticksTheGivenSets() = runTest {
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(listOf(smartNavMaps)), RecordingScheduler())
+        vm.setMapSetsSelected(smartNavMapsKeys, selected = true)
+        assertEquals(smartNavMapsKeys.toSet(), vm.state.value.selectedMapSets)
+        vm.setMapSetsSelected(listOf("vector/India_latest"), selected = false)
+        assertEquals(smartNavMapsKeys.toSet() - "vector/India_latest", vm.state.value.selectedMapSets)
+        vm.setMapSetsSelected(smartNavMapsKeys, selected = false)
+        assertEquals(emptySet<String>(), vm.state.value.selectedMapSets)
     }
 
     @Test
@@ -497,7 +508,7 @@ class SmartNavTest {
     fun uploadingAMapSendsItsFileAndCompanionsToTheSamePlacesOnTheDevice() = runTest {
         val scheduler = RecordingScheduler()
         val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(listOf(smartNavMaps)), scheduler)
-        smartNavMapsKeys.filter { it != "vector/India_latest" }.forEach(vm::toggleMapSet)
+        vm.toggleMapSet("vector/India_latest")
         vm.uploadMapSets()
         val vectorDir = MapType.Vector.remoteDirectory
         assertEquals(
@@ -549,5 +560,39 @@ class SmartNavTest {
         assertTrue(!vm.state.value.credentialsAreDefaults)
         vm.resetCredentials()
         assertTrue(vm.state.value.credentialsAreDefaults)
+    }
+
+    @Test
+    fun aMapUploadToAPhoneThatIsTransferringAsksToQueueOrClose() = runTest {
+        val scheduler = RecordingScheduler()
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(listOf(smartNavMaps)), scheduler)
+        // Something is already running on the phone.
+        scheduler.enqueue("a", TransferRequest.SendFile("/l/big", "/r", "big"))
+        vm.toggleMapSet("vector/India_latest")
+
+        vm.uploadMapSets()
+        val alert = assertIs<SmartNavConfirmation.TransferInProgress>(vm.state.value.confirmation)
+        assertEquals("map upload", alert.action)
+        assertEquals(1, scheduler.requests.size, "nothing is queued until a choice is made")
+
+        vm.resolveTransferInProgress(addToQueue = false)
+        assertNull(vm.state.value.confirmation)
+        assertEquals(1, scheduler.requests.size)
+
+        vm.uploadMapSets()
+        vm.resolveTransferInProgress(addToQueue = true)
+        assertTrue(scheduler.on("a").any { it is TransferRequest.SendFile && it.fileName == "India_latest.map" })
+    }
+
+    @Test
+    fun aMapUploadDoesntAskOnceTheEarlierTransferHasFinished() = runTest {
+        val scheduler = RecordingScheduler()
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(listOf(smartNavMaps)), scheduler)
+        scheduler.enqueue("a", TransferRequest.SendFile("/l/big", "/r", "big"))
+        scheduler.finishAll()
+        vm.toggleMapSet("vector/India_latest")
+        vm.uploadMapSets()
+        assertNull(vm.state.value.confirmation)
+        assertTrue(scheduler.on("a").any { it is TransferRequest.SendFile && it.fileName == "India_latest.map" })
     }
 }

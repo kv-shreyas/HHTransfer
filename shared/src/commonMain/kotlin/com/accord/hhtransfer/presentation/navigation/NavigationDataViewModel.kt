@@ -15,6 +15,7 @@ import com.accord.hhtransfer.domain.repository.NavigationDataRepository
 import com.accord.hhtransfer.domain.usecase.PullNavigationDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.PushNavigationDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.PushSelectedNavigationUseCase
+import com.accord.hhtransfer.presentation.transfer.TransferScheduler
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -101,6 +102,13 @@ sealed interface NavigationConfirmation {
         val routes: List<String>,
         val broughtAlong: List<String>,
     ) : NavigationConfirmation
+
+    /**
+     * A push was confirmed, but [busy] phones (by label) are already transferring. Adding it to the
+     * queue runs [push] anyway: it waits its turn on each phone's link and starts once that phone's
+     * transfer is done.
+     */
+    data class TransferInProgress(val busy: List<String>, val push: NavigationConfirmation) : NavigationConfirmation
 }
 
 sealed interface DeviceSync {
@@ -166,6 +174,8 @@ class NavigationDataViewModel(
     private val pushSelected: PushSelectedNavigationUseCase,
     private val pull: PullNavigationDatabaseUseCase,
     private val pathPicker: LocalPathPicker,
+    /** The Transfers screen's queue, to tell when a phone is already busy; null leaves the check out. */
+    private val transfers: TransferScheduler? = null,
     private val now: () -> Long = { 0L },
 ) : ViewModel() {
 
@@ -451,8 +461,37 @@ class NavigationDataViewModel(
             }
             is NavigationConfirmation.DeleteChecked -> deleteChecked(confirmation)
             is NavigationConfirmation.ReplaceFromDevice -> pullFrom(confirmation.device)
-            is NavigationConfirmation.PushToDevices -> pushTo(confirmation.devices)
-            is NavigationConfirmation.PushSelected -> pushSelectedTo(confirmation.devices)
+            is NavigationConfirmation.PushToDevices, is NavigationConfirmation.PushSelected -> {
+                val devices = devicesOf(confirmation)
+                val busy = devices.filter { isTransferring(it) }
+                if (busy.isEmpty()) {
+                    startPush(confirmation, queuedBehind = emptyList())
+                } else {
+                    _state.update { it.copy(confirmation = NavigationConfirmation.TransferInProgress(busy.map { d -> d.label }, confirmation)) }
+                }
+            }
+            is NavigationConfirmation.TransferInProgress -> startPush(confirmation.push, queuedBehind = confirmation.busy)
+        }
+    }
+
+    private fun devicesOf(push: NavigationConfirmation): List<UsbDevice> = when (push) {
+        is NavigationConfirmation.PushToDevices -> push.devices
+        is NavigationConfirmation.PushSelected -> push.devices
+        else -> emptyList()
+    }
+
+    /** Busy when the Transfers queue has something waiting or running for it, or a push is still going. */
+    private fun isTransferring(device: UsbDevice): Boolean =
+        _state.value.sync[device.id] is DeviceSync.Pushing ||
+            transfers?.items?.value.orEmpty().any { it.deviceId == device.id && !it.status.isFinished }
+
+    private fun startPush(push: NavigationConfirmation, queuedBehind: List<String>) {
+        // Said while it waits, so a push that hasn't started yet isn't taken for a stuck one.
+        val note = if (queuedBehind.isEmpty()) null else "Queued: pushes to ${queuedBehind.joinToString()} once the current transfer finishes."
+        when (push) {
+            is NavigationConfirmation.PushToDevices -> pushTo(push.devices, note)
+            is NavigationConfirmation.PushSelected -> pushSelectedTo(push.devices, note)
+            else -> Unit
         }
     }
 
@@ -499,10 +538,10 @@ class NavigationDataViewModel(
     }
 
     /** Each phone has its own USB link, so they are updated at the same time. */
-    private fun pushTo(devices: List<UsbDevice>) {
+    private fun pushTo(devices: List<UsbDevice>, note: String? = null) {
         val path = _state.value.dbPath
         viewModelScope.launch {
-            _state.update { it.copy(sync = it.sync + devices.associate { d -> d.id to DeviceSync.Pushing }, message = null, error = null) }
+            _state.update { it.copy(sync = it.sync + devices.associate { d -> d.id to DeviceSync.Pushing }, message = note, error = null) }
             val results = coroutineScope { devices.map { device -> async { device to push(device.id, path) } }.awaitAll() }
             val failed = results.filter { it.second.isFailure }
             _state.update { state ->
@@ -518,12 +557,12 @@ class NavigationDataViewModel(
     }
 
     /** Adds the ticked items to each phone's own database, which keeps everything else it has. */
-    private fun pushSelectedTo(devices: List<UsbDevice>) {
+    private fun pushSelectedTo(devices: List<UsbDevice>, note: String? = null) {
         val state = _state.value
         val waypoints = state.checkedWaypoints
         val routes = state.checkedRoutes
         viewModelScope.launch {
-            _state.update { it.copy(sync = it.sync + devices.associate { d -> d.id to DeviceSync.Pushing }, message = null, error = null) }
+            _state.update { it.copy(sync = it.sync + devices.associate { d -> d.id to DeviceSync.Pushing }, message = note, error = null) }
             val results = coroutineScope {
                 devices.map { device -> async { device to pushSelected(device.id, state.dbPath, waypoints, routes) } }.awaitAll()
             }

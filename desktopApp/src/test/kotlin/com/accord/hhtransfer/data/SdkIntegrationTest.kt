@@ -11,6 +11,9 @@ import com.accord.hhtransfer.data.repository.SdkAppInstallRepository
 import com.accord.hhtransfer.data.repository.SdkFirmwareUpdateRepository
 import com.accord.hhtransfer.data.repository.SdkDeviceCommandRepository
 import com.accord.hhtransfer.data.repository.SdkFileTransferRepository
+import com.accord.hhtransfer.data.repository.DeviceLinks
+import com.accord.hhtransfer.data.repository.SdkRemoteFileRepository
+import kotlinx.coroutines.CompletableDeferred
 import com.accord.hhtransfer.data.repository.toDomain
 import com.accord.hhtransfer.domain.model.ConnectionState
 import com.accord.hhtransfer.domain.model.HostError
@@ -240,6 +243,62 @@ class SdkIntegrationTest {
         val again = async(start = CoroutineStart.UNDISPATCHED) { repository.execute("a", TransferRequest.SendDirectory("/l/p", "/r", "p")) {} }
         connected = FakeClient()
         assertIs<HostError.ConnectionLost>(withTimeout(5_000) { again.await() }.exceptionOrNull())
+    }
+
+    @Test
+    fun aFolderOperationThePhoneNeverAnswersFailsInsteadOfWaitingForever() = runBlocking<Unit> {
+        // A push lists the folder and renames the database; neither may hang the push for good.
+        val silent = object : FakeClient() {
+            override suspend fun listRemoteFiles(path: String): List<SdkRemoteFile> = awaitCancellation()
+            override suspend fun renameFile(remotePath: String, newName: String): Boolean = awaitCancellation()
+        }
+        val remote = SdkRemoteFileRepository(DeviceLinks({ silent }, callTimeoutMs = 200))
+        assertIs<HostError.OperationFailed>(withTimeout(5_000) { remote.list("a", "/sdcard/db") }.exceptionOrNull())
+        assertIs<HostError.OperationFailed>(withTimeout(5_000) { remote.rename("a", "/sdcard/db/x", "y") }.exceptionOrNull())
+    }
+
+    @Test
+    fun aFolderOperationIsGivenUpWhenItsPhoneGoesAway() = runBlocking<Unit> {
+        val silent = object : FakeClient() {
+            override suspend fun renameFile(remotePath: String, newName: String): Boolean = awaitCancellation()
+        }
+        var connected: ISecureTransferClient? = silent
+        val remote = SdkRemoteFileRepository { connected }
+        val result = async(start = CoroutineStart.UNDISPATCHED) { remote.rename("a", "/sdcard/db/x", "y") }
+        connected = FakeClient()
+        assertIs<HostError.ConnectionLost>(withTimeout(5_000) { result.await() }.exceptionOrNull())
+    }
+
+    @Test
+    fun aPhoneLinkCarriesOneOperationAtATime() = runBlocking<Unit> {
+        // A queued transfer and a push's folder listing to the same phone must not interleave.
+        val transferring = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var listedDuringTransfer = false
+        val client = object : FakeClient() {
+            override suspend fun sendDirectory(localDir: File, remotePath: String, onProgress: ((Long, Long) -> Unit)?): Boolean {
+                transferring.complete(Unit)
+                release.await()
+                return true
+            }
+            override suspend fun listRemoteFiles(path: String): List<SdkRemoteFile> {
+                if (!release.isCompleted) listedDuringTransfer = true
+                return listing
+            }
+        }
+        val links = DeviceLinks({ client })
+        val transfers = SdkFileTransferRepository({ client }, links)
+        val remote = SdkRemoteFileRepository(links)
+
+        val transfer = async { transfers.execute("a", TransferRequest.SendDirectory("/l/p", "/r", "p")) {} }
+        withTimeout(5_000) { transferring.await() }
+        val listing = async { remote.list("a", "/r") }
+        // The listing waits for the transfer; another phone's link would not.
+        assertTrue(withTimeoutOrNull(300.milliseconds) { listing.await() } == null)
+        release.complete(Unit)
+        assertTrue(withTimeout(5_000) { transfer.await() }.isSuccess)
+        assertTrue(withTimeout(5_000) { listing.await() }.isSuccess)
+        assertFalse(listedDuringTransfer)
     }
 
     @Test

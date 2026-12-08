@@ -27,22 +27,34 @@ typealias ClientProvider = (deviceId: String) -> ISecureTransferClient?
 
 private fun ClientProvider.require(deviceId: String): ISecureTransferClient = this(deviceId) ?: throw HostError.NotConnected()
 
-class SdkRemoteFileRepository(private val client: ClientProvider) : RemoteFileRepository {
+/**
+ * Folder operations on a phone. Each waits its turn on the phone's link and gives up when the phone
+ * stops answering or its session ends, rather than waiting forever (see [DeviceLinks.call]).
+ */
+class SdkRemoteFileRepository(private val links: DeviceLinks) : RemoteFileRepository {
+
+    /** With a link lock of its own; the app shares one [DeviceLinks] between all repositories. */
+    constructor(client: ClientProvider) : this(DeviceLinks(client))
 
     override suspend fun list(deviceId: String, path: String): Result<List<RemoteFile>> = sdkResult {
-        client.require(deviceId).listRemoteFiles(path).map { it.toDomain(path) }
+        links.call(deviceId, "list $path") { listRemoteFiles(path) }.map { it.toDomain(path) }
     }
 
     override suspend fun createFolder(deviceId: String, path: String): Result<Unit> = sdkResult {
-        client.require(deviceId).createFolder(path).orFail("create folder")
+        links.call(deviceId, "create folder $path") { createFolder(path) }.orFail("create folder")
     }
 
     override suspend fun rename(deviceId: String, path: String, newName: String): Result<Unit> = sdkResult {
-        client.require(deviceId).renameFile(path, newName).orFail("rename")
+        links.call(deviceId, "rename $path to $newName") { renameFile(path, newName) }.orFail("rename")
     }
 
+    // Deleting a folder of map tiles removes thousands of files, so it gets longer.
     override suspend fun delete(deviceId: String, path: String): Result<Unit> = sdkResult {
-        client.require(deviceId).deleteFile(path).orFail("delete")
+        links.call(deviceId, "delete $path", timeoutMs = DELETE_TIMEOUT_MS) { deleteFile(path) }.orFail("delete")
+    }
+
+    private companion object {
+        const val DELETE_TIMEOUT_MS = 5 * 60_000L
     }
 }
 
@@ -54,7 +66,13 @@ internal fun SdkRemoteFile.toDomain(parent: String) = RemoteFile(
     lastModifiedEpochMs = lastModified,
 )
 
-class SdkFileTransferRepository(private val client: ClientProvider) : FileTransferRepository {
+class SdkFileTransferRepository(
+    private val client: ClientProvider,
+    private val links: DeviceLinks,
+) : FileTransferRepository {
+
+    /** With a link lock of its own; the app shares one [DeviceLinks] between all repositories. */
+    constructor(client: ClientProvider) : this(client, DeviceLinks(client))
 
     // The SDK reports a cancelled transfer as a plain false. Devices transfer in parallel, so track each one.
     private val cancelRequested = ConcurrentHashMap.newKeySet<String>()
@@ -67,6 +85,11 @@ class SdkFileTransferRepository(private val client: ClientProvider) : FileTransf
         request: TransferRequest,
         onProgress: (TransferProgress) -> Unit,
     ): Result<Unit> = sdkResult {
+        // Queued transfers, pushes and commands to this phone take turns on its link.
+        links.exclusive(deviceId, "transfer ${request.displayName}") { transfer(deviceId, request, onProgress) }
+    }
+
+    private suspend fun transfer(deviceId: String, request: TransferRequest, onProgress: (TransferProgress) -> Unit) {
         cancelRequested.remove(deviceId)
         val started = client.require(deviceId)
         val abandoned = AtomicBoolean(false)
@@ -149,7 +172,13 @@ class SdkFileTransferRepository(private val client: ClientProvider) : FileTransf
     }
 }
 
-class SdkDeviceCommandRepository(private val client: ClientProvider) : DeviceCommandRepository {
+class SdkDeviceCommandRepository(
+    private val client: ClientProvider,
+    private val links: DeviceLinks,
+) : DeviceCommandRepository {
+
+    /** With a link lock of its own; the app shares one [DeviceLinks] between all repositories. */
+    constructor(client: ClientProvider) : this(client, DeviceLinks(client))
 
     private val reservedCommandIds = with(StandardCommandIds) {
         setOf(
@@ -159,7 +188,7 @@ class SdkDeviceCommandRepository(private val client: ClientProvider) : DeviceCom
     }
 
     override suspend fun sendDeviceId(deviceId: String, value: String): Result<Unit> = sdkResult {
-        client.require(deviceId).sendDeviceId(value).orFail("send device ID")
+        links.call(deviceId, "send device ID") { sendDeviceId(value) }.orFail("send device ID")
     }
 
     override suspend fun executeCustomCommand(deviceId: String, commandId: Byte, payload: ByteArray): Result<ByteArray> = sdkResult {
@@ -167,8 +196,9 @@ class SdkDeviceCommandRepository(private val client: ClientProvider) : DeviceCom
             throw HostError.InvalidInput("Command ID $commandId is reserved for a built-in SDK operation.")
         }
         // Without a handler on the device no reply ever arrives, so don't wait forever.
-        withTimeoutOrNull(COMMAND_TIMEOUT_MS.milliseconds) { client.require(deviceId).executeCustomCommand(commandId, payload) }
-            ?: throw HostError.OperationFailed("custom command")
+        links.exclusive(deviceId, "custom command $commandId") {
+            withTimeoutOrNull(COMMAND_TIMEOUT_MS.milliseconds) { client.require(deviceId).executeCustomCommand(commandId, payload) }
+        } ?: throw HostError.OperationFailed("custom command")
     }
 
     private companion object {

@@ -20,6 +20,7 @@ import com.accord.hhtransfer.data.repository.SdkConnectionRepository
 import com.accord.hhtransfer.data.repository.SdkDeviceCommandRepository
 import com.accord.hhtransfer.data.repository.SdkFileTransferRepository
 import com.accord.hhtransfer.data.repository.SdkRemoteFileRepository
+import com.accord.hhtransfer.data.repository.DeviceLinks
 import com.accord.hhtransfer.domain.logging.AppLogger
 import com.accord.hhtransfer.domain.repository.AppInstallRepository
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
@@ -153,9 +154,11 @@ private val usbModule = module {
 
 private val repositoryModule = module {
     single { SdkConnectionRepository(get()) } bind ConnectionRepository::class
-    single<RemoteFileRepository> { SdkRemoteFileRepository(get<SdkConnectionRepository>()::client) }
-    single<FileTransferRepository> { SdkFileTransferRepository(get<SdkConnectionRepository>()::client) }
-    single<DeviceCommandRepository> { SdkDeviceCommandRepository(get<SdkConnectionRepository>()::client) }
+    // One per app: every repository below shares it, so each phone's link carries one operation at a time.
+    single { DeviceLinks(get<SdkConnectionRepository>()::client, get<AppLogger>()) }
+    single<RemoteFileRepository> { SdkRemoteFileRepository(get<DeviceLinks>()) }
+    single<FileTransferRepository> { SdkFileTransferRepository(get<SdkConnectionRepository>()::client, get<DeviceLinks>()) }
+    single<DeviceCommandRepository> { SdkDeviceCommandRepository(get<SdkConnectionRepository>()::client, get<DeviceLinks>()) }
     singleOf(::FileLocalWorkspaceRepository) { bindAs<LocalWorkspaceRepository>() }
     singleOf(::FileOfflineMapRepository) { bindAs<OfflineMapRepository>() }
     singleOf(::FileMapThemeRepository) { bindAs<MapThemeRepository>() }
@@ -171,9 +174,9 @@ private val repositoryModule = module {
     single<NavigationDataRepository> { get<SqliteNavigationDataRepository>() }
     single<SmartNavExtrasRepository> { get<SqliteNavigationDataRepository>() }
     single<LocalFileRepository> { FileLocalFileRepository() }
-    single<AppInstallRepository> { SdkAppInstallRepository(logger = get(), client = get<SdkConnectionRepository>()::client) }
-    single<FirmwareUpdateRepository> { SdkFirmwareUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client) }
-    single<OsUpdateRepository> { SdkOsUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client) }
+    single<AppInstallRepository> { SdkAppInstallRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
+    single<FirmwareUpdateRepository> { SdkFirmwareUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
+    single<OsUpdateRepository> { SdkOsUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<SettingsRepository> { PreferencesSettingsRepository() }
 }
 
@@ -230,11 +233,15 @@ private val viewModelModule = module {
     single {
         AppUpdateViewModel(
             updateApp = get(), updateFirmware = get(), installs = get(), picker = get(), logger = get(),
-            updateOs = get(), osUpdates = get(), workspace = get(),
+            updateOs = get(), osUpdates = get(), workspace = get(), transfers = get<TransferViewModel>(),
         )
     }
-    single { SecureQtUpdateViewModel(update = get(), installs = get(), picker = get(), connections = get(), logger = get()) }
-    single { NavigationDataViewModel(get(), get(), get(), get(), get()) { System.currentTimeMillis() } }
+    single {
+        SecureQtUpdateViewModel(
+            update = get(), installs = get(), picker = get(), connections = get(), logger = get(), transfers = get<TransferViewModel>(),
+        )
+    }
+    single { NavigationDataViewModel(get(), get(), get(), get(), get(), get<TransferViewModel>()) { System.currentTimeMillis() } }
     single {
         DeviceDatabaseViewModel(
             navigation = get(), extras = get(), fetch = get(), save = get(), localFiles = get(), connections = get(),

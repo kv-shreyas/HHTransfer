@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import com.accord.hhtransfer.client.data.usb.connection.UsbManagerWrapper
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.milliseconds
 
 @Singleton
 class ClientServiceController @Inject constructor(
@@ -148,7 +149,7 @@ class ClientServiceController @Inject constructor(
                             }
                         }
                     }
-                    kotlinx.coroutines.delay(500)
+                    kotlinx.coroutines.delay(500.milliseconds)
                 }
 
                 if (!connected) {

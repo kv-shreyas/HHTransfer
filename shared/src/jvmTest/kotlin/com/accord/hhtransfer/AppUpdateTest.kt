@@ -25,6 +25,15 @@ import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.accord.hhtransfer.presentation.updates.PendingUpdate
 import com.accord.hhtransfer.presentation.updates.PhoneUpdate
 import com.accord.hhtransfer.presentation.updates.UpdateKind
+import com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel
+import com.accord.hhtransfer.domain.usecase.UpdateSecureQtOnTheGoUseCase
+import com.accord.hhtransfer.domain.repository.ConnectionRepository
+import com.accord.hhtransfer.domain.model.ConnectionState
+import com.accord.hhtransfer.presentation.updates.UpdateBlockedByTransfer
+import com.accord.hhtransfer.presentation.transfer.TransferItem
+import com.accord.hhtransfer.presentation.transfer.TransferScheduler
+import com.accord.hhtransfer.presentation.transfer.TransferStatus
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.accord.hhtransfer.presentation.updates.UpdateStage
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -109,8 +118,17 @@ private class UpdateFilePicker(var next: LocalPath? = null) : LocalPathPicker {
     override suspend fun pickSaveLocation(suggestedName: String) = null
 }
 
-private fun viewModel(phones: FakePhones, picker: LocalPathPicker = UpdateFilePicker()) =
-    AppUpdateViewModel(UpdateOnTheGoUseCase(phones, phones, phones), UpdateFirmwareOnTheGoUseCase(phones, phones, phones, phones), phones, picker)
+private fun viewModel(phones: FakePhones, picker: LocalPathPicker = UpdateFilePicker(), transfers: TransferScheduler? = null) =
+    AppUpdateViewModel(
+        UpdateOnTheGoUseCase(phones, phones, phones), UpdateFirmwareOnTheGoUseCase(phones, phones, phones, phones), phones, picker,
+        transfers = transfers,
+    )
+
+/** The Transfers queue, holding whatever a test puts in it. */
+private class FakeQueue(items: List<TransferItem>) : TransferScheduler {
+    override val items = MutableStateFlow(items)
+    override fun enqueue(deviceId: String, request: TransferRequest): Long = error("not used")
+}
 
 private fun phone(id: String) = UsbDevice(id, "Phone $id", isAccessoryMode = true)
 
@@ -315,4 +333,45 @@ class AppUpdateTest {
         assertEquals("Writing the firmware", FirmwareProgress("TRANSFERRING_DATA", 1).label)
         assertEquals("Some new step", FirmwareProgress("SOME_NEW_STEP", 1).label)
     }
+
+    @Test
+    fun anUpdateIsntOfferedWhileAPhoneIsTransferringData() = runTest {
+        val phones = FakePhones(mutableMapOf("a" to InstalledApp(SMARTNAV, true, 321, "3.2.1")))
+        val running = TransferItem(1, "a", "Phone a", TransferRequest.SendFile("/l/big", "/r", "big"), TransferStatus.Queued)
+        val vm = viewModel(phones, transfers = FakeQueue(listOf(running)))
+
+        vm.askFirmwareUpdate(listOf(phone("a")), "/ws/firmware/receiver.bin")
+        assertEquals(UpdateBlockedByTransfer(UpdateKind.Firmware, listOf("Phone a")), vm.state.value.blockedByTransfer)
+        assertNull(vm.state.value.confirm, "no way to go ahead from the alert")
+        assertTrue(phones.log.isEmpty())
+
+        vm.dismissBlockedByTransfer()
+        assertNull(vm.state.value.blockedByTransfer)
+    }
+
+    @Test
+    fun theHHTransferSelfUpdateIsntOfferedWhileAPhoneIsTransferringData() = runTest {
+        val phones = FakePhones(mutableMapOf("a" to InstalledApp(AppUpdateTarget.SECUREQT_PACKAGE, true, 2, "1.2.1")))
+        val connections = OnePhone("a")
+        val running = TransferItem(1, "a", "Phone a", TransferRequest.SendFile("/l/big", "/r", "big"), TransferStatus.Running(TransferProgress(1, 10), 0))
+        val vm = SecureQtUpdateViewModel(
+            UpdateSecureQtOnTheGoUseCase(phones, phones, connections, phones), phones,
+            UpdateFilePicker(LocalPath("/home/me/HHTransfer.apk", "HHTransfer.apk", 10)), connections,
+            transfers = FakeQueue(listOf(running)),
+        )
+        vm.chooseApk()
+
+        vm.askUpdate()
+        assertEquals(listOf("Phone a"), vm.state.value.blockedByTransfer)
+        assertNull(vm.state.value.confirm, "no way to go ahead from the alert")
+
+        vm.dismissBlockedByTransfer()
+        assertNull(vm.state.value.blockedByTransfer)
+    }
+}
+
+private class OnePhone(id: String) : ConnectionRepository {
+    override val devices = MutableStateFlow(listOf(UsbDevice(id, "Phone $id", false, ConnectionState.Connected)))
+    override suspend fun connect(deviceId: String) = Result.success(Unit)
+    override suspend fun disconnect(deviceId: String) = Unit
 }

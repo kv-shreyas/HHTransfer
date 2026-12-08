@@ -53,6 +53,7 @@ import com.accord.hhtransfer.ui.smartnav.Pill
 import com.accord.hhtransfer.ui.smartnav.PrimaryButton
 import com.accord.hhtransfer.ui.smartnav.SecondaryButton
 import com.accord.hhtransfer.ui.smartnav.TextAction
+import com.accord.hhtransfer.ui.smartnav.TransferInProgressDialog
 import com.accord.hhtransfer.ui.theme.HHTheme
 
 /**
@@ -62,6 +63,10 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 @Composable
 internal fun SecureQtUpdateSection(viewModel: SecureQtUpdateViewModel, formatter: DisplayFormatter) {
     val state by viewModel.state.collectAsState()
+
+    state.blockedByTransfer?.let { busy ->
+        TransferInProgressDialog(busy = busy, action = "HHTransfer update", onClose = viewModel::dismissBlockedByTransfer)
+    }
 
     state.confirm?.let { phones ->
         ConfirmDialog(

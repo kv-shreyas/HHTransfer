@@ -24,13 +24,17 @@ import kotlinx.coroutines.withTimeoutOrNull
 class SdkAppInstallRepository(
     private val logger: AppLogger = NoOpLogger,
     private val client: ClientProvider,
+    private val links: DeviceLinks = DeviceLinks(client, logger),
 ) : AppInstallRepository {
 
     override suspend fun installedApp(deviceId: String, packageName: String): Result<InstalledApp> = sdkResult {
         logger.d(TAG, "[$deviceId] >>> 0x12 GET_PACKAGE_INFO $packageName (timeout ${INFO_TIMEOUT_MS} ms)")
         val started = System.currentTimeMillis()
-        val reply = withTimeoutOrNull(INFO_TIMEOUT_MS.milliseconds) {
-            client.require(deviceId).executeCustomCommand(CMD_GET_PACKAGE_INFO, strings(packageName))
+        // The timeout starts once it is this command's turn on the link, not while it waits behind a transfer.
+        val reply = links.exclusive(deviceId, "0x12 GET_PACKAGE_INFO") {
+            withTimeoutOrNull(INFO_TIMEOUT_MS.milliseconds) {
+                client.require(deviceId).executeCustomCommand(CMD_GET_PACKAGE_INFO, strings(packageName))
+            }
         } ?: run {
             logger.w(TAG, "[$deviceId] 0x12 GET_PACKAGE_INFO: no answer in ${INFO_TIMEOUT_MS} ms; the transfer app is probably too old")
             throw HostError.InvalidInput(
@@ -47,8 +51,10 @@ class SdkAppInstallRepository(
         // large app. Waiting longer than the phone does means its answer is never left unread.
         logger.i(TAG, "[$deviceId] >>> 0x13 INSTALL_PACKAGE $apkPath as $packageName (timeout ${INSTALL_TIMEOUT_MS / 1000} s)")
         val started = System.currentTimeMillis()
-        val reply = withTimeoutOrNull(INSTALL_TIMEOUT_MS.milliseconds) {
-            client.require(deviceId).executeCustomCommand(CMD_INSTALL_PACKAGE, strings(apkPath, packageName))
+        val reply = links.exclusive(deviceId, "0x13 INSTALL_PACKAGE") {
+            withTimeoutOrNull(INSTALL_TIMEOUT_MS.milliseconds) {
+                client.require(deviceId).executeCustomCommand(CMD_INSTALL_PACKAGE, strings(apkPath, packageName))
+            }
         } ?: run {
             logger.e(TAG, "[$deviceId] 0x13 INSTALL_PACKAGE: no answer from the phone in ${INSTALL_TIMEOUT_MS / 1000} s")
             throw HostError.OperationFailed("install $packageName (no answer from the phone)")

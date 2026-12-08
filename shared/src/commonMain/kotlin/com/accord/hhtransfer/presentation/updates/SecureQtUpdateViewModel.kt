@@ -13,6 +13,7 @@ import com.accord.hhtransfer.domain.repository.AppInstallRepository
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.usecase.UpdateSecureQtOnTheGoUseCase
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
+import com.accord.hhtransfer.presentation.transfer.TransferScheduler
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -74,6 +75,8 @@ data class SecureQtUpdateUiState(
     val pickError: String? = null,
     /** Phones waiting for the "are you sure" answer. */
     val confirm: List<SelfUpdatePhone>? = null,
+    /** Phones (by label) that kept the update from starting because they are transferring data; it only explains. */
+    val blockedByTransfer: List<String>? = null,
 ) {
     fun statusOf(id: String): SelfUpdateStatus = progress[id] ?: SelfUpdateStatus.Idle
 
@@ -100,6 +103,8 @@ class SecureQtUpdateViewModel(
     private val picker: LocalPathPicker,
     connections: ConnectionRepository,
     private val logger: AppLogger = NoOpLogger,
+    /** The Transfers screen's queue, to tell when a phone is busy; null leaves the check out. */
+    private val transfers: TransferScheduler? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SecureQtUpdateUiState())
@@ -169,8 +174,17 @@ class SecureQtUpdateViewModel(
     fun askUpdate() {
         val state = _state.value
         if (state.apk == null || state.targets.isEmpty() || state.isBusy) return
+        // HHTransfer restarts as it updates, which would cut off a transfer to that phone, so it isn't offered while one runs.
+        val busy = state.targets.filter { phone -> transfers?.items?.value.orEmpty().any { it.deviceId == phone.id && !it.status.isFinished } }
+        if (busy.isNotEmpty()) {
+            logger.w(TAG, "HHTransfer update not started: ${busy.map { it.id }} transferring data")
+            _state.update { it.copy(blockedByTransfer = busy.map { phone -> phone.label }) }
+            return
+        }
         _state.update { it.copy(confirm = state.targets) }
     }
+
+    fun dismissBlockedByTransfer() = _state.update { it.copy(blockedByTransfer = null) }
 
     fun confirm(accept: Boolean) {
         val phones = _state.value.confirm ?: return
