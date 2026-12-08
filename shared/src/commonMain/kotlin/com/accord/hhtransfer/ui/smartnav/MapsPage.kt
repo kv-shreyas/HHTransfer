@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Build
@@ -30,6 +31,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -157,7 +162,11 @@ internal fun MapsSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Map sets", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Pill("${sets.size}", HHTheme.colors.neutral)
+                val tickedCount = sets.count { it.key in state.selectedMapSets }
+                Pill(
+                    if (sets.isEmpty()) "0" else "$tickedCount of ${sets.size} selected",
+                    if (tickedCount > 0) HHTheme.colors.info else HHTheme.colors.neutral,
+                )
                 Spacer(Modifier.weight(1f))
                 SingleChoiceSegmentedButtonRow {
                     val options = listOf<MapType?>(null) + MapType.entries
@@ -180,7 +189,17 @@ internal fun MapsSection(
                 EmptyMaps(if (sets.isEmpty()) "No map sets staged yet" else "No ${filter?.title?.lowercase()} sets staged")
             } else {
                 ScrollingTable(minWidth = 680.dp) {
-                    MapRow(null, header = true, deviceLabel = state.deviceMaps?.deviceName, formatter = formatter)
+                    // The header box ticks or unticks every set the filter shows.
+                    val shownKeys = shown.map { it.key }
+                    val tickedShown = shownKeys.count { it in state.selectedMapSets }
+                    val allState = when (tickedShown) {
+                        0 -> ToggleableState.Off
+                        shownKeys.size -> ToggleableState.On
+                        else -> ToggleableState.Indeterminate
+                    }
+                    MapHeaderRow(allState, state.deviceMaps?.deviceName) {
+                        viewModel.setMapSetsSelected(shownKeys, selected = allState != ToggleableState.On)
+                    }
                     shown.forEach { set ->
                         MapRow(
                             set,
@@ -241,36 +260,63 @@ private fun StatTile(icon: ImageVector, tone: Tone, label: String, value: String
     }
 }
 
+// Column widths shared by the header and the rows, so they always line up.
+private val CheckColumn = 36.dp
+private val TypeColumn = 80.dp
+private val FilesColumn = 60.dp
+private val SizeColumn = 90.dp
+private val PresenceColumn = 150.dp
+
+/**
+ * The header row. Its checkbox selects or clears every set the filter shows, and shows a dash when
+ * only some are ticked; the same pattern as the Clone page's table.
+ */
+@Composable
+private fun MapHeaderRow(selection: ToggleableState, deviceLabel: String?, onToggleAll: () -> Unit) {
+    Column {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Row(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).heightIn(min = 40.dp).padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.width(CheckColumn).triStateToggleable(selection, role = Role.Checkbox, onClick = onToggleAll)
+                    .semantics { contentDescription = "Select all map sets" },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                TriStateCheckbox(selection, onClick = null)
+            }
+            HeaderCell("Map or folder", Modifier.weight(1f))
+            HeaderCell("Type", Modifier.width(TypeColumn))
+            HeaderCell("Files", Modifier.width(FilesColumn), TextAlign.End)
+            HeaderCell("Size", Modifier.width(SizeColumn), TextAlign.End)
+            HeaderCell(deviceLabel?.let { "On $it" } ?: "On device", Modifier.width(PresenceColumn))
+        }
+    }
+}
+
 @Composable
 private fun MapRow(
-    set: MapSet?,
+    set: MapSet,
     formatter: DisplayFormatter,
-    header: Boolean = false,
-    deviceLabel: String? = null,
-    checked: Boolean = false,
-    presence: MapPresence? = null,
-    checking: Boolean = false,
-    onToggle: () -> Unit = {},
+    checked: Boolean,
+    presence: MapPresence?,
+    checking: Boolean,
+    onToggle: () -> Unit,
 ) {
     Column {
         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
         Row(
             Modifier.fillMaxWidth()
-                .then(if (header) Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow) else Modifier.toggleable(checked, role = Role.Checkbox) { onToggle() })
-                .heightIn(min = if (header) 36.dp else 52.dp)
+                .background(if (checked) HHTheme.colors.info.container.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceContainerLowest)
+                .toggleable(checked, role = Role.Checkbox) { onToggle() }
+                .heightIn(min = 52.dp)
                 .padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.width(36.dp)) { if (!header) Checkbox(checked, onCheckedChange = null) }
-            if (set == null) {
-                HeaderCell("Map or folder", Modifier.weight(1f))
-                HeaderCell("Type", Modifier.width(80.dp))
-                HeaderCell("Files", Modifier.width(60.dp), TextAlign.End)
-                HeaderCell("Size", Modifier.width(90.dp), TextAlign.End)
-                HeaderCell(deviceLabel?.let { "On $it" } ?: "On device", Modifier.width(150.dp))
-                return@Row
-            }
+            Box(Modifier.width(CheckColumn)) { Checkbox(checked, onCheckedChange = null) }
             Column(Modifier.weight(1f)) {
                 Text(set.name, style = MaterialTheme.typography.titleSmall)
                 Text(
@@ -281,10 +327,10 @@ private fun MapRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Box(Modifier.width(80.dp)) { Pill(set.type.title, if (set.type == MapType.Vector) HHTheme.colors.mapsTile else HHTheme.colors.updatesTile) }
-            Text("${set.fileCount}", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.width(60.dp))
-            Text(formatter.size(set.sizeBytes), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.width(90.dp))
-            Box(Modifier.width(150.dp).padding(start = 12.dp)) {
+            Box(Modifier.width(TypeColumn)) { Pill(set.type.title, if (set.type == MapType.Vector) HHTheme.colors.mapsTile else HHTheme.colors.updatesTile) }
+            Text("${set.fileCount}", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.width(FilesColumn))
+            Text(formatter.size(set.sizeBytes), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.width(SizeColumn))
+            Box(Modifier.width(PresenceColumn).padding(start = 12.dp)) {
                 when {
                     checking -> Pill("Checking…", HHTheme.colors.neutral)
                     presence == null -> Pill("Not checked", HHTheme.colors.neutral)

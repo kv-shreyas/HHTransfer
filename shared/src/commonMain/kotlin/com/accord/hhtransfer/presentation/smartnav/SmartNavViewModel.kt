@@ -241,10 +241,9 @@ class SmartNavViewModel(
                             selectedFolders = selected,
                             baseStructureReady = ready,
                         )
-                        // Keep ticked map sets that still exist, and tick ones the user hasn't seen yet.
+                        // Keep ticked map sets that still exist; new ones start unticked.
                         val setKeys = updated.mapSets.map { it.key }.toSet()
-                        val knownKeys = current.mapSets.map { it.key }.toSet()
-                        updated.copy(selectedMapSets = (current.selectedMapSets intersect setKeys) + (setKeys - knownKeys))
+                        updated.copy(selectedMapSets = current.selectedMapSets intersect setKeys)
                     }
                 }
                 .onFailure { error -> _state.update { it.copy(folders = emptyList(), baseStructureReady = false, error = error.message) } }
@@ -288,6 +287,11 @@ class SmartNavViewModel(
 
     fun toggleMapSet(key: String) = _state.update {
         it.copy(selectedMapSets = if (key in it.selectedMapSets) it.selectedMapSets - key else it.selectedMapSets + key)
+    }
+
+    /** Ticks or unticks every set in [keys] at once (select all for the sets shown). */
+    fun setMapSetsSelected(keys: Collection<String>, selected: Boolean) = _state.update {
+        it.copy(selectedMapSets = if (selected) it.selectedMapSets + keys else it.selectedMapSets - keys.toSet())
     }
 
     /** Copies a folder of tiles into the workspace as a new map set. */
