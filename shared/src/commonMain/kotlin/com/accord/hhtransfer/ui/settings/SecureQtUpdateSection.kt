@@ -56,7 +56,7 @@ import com.accord.hhtransfer.ui.smartnav.TextAction
 import com.accord.hhtransfer.ui.theme.HHTheme
 
 /**
- * Update on the Go for the SecureQT transfer app itself: pick its APK, tick the phones, and each
+ * Update on the Go for the HHTransfer app itself: pick its APK, tick the phones, and each
  * installs the update with no taps, restarts, and reconnects on its own.
  */
 @Composable
@@ -65,16 +65,16 @@ internal fun SecureQtUpdateSection(viewModel: SecureQtUpdateViewModel, formatter
 
     state.confirm?.let { phones ->
         ConfirmDialog(
-            title = "Update SecureQT on ${if (phones.size == 1) "this phone" else "${phones.size} phones"}?",
-            body = "Each phone installs ${state.apk?.name} with no taps. SecureQT then restarts, so the phone disconnects for a moment " +
-                "and any transfer to it stops. It reconnects by itself; if it doesn't, open SecureQT on the phone or plug the cable in again.",
+            title = "Update HHTransfer on ${if (phones.size == 1) "this phone" else "${phones.size} phones"}?",
+            body = "Each phone installs ${state.apk?.name} with no taps. HHTransfer then restarts, so the phone disconnects for a moment " +
+                "and any transfer to it stops. It reconnects by itself; if it doesn't, open HHTransfer on the phone or plug the cable in again.",
             confirmLabel = "Update",
             onResult = viewModel::confirm,
             details = listOfNotNull(state.apk?.let { "File: ${it.name} (${formatter.size(it.sizeBytes)})" }) + phones.map { it.label },
         )
     }
 
-    Section("SecureQT on the phones") {
+    Section("HHTransfer on the phones") {
         SettingRow(
             "Update on the Go",
             "The app restarts as it updates, then reconnects.",
@@ -143,7 +143,7 @@ private fun ApkPicker(state: SecureQtUpdateUiState, formatter: DisplayFormatter,
                 if (!state.isBusy) TextAction("Remove", viewModel::clearApk)
             } else {
                 Text(
-                    "Choose the SecureQuickTransfer APK to install. It must be signed like the installed app and not older than it.",
+                    "Choose the HHTransfer APK to install. It must be signed like the installed app and not older than it.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
                 )
             }
@@ -168,7 +168,7 @@ private fun RunSummary(state: SecureQtUpdateUiState) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                if (running > 0) "Updating SecureQT on ${statuses.size} phone${if (statuses.size == 1) "" else "s"}" else "Finished",
+                if (running > 0) "Updating HHTransfer on ${statuses.size} phone${if (statuses.size == 1) "" else "s"}" else "Finished",
                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f),
             )
             Text(
@@ -216,10 +216,10 @@ private fun PhoneRow(phone: SelfUpdatePhone, state: SecureQtUpdateUiState, forma
                 Text(phone.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     when {
-                        !phone.connected && status.isBusy -> "Restarting SecureQT…"
-                        version == null -> "SecureQT version not read yet"
-                        !version.installed -> "SecureQT not found"
-                        else -> "SecureQT ${version.versionName.ifEmpty { "?" }} (${version.versionCode})"
+                        !phone.connected && status.isBusy -> "Restarting HHTransfer…"
+                        version == null -> "HHTransfer version not read yet"
+                        !version.installed -> "HHTransfer not found"
+                        else -> "HHTransfer ${version.versionName.ifEmpty { "?" }} (${version.versionCode})"
                     },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -238,11 +238,11 @@ private fun PhoneRow(phone: SelfUpdatePhone, state: SecureQtUpdateUiState, forma
                     }
                     SelfUpdateStatus.Installing -> {
                         LinearProgressIndicator(Modifier.fillMaxWidth().height(4.dp))
-                        Hint("Android is installing the update. SecureQT stops while it is replaced; that is expected.")
+                        Hint("Android is installing the update. HHTransfer stops while it is replaced; that is expected.")
                     }
                     SelfUpdateStatus.Reconnecting -> {
                         LinearProgressIndicator(Modifier.fillMaxWidth().height(4.dp))
-                        Hint("SecureQT is restarting on the phone and opens again by itself; reconnecting (up to 3 minutes).")
+                        Hint("HHTransfer is restarting on the phone and opens again by itself; reconnecting (up to 3 minutes).")
                     }
                     is SelfUpdateStatus.Updated -> if (!status.changed) Hint("The phone came back with the same version: the APK was probably that version too.")
                     is SelfUpdateStatus.Failed -> Text(status.reason, style = MaterialTheme.typography.bodySmall, color = HHTheme.colors.danger.content)

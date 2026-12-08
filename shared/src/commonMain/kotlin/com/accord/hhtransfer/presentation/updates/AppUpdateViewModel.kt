@@ -113,7 +113,7 @@ data class AppUpdateUiState(
 
 /**
  * "On the Go" updates: the SmartNav app, or the GNSS receiver firmware, on every ticked phone at
- * once, done by the SecureQT transfer app with no taps on the phones. Each phone has its own USB
+ * once, done by the HHTransfer app with no taps on the phones. Each phone has its own USB
  * link, so they run side by side, and each reports its own result.
  */
 class AppUpdateViewModel(

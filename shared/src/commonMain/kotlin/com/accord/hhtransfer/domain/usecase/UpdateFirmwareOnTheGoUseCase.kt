@@ -16,7 +16,7 @@ import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import kotlin.time.TimeSource
 
 /**
- * Firmware on the Go: puts a receiver firmware file on a phone and has the SecureQT transfer app
+ * Firmware on the Go: puts a receiver firmware file on a phone and has the HHTransfer app
  * flash it with SmartNav's own protocol, with nobody touching the phone and SmartNav unchanged.
  * Like an app update, it first checks the transfer app knows these commands.
  *

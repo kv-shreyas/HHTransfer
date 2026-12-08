@@ -16,7 +16,7 @@ import kotlin.time.TimeSource
 
 /**
  * "OS Update on the Go": an A/B OTA (payload.bin + payload_properties.txt) put on a phone and applied
- * by the SecureQT transfer app through Android's update_engine, the way SmartNav's OsUpdateManager
+ * by the HHTransfer app through Android's update_engine, the way SmartNav's OsUpdateManager
  * does it, with no taps on the phone. update_engine writes the new OS to the spare slot while the
  * phone keeps working; the phone runs it after a restart, which this does too when [restartWhenDone].
  *

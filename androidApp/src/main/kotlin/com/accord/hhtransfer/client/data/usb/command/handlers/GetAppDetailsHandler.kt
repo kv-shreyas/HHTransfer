@@ -8,6 +8,7 @@ import com.accord.hhtransfer.client.data.logging.UsbLogger
 import com.accord.hhtransfer.client.data.usb.command.CommandContext
 import com.accord.hhtransfer.client.data.usb.command.ICommandHandler
 import com.accord.hhtransfer.client.domain.command.AppCommandIds
+import com.accord.hhtransfer.client.domain.constants.Constants
 import com.accord.hhtransfer.client.domain.model.deviceinfo.ClientAppDetails
 import com.accord.hhtransfer.client.domain.model.deviceinfo.ClientAppDetailsCodec
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -55,7 +56,7 @@ class GetAppDetailsHandler @Inject constructor(
             pm.getApplicationLabel(appInfo).toString()
         } catch (e: Exception) {
             usbLogger.w(TAG, "Failed to resolve application label: ${e.message}")
-            "Secure Quick Transfer"
+            Constants.App.NAME
         }
 
         val pkgInfo = try {

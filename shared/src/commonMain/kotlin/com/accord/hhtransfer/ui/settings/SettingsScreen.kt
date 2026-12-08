@@ -90,7 +90,7 @@ import com.accord.hhtransfer.ui.theme.Tone
 private enum class SettingsCategory(val title: String, val description: String) {
     Appearance("Appearance", "How HHTransfer looks: light or dark, and the accent colour."),
     Folders("Folders", "Where Clone's staging files and this computer's own data are kept."),
-    PhoneApp("Phone app", "Keep the SecureQT app on the phones up to date, with no taps on them."),
+    PhoneApp("Phone app", "Keep the HHTransfer app on the phones up to date, with no taps on them."),
     About("About", "Version details, and closing the app."),
 }
 
@@ -105,7 +105,7 @@ fun SettingsScreen(
     smartNavViewModel: SmartNavViewModel,
     darkTheme: Boolean,
     onExit: () -> Unit,
-    /** Update on the Go for the SecureQT app on the phones; left out where it isn't wired up. */
+    /** Update on the Go for the HHTransfer app on the phones; left out where it isn't wired up. */
     secureQtUpdate: SecureQtUpdateViewModel? = null,
     formatter: DisplayFormatter? = null,
 ) {

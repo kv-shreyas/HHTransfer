@@ -4,8 +4,8 @@ package com.accord.hhtransfer.domain.model
 data class InstalledApp(val packageName: String, val installed: Boolean, val versionCode: Long = 0, val versionName: String = "")
 
 /**
- * [Restarting]: the SecureQT app is updating itself and is about to be stopped by Android; the
- * outcome's app is the version being installed. Only a SecureQT recent enough to say so sends it.
+ * [Restarting]: the HHTransfer app is updating itself and is about to be stopped by Android; the
+ * outcome's app is the version being installed. Only a HHTransfer recent enough to say so sends it.
  */
 enum class InstallResult { Installed, Rejected, Failed, NeedsUserAction, Restarting }
 
@@ -14,19 +14,19 @@ data class InstallOutcome(val result: InstallResult, val message: String, val ap
 
 /** Where "Update on the Go" puts things on the phone. */
 object AppUpdateTarget {
-    /** SmartNav's package; installed by the SecureQT transfer app, so SmartNav itself is never changed. */
+    /** SmartNav's package; installed by the HHTransfer app, so SmartNav itself is never changed. */
     const val SMARTNAV_PACKAGE = "com.example.smartnav_v3"
 
-    /** The SecureQT transfer app's own folder, which it can always read; the APK waits here to be installed. */
+    /** The HHTransfer app's own folder, which it can always read; the APK waits here to be installed. */
     const val INBOX = "/sdcard/Android/data/com.accord.hhtransfer.client/files/HHTransfer"
 
     const val APK_NAME = "smartnav_update.apk"
 
-    /** The SecureQT transfer app itself: it can update itself, restarting as Android replaces it. */
+    /** The HHTransfer app itself: it can update itself, restarting as Android replaces it. */
     const val SECUREQT_PACKAGE = "com.accord.hhtransfer.client"
 
-    /** The name a SecureQT update is uploaded under, in [INBOX]. */
-    const val SECUREQT_APK_NAME = "secureqt_update.apk"
+    /** The name a HHTransfer update is uploaded under, in [INBOX]. */
+    const val SECUREQT_APK_NAME = "hhtransfer_update.apk"
 
     /** The name the receiver firmware is uploaded under, in [INBOX]. */
     const val FIRMWARE_NAME = "receiver_firmware.bin"
@@ -44,12 +44,12 @@ sealed interface UpdateStep {
     /** The receiver being flashed, as the phone reports it: [percent] is the overall 0..100. */
     data class Flashing(val percent: Int, val label: String) : UpdateStep
 
-    /** The SecureQT app was replaced and is restarting; waiting for the phone to reconnect. */
+    /** The HHTransfer app was replaced and is restarting; waiting for the phone to reconnect. */
     data object Reconnecting : UpdateStep
 }
 
 /**
- * How far a receiver firmware flash has got, as the SecureQT transfer app reports it while it runs.
+ * How far a receiver firmware flash has got, as the HHTransfer app reports it while it runs.
  * [step] is the phone's step name (SmartNav's FirmwareUpgradeStep, or PREPARING before it starts).
  */
 data class FirmwareProgress(val step: String, val percent: Int) {
@@ -75,7 +75,7 @@ data class FirmwareProgress(val step: String, val percent: Int) {
     }
 }
 
-/** How a SecureQT self-update ended: what was installed before, and what answered after it restarted. */
+/** How a HHTransfer self-update ended: what was installed before, and what answered after it restarted. */
 data class SelfUpdateOutcome(val before: InstalledApp, val after: InstalledApp) {
     /** False when the phone came back with the same version, as when the APK was that version too. */
     val changed: Boolean get() = after.versionCode != before.versionCode || after.versionName != before.versionName
@@ -89,7 +89,7 @@ object OsUpdateTarget {
 }
 
 /**
- * Whether a phone can take an OS update now. [reachable] is false when the SecureQT app can't reach
+ * Whether a phone can take an OS update now. [reachable] is false when the HHTransfer app can't reach
  * Android's update_engine ([message] says why); [pendingRestart] when an update is already applied.
  */
 data class OsUpdateCheck(val reachable: Boolean, val osVersion: String, val pendingRestart: Boolean, val message: String)

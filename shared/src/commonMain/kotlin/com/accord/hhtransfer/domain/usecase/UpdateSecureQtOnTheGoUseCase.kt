@@ -21,11 +21,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * "Update on the Go" for the SecureQT transfer app itself: the APK is sent to the phone and the app
+ * "Update on the Go" for the HHTransfer app itself: the APK is sent to the phone and the app
  * installs its own update, with no taps on the phone.
  *
  * Unlike updating SmartNav, the app doing the install is the one being replaced. Android stops it
- * as soon as the install commits, so no "installed" reply can come. A current SecureQT says
+ * as soon as the install commits, so no "installed" reply can come. A current HHTransfer says
  * "restarting" (with the version it is installing) just before it commits, and reconnecting starts at
  * once. An older one goes quiet instead, and is taken to be restarting after [Timing.replyWaitMs].
  * Any other reply means the phone refused before installing (wrong package, older version, another
@@ -33,7 +33,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *
  * The phone is then reconnected on the same bus and port until the restarted app answers, and its
  * version is read: it must be the version announced, or, when none was, a different one from before.
- * If it never answers, the app was most likely replaced but not restarted; opening SecureQT on the
+ * If it never answers, the app was most likely replaced but not restarted; opening HHTransfer on the
  * phone, or plugging the cable in again, brings it back.
  *
  * Once the new version is confirmed, the uploaded APK is deleted from the phone.
@@ -49,7 +49,7 @@ class UpdateSecureQtOnTheGoUseCase(
     /** How long to wait at each stage; tests shorten them. */
     data class Timing(
         /**
-         * For a SecureQT too old to say "restarting": a refusal comes back in a second or two, and a
+         * For a HHTransfer too old to say "restarting": a refusal comes back in a second or two, and a
          * real install stops the app within seconds, so silence this long means it is restarting.
          */
         val replyWaitMs: Long = 45_000,
@@ -67,10 +67,10 @@ class UpdateSecureQtOnTheGoUseCase(
         val started = TimeSource.Monotonic.markNow()
         val packageName = AppUpdateTarget.SECUREQT_PACKAGE
         fun fail(phase: String, error: Throwable): Result<SelfUpdateOutcome> {
-            logger.e(TAG, "[$deviceId] SecureQT update FAILED at $phase after ${started.elapsedNow()}: ${error.message}", error)
+            logger.e(TAG, "[$deviceId] HHTransfer update FAILED at $phase after ${started.elapsedNow()}: ${error.message}", error)
             return Result.failure(error)
         }
-        logger.i(TAG, "[$deviceId] === SecureQT update START: $apkPath")
+        logger.i(TAG, "[$deviceId] === HHTransfer update START: $apkPath")
 
         onStep(UpdateStep.Checking)
         val before = installs.installedApp(deviceId, packageName).getOrElse { return fail("check", it) }
@@ -93,7 +93,7 @@ class UpdateSecureQtOnTheGoUseCase(
         val target: InstalledApp? = when {
             outcome != null && outcome.result == InstallResult.Installed -> {
                 // The app answered after installing, so it wasn't stopped: nothing to wait for.
-                logger.i(TAG, "[$deviceId] === SecureQT update END: installed without a restart, now ${outcome.app.versionName}")
+                logger.i(TAG, "[$deviceId] === HHTransfer update END: installed without a restart, now ${outcome.app.versionName}")
                 remoteFiles.deleteUpdateFiles(deviceId, listOf(remote), logger, TAG)
                 return Result.success(SelfUpdateOutcome(before, outcome.app))
             }
@@ -106,7 +106,7 @@ class UpdateSecureQtOnTheGoUseCase(
                 logger.i(
                     TAG,
                     "[$deviceId] No reply (${reply?.exceptionOrNull()?.message ?: "none in ${timing.replyWaitMs / 1000} s"}): " +
-                        "an older SecureQT that doesn't announce its restart; taking it to be restarting",
+                        "an older HHTransfer that doesn't announce its restart; taking it to be restarting",
                 )
                 null
             }
@@ -117,8 +117,8 @@ class UpdateSecureQtOnTheGoUseCase(
         val after = reconnect(deviceId) ?: return fail(
             "reconnect",
             HostError.InvalidInput(
-                "The update was sent and SecureQT was told to install it, but it hasn't reconnected. " +
-                    "Open SecureQT on the phone, or plug the cable in again, then check the version.",
+                "The update was sent and HHTransfer was told to install it, but it hasn't reconnected. " +
+                    "Open HHTransfer on the phone, or plug the cable in again, then check the version.",
             ),
         )
         val installed = if (target != null) after.versionCode == target.versionCode else after.versionCode != before.versionCode || after.versionName != before.versionName
@@ -127,12 +127,12 @@ class UpdateSecureQtOnTheGoUseCase(
             return fail(
                 "verify",
                 HostError.InvalidInput(
-                    "SecureQT came back as ${after.versionName} (${after.versionCode})$expected, so the update wasn't installed. " +
+                    "HHTransfer came back as ${after.versionName} (${after.versionCode})$expected, so the update wasn't installed. " +
                         "The phone's own log (usb_transfer_debug.log in Downloads) says why.",
                 ),
             )
         }
-        logger.i(TAG, "[$deviceId] === SecureQT update END in ${started.elapsedNow()}: ${before.versionName} -> ${after.versionName} (${after.versionCode})")
+        logger.i(TAG, "[$deviceId] === HHTransfer update END in ${started.elapsedNow()}: ${before.versionName} -> ${after.versionName} (${after.versionCode})")
         remoteFiles.deleteUpdateFiles(deviceId, listOf(remote), logger, TAG)
         return Result.success(SelfUpdateOutcome(before, after))
     }

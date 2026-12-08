@@ -58,7 +58,7 @@ private class FakePhones(
 
     override suspend fun installedApp(deviceId: String, packageName: String): Result<InstalledApp> {
         log += "$deviceId info"
-        if (deviceId in unsupported) return Result.failure(HostError.InvalidInput("The SecureQT transfer app on this phone doesn't support Update on the Go."))
+        if (deviceId in unsupported) return Result.failure(HostError.InvalidInput("The HHTransfer app on this phone doesn't support Update on the Go."))
         return Result.success(versions[deviceId] ?: InstalledApp(packageName, installed = false))
     }
 

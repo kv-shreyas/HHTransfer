@@ -429,12 +429,12 @@ class SdkIntegrationTest {
     fun theOsCheckSaysWhetherTheUpdaterIsReachableAndWhichOsRuns() = runBlocking<Unit> {
         val client = object : FakeClient() {
             override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? =
-                osStatus(0, 2, available = false, engine = 0, percent = 0, error = 0, step = "", message = "This phone's OS doesn't let SecureQT reach update_engine.")
+                osStatus(0, 2, available = false, engine = 0, percent = 0, error = 0, step = "", message = "This phone's OS doesn't let HHTransfer reach update_engine.")
         }
         val check = SdkOsUpdateRepository(client = { client }, timing = fastOs).check("a").getOrThrow()
         assertFalse(check.reachable)
         assertEquals("AccordOS_2.0.1", check.osVersion)
-        assertEquals("This phone's OS doesn't let SecureQT reach update_engine.", check.message)
+        assertEquals("This phone's OS doesn't let HHTransfer reach update_engine.", check.message)
     }
 
     @Test
@@ -487,6 +487,6 @@ class SdkIntegrationTest {
             override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? = awaitCancellation()
         }
         val error = SdkOsUpdateRepository(client = { client }, timing = fastOs).check("a").exceptionOrNull()
-        assertTrue(error!!.message!!.contains("Update SecureQT first"))
+        assertTrue(error!!.message!!.contains("Update HHTransfer first"))
     }
 }

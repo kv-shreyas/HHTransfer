@@ -145,8 +145,8 @@ afterEvaluate {
         val variantName = buildType.cap()
         val apkDir = layout.buildDirectory.dir("outputs/apk/$buildType").get().asFile
         // AGP 9 dropped the old variant API that renamed the APK, so the sign task copies the
-        // built APK to the SecureQuickTransfer release name and signs that copy.
-        val releaseApkName = "SecureQuickTransferApp_v${appVersion}_$buildType.apk"
+        // built APK to the HHTransfer release name and signs that copy.
+        val releaseApkName = "HHTransfer_v${appVersion}_$buildType.apk"
 
         val assembleTaskName = "assemble$variantName"
         val signTaskName = "sign${variantName}WithPlatformKeys"

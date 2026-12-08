@@ -67,8 +67,8 @@ class OsUpdateEngineClient @Inject constructor(
         } catch (error: Throwable) {
             logger.e(TAG, "update_engine unreachable", error)
             engine = null
-            "This phone's OS doesn't let SecureQT reach Android's OS updater (update_engine): ${error.message ?: error.javaClass.simpleName}. " +
-                "It needs AccordOS to allow it (SELinux), or SecureQT running as the system user."
+            "This phone's OS doesn't let HHTransfer reach Android's OS updater (update_engine): ${error.message ?: error.javaClass.simpleName}. " +
+                "It needs AccordOS to allow it (SELinux), or HHTransfer running as the system user."
         }
     }
 

@@ -259,7 +259,7 @@ interface NavigationDataRepository {
 }
 
 /**
- * Asks the SecureQT transfer app on a phone about installed apps, and to install one from an APK
+ * Asks the HHTransfer app on a phone about installed apps, and to install one from an APK
  * already sent to it, with no prompt on the phone.
  */
 interface AppInstallRepository {
@@ -269,7 +269,7 @@ interface AppInstallRepository {
 }
 
 /**
- * Asks the SecureQT transfer app on a phone to update the GNSS receiver firmware from a file already
+ * Asks the HHTransfer app on a phone to update the GNSS receiver firmware from a file already
  * sent to it, using SmartNav's own firmware protocol, with no taps on the phone.
  */
 interface FirmwareUpdateRepository {
@@ -317,7 +317,7 @@ interface LocalFileRepository {
 }
 
 /**
- * Asks the SecureQT transfer app on a phone to apply an A/B OS update with Android's update_engine
+ * Asks the HHTransfer app on a phone to apply an A/B OS update with Android's update_engine
  * (SmartNav's OsUpdateManager, run by the transfer app), with no taps on the phone.
  */
 interface OsUpdateRepository {

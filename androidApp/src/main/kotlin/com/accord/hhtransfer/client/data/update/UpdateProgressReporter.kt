@@ -161,7 +161,7 @@ object UpdateWording {
 
     fun appName(packageName: String, selfPackage: String): String = when (packageName) {
         SMARTNAV_PACKAGE -> "SmartNav"
-        selfPackage -> "SecureQT"
+        selfPackage -> "HHTransfer"
         "" -> "the app"
         else -> packageName
     }

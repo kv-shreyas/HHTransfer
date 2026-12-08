@@ -13,7 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The SecureQT transfer app's OS update commands (its AppCommandIds and OsUpdateCommandCodec):
+ * The HHTransfer app's OS update commands (its AppCommandIds and OsUpdateCommandCodec):
  *
  * - `0x17` start: request `[4: len][directory]`, answered at once with `[1: start][4: len][message]`;
  *   start 0 started, 1 already running, 2 rejected.
@@ -22,7 +22,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   phase 0 idle, 1 running, 2 finished; result 0 applied, 1 failed, 2 none.
  * - `0x19` restart: reply `[1: accepted][4: len][message]`, then the phone restarts.
  *
- * A transfer app older than these never answers, which is reported as needing a newer SecureQT.
+ * A transfer app older than these never answers, which is reported as needing a newer HHTransfer.
  */
 class SdkOsUpdateRepository(
     private val logger: AppLogger = NoOpLogger,
@@ -127,7 +127,7 @@ class SdkOsUpdateRepository(
         }
 
     private fun tooOld() = HostError.InvalidInput(
-        "The SecureQT transfer app on this phone doesn't support OS Update on the Go. Update SecureQT first (Settings → SecureQT on the phones).",
+        "The HHTransfer app on this phone doesn't support OS Update on the Go. Update HHTransfer first (Settings → HHTransfer on the phones).",
     )
 
     private fun string(value: String): ByteArray {

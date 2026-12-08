@@ -22,10 +22,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** The four steps of a SecureQT self-update on a phone, in order. */
+/** The four steps of a HHTransfer self-update on a phone, in order. */
 enum class SelfUpdateStage(val label: String) { Check("Check"), Send("Send"), Install("Install"), Reconnect("Reconnect") }
 
-/** Where a SecureQT update is on one phone. */
+/** Where a HHTransfer update is on one phone. */
 sealed interface SelfUpdateStatus {
     data object Idle : SelfUpdateStatus
     data object ReadingVersion : SelfUpdateStatus
@@ -91,7 +91,7 @@ data class SecureQtUpdateUiState(
 }
 
 /**
- * Updates the SecureQT transfer app on connected phones from Settings, with no taps on the phones.
+ * Updates the HHTransfer app on connected phones from Settings, with no taps on the phones.
  * Phones update side by side; each restarts its app and reconnects on its own.
  */
 class SecureQtUpdateViewModel(
@@ -152,12 +152,12 @@ class SecureQtUpdateViewModel(
     fun chooseApk() {
         if (_state.value.isBusy) return
         viewModelScope.launch {
-            val picked = picker.pickFile("Choose the SecureQT APK", setOf("apk")) ?: return@launch
+            val picked = picker.pickFile("Choose the HHTransfer APK", setOf("apk")) ?: return@launch
             if (!picked.name.endsWith(".apk", ignoreCase = true)) {
-                _state.update { it.copy(pickError = "${picked.name} isn't an .apk file. Choose the SecureQuickTransfer APK.") }
+                _state.update { it.copy(pickError = "${picked.name} isn't an .apk file. Choose the HHTransfer APK.") }
                 return@launch
             }
-            logger.i(TAG, "SecureQT APK chosen: ${picked.path} (${picked.sizeBytes} bytes)")
+            logger.i(TAG, "HHTransfer APK chosen: ${picked.path} (${picked.sizeBytes} bytes)")
             _state.update { it.copy(apk = LocalFile("", picked.name, picked.path, picked.sizeBytes), pickError = null) }
         }
     }
@@ -177,7 +177,7 @@ class SecureQtUpdateViewModel(
         val apk = _state.value.apk
         _state.update { it.copy(confirm = null) }
         if (!accept || apk == null) return
-        logger.i(TAG, "SecureQT update confirmed: ${apk.path} on ${phones.map { it.id }}")
+        logger.i(TAG, "HHTransfer update confirmed: ${apk.path} on ${phones.map { it.id }}")
         viewModelScope.launch {
             coroutineScope { phones.map { phone -> async { run(phone.id, apk.path) } }.awaitAll() }
         }

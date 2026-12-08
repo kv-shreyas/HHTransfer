@@ -67,13 +67,13 @@ class InstallPackageHandler @Inject constructor(
                     // reply could follow. Tell the host now, so it reconnects straight away.
                     val restarting = InstallReply(
                         InstallResult.RESTARTING,
-                        "Installing ${incoming.versionName} (${incoming.versionCode}); SecureQT restarts to finish.",
+                        "Installing ${incoming.versionName} (${incoming.versionCode}); HHTransfer restarts to finish.",
                         incoming,
                     )
                     channel.sendSecure(PackageCommandCodec.encodeInstall(restarting))
                     announcedRestart = true
                     usbLogger.i(TAG, "<<< CMD_INSTALL_PACKAGE reply: RESTARTING to ${incoming.versionName} (${incoming.versionCode})")
-                    progress.started("Updating SecureQT", "Installing ${incoming.versionName}. SecureQT restarts to finish, then reconnects by itself.")
+                    progress.started("Updating HHTransfer", "Installing ${incoming.versionName}. HHTransfer restarts to finish, then reconnects by itself.")
                 }
             } finally {
                 if (apk.temporary) apk.file.delete()

@@ -74,7 +74,7 @@ import androidx.compose.ui.draw.clip
 
 /**
  * The "on the Go" updates: the staged SmartNav app, the staged receiver firmware, and the staged A/B
- * OS update, each put on every ticked phone at once by the SecureQT transfer app, with nobody
+ * OS update, each put on every ticked phone at once by the HHTransfer app, with nobody
  * touching the phones.
  */
 @Composable
@@ -145,7 +145,7 @@ internal fun UpdateOnTheGoCards(
             tone = HHTheme.colors.transferTile,
             title = "Update on the Go",
             tabLabel = "SmartNav app",
-            description = "Installs the SmartNav app on every ticked phone at once. SmartNav itself needs nothing; the SecureQT transfer app installs it.",
+            description = "Installs the SmartNav app on every ticked phone at once. SmartNav itself needs nothing; the HHTransfer app installs it.",
             file = appFile,
             fromComputer = UpdateKind.App in state.chosenFiles,
             pickError = state.pickErrors[UpdateKind.App],
@@ -509,7 +509,7 @@ private fun PhoneRow(
             Column(Modifier.padding(start = 32.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 StepTracker(progress, installStep)
                 when (progress) {
-                    PhoneUpdate.Checking -> StatusLine("Asking the SecureQT transfer app on the phone", elapsed = null)
+                    PhoneUpdate.Checking -> StatusLine("Asking the HHTransfer app on the phone", elapsed = null)
                     is PhoneUpdate.Uploading -> UploadStatus(progress, formatter)
                     is PhoneUpdate.Installing -> InstallStatus(progress, installHint, formatter)
                     else -> Unit

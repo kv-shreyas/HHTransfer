@@ -38,16 +38,16 @@ class AppUpdatedReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        // Android cleared the "Updating SecureQT" notification when it stopped the old version.
+        // Android cleared the "Updating HHTransfer" notification when it stopped the old version.
         val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
         val usbManager = context.getSystemService(Context.USB_SERVICE) as? UsbManager
         val accessory = usbManager?.accessoryList?.firstOrNull()
         if (accessory == null) {
             Log.i(TAG, "App updated; no USB host attached, so nothing to reconnect")
-            updateProgress.finished("SecureQT updated", "Now version ${version.ifEmpty { "?" }}.")
+            updateProgress.finished("HHTransfer updated", "Now version ${version.ifEmpty { "?" }}.")
             return
         }
-        updateProgress.finished("SecureQT updated", "Now version ${version.ifEmpty { "?" }}. Reconnecting to the desktop…")
+        updateProgress.finished("HHTransfer updated", "Now version ${version.ifEmpty { "?" }}. Reconnecting to the desktop…")
         Log.i(TAG, "App updated while attached to ${accessory.model}; restarting the USB client")
         preferencesManager.usbRole = UsbRole.Client(connectedHostName = accessory.model ?: "USB Host")
         val serviceIntent = Intent(context, UsbClientForegroundService::class.java).apply {

@@ -12,7 +12,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The SecureQT transfer app's package commands (its AppCommandIds and PackageCommandCodec):
+ * The HHTransfer app's package commands (its AppCommandIds and PackageCommandCodec):
  *
  * - `0x12` package info: request `[4: len][packageName]`,
  *   reply `[1: installed][8: versionCode][4: len][versionName][4: len][packageName]`
@@ -34,7 +34,7 @@ class SdkAppInstallRepository(
         } ?: run {
             logger.w(TAG, "[$deviceId] 0x12 GET_PACKAGE_INFO: no answer in ${INFO_TIMEOUT_MS} ms; the transfer app is probably too old")
             throw HostError.InvalidInput(
-                "The SecureQT transfer app on this phone doesn't support Update on the Go. Install its latest version on the phone first.",
+                "The HHTransfer app on this phone doesn't support Update on the Go. Install its latest version on the phone first.",
             )
         }
         logged(deviceId, "0x12 reply", reply) { decodePackage(ByteBuffer.wrap(reply)) }.also {

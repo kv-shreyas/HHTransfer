@@ -12,7 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The SecureQT transfer app's firmware commands (its AppCommandIds and FirmwareCommandCodec).
+ * The HHTransfer app's firmware commands (its AppCommandIds and FirmwareCommandCodec).
  *
  * With progress (current transfer app):
  * - `0x15` start: request `[4: len][firmwarePath]`, answered at once with `[1: start][4: len][message]`;

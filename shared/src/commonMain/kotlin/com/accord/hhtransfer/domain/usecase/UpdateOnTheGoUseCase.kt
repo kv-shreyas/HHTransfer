@@ -16,7 +16,7 @@ import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import kotlin.time.TimeSource
 
 /**
- * "Update on the Go": puts a SmartNav APK on a phone and has the SecureQT transfer app install it,
+ * "Update on the Go": puts a SmartNav APK on a phone and has the HHTransfer app install it,
  * with nobody touching the phone. SmartNav itself takes no part, so it needs no changes.
  *
  * The transfer app is asked about SmartNav first: an older transfer app doesn't know the command
