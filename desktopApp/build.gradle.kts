@@ -52,6 +52,12 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb)
             packageName = "com.accord.hhtransfer"
             packageVersion = "1.0.0"
+            vendor = "Accord"
+
+            // The Accord logo, with light text, on the sidebar's ink with a teal glow.
+            linux { iconFile.set(project.file("icons/hhtransfer.png")) }
+            windows { iconFile.set(project.file("icons/hhtransfer.ico")) }
+            macOS { iconFile.set(project.file("icons/hhtransfer.icns")) }
             includeAllModules = true
             modules("java.sql", "java.instrument", "jdk.unsupported")
 

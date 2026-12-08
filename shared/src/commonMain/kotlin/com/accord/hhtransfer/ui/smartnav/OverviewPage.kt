@@ -365,7 +365,7 @@ internal fun DashCard(card: DashCardData, modifier: Modifier) {
         modifier = modifier.heightIn(min = DASH_CARD_MIN_HEIGHT),
     ) {
         Column {
-            Box(Modifier.fillMaxWidth().height(4.dp).background(card.tone.content))
+            Box(Modifier.fillMaxWidth().height(8.dp).background(card.tone.content))
             Column(Modifier.padding(20.dp).weight(1f)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Tile(card.icon, card.tone, size = 48.dp)

@@ -57,6 +57,7 @@ import com.accord.hhtransfer.presentation.settings.SettingsViewModel
 import com.accord.hhtransfer.presentation.smartnav.SmartNavConfirmation
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
+import com.accord.hhtransfer.ui.components.BrandLogo
 import com.accord.hhtransfer.ui.components.ErrorBanner
 import com.accord.hhtransfer.ui.components.ScreenHeader
 import com.accord.hhtransfer.ui.components.TooltipIconButton
@@ -363,6 +364,7 @@ private fun WorkspaceSection(smartNav: SmartNavUiState, viewModel: SmartNavViewM
 
 @Composable
 private fun AboutSection(app: AppInfo, onExit: () -> Unit) {
+    BrandLogo(Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp), maxWidth = 220.dp)
     Section("Application") {
         InfoRow("Name", app.name)
         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)

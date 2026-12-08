@@ -13,6 +13,7 @@ import com.accord.hhtransfer.di.MAP_GENERATION
 import com.accord.hhtransfer.platform.FileAppLogger
 import com.accord.hhtransfer.platform.WorkDirectorySetup
 import com.accord.hhtransfer.ui.App
+import com.accord.hhtransfer.ui.components.brandIconPainter
 import com.example.secureqt.sdk.host.DesktopUsbDeviceManager
 import java.awt.Dimension
 import org.koin.core.context.startKoin
@@ -34,6 +35,8 @@ fun main() {
         Window(
             onCloseRequest = ::exit,
             title = "HHTransfer",
+            // The Accord logo on white, in the title bar and the taskbar.
+            icon = brandIconPainter(),
             state = rememberWindowState(size = DpSize(1180.dp, 760.dp)),
         ) {
             window.minimumSize = Dimension(860, 560)

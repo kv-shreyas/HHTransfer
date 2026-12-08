@@ -37,7 +37,6 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwitchLeft
 import androidx.compose.material.icons.outlined.SwitchRight
 import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.CircularProgressIndicator
@@ -108,6 +107,7 @@ import com.accord.hhtransfer.ui.settings.SettingsScreen
 import com.accord.hhtransfer.ui.smartnav.SmartNavScreen
 import com.accord.hhtransfer.ui.theme.HHTransferTheme
 import com.accord.hhtransfer.ui.theme.SidebarColors
+import com.accord.hhtransfer.ui.components.BrandLogo
 import com.accord.hhtransfer.ui.transfer.TransferScreen
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.LocalIndication
@@ -380,16 +380,9 @@ private fun SidebarIconButton(icon: ImageVector, description: String, onClick: (
 }
 
 @Composable
-private fun SidebarLogo() {
-    Box(
-        Modifier.size(34.dp).background(
-            SidebarColors.logo,
-            RoundedCornerShape(10.dp),
-        ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = SidebarColors.textStrong, modifier = Modifier.size(19.dp))
-    }
+private fun SidebarLogo(compact: Boolean = false) {
+    // The sidebar is always ink, so the logo with light text, straight on it; smaller on the rail.
+    BrandLogo(maxWidth = if (compact) 48.dp else 92.dp, onDark = true)
 }
 
 /** A count on the ink, in the accent: the Transfers badge. */
@@ -530,7 +523,7 @@ private fun SidebarRail(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        SidebarLogo()
+        SidebarLogo(compact = true)
         DockButtons(layout, onLayoutChange, vertical = true)
         RailDivider()
         Destination.entries.forEach { item ->
