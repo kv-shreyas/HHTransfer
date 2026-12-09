@@ -346,23 +346,23 @@ class SdkIntegrationTest {
             override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? {
                 sent += commandId to payload
                 return when (commandId) {
-                    0x12.toByte() -> packageBlock(true, 321, "3.2.1", "com.example.smartnav_v3")
-                    0x13.toByte() -> byteArrayOf(0) + str("Installed 3.3.0.") + packageBlock(true, 330, "3.3.0", "com.example.smartnav_v3")
+                    0x12.toByte() -> packageBlock(true, 321, "3.2.1", "com.accord.smartnav_v3")
+                    0x13.toByte() -> byteArrayOf(0) + str("Installed 3.3.0.") + packageBlock(true, 330, "3.3.0", "com.accord.smartnav_v3")
                     else -> null
                 }
             }
         }
         val repository = SdkAppInstallRepository { client }
 
-        val app = repository.installedApp("a", "com.example.smartnav_v3").getOrThrow()
-        assertEquals(InstalledApp("com.example.smartnav_v3", true, 321, "3.2.1"), app)
-        assertContentEquals(str("com.example.smartnav_v3"), sent[0].second)
+        val app = repository.installedApp("a", "com.accord.smartnav_v3").getOrThrow()
+        assertEquals(InstalledApp("com.accord.smartnav_v3", true, 321, "3.2.1"), app)
+        assertContentEquals(str("com.accord.smartnav_v3"), sent[0].second)
 
-        val outcome = repository.install("a", "/sdcard/x/smartnav_update.apk", "com.example.smartnav_v3").getOrThrow()
+        val outcome = repository.install("a", "/sdcard/x/smartnav_update.apk", "com.accord.smartnav_v3").getOrThrow()
         assertEquals(InstallResult.Installed, outcome.result)
         assertEquals("Installed 3.3.0.", outcome.message)
         assertEquals(330, outcome.app.versionCode)
-        assertContentEquals(str("/sdcard/x/smartnav_update.apk") + str("com.example.smartnav_v3"), sent[1].second)
+        assertContentEquals(str("/sdcard/x/smartnav_update.apk") + str("com.accord.smartnav_v3"), sent[1].second)
     }
 
     @Test
@@ -371,7 +371,7 @@ class SdkIntegrationTest {
         val old = object : FakeClient() {
             override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? = awaitCancellation()
         }
-        val error = SdkAppInstallRepository { old }.installedApp("a", "com.example.smartnav_v3").exceptionOrNull()
+        val error = SdkAppInstallRepository { old }.installedApp("a", "com.accord.smartnav_v3").exceptionOrNull()
         assertIs<HostError.InvalidInput>(error)
         assertTrue(error.message!!.contains("doesn't support Update on the Go"))
     }
@@ -380,9 +380,9 @@ class SdkIntegrationTest {
     fun aRefusedInstallCarriesThePhonesReason() = runBlocking<Unit> {
         val client = object : FakeClient() {
             override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? =
-                byteArrayOf(1) + str("older than the installed 3.3.0") + packageBlock(true, 330, "3.3.0", "com.example.smartnav_v3")
+                byteArrayOf(1) + str("older than the installed 3.3.0") + packageBlock(true, 330, "3.3.0", "com.accord.smartnav_v3")
         }
-        val outcome = SdkAppInstallRepository { client }.install("a", "/p.apk", "com.example.smartnav_v3").getOrThrow()
+        val outcome = SdkAppInstallRepository { client }.install("a", "/p.apk", "com.accord.smartnav_v3").getOrThrow()
         assertEquals(InstallResult.Rejected, outcome.result)
         assertEquals("older than the installed 3.3.0", outcome.message)
     }

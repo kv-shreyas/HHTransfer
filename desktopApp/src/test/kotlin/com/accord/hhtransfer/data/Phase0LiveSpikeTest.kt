@@ -24,7 +24,7 @@ import kotlinx.coroutines.withTimeout
  */
 class Phase0LiveSpikeTest {
     private val out = File(System.getenv("PHASE0_OUT") ?: "/tmp/claude-1000/-home-accord-Documents-Shreyas-Proj-Projects-KMP-HHTransferApp/2d84b420-75f2-4308-b3dc-5070ae5a1438/scratchpad/phase0")
-    private val db = "/sdcard/Android/data/com.example.smartnav_v3/files/SmartNavV3/database"
+    private val db = "/sdcard/Android/data/com.accord.smartnav_v3/files/SmartNavV3/database"
 
     private fun log(message: String) = println("PHASE0 ${System.currentTimeMillis() % 100_000} $message")
 

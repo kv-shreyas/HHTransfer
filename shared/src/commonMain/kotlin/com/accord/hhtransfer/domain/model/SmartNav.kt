@@ -7,7 +7,7 @@ package com.accord.hhtransfer.domain.model
  */
 object SmartNavLayout {
     const val SDCARD_ROOT = "/sdcard"
-    const val APP_ROOT = "/sdcard/Android/data/com.example.smartnav_v3/files/SmartNavV3"
+    const val APP_ROOT = "/sdcard/Android/data/com.accord.smartnav_v3/files/SmartNavV3"
 
     const val PASSWORD_DIR = "password"
     const val APP_UPDATE_DIR = "updateApp"

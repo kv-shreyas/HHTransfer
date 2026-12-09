@@ -15,7 +15,7 @@ data class InstallOutcome(val result: InstallResult, val message: String, val ap
 /** Where "Update on the Go" puts things on the phone. */
 object AppUpdateTarget {
     /** SmartNav's package; installed by the HHTransfer app, so SmartNav itself is never changed. */
-    const val SMARTNAV_PACKAGE = "com.example.smartnav_v3"
+    const val SMARTNAV_PACKAGE = "com.accord.smartnav_v3"
 
     /** The HHTransfer app's own folder, which it can always read; the APK waits here to be installed. */
     const val INBOX = "/sdcard/Android/data/com.accord.hhtransfer.client/files/HHTransfer"

@@ -154,7 +154,7 @@ class UpdateProgressReporter @Inject constructor(
 
 /** Wording for the update notification and snackbar. */
 object UpdateWording {
-    private const val SMARTNAV_PACKAGE = "com.example.smartnav_v3"
+    private const val SMARTNAV_PACKAGE = "com.accord.smartnav_v3"
 
     /** Where the host stages update files on the phone: this app's own HHTransfer folder. */
     private const val UPDATE_INBOX = "/files/HHTransfer/"

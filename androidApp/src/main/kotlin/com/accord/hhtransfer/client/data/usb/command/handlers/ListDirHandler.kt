@@ -92,11 +92,11 @@ class ListDirHandler @Inject constructor(
         when {
             pathStr == "/storage/emulated/0/Android" && "data" !in namesList ->
                 items.add(Triple(true, 0L, "data".toByteArray(Charsets.UTF_8)))
-            pathStr == "/storage/emulated/0/Android/data" && "com.example.smartnav_v3" !in namesList ->
-                items.add(Triple(true, 0L, "com.example.smartnav_v3".toByteArray(Charsets.UTF_8)))
-            pathStr == "/storage/emulated/0/Android/data/com.example.smartnav_v3" && "files" !in namesList ->
+            pathStr == "/storage/emulated/0/Android/data" && "com.accord.smartnav_v3" !in namesList ->
+                items.add(Triple(true, 0L, "com.accord.smartnav_v3".toByteArray(Charsets.UTF_8)))
+            pathStr == "/storage/emulated/0/Android/data/com.accord.smartnav_v3" && "files" !in namesList ->
                 items.add(Triple(true, 0L, "files".toByteArray(Charsets.UTF_8)))
-            pathStr == "/storage/emulated/0/Android/data/com.example.smartnav_v3/files" && "SmartNavV3" !in namesList ->
+            pathStr == "/storage/emulated/0/Android/data/com.accord.smartnav_v3/files" && "SmartNavV3" !in namesList ->
                 items.add(Triple(true, 0L, "SmartNavV3".toByteArray(Charsets.UTF_8)))
         }
 

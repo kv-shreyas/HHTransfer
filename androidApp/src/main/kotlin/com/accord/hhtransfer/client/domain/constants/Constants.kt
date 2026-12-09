@@ -24,7 +24,7 @@ object Constants {
         // Base / Root folder names
         const val ROOT_FOLDER_NAME = "SmartNavV3"
         const val DEFAULT_SDCARD_ROOT_PATH = "/sdcard"
-        const val DEFAULT_APP_EXTERNAL_ROOT_PATH = "/sdcard/Android/data/com.example.smartnav_v3/files/$ROOT_FOLDER_NAME"
+        const val DEFAULT_APP_EXTERNAL_ROOT_PATH = "/sdcard/Android/data/com.accord.smartnav_v3/files/$ROOT_FOLDER_NAME"
 
         // Directory Names
         const val DIR_PASSWORD = "password"

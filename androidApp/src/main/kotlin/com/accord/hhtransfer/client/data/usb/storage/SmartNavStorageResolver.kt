@@ -10,7 +10,7 @@ import java.io.InputStream
 import java.io.OutputStream
 
 private const val TAG = "SmartNavStorageResolver"
-private const val SMARTNAV_AUTHORITY = "com.example.smartnav_v3.storageprovider"
+private const val SMARTNAV_AUTHORITY = "com.accord.smartnav_v3.storageprovider"
 private const val SMARTNAV_CONTENT_URI_BASE = "content://$SMARTNAV_AUTHORITY"
 
 /**
@@ -24,7 +24,7 @@ object SmartNavStorageResolver {
         val clean = path.trim().removePrefix("/sdcard/").removePrefix("/storage/emulated/0/").trimStart('/')
         return clean == "SmartNavV3" ||
                clean.startsWith("SmartNavV3/") ||
-               clean.startsWith("Android/data/com.example.smartnav_v3") ||
+               clean.startsWith("Android/data/com.accord.smartnav_v3") ||
                clean.startsWith("content://$SMARTNAV_AUTHORITY") ||
                clean.startsWith("smartnav://") ||
                clean == "updateApp" ||

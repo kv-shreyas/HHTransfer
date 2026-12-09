@@ -6,9 +6,9 @@
 
 
 <queries>
-        <package android:name="com.example.smartnav_v3" />
-        <provider android:authorities="com.example.smartnav_v3.storageprovider" />
-        <provider android:authorities="com.example.smartnav_v3.apkprovider" />
+        <package android:name="com.accord.smartnav_v3" />
+        <provider android:authorities="com.accord.smartnav_v3.storageprovider" />
+        <provider android:authorities="com.accord.smartnav_v3.apkprovider" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/vnd.android.package-archive" />

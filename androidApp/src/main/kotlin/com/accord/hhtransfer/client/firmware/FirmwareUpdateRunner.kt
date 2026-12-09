@@ -198,7 +198,7 @@ class FirmwareUpdateRunner @Inject constructor(
 
         /** Log progress within a step every this many percent, so the log shows movement without flooding. */
         const val PROGRESS_LOG_STEP = 10
-        const val SMARTNAV_PACKAGE = "com.example.smartnav_v3"
+        const val SMARTNAV_PACKAGE = "com.accord.smartnav_v3"
 
         /** SmartNav_V3 Constants.FileConstants.MIN_BATTERY_PERCENTAGE. */
         const val MIN_BATTERY_PERCENT = 10
