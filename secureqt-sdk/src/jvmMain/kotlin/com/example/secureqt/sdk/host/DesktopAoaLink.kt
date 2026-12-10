@@ -163,9 +163,19 @@ class DesktopAoaLink(
         // Perform Desktop-side handshake sequence using the unified channel protocol
         try {
             return kotlinx.coroutines.runBlocking {
+                val started = System.currentTimeMillis()
                 val handshakeSuccess = channel.performHandshake(isInitiator = true)
                 if (handshakeSuccess) {
                     client.sendDeviceId(targetDeviceId ?: "UnknownDevice")
+                } else {
+                    val transport = connection.transport
+                    val error = transport?.lastError ?: org.usb4java.LibUsb.SUCCESS
+                    logger.w(
+                        TAG,
+                        "Handshake failed after ${System.currentTimeMillis() - started} ms " +
+                            "(transport connected: ${transport?.isConnected() == true}, " +
+                            "last USB error: $error ${org.usb4java.LibUsb.errorName(error)})"
+                    )
                 }
                 handshakeSuccess
             }

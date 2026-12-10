@@ -10,6 +10,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
+import kotlin.concurrent.Volatile
 import kotlin.coroutines.coroutineContext
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -25,6 +26,15 @@ class SecureChannel(private val transport: IUsbTransport) {
     private val rxBuffer = SecureQtSdk.createBuffer()
     private val sendMutex = Mutex()
     private val readBuffer = ByteArray(256 * 1024)
+
+    // The remote public key of the current session, to tell a retransmitted copy from a new handshake.
+    @Volatile
+    private var sessionRemoteKey: ByteArray? = null
+
+    // A new host's public key that arrived while a session was running (see [receiveSecure]);
+    // the next responder handshake answers it instead of waiting for another.
+    @Volatile
+    private var pendingRemoteKey: ByteArray? = null
 
     /**
      * Internal exception thrown when a transfer cancellation packet is received.
@@ -103,9 +113,19 @@ class SecureChannel(private val transport: IUsbTransport) {
      *                    False if this side waits for the remote public key first.
      */
     suspend fun performHandshake(isInitiator: Boolean): Boolean = withContext(Dispatchers.IO) {
+        val pending = pendingRemoteKey
+        pendingRemoteKey = null
         rxBuffer.clear()
         try { transport.clearBuffer() } catch (_: Exception) {}
         session.reset()
+        sessionRemoteKey = null
+
+        if (!isInitiator && pending != null) {
+            // The host already started this handshake while the previous session was running.
+            val pubBytes = session.getPublicKey()
+            if (!sendRawPacket(SecureQtSdk.Packets.TYPE_PUBLIC_KEY, pubBytes)) return@withContext false
+            return@withContext tryDeriveSecret(pending)
+        }
 
         if (isInitiator) {
             // Initiator: Send our public key first, then wait for responder
@@ -145,6 +165,7 @@ class SecureChannel(private val transport: IUsbTransport) {
     private fun tryDeriveSecret(remoteKey: ByteArray): Boolean {
         return try {
             session.deriveSharedSecret(remoteKey)
+            sessionRemoteKey = remoteKey
             true
         } catch (e: Exception) {
             false
@@ -171,12 +192,25 @@ class SecureChannel(private val transport: IUsbTransport) {
 
     /**
      * Receives and decrypts the next secure data packet.
+     *
+     * Returns null when the link closes, and also when a new host starts a handshake: a public key
+     * other than this session's means the host was restarted without disconnecting first (it was
+     * killed, or opened while the device was still in accessory mode). The old session is useless
+     * then, so the caller should end its command loop and call [performHandshake] as responder,
+     * which answers that key. A copy of this session's own key (the host resends it while waiting)
+     * is ignored.
      * @throws TransferCancelledException if a CANCEL control packet is received.
      */
     suspend fun receiveSecure(): ByteArray? = withContext(Dispatchers.IO) {
         val packet = receiveRawPacket() ?: return@withContext null
         
         when (packet.first) {
+            SecureQtSdk.Packets.TYPE_PUBLIC_KEY -> {
+                val current = sessionRemoteKey
+                if (current != null && current.contentEquals(packet.second)) return@withContext receiveSecure()
+                pendingRemoteKey = packet.second
+                return@withContext null
+            }
             SecureQtSdk.Packets.TYPE_CANCEL -> throw TransferCancelledException()
             SecureQtSdk.Packets.TYPE_EOF -> return@withContext receiveSecure() // Ignore EOF in secure stream mode
             SecureQtSdk.Packets.TYPE_DATA -> return@withContext decryptData(packet.second)
@@ -201,5 +235,7 @@ class SecureChannel(private val transport: IUsbTransport) {
     fun disconnect() {
         session.reset()
         rxBuffer.clear()
+        sessionRemoteKey = null
+        pendingRemoteKey = null
     }
 }

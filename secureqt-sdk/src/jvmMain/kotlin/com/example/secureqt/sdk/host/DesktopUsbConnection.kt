@@ -112,6 +112,16 @@ class DesktopUsbConnection(
             return false
         }
 
+        // A session closed mid-transfer (a disconnect while the phone was still replying) can leave an
+        // endpoint stalled or its data toggle out of step, and the next handshake then fails at once.
+        // Clearing both endpoints after claiming the interface starts every session from a known state.
+        for (endpoint in listOf(endpointIn, endpointOut)) {
+            val cleared = LibUsb.clearHalt(handle, endpoint)
+            if (cleared != LibUsb.SUCCESS) {
+                logger.w(TAG, "Couldn't clear endpoint ${String.format("0x%02X", endpoint)}. Code: $cleared (${LibUsb.strError(cleared)})")
+            }
+        }
+
         // Initialize SDK Desktop AOA transport using facade extension
         transport = SecureQtSdk.createDesktopTransport(handle!!, endpointIn, endpointOut, ifaceNum)
         return true
