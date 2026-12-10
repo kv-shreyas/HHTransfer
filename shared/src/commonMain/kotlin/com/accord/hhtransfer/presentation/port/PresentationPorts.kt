@@ -8,6 +8,11 @@ interface LocalPathPicker {
 
     /** Picks a file of one of [extensions] (without the dot); pickers that can't filter show every file. */
     suspend fun pickFile(title: String, extensions: Set<String>): LocalPath? = pickFile()
+
+    /** Like [pickFile] but lets the person select several files; empty when cancelled. */
+    suspend fun pickFiles(title: String, extensions: Set<String>): List<LocalPath> =
+        listOfNotNull(pickFile(title, extensions))
+
     suspend fun pickDirectory(): LocalPath?
     suspend fun pickSaveLocation(suggestedName: String): LocalPath?
 }

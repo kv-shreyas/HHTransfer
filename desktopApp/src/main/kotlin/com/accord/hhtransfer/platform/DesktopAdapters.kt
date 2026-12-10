@@ -25,6 +25,23 @@ class SwingLocalPathPicker : LocalPathPicker {
     }
 
     override suspend fun pickFile(title: String, extensions: Set<String>) = choose { chooser ->
+        configureFileChooser(chooser, title, extensions)
+        chooser.showOpenDialog(null)
+    }
+
+    override suspend fun pickFiles(title: String, extensions: Set<String>): List<LocalPath> =
+        withContext(Dispatchers.Swing) {
+            val chooser = JFileChooser()
+            configureFileChooser(chooser, title, extensions)
+            chooser.isMultiSelectionEnabled = true
+            if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                chooser.selectedFiles.map { LocalPath(it.absolutePath, it.name, if (it.isFile) it.length() else 0) }
+            } else {
+                emptyList()
+            }
+        }
+
+    private fun configureFileChooser(chooser: JFileChooser, title: String, extensions: Set<String>) {
         chooser.fileSelectionMode = JFileChooser.FILES_ONLY
         chooser.dialogTitle = title
         if (extensions.isNotEmpty()) {
@@ -32,7 +49,6 @@ class SwingLocalPathPicker : LocalPathPicker {
             chooser.fileFilter = FileNameExtensionFilter("$title ($names)", *extensions.toTypedArray())
             chooser.isAcceptAllFileFilterUsed = false
         }
-        chooser.showOpenDialog(null)
     }
 
     override suspend fun pickDirectory() = choose { chooser ->

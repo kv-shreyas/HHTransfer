@@ -226,10 +226,15 @@ class MapGenerationViewModel(
 
     fun chooseTheme() = pick("Theme", setOf("xml")) { file -> editVector { it.copy(theme = file) } }
 
-    fun addRasterSource() = pick("Images", RASTER_EXTENSIONS) { file ->
-        editRaster { form ->
-            if (form.sources.any { it.path == file.path }) form
-            else form.copy(sources = form.sources + file, name = form.name.ifBlank { suggestedName(file.name) })
+    fun addRasterSource() {
+        viewModelScope.launch {
+            val files = picker.pickFiles("Images", RASTER_EXTENSIONS)
+            if (files.isEmpty()) return@launch
+            editRaster { form ->
+                val added = files.distinctBy { it.path }.filter { file -> form.sources.none { it.path == file.path } }
+                if (added.isEmpty()) form
+                else form.copy(sources = form.sources + added, name = form.name.ifBlank { suggestedName(added.first().name) })
+            }
         }
     }
 
