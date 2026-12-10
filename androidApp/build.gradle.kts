@@ -59,10 +59,8 @@ kotlin {
 }
 
 dependencies {
-    // SecureQT SDK, Android flavour. Built in UsbDesktopApp with `./gradlew :secureqt-sdk:assembleRelease`
-    // and copied here. A local .aar carries no dependency metadata, so its coroutines dependency is
-    // declared below.
-    implementation(files("libs/secureqt-sdk-release.aar"))
+    // SecureQT SDK, Android flavour, built from source in :secureqt-sdk.
+    implementation(project(":secureqt-sdk"))
     implementation(libs.kotlinx.coroutinesCore)
 
     implementation(libs.compose.runtime)

@@ -34,5 +34,6 @@ plugins {
 include(":androidApp")
 include(":desktopApp")
 include(":mapgen")
+include(":secureqt-sdk")
 include(":shared")
 include(":usb-driver-installer")

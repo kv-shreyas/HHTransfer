@@ -1,0 +1,99 @@
+name: SDK & Driver Installer Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version tag (e.g. sdk-v1.0.0)'
+        required: true
+        default: 'sdk-v1.0.0'
+  push:
+    tags:
+      - 'sdk-v*' # Triggers on tags like sdk-v1.0.0, sdk-v1.1.0, etc.
+
+jobs:
+  build-and-publish:
+    name: Build & Publish SDKs (JAR & AAR)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+          cache: 'gradle'
+
+      - name: Accept Android SDK Licenses & Prepare Platforms
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses 2>/dev/null || true
+            yes | "$SDKMANAGER" "platforms;android-37" 2>/dev/null || true
+          fi
+        shell: bash
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build SDK JAR & AAR and USB Driver Installer Fat-JAR
+        run: |
+          ./gradlew :secureqt-sdk:jvmStandaloneJar \
+                    :secureqt-sdk:bundleAndroidMainAar \
+                    :usb-driver-installer:standaloneJar \
+                    :usb-driver-installer:jar
+
+      - name: Prepare SDK distribution files
+        run: |
+          mkdir -p dist/sdk
+          echo "=== Content of secureqt-sdk/build/libs ==="
+          ls -la secureqt-sdk/build/libs/ || true
+          echo "=== Content of secureqt-sdk/build/outputs ==="
+          ls -R secureqt-sdk/build/outputs/ || true
+          echo "=== Content of usb-driver-installer/build/libs ==="
+          ls -la usb-driver-installer/build/libs/ || true
+
+          cp secureqt-sdk/build/libs/secureqt-sdk-jvm-*-all.jar dist/sdk/secureqt-sdk-jvm.jar
+          if [ -d "secureqt-sdk/build/outputs/aar" ]; then
+            cp secureqt-sdk/build/outputs/aar/*.aar dist/sdk/secureqt-sdk-android.aar || true
+          fi
+          cp usb-driver-installer/build/libs/*standalone*.jar dist/sdk/usb-driver-installer-standalone.jar || true
+          cp usb-driver-installer/build/libs/usb-driver-installer-[0-9]*.jar dist/sdk/usb-driver-installer.jar 2>/dev/null || true
+
+          echo "=== Staged files in dist/sdk ==="
+          ls -la dist/sdk/
+        shell: bash
+
+      - name: Upload SDK Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SecureQT-SDK-Packages
+          path: dist/sdk/
+          retention-days: 14
+
+      - name: Determine Release Tag
+        id: release_info
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="${{ inputs.version }}"
+          fi
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+        shell: bash
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_info.outputs.tag }}
+          name: "SecureQT SDK & Driver Installer ${{ steps.release_info.outputs.tag }}"
+          files: |
+            dist/sdk/secureqt-sdk-jvm.jar
+            dist/sdk/secureqt-sdk-android.aar
+            dist/sdk/usb-driver-installer-standalone.jar
+          draft: false
+          prerelease: false

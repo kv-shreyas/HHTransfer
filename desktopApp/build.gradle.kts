@@ -17,8 +17,8 @@ dependencies {
     implementation(libs.koin.core)
 
 
-    // The SDK-only JAR, so that this project chooses the Kotlin and coroutines versions.
-    implementation(files("libs/secureqt-sdk-jvm-1.0.0.jar"))
+    // SecureQT SDK, built from source in :secureqt-sdk (it brings usb4java with it).
+    implementation(project(":secureqt-sdk"))
     implementation(libs.usb4java)
 
     // Offline maps: Mapsforge draws vector .map files, and MBTiles raster files are SQLite databases.
