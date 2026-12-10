@@ -100,6 +100,7 @@ class SdkFileTransferRepository(
             awaitWhileConnected(deviceId, started, call)
         } catch (error: Throwable) {
             abandoned.set(true)
+            call.cancel()
             throw error
         }
         if (!succeeded && cancelRequested.remove(deviceId)) throw HostError.TransferCancelled()

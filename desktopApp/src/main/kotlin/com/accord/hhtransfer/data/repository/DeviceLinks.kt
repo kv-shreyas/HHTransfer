@@ -79,11 +79,14 @@ class DeviceLinks(
             if (call.isCompleted) return call.await()
             if (client(deviceId) !== started) {
                 logger.w(TAG, "[$deviceId] $operation: the phone's session ended while waiting for it")
+                // Don't leave it reading: on the new connection it would take the next operation's reply.
+                call.cancel()
                 throw HostError.ConnectionLost()
             }
             val waited = System.currentTimeMillis() - startedAt
             if (waited >= timeoutMs) {
                 logger.e(TAG, "[$deviceId] $operation: no answer from the phone in ${waited / 1000} s; giving up")
+                call.cancel()
                 throw HostError.OperationFailed("$operation (the phone didn't answer in ${waited / 1000} s)")
             }
         }

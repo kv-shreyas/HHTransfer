@@ -46,6 +46,7 @@ class ClientServiceController @Inject constructor(
     val clientTransferProgress = MutableStateFlow(TransferProgress())
 
     private var clientJob: Job? = null
+    private val startLock = Any()
     private var currentReceiveFileName = ""
     private var currentReceiveFileSize = 0L
     private var receiveStartTime = 0L
@@ -116,11 +117,13 @@ class ClientServiceController @Inject constructor(
     }
 
     suspend fun runClientLoop(accessory: UsbAccessory, onStatusUpdate: (String) -> Unit) = withContext(Dispatchers.IO) {
-        if (clientJob?.isActive == true && connectionManager.isConnected()) {
-            usbLogger.i(TAG, "runClientLoop: Already running and connected to ${accessory.model}. Ignoring duplicate runClientLoop request.")
+        // Check and claim atomically: the attach broadcast and the ViewModel both start the service, so two
+        // calls arrive together. A second loop would open the accessory again and cut the first one off.
+        synchronized(startLock) {
+        if (clientJob?.isActive == true) {
+            usbLogger.i(TAG, "runClientLoop: Already running for ${accessory.model}. Ignoring duplicate runClientLoop request.")
             return@withContext
         }
-        clientJob?.cancel()
         clientJob = launch {
             try {
                 usbLogger.i(TAG, "runClientLoop: Connecting to accessory ${accessory.model}...")
@@ -281,6 +284,7 @@ class ClientServiceController @Inject constructor(
             } finally {
                 usbLogger.i(TAG, "runClientLoop finished or cancelled.")
             }
+        }
         }
     }
 
