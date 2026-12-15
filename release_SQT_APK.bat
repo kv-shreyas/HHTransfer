@@ -48,10 +48,12 @@ echo Start    : %TIME%
 echo.
 
 SET "GRADLE_FILE=androidApp\build.gradle.kts"
+REM build.gradle.kts sets versionName = appVersion, which it reads from PACKAGE_VERSION here.
+SET "CONSTANTS_FILE=androidApp\src\main\kotlin\com\accord\hhtransfer\client\domain\constants\Constants.kt"
 IF EXIST "!GRADLE_FILE!" (
     FOR /F "tokens=1,2,3 delims= " %%A IN ('%SystemRoot%\System32\findstr.exe /C:"versionCode =" "!GRADLE_FILE!"') DO SET "VERSION_CODE=%%C"
-    FOR /F "tokens=1,2,3 delims= " %%A IN ('%SystemRoot%\System32\findstr.exe /C:"versionName =" "!GRADLE_FILE!" ^| %SystemRoot%\System32\findstr.exe /V "val"') DO (
-        SET "VERSION_NAME=%%C"
+    FOR /F "tokens=5 delims= " %%A IN ('%SystemRoot%\System32\findstr.exe /C:"PACKAGE_VERSION =" "!CONSTANTS_FILE!"') DO (
+        SET "VERSION_NAME=%%A"
         SET "VERSION_NAME=!VERSION_NAME:"=!"
     )
     
@@ -68,7 +70,8 @@ IF EXIST "!GRADLE_FILE!" (
         set /p NEW_VCODE="Enter new Version Code (e.g. 2): "
         
         if not "!NEW_VNAME!"=="" if not "!NEW_VCODE!"=="" (
-            %SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe -Command "(Get-Content '!GRADLE_FILE!') -replace '^\s*versionCode\s*=\s*[0-9]+', '        versionCode = !NEW_VCODE!' -replace '^\s*versionName\s*=\s*\"".*\""', '        versionName = \""!NEW_VNAME!\""' | Out-File -Encoding ASCII '!GRADLE_FILE!'"
+            %SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe -Command "(Get-Content '!GRADLE_FILE!') -replace '^\s*versionCode\s*=\s*[0-9]+', '        versionCode = !NEW_VCODE!' | Out-File -Encoding ASCII '!GRADLE_FILE!'"
+            %SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe -Command "(Get-Content '!CONSTANTS_FILE!') -replace 'PACKAGE_VERSION\s*=\s*\"".*\""', 'PACKAGE_VERSION = \""!NEW_VNAME!\""' | Out-File -Encoding ASCII '!CONSTANTS_FILE!'"
             SET "VERSION_NAME=!NEW_VNAME!"
             echo ✅ Version updated to !NEW_VNAME! ^(!NEW_VCODE!^).
             echo.
@@ -106,6 +109,19 @@ IF "%APK_PATH%"=="" (
 )
 
 echo       🎯 Found APK: %APK_PATH%
+
+REM AGP names the APK androidApp-<buildType>[-unsigned].apk; sign a copy with the HHTransfer release
+REM name instead, so the signer's output folder and signed APK carry it too.
+FOR %%I IN ("%APK_PATH%") DO SET "APK_DIR=%%~dpI"
+FOR %%D IN ("!APK_DIR:~0,-1!") DO SET "BUILD_TYPE=%%~nxD"
+IF "!VERSION_NAME!"=="" SET "VERSION_NAME=unknown"
+SET "SIGN_APK=!APK_DIR!HHTransfer_v!VERSION_NAME!_!BUILD_TYPE!.apk"
+copy /Y "%APK_PATH%" "!SIGN_APK!" > nul
+IF %ERRORLEVEL% NEQ 0 (
+    echo       ❌ ERROR: Couldn't copy the APK to !SIGN_APK!
+    exit /b 1
+)
+echo       📦 Renamed to: HHTransfer_v!VERSION_NAME!_!BUILD_TYPE!.apk
 echo.
 
 REM --- STEP 2: SIGN WITH AOSP PLATFORM KEYS ---
@@ -118,7 +134,7 @@ IF NOT EXIST "%SIGNER_DIR%\sign_auto.bat" (
 )
 
 cd /d "%SIGNER_DIR%"
-call sign_auto.bat "%APK_PATH%"
+call sign_auto.bat "!SIGN_APK!"
 
 echo.
 echo ==========================================================

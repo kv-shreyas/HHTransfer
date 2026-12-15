@@ -54,9 +54,11 @@ echo "Start    : $(date +'%T')"
 echo ""
 
 GRADLE_FILE="androidApp/build.gradle.kts"
+# build.gradle.kts sets versionName = appVersion, which it reads from PACKAGE_VERSION here.
+CONSTANTS_FILE="androidApp/src/main/kotlin/com/accord/hhtransfer/client/domain/constants/Constants.kt"
 if [ -f "$GRADLE_FILE" ]; then
     VERSION_CODE=$(grep -E '^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*[0-9]+' "$GRADLE_FILE" | grep -oE '[0-9]+' | head -n 1)
-    VERSION_NAME=$(grep -E '^[[:space:]]*versionName[[:space:]]*=[[:space:]]*".*"' "$GRADLE_FILE" | awk -F '"' '{print $2}' | head -n 1)
+    VERSION_NAME=$(grep -E 'PACKAGE_VERSION[[:space:]]*=[[:space:]]*"' "$CONSTANTS_FILE" | awk -F '"' '{print $2}' | head -n 1)
     
     echo "=========================================================="
     echo " ℹ️ Current Version Info"
@@ -72,7 +74,7 @@ if [ -f "$GRADLE_FILE" ]; then
         
         if [ -n "$NEW_VNAME" ] && [ -n "$NEW_VCODE" ]; then
             sed -i "s/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*[0-9]\+/        versionCode = $NEW_VCODE/g" "$GRADLE_FILE"
-            sed -i "s/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*\".*\"/        versionName = \"$NEW_VNAME\"/g" "$GRADLE_FILE"
+            sed -i "s/\(PACKAGE_VERSION[[:space:]]*=[[:space:]]*\)\"[^\"]*\"/\1\"$NEW_VNAME\"/" "$CONSTANTS_FILE"
             VERSION_NAME="$NEW_VNAME"
             echo "✅ Version updated to $NEW_VNAME ($NEW_VCODE)."
             echo ""
@@ -109,8 +111,15 @@ if [ -z "$APK_PATH" ]; then
     exit 1
 fi
 
-APK_ABS_PATH="$PROJECT_DIR/$APK_PATH"
-echo "      🎯 Found APK: $APK_ABS_PATH"
+BUILT_APK="$PROJECT_DIR/$APK_PATH"
+echo "      🎯 Found APK: $BUILT_APK"
+
+# AGP names the APK androidApp-<buildType>[-unsigned].apk; sign a copy with the HHTransfer release
+# name instead, so the signer's output folder and signed APK carry it too.
+BUILD_TYPE="$(basename "$(dirname "$BUILT_APK")")"
+APK_ABS_PATH="$(dirname "$BUILT_APK")/HHTransfer_v${VERSION_NAME:-unknown}_${BUILD_TYPE}.apk"
+cp -f "$BUILT_APK" "$APK_ABS_PATH"
+echo "      📦 Renamed to: $(basename "$APK_ABS_PATH")"
 echo ""
 
 # ---------------------------------------------------------
