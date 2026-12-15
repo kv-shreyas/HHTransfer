@@ -30,6 +30,10 @@ android {
         versionCode = 2
         versionName = appVersion
     }
+    buildFeatures {
+        // BuildConfig.DEBUG: debug builds open the screen when the host connects; release stays in the background.
+        buildConfig = true
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
