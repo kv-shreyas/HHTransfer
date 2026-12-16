@@ -71,6 +71,7 @@ import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
+import com.accord.hhtransfer.ui.navigation.BackHandler
 import com.accord.hhtransfer.ui.components.EmptyState
 import com.accord.hhtransfer.ui.components.ErrorBanner
 import com.accord.hhtransfer.ui.components.ScreenHeader
@@ -94,6 +95,8 @@ fun FileBrowserScreen(
 ) {
     val state by viewModel.state.collectAsState()
     var dialog by remember { mutableStateOf<FileDialog?>(null) }
+    // Back goes up one folder, until the top.
+    BackHandler(device != null && state.currentPath != "/") { viewModel.navigateUp() }
 
     if (device == null) {
         EmptyState(
@@ -194,6 +197,8 @@ private fun ButtonIcon(icon: ImageVector) {
 @Composable
 private fun PathBar(path: String, onOpen: (String) -> Unit, onUp: () -> Unit, onRefresh: () -> Unit) {
     var editing by remember { mutableStateOf(false) }
+    // Back stops typing a path before it goes up a folder.
+    BackHandler(editing) { editing = false }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
         TooltipIconButton(Icons.Outlined.ArrowUpward, "Parent folder", onUp, enabled = path != "/")
         if (editing) {

@@ -93,6 +93,7 @@ import com.accord.hhtransfer.presentation.maps.MapPick
 import com.accord.hhtransfer.presentation.maps.ThemeEditorUiState
 import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
 import com.accord.hhtransfer.presentation.maps.ThemeSession
+import com.accord.hhtransfer.ui.navigation.BackHandler
 import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.components.dialog.InputDialog
 import com.accord.hhtransfer.ui.smartnav.ConfirmDialog
@@ -139,6 +140,10 @@ internal fun ThemeEditorPanel(
     val theme = session.theme
     val palette = remember(theme) { theme.colors.map { it.argb } }
     val pick: (ColorRequest) -> Unit = { picking = it }
+    // Back does what the arrow in the header does: leave the editor, asking first when changes are unsaved.
+    BackHandler { if (session.hasUnsavedChanges) confirmLeave = true else viewModel.stopEditing() }
+    // Declared after, so it answers first: a click on the map shows what is there, and Back closes that.
+    BackHandler(editor.pick != null) { viewModel.clearPick() }
 
     Column(modifier.background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
         // Header: where you are, and the ways back.

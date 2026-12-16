@@ -6,6 +6,7 @@ import com.accord.hhtransfer.domain.model.CombineProgress
 import kotlin.time.TimeMark
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
+import com.accord.hhtransfer.ui.navigation.BackHandler
 import com.accord.hhtransfer.ui.components.dialog.ConfirmationDialog
 import com.accord.hhtransfer.ui.smartnav.generation.NumberField
 import com.accord.hhtransfer.domain.model.sizeKm
@@ -120,6 +121,8 @@ internal fun CombinePanel(
     onHide: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Back does what the arrow does: stops a save in progress, or leaves combining.
+    BackHandler(!state.isSaving) { viewModel.cancel() }
     Column(modifier.background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
         Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             TooltipIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Stop combining", viewModel::cancel, enabled = !state.isSaving)

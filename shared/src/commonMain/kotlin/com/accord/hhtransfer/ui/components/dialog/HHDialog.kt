@@ -68,6 +68,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.accord.hhtransfer.ui.navigation.LocalPageActive
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.Tone
 import com.accord.hhtransfer.ui.theme.cardBorder
@@ -138,6 +139,9 @@ fun HHDialog(
     maxWidth: Dp = DIALOG_WIDTH,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
+    // A page that is kept but not shown (see LocalPageActive) doesn't open dialogs over the page that is.
+    // Its dialog is still asked for, so it opens when that page is shown again.
+    if (!LocalPageActive.current) return
     val tone = kind.tone
     BasicAlertDialog(
         onDismissRequest = onDismissRequest,

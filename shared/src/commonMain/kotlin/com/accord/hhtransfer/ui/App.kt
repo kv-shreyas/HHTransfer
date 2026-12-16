@@ -57,8 +57,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.layout.layout
+import com.accord.hhtransfer.ui.navigation.BackDispatcher
+import com.accord.hhtransfer.ui.navigation.BackHandler
+import com.accord.hhtransfer.ui.navigation.LocalBackDispatcher
+import com.accord.hhtransfer.ui.navigation.LocalPageActive
+import com.accord.hhtransfer.ui.navigation.handleBackInput
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -151,6 +162,16 @@ private enum class Destination(val title: String, val icon: ImageVector, val fea
 private fun availableDestinations(): List<Destination> =
     Destination.entries.filter { it.feature == null || canUse(it.feature) }
 
+/** How many earlier pages Back can return through. */
+private const val MAX_PAGE_HISTORY = 50
+
+/**
+ * A page kept in the composition but not shown: it takes no room, is never measured, drawn or reached
+ * by the pointer or keyboard, and keeps all its state. Shown again, it comes back as it was.
+ */
+private fun Modifier.hiddenUnless(visible: Boolean): Modifier =
+    if (visible) this else layout { _, _ -> layout(0, 0) {} }
+
 @Composable
 fun App(
     connectionViewModel: ConnectionViewModel,
@@ -227,12 +248,38 @@ fun App(
             return@HHTransferTheme
         }
         val account = remember(signedIn, accessPolicy) { SignedIn(signedIn, accessPolicy, sessionManager::end) }
-        CompositionLocalProvider(LocalSignedIn provides account) {
+        // Everything below belongs to this sign-in: signing out drops the visited pages and the history,
+        // so the next account starts clean.
+        val backDispatcher = remember(account) { BackDispatcher() }
+        val pageHistory = remember(account) { mutableStateListOf<Destination>() }
+        val visitedPages = remember(account) { mutableSetOf<Destination>() }
+        val rootFocus = remember(account) { FocusRequester() }
+        CompositionLocalProvider(LocalSignedIn provides account, LocalBackDispatcher provides backDispatcher) {
             // The page shown: the one chosen, unless this role may not use it (a User never sees Files, and
             // the page chosen by a Developer before signing out is not carried over to a User). Transfers is
             // open to every role, so there is always one to fall back to.
             val available = availableDestinations()
             val shown = if (destination in available) destination else Destination.SmartNav
+            // Going to a page notes the one left, so Back returns to it.
+            val navigate: (Destination) -> Unit = { to ->
+                if (to != shown) {
+                    if (pageHistory.lastOrNull() != shown) pageHistory.add(shown)
+                    if (pageHistory.size > MAX_PAGE_HISTORY) pageHistory.removeAt(0)
+                    destination = to
+                }
+            }
+            // The last thing to answer Back: the page before this one, skipping any this role can't use.
+            // Anything open inside a page (an editor, a sub-page, a folder) answers first.
+            BackHandler(pageHistory.isNotEmpty()) {
+                while (pageHistory.isNotEmpty()) {
+                    val previous = pageHistory.removeAt(pageHistory.lastIndex)
+                    if (previous in available && previous != shown) {
+                        destination = previous
+                        break
+                    }
+                }
+            }
+            LaunchedEffect(account) { runCatching { rootFocus.requestFocus() } }
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 // A soft wash over the canvas, running from the bottom up: the accent's tint along the bottom,
                 // fading through the plain background to a quiet slate tint at the top. It follows the accent
@@ -247,7 +294,9 @@ fun App(
                     startY = Float.POSITIVE_INFINITY,
                     endY = 0f,
                 )
-                Row(Modifier.fillMaxSize().background(canvas)) {
+                // Alt+Left and the mouse's Back button go to the innermost thing that can go back. The row takes
+                // focus so the keys arrive even before anything has been clicked.
+                Row(Modifier.fillMaxSize().background(canvas).handleBackInput(backDispatcher).focusRequester(rootFocus).focusable()) {
                     val sidebar: @Composable () -> Unit = {
                         DockedSidebar(
                             layout = layout,
@@ -260,7 +309,7 @@ fun App(
                             transfersByDevice = transfersByDevice,
                             flashStation = flashStation,
                             onOpenFlashStation = flashStationViewModel::open,
-                            onNavigate = { destination = it },
+                            onNavigate = navigate,
                             onSelectDevice = connectionViewModel::selectDevice,
                         ) {
                             ConnectionPanel(
@@ -286,36 +335,50 @@ fun App(
                     }
                     if (layout.side == DockSide.Left) sidebar()
                     Box(Modifier.weight(1f).fillMaxHeight()) {
-                        when (shown) {
-                            Destination.Files -> FileBrowserScreen(
-                                viewModel = fileBrowserViewModel,
-                                transferViewModel = transferViewModel,
-                                formatter = formatter,
-                                device = activeDevice,
-                            )
-                            Destination.Transfers -> TransferScreen(transferViewModel, formatter, connection.devices)
-                            //Destination.Commands -> CommandScreen(commandViewModel, device = activeDevice)
-                            Destination.SmartNav -> SmartNavScreen(
-                                smartNavViewModel,
-                                mapViewerViewModel,
-                                themeEditorViewModel,
-                                combineViewModel,
-                                mapInfoViewModel,
-                                mapGenerationViewModel,
-                                mergeCombineViewModel,
-                                mergeMapViewerViewModel,
-                                tracksViewModel,
-                                navigationViewModel,
-                                appUpdateViewModel,
-                                deviceDatabaseViewModel,
-                                deviceFilesViewModel,
-                                formatter,
-                                activeTransfers = activeTransfers,
-                                onOpenTransfers = { destination = Destination.Transfers },
-                                onOpenSettings = { destination = Destination.Settings },
-                                workDirectory = settings.workDirectory,
-                            )
-                            Destination.Settings -> SettingsScreen(settingsViewModel, smartNavViewModel, darkTheme, onExit, secureQtUpdateViewModel, formatter, changePasswordViewModel)
+                        // Every page that has been opened stays composed, and only the one chosen is shown. Switching
+                        // in the sidebar so brings a page back exactly as it was left: its scroll position, open
+                        // sub-page, tab, typed text and map view, not only what its ViewModel keeps.
+                        visitedPages += shown
+                        for (page in Destination.entries) {
+                            if (page !in visitedPages || page !in available) continue
+                            key(page) {
+                                val active = page == shown
+                                CompositionLocalProvider(LocalPageActive provides active) {
+                                    Box(Modifier.hiddenUnless(active).fillMaxSize()) {
+                                        when (page) {
+                                            Destination.Files -> FileBrowserScreen(
+                                                viewModel = fileBrowserViewModel,
+                                                transferViewModel = transferViewModel,
+                                                formatter = formatter,
+                                                device = activeDevice,
+                                            )
+                                            Destination.Transfers -> TransferScreen(transferViewModel, formatter, connection.devices)
+                                            //Destination.Commands -> CommandScreen(commandViewModel, device = activeDevice)
+                                            Destination.SmartNav -> SmartNavScreen(
+                                                smartNavViewModel,
+                                                mapViewerViewModel,
+                                                themeEditorViewModel,
+                                                combineViewModel,
+                                                mapInfoViewModel,
+                                                mapGenerationViewModel,
+                                                mergeCombineViewModel,
+                                                mergeMapViewerViewModel,
+                                                tracksViewModel,
+                                                navigationViewModel,
+                                                appUpdateViewModel,
+                                                deviceDatabaseViewModel,
+                                                deviceFilesViewModel,
+                                                formatter,
+                                                activeTransfers = activeTransfers,
+                                                onOpenTransfers = { navigate(Destination.Transfers) },
+                                                onOpenSettings = { navigate(Destination.Settings) },
+                                                workDirectory = settings.workDirectory,
+                                            )
+                                            Destination.Settings -> SettingsScreen(settingsViewModel, smartNavViewModel, darkTheme, onExit, secureQtUpdateViewModel, formatter, changePasswordViewModel)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     if (layout.side == DockSide.Right) sidebar()

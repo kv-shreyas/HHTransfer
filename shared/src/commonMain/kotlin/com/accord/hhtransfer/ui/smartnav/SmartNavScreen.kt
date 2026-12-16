@@ -51,8 +51,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import com.accord.hhtransfer.ui.navigation.BackHandler
+import com.accord.hhtransfer.ui.navigation.LocalPageActive
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -140,19 +143,42 @@ fun SmartNavScreen(
 ) {
     val state by viewModel.state.collectAsState()
     var page by remember { mutableStateOf(SmartNavPage.Overview) }
-    val open: (SmartNavPage) -> Unit = { page = it }
-    // Back goes one level up: to the Overview, or from Map preview to Maps.
-    val back = { page = page.parent ?: SmartNavPage.Overview }
+    // The pages passed through to get here, newest last, so Back returns to where you came from: Map
+    // preview opened from Map generation goes back to it, not to Maps.
+    val trail = remember { mutableStateListOf<SmartNavPage>() }
+    val open: (SmartNavPage) -> Unit = { next ->
+        if (next != page) {
+            trail.add(page)
+            page = next
+        }
+    }
+    // Up to a page above this one, as the breadcrumb and the Back buttons do. The pages passed through
+    // since it are forgotten.
+    val goUp: (SmartNavPage) -> Unit = { target ->
+        val at = trail.lastIndexOf(target)
+        if (at >= 0) while (trail.size > at) trail.removeAt(trail.lastIndex) else trail.clear()
+        page = target
+    }
+    // The Back buttons go one level up: to the Overview, or from Map preview to Maps.
+    val back = { goUp(page.parent ?: SmartNavPage.Overview) }
+    // Alt+Left and the mouse's Back button go back through where you have been. Anything open inside a
+    // page (an editor, a replay) answers first; on the Overview it is left to the app.
+    BackHandler(page != SmartNavPage.Overview) {
+        if (trail.isNotEmpty()) page = trail.removeAt(trail.lastIndex) else page = page.parent ?: SmartNavPage.Overview
+    }
     val mapViewerState by mapViewer.state.collectAsState()
     val navigationState by navigation.state.collectAsState()
     val tracksState by tracks.state.collectAsState()
 
+    // The app keeps this screen when another is chosen, so these run again when it is shown, not only
+    // when the page changes.
+    val shown = LocalPageActive.current
     // Files may have been added to the workspace on disk while another screen was open.
-    LaunchedEffect(page) { viewModel.reloadWorkspace() }
+    LaunchedEffect(page, shown) { if (shown) viewModel.reloadWorkspace() }
     // The overview's Track replay card shows how many tracks the work directory has.
-    LaunchedEffect(page, workDirectory) { if (page == SmartNavPage.Overview) tracks.refresh(workDirectory) }
-    LaunchedEffect(page, workDirectory) {
-        if (page == SmartNavPage.Navigation || page == SmartNavPage.Overview) navigation.load(workDirectory)
+    LaunchedEffect(page, workDirectory, shown) { if (shown && page == SmartNavPage.Overview) tracks.refresh(workDirectory) }
+    LaunchedEffect(page, workDirectory, shown) {
+        if (shown && (page == SmartNavPage.Navigation || page == SmartNavPage.Overview)) navigation.load(workDirectory)
     }
 
     state.confirmation?.let { Confirmation(it, viewModel) }
@@ -160,7 +186,7 @@ fun SmartNavScreen(
 
     Column(Modifier.fillMaxSize()) {
         TopBar(
-            page, state, activeTransfers, onOpen = open, onOpenTransfers = onOpenTransfers,
+            page, state, activeTransfers, onOpen = goUp, onOpenTransfers = onOpenTransfers,
             onToggleTarget = viewModel::toggleTarget, onTickAll = viewModel::selectAllTargets, onUntickAll = viewModel::clearTargets,
         )
         // The map needs the whole area, so it doesn't sit in the scrolling page column.
@@ -174,7 +200,7 @@ fun SmartNavScreen(
                 onBack = back,
                 onMapsChanged = viewModel::reloadWorkspace,
                 // A made map is previewed like any other, on Map preview.
-                onPreview = { file -> mapViewer.open(file); page = SmartNavPage.MapPreview },
+                onPreview = { file -> mapViewer.open(file); open(SmartNavPage.MapPreview) },
                 modifier = Modifier.weight(1f),
             )
             return@Column

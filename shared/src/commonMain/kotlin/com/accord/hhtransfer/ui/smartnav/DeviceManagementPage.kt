@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.ui.navigation.BackHandler
 import com.accord.hhtransfer.ui.theme.cardBorder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -86,6 +87,8 @@ internal fun DeviceManagementPage(
     val fileState by files.state.collectAsState()
     var screen by remember { mutableStateOf(DeviceScreen.Home) }
     var tab by remember { mutableStateOf(DeviceManagementTab.Database) }
+    // Back leaves This Computer or Connected devices for the two cards; from the cards the page goes back.
+    BackHandler(screen != DeviceScreen.Home) { screen = DeviceScreen.Home }
 
     LaunchedEffect(workDirectory) {
         database.setWorkDirectory(workDirectory)

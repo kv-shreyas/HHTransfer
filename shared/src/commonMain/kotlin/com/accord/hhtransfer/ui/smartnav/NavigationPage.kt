@@ -112,6 +112,7 @@ import com.accord.hhtransfer.presentation.navigation.NavigationUiState
 import com.accord.hhtransfer.presentation.navigation.RouteDraft
 import com.accord.hhtransfer.presentation.navigation.WaypointDraft
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
+import com.accord.hhtransfer.ui.navigation.BackHandler
 import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.smartnav.map.BlankMap
 import com.accord.hhtransfer.ui.smartnav.map.MapFocus
@@ -141,6 +142,8 @@ internal fun NavigationPage(
     modifier: Modifier = Modifier,
 ) {
     state.confirmation?.let { Confirmation(it, viewModel) }
+    // Back closes the waypoint or route being edited, as its Close button does.
+    BackHandler(state.editor != null) { viewModel.closeEditor() }
     // Moves the map to what was picked in a list; clicks on the map itself don't move it.
     var focus by remember { mutableStateOf<MapFocus?>(null) }
     val focusOn: (Waypoint) -> Unit = { focus = MapFocus(point = it.point, minZoom = 13.0) }

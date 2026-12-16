@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.tracks
 
+import com.accord.hhtransfer.ui.navigation.BackHandler
 import com.accord.hhtransfer.ui.theme.cardBorder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -111,6 +112,8 @@ internal fun TracksPage(
 ) {
     LaunchedEffect(workDirectory) { viewModel.refresh(workDirectory) }
     val state by viewModel.state.collectAsState()
+    // Back stops a replay that is on screen before it leaves the page.
+    BackHandler(state.replay != null) { viewModel.stopReplay() }
     state.pendingDelete.takeIf { it.isNotEmpty() }?.let { files -> DeleteDialog(files, formatter, viewModel::confirmDelete) }
     Row(modifier.fillMaxSize()) {
         TrackPanel(state, viewModel, phones, formatter, Modifier.width(360.dp).fillMaxHeight())
