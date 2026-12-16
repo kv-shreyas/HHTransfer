@@ -3,6 +3,7 @@ package com.accord.hhtransfer
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.accord.hhtransfer.di.HostSessions
@@ -37,7 +38,8 @@ fun main() {
             title = "HHTransfer",
             // The Accord logo on white, in the title bar and the taskbar.
             icon = brandIconPainter(),
-            state = rememberWindowState(size = DpSize(1180.dp, 760.dp)),
+            // Opens maximized to fit the screen; un-maximizing restores this size.
+            state = rememberWindowState(placement = WindowPlacement.Maximized, size = DpSize(1180.dp, 760.dp)),
         ) {
             window.minimumSize = Dimension(860, 560)
             App(

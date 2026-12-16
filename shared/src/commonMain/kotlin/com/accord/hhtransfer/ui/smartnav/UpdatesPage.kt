@@ -58,12 +58,6 @@ internal fun UpdatesPage(
         onOverview,
     )
 
-    Section(
-        "Push packages",
-        null,
-    ) {
-        PackageTable(state, viewModel)
-    }
 
     // The staged SmartNav APK (the usual name first) and receiver firmware (.bin).
     fun staged(pkg: SmartNavPackage, extension: String) =
@@ -85,6 +79,14 @@ internal fun UpdatesPage(
             formatter = formatter,
         )
     }
+
+    Section(
+        "Push packages",
+        null,
+    ) {
+        PackageTable(state, viewModel)
+    }
+
 }
 
 private val SmartNavPackage.icon: ImageVector
