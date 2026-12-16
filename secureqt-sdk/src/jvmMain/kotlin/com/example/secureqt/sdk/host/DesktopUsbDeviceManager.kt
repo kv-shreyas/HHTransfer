@@ -1,6 +1,7 @@
 package com.example.secureqt.sdk.host
 
 import com.example.secureqt.sdk.logging.ILogger
+import org.usb4java.ConfigDescriptor
 import org.usb4java.Context
 import org.usb4java.Device
 import org.usb4java.DeviceDescriptor
@@ -8,6 +9,7 @@ import org.usb4java.DeviceHandle
 import org.usb4java.DeviceList
 import org.usb4java.LibUsb
 import java.nio.ByteBuffer
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Enumerates physical USB devices via libusb and exposes them as [DesktopUsbDevice] objects.
@@ -80,6 +82,53 @@ open class DesktopUsbDeviceManager(
         0x1705  // Generic MTK
     )
 
+    // The interface check's verdict per port and USB IDs. When a descriptor can't be read for a moment
+    // (the phone is re-enumerating), the last verdict stands, so a listed phone doesn't drop out for a poll.
+    private val androidVerdicts = ConcurrentHashMap<String, Boolean>()
+
+    /**
+     * Whether [device] is an Android phone rather than some other peripheral. A phone in accessory
+     * mode is recognised by its Google AOA IDs. Otherwise the vendor must be a known Android maker
+     * AND the device must expose a function only phones provide (see [AndroidUsbInterfaces]):
+     * these makers also sell keyboards, mice, hubs, card readers and drives, which share their VIDs.
+     */
+    private fun isAndroidPhone(device: Device, vid: Int, pid: Int): Boolean {
+        if (AndroidUsbInterfaces.isAoa(vid, pid)) return true
+        if (vid !in knownAndroidVids) return false
+        val key = "${getHardwareIdentifier(device).first}:$vid:$pid"
+        val interfaces = readInterfaces(device) ?: return androidVerdicts[key] ?: false
+        val verdict = AndroidUsbInterfaces.exposesAndroidFunction(interfaces)
+        if (androidVerdicts.put(key, verdict) != verdict && !verdict) {
+            logger.i(TAG, "Ignoring non-Android USB device VID:${String.format("%04X", vid)} PID:${String.format("%04X", pid)}")
+        }
+        return verdict
+    }
+
+    /**
+     * The (class, subclass, protocol) of every interface of [device]'s configuration, or null when the
+     * descriptor can't be read. libusb serves these from its cache, so the device is never opened and
+     * no driver is needed.
+     */
+    private fun readInterfaces(device: Device): List<UsbInterfaceClass>? {
+        val config = ConfigDescriptor()
+        if (LibUsb.getActiveConfigDescriptor(device, config) != LibUsb.SUCCESS &&
+            LibUsb.getConfigDescriptor(device, 0, config) != LibUsb.SUCCESS
+        ) return null
+        return try {
+            config.iface().orEmpty().flatMap { iface ->
+                iface.altsetting().orEmpty().map { alt ->
+                    UsbInterfaceClass(
+                        alt.bInterfaceClass().toInt() and 0xFF,
+                        alt.bInterfaceSubClass().toInt() and 0xFF,
+                        alt.bInterfaceProtocol().toInt() and 0xFF,
+                    )
+                }
+            }
+        } finally {
+            LibUsb.freeConfigDescriptor(config)
+        }
+    }
+
     /**
      * Constructs a stable, physical hardware identifier for a device based on bus and port numbers.
      * Uses LibUsb.getBusNumber, LibUsb.getPortNumber, and LibUsb.getPortNumbers for hub hierarchy.
@@ -127,10 +176,9 @@ open class DesktopUsbDeviceManager(
                     val vid = desc.idVendor().toInt() and 0xFFFF
                     val pid = desc.idProduct().toInt() and 0xFFFF
 
-                    val isAndroidVid = vid in knownAndroidVids
-                    val isAoa = pid in 0x2D00..0x2D05
+                    val isAoa = AndroidUsbInterfaces.isAoa(vid, pid)
 
-                    if (isAndroidVid || isAoa) {
+                    if (isAndroidPhone(device, vid, pid)) {
                         val (id, busNumber, portNumber) = getHardwareIdentifier(device)
                         val modeStr = if (isAoa) "[ACCESSORY/AOA]" else "[NORMAL/MTP]"
                         val rawName = "Android Device ($id, VID:${String.format("%04X", vid)}, PID:${String.format("%04X", pid)}) $modeStr"
@@ -251,10 +299,9 @@ open class DesktopUsbDeviceManager(
                     val vid = desc.idVendor().toInt() and 0xFFFF
                     val pid = desc.idProduct().toInt() and 0xFFFF
 
-                    val isAndroidVid = vid in knownAndroidVids
-                    val isAoa = pid in 0x2D00..0x2D05
+                    val isAoa = AndroidUsbInterfaces.isAoa(vid, pid)
 
-                    if (isAndroidVid || isAoa) {
+                    if (isAndroidPhone(device, vid, pid)) {
                         if (requireAccessory && !isAoa) continue
                         val (id, _, _) = getHardwareIdentifier(device)
                         if (id == hardwareId) {
@@ -303,10 +350,9 @@ open class DesktopUsbDeviceManager(
                     val vid = desc.idVendor().toInt() and 0xFFFF
                     val pid = desc.idProduct().toInt() and 0xFFFF
 
-                    val isAndroidVid = vid in knownAndroidVids
-                    val isAoa = pid in 0x2D00..0x2D05
+                    val isAoa = AndroidUsbInterfaces.isAoa(vid, pid)
 
-                    if (isAndroidVid || isAoa) {
+                    if (isAndroidPhone(device, vid, pid)) {
                         val (id, _, _) = getHardwareIdentifier(device)
                         if (id == hardwareId) {
                             val modeStr = if (isAoa) "[ACCESSORY/AOA]" else "[NORMAL/MTP]"
