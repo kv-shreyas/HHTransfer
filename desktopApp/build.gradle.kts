@@ -1,5 +1,15 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
+// The app version lives in one place: PACKAGE_VERSION in the Android client's Constants.kt.
+// The desktop installers take it from there, so both apps are released with the same number.
+val appVersion = rootProject.file("androidApp/src/main/kotlin/com/accord/hhtransfer/client/domain/constants/Constants.kt")
+    .useLines { lines ->
+        lines.firstOrNull { it.contains("PACKAGE_VERSION =") }
+            ?.substringAfter("PACKAGE_VERSION =")
+            ?.trim()
+            ?.removeSurrounding("\"")
+    } ?: error("PACKAGE_VERSION not found in androidApp Constants.kt")
+
 plugins {
     alias(libs.plugins.kotlinJvm)
     alias(libs.plugins.composeMultiplatform)
@@ -51,7 +61,7 @@ compose.desktop {
             appResourcesRootDir.set(appResourcesDir)
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb)
             packageName = "com.accord.hhtransfer"
-            packageVersion = "1.0.0"
+            packageVersion = appVersion
             vendor = "Accord"
 
             // The Accord logo, with light text, on the sidebar's ink with a teal glow.
