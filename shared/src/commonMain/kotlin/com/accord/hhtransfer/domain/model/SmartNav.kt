@@ -29,7 +29,7 @@ object SmartNavLayout {
      * Folders that belong to the work directory, not the staging folder. If an older version left
      * them in staging, Clone never sends them.
      */
-    val workDirectoryFolders: Set<String> = setOf("database", "tracks")
+    val workDirectoryFolders: Set<String> = setOf("tracks")
 
     /** What "Generate base structure" writes into the staging folder. */
     val baseFiles: List<WorkspaceFile> =

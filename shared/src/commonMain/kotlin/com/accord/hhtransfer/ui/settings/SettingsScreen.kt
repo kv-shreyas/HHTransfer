@@ -74,6 +74,9 @@ import com.accord.hhtransfer.ui.theme.swatch
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Key
+import com.accord.hhtransfer.presentation.auth.ChangePasswordViewModel
+import com.accord.hhtransfer.ui.auth.LocalSignedIn
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material3.FilterChip
@@ -92,6 +95,7 @@ private enum class SettingsCategory(val title: String, val description: String) 
     Appearance("Appearance", "How HHTransfer looks: light or dark, and the accent colour."),
     Folders("Folders", "Where Clone's staging files and this computer's own data are kept."),
     PhoneApp("Phone app", "Keep the HHTransfer app on the phones up to date, with no taps on them."),
+    Account("Account", "Who is signed in, and changing passwords."),
     About("About", "Version details, and closing the app."),
 }
 
@@ -109,6 +113,8 @@ fun SettingsScreen(
     /** Update on the Go for the HHTransfer app on the phones; left out where it isn't wired up. */
     secureQtUpdate: SecureQtUpdateViewModel? = null,
     formatter: DisplayFormatter? = null,
+    /** Changing passwords; left out where sign-in isn't wired up. */
+    changePassword: ChangePasswordViewModel? = null,
 ) {
     val state by viewModel.state.collectAsState()
     val smartNav by smartNavViewModel.state.collectAsState()
@@ -127,7 +133,11 @@ fun SettingsScreen(
     }
 
     val phoneAppAvailable = secureQtUpdate != null && formatter != null
-    val categories = SettingsCategory.entries.filter { it != SettingsCategory.PhoneApp || phoneAppAvailable }
+    val signedIn = LocalSignedIn.current
+    val accountAvailable = changePassword != null && signedIn != null
+    val categories = SettingsCategory.entries.filter {
+        (it != SettingsCategory.PhoneApp || phoneAppAvailable) && (it != SettingsCategory.Account || accountAvailable)
+    }
     var selectedName by rememberSaveable { mutableStateOf(SettingsCategory.Appearance.name) }
     val selected = categories.firstOrNull { it.name == selectedName } ?: categories.first()
 
@@ -136,6 +146,7 @@ fun SettingsScreen(
         SettingsCategory.Appearance to "${state.settings.themeMode.label} theme · ${state.settings.accent.label}",
         SettingsCategory.Folders to if (smartNav.baseStructureReady) "Staging ready" else "No base structure yet",
         SettingsCategory.PhoneApp to "Update on the Go",
+        SettingsCategory.Account to (signedIn?.session?.role?.let { "Signed in as ${it.label}" } ?: "Not signed in"),
         SettingsCategory.About to "Version ${state.app.version}",
     )
     val warnings = setOfNotNull(SettingsCategory.Folders.takeIf { !smartNav.baseStructureReady })
@@ -154,6 +165,7 @@ fun SettingsScreen(
                         WorkDirectorySection(state.workDirectory, viewModel)
                     }
                     SettingsCategory.PhoneApp -> if (secureQtUpdate != null && formatter != null) SecureQtUpdateSection(secureQtUpdate, formatter)
+                    SettingsCategory.Account -> if (changePassword != null) AccountSection(changePassword)
                     SettingsCategory.About -> AboutSection(state.app, onExit)
                 }
             }
@@ -198,6 +210,7 @@ private val SettingsCategory.icon: ImageVector
         SettingsCategory.Appearance -> Icons.Outlined.Palette
         SettingsCategory.Folders -> Icons.Outlined.FolderOpen
         SettingsCategory.PhoneApp -> Icons.Outlined.PhoneAndroid
+        SettingsCategory.Account -> Icons.Outlined.Key
         SettingsCategory.About -> Icons.Outlined.Info
     }
 
@@ -206,6 +219,7 @@ private val SettingsCategory.tone: Tone
         SettingsCategory.Appearance -> HHTheme.colors.transferTile
         SettingsCategory.Folders -> HHTheme.colors.credentialsTile
         SettingsCategory.PhoneApp -> HHTheme.colors.updatesTile
+        SettingsCategory.Account -> HHTheme.colors.mapsTile
         SettingsCategory.About -> HHTheme.colors.logsTile
     }
 
@@ -464,7 +478,7 @@ private val COMPACT_MAX_WIDTH = 600.dp
 private val STACKED_ROW_MAX_WIDTH = 460.dp
 
 @Composable
-private fun SuccessBanner(text: String, onDismiss: () -> Unit) {
+internal fun SuccessBanner(text: String, onDismiss: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(HHTheme.colors.success.container, MaterialTheme.shapes.small).padding(start = 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

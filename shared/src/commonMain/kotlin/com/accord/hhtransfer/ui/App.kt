@@ -95,7 +95,17 @@ import com.accord.hhtransfer.presentation.tools.FlashStationViewModel
 import com.accord.hhtransfer.presentation.transfer.DeviceTransferActivity
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.presentation.transfer.byDevice
+import com.accord.hhtransfer.presentation.auth.ChangePasswordViewModel
+import com.accord.hhtransfer.presentation.auth.LoginViewModel
+import com.accord.hhtransfer.domain.auth.AccessPolicy
+import com.accord.hhtransfer.domain.auth.SessionManager
+import com.accord.hhtransfer.ui.auth.LocalSignedIn
+import com.accord.hhtransfer.ui.auth.LoginScreen
+import com.accord.hhtransfer.ui.auth.SignedIn
 import com.accord.hhtransfer.ui.command.CommandScreen
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.runtime.CompositionLocalProvider
 import com.accord.hhtransfer.ui.connection.ConnectionPanel
 import com.accord.hhtransfer.ui.connection.SidebarTargets
 import com.accord.hhtransfer.ui.dock.DockSide
@@ -153,9 +163,18 @@ fun App(
     secureQtUpdateViewModel: SecureQtUpdateViewModel,
     flashStationViewModel: FlashStationViewModel,
     formatter: DisplayFormatter,
+    /** The sign-in form, shown until someone is signed in. */
+    loginViewModel: LoginViewModel,
+    /** Changing passwords, from Settings. */
+    changePasswordViewModel: ChangePasswordViewModel,
+    /** Who is signed in; until someone is, only the sign-in page shows. */
+    sessionManager: SessionManager,
+    /** Which features the signed-in role may use. */
+    accessPolicy: AccessPolicy,
     /** Closes the app the same way the window's close button does. */
     onExit: () -> Unit,
 ) {
+    val session by sessionManager.session.collectAsState()
     val connection by connectionViewModel.state.collectAsState()
     val transfers by transferViewModel.items.collectAsState()
     val settings by settingsViewModel.state.collectAsState()
@@ -190,92 +209,100 @@ fun App(
     }
 
     HHTransferTheme(darkTheme = darkTheme, accent = settings.settings.accent) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            // A soft wash over the canvas, running from the bottom up: the accent's tint along the bottom,
-            // fading through the plain background to a quiet slate tint at the top. It follows the accent
-            // colour and the light or dark theme, and the cards and sidebar sit on top of it unchanged.
-            val canvas = Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0f to MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                    0.70f to MaterialTheme.colorScheme.background.copy(alpha = 0f),
-                    1f to MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
-                ),
-                // Start at the bottom edge and end at the top.
-                startY = Float.POSITIVE_INFINITY,
-                endY = 0f,
-            )
-            Row(Modifier.fillMaxSize().background(canvas)) {
-                val sidebar: @Composable () -> Unit = {
-                    DockedSidebar(
-                        layout = layout,
-                        onLayoutChange = { changeLayout(it) },
-                        onResize = { changeLayout(it, persist = false) },
-                        onResizeDone = { SidebarLayoutStore.save(layout) },
-                        selected = destination,
-                        activeTransfers = activeTransfers,
-                        connection = connection,
-                        transfersByDevice = transfersByDevice,
-                        flashStation = flashStation,
-                        onOpenFlashStation = flashStationViewModel::open,
-                        onNavigate = { destination = it },
-                        onSelectDevice = connectionViewModel::selectDevice,
-                    ) {
-                        ConnectionPanel(
-                            state = connection,
-                            onSelectDevice = connectionViewModel::selectDevice,
-                            onConnect = connectionViewModel::connect,
-                            onConnectAll = connectionViewModel::connectAll,
-                            onDisconnect = connectionViewModel::disconnect,
-                            modifier = Modifier.weight(1f),
-                            transfers = transfersByDevice,
-                            targets = if (destination == Destination.SmartNav) {
-                                SidebarTargets(
-                                    ticked = targetIds,
-                                    onToggle = smartNavViewModel::toggleTarget,
-                                    onTickAll = smartNavViewModel::selectAllTargets,
-                                    onUntickAll = smartNavViewModel::clearTargets,
-                                )
-                            } else {
-                                null
-                            },
-                        )
-                    }
-                }
-                if (layout.side == DockSide.Left) sidebar()
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    when (destination) {
-                        Destination.Files -> FileBrowserScreen(
-                            viewModel = fileBrowserViewModel,
-                            transferViewModel = transferViewModel,
-                            formatter = formatter,
-                            device = activeDevice,
-                        )
-                        Destination.Transfers -> TransferScreen(transferViewModel, formatter, connection.devices)
-                        //Destination.Commands -> CommandScreen(commandViewModel, device = activeDevice)
-                        Destination.SmartNav -> SmartNavScreen(
-                            smartNavViewModel,
-                            mapViewerViewModel,
-                            themeEditorViewModel,
-                            combineViewModel,
-                            mapInfoViewModel,
-                            mapGenerationViewModel,
-                            mergeCombineViewModel,
-                            mergeMapViewerViewModel,
-                            tracksViewModel,
-                            navigationViewModel,
-                            appUpdateViewModel,
-                            deviceDatabaseViewModel,
-                            deviceFilesViewModel,
-                            formatter,
+        val signedIn = session
+        if (signedIn == null) {
+            LoginScreen(loginViewModel, appVersion = settings.app.version)
+            return@HHTransferTheme
+        }
+        val account = remember(signedIn, accessPolicy) { SignedIn(signedIn, accessPolicy, sessionManager::end) }
+        CompositionLocalProvider(LocalSignedIn provides account) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                // A soft wash over the canvas, running from the bottom up: the accent's tint along the bottom,
+                // fading through the plain background to a quiet slate tint at the top. It follows the accent
+                // colour and the light or dark theme, and the cards and sidebar sit on top of it unchanged.
+                val canvas = Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0f to MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        0.70f to MaterialTheme.colorScheme.background.copy(alpha = 0f),
+                        1f to MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                    ),
+                    // Start at the bottom edge and end at the top.
+                    startY = Float.POSITIVE_INFINITY,
+                    endY = 0f,
+                )
+                Row(Modifier.fillMaxSize().background(canvas)) {
+                    val sidebar: @Composable () -> Unit = {
+                        DockedSidebar(
+                            layout = layout,
+                            onLayoutChange = { changeLayout(it) },
+                            onResize = { changeLayout(it, persist = false) },
+                            onResizeDone = { SidebarLayoutStore.save(layout) },
+                            selected = destination,
                             activeTransfers = activeTransfers,
-                            onOpenTransfers = { destination = Destination.Transfers },
-                            onOpenSettings = { destination = Destination.Settings },
-                            workDirectory = settings.workDirectory,
-                        )
-                        Destination.Settings -> SettingsScreen(settingsViewModel, smartNavViewModel, darkTheme, onExit, secureQtUpdateViewModel, formatter)
+                            connection = connection,
+                            transfersByDevice = transfersByDevice,
+                            flashStation = flashStation,
+                            onOpenFlashStation = flashStationViewModel::open,
+                            onNavigate = { destination = it },
+                            onSelectDevice = connectionViewModel::selectDevice,
+                        ) {
+                            ConnectionPanel(
+                                state = connection,
+                                onSelectDevice = connectionViewModel::selectDevice,
+                                onConnect = connectionViewModel::connect,
+                                onConnectAll = connectionViewModel::connectAll,
+                                onDisconnect = connectionViewModel::disconnect,
+                                modifier = Modifier.weight(1f),
+                                transfers = transfersByDevice,
+                                targets = if (destination == Destination.SmartNav) {
+                                    SidebarTargets(
+                                        ticked = targetIds,
+                                        onToggle = smartNavViewModel::toggleTarget,
+                                        onTickAll = smartNavViewModel::selectAllTargets,
+                                        onUntickAll = smartNavViewModel::clearTargets,
+                                    )
+                                } else {
+                                    null
+                                },
+                            )
+                        }
                     }
+                    if (layout.side == DockSide.Left) sidebar()
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        when (destination) {
+                            Destination.Files -> FileBrowserScreen(
+                                viewModel = fileBrowserViewModel,
+                                transferViewModel = transferViewModel,
+                                formatter = formatter,
+                                device = activeDevice,
+                            )
+                            Destination.Transfers -> TransferScreen(transferViewModel, formatter, connection.devices)
+                            //Destination.Commands -> CommandScreen(commandViewModel, device = activeDevice)
+                            Destination.SmartNav -> SmartNavScreen(
+                                smartNavViewModel,
+                                mapViewerViewModel,
+                                themeEditorViewModel,
+                                combineViewModel,
+                                mapInfoViewModel,
+                                mapGenerationViewModel,
+                                mergeCombineViewModel,
+                                mergeMapViewerViewModel,
+                                tracksViewModel,
+                                navigationViewModel,
+                                appUpdateViewModel,
+                                deviceDatabaseViewModel,
+                                deviceFilesViewModel,
+                                formatter,
+                                activeTransfers = activeTransfers,
+                                onOpenTransfers = { destination = Destination.Transfers },
+                                onOpenSettings = { destination = Destination.Settings },
+                                workDirectory = settings.workDirectory,
+                            )
+                            Destination.Settings -> SettingsScreen(settingsViewModel, smartNavViewModel, darkTheme, onExit, secureQtUpdateViewModel, formatter, changePasswordViewModel)
+                        }
+                    }
+                    if (layout.side == DockSide.Right) sidebar()
                 }
-                if (layout.side == DockSide.Right) sidebar()
             }
         }
     }
@@ -575,6 +602,15 @@ private fun SidebarRail(
                 CornerDot(if (device.isConnected) SidebarColors.online else SidebarColors.textMuted)
             }
         }
+        LocalSignedIn.current?.let { account ->
+            RailDivider()
+            RailButton(
+                Icons.AutoMirrored.Outlined.Logout,
+                "Sign out (${account.session.role.label})",
+                selected = false,
+                onClick = account.signOut,
+            )
+        }
     }
 }
 
@@ -629,6 +665,41 @@ private fun Sidebar(
 
         HorizontalDivider(Modifier.padding(horizontal = 4.dp, vertical = 16.dp), color = SidebarColors.divider)
         devices()
+        LocalSignedIn.current?.let { AccountFooter(it) }
+    }
+}
+
+/** Who is signed in, at the foot of the sidebar, with the way to sign out. */
+@Composable
+private fun AccountFooter(account: SignedIn) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.padding(top = 12.dp).fillMaxWidth()
+            .background(SidebarColors.cardSubtle, shape)
+            .border(1.dp, SidebarColors.cardBorder, shape)
+            .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(32.dp).background(SidebarColors.logo, CircleShape), contentAlignment = Alignment.Center) {
+            Text(
+                account.session.role.label.take(1).uppercase(),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = SidebarColors.textStrong,
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                account.session.role.label,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (account.session.isDeveloper) SidebarColors.link else SidebarColors.textStrong,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text("Signed in", style = MaterialTheme.typography.labelSmall, color = SidebarColors.textMuted)
+        }
+        SidebarIconButton(Icons.AutoMirrored.Outlined.Logout, "Sign out", account.signOut)
     }
 }
 

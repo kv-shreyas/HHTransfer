@@ -62,6 +62,10 @@ fun main() {
                 secureQtUpdateViewModel = koin.get(),
                 flashStationViewModel = koin.get(),
                 formatter = koin.get(),
+                loginViewModel = koin.get(),
+                changePasswordViewModel = koin.get(),
+                sessionManager = koin.get(),
+                accessPolicy = koin.get(),
                 onExit = ::exit,
             )
         }

@@ -91,6 +91,26 @@ import com.accord.hhtransfer.presentation.port.LocalFolderOpener
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.settings.AppInfo
 import com.accord.hhtransfer.presentation.settings.SettingsViewModel
+import com.accord.hhtransfer.presentation.auth.LoginViewModel
+import com.accord.hhtransfer.presentation.auth.ChangePasswordViewModel
+import com.accord.hhtransfer.data.auth.LocalPasswordStore
+import com.accord.hhtransfer.data.auth.PasswordHasher
+import com.accord.hhtransfer.data.auth.Pbkdf2PasswordHasher
+import com.accord.hhtransfer.data.auth.PreferencesAccountStore
+import com.accord.hhtransfer.data.auth.WritableAccountStore
+import com.accord.hhtransfer.domain.auth.AccessPolicy
+import com.accord.hhtransfer.domain.auth.DefaultPasswordRules
+import com.accord.hhtransfer.domain.auth.PasswordRules
+import com.accord.hhtransfer.domain.auth.RoleByPasswordAuthenticator
+import com.accord.hhtransfer.domain.auth.InMemorySessionManager
+import com.accord.hhtransfer.domain.auth.RoleAccessPolicy
+import com.accord.hhtransfer.domain.auth.SessionManager
+import com.accord.hhtransfer.domain.repository.Authenticator
+import com.accord.hhtransfer.domain.repository.PasswordVerifier
+import com.accord.hhtransfer.domain.repository.PasswordWriter
+import com.accord.hhtransfer.domain.usecase.ChangePasswordUseCase
+import com.accord.hhtransfer.domain.usecase.PasswordTargetsUseCase
+import com.accord.hhtransfer.domain.usecase.SignInUseCase
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
@@ -178,6 +198,16 @@ private val repositoryModule = module {
     single<FirmwareUpdateRepository> { SdkFirmwareUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<OsUpdateRepository> { SdkOsUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<SettingsRepository> { PreferencesSettingsRepository() }
+    // Sign-in: saved accounts over the built-in ones, PBKDF2 hashes, one session for the app.
+    single<WritableAccountStore> { PreferencesAccountStore() }
+    single<PasswordHasher> { Pbkdf2PasswordHasher() }
+    single { LocalPasswordStore(get(), get()) }
+    single<PasswordVerifier> { get<LocalPasswordStore>() }
+    single<PasswordWriter> { get<LocalPasswordStore>() }
+    single<Authenticator> { RoleByPasswordAuthenticator(get()) }
+    single<PasswordRules> { DefaultPasswordRules() }
+    single<SessionManager> { InMemorySessionManager() }
+    single<AccessPolicy> { RoleAccessPolicy() }
 }
 
 private val platformModule = module {
@@ -191,6 +221,9 @@ private val platformModule = module {
 }
 
 private val useCaseModule = module {
+    factory { SignInUseCase(authenticator = get(), sessions = get()) }
+    factory { PasswordTargetsUseCase(policy = get()) }
+    factory { ChangePasswordUseCase(sessions = get(), targets = get(), rules = get(), verifier = get(), writer = get()) }
     factoryOf(::ListRemoteFilesUseCase)
     factoryOf(::CreateRemoteFolderUseCase)
     factoryOf(::RenameRemoteFileUseCase)
@@ -214,6 +247,8 @@ private val useCaseModule = module {
 
 // Singles, because each screen's state must survive switching between sidebar destinations.
 private val viewModelModule = module {
+    single { LoginViewModel(signInUseCase = get()) }
+    single { ChangePasswordViewModel(changePassword = get(), passwordTargets = get(), sessions = get(), rules = get()) }
     singleOf(::ConnectionViewModel)
     singleOf(::FlashStationViewModel)
     single { FileBrowserViewModel(DEFAULT_REMOTE_PATH, get(), get(), get(), get()) }
