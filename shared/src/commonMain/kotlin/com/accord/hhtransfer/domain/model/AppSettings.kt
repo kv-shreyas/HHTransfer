@@ -33,7 +33,7 @@ enum class AccentColor(val label: String) {
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.System,
-    val accent: AccentColor = AccentColor.Graphite,
+    val accent: AccentColor = AccentColor.Teal,
     val workspacePath: String? = null,
     val workDirectory: String? = null,
 )
