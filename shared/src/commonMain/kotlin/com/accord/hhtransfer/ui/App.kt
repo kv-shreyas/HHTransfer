@@ -100,6 +100,8 @@ import com.accord.hhtransfer.presentation.auth.LoginViewModel
 import com.accord.hhtransfer.domain.auth.AccessPolicy
 import com.accord.hhtransfer.domain.auth.SessionManager
 import com.accord.hhtransfer.ui.auth.LocalSignedIn
+import com.accord.hhtransfer.ui.auth.canUse
+import com.accord.hhtransfer.domain.model.Feature
 import com.accord.hhtransfer.ui.auth.LoginScreen
 import com.accord.hhtransfer.ui.auth.SignedIn
 import com.accord.hhtransfer.ui.command.CommandScreen
@@ -131,13 +133,23 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.SolidColor
 
-private enum class Destination(val title: String, val icon: ImageVector) {
-    Files("Files", Icons.Outlined.FolderOpen),
+/**
+ * The pages of the app. A page with a [feature] is only shown to roles that may use it (see
+ * [availableDestinations]); the others are always shown.
+ */
+private enum class Destination(val title: String, val icon: ImageVector, val feature: Feature? = null) {
+    Files("Files", Icons.Outlined.FolderOpen, Feature.FileExplorer),
+    SmartNav("SmartNav", Icons.Outlined.Explore),
+
     Transfers("Transfers", Icons.Outlined.SwapVert),
     //Commands("Commands", Icons.Outlined.Terminal),
-    SmartNav("SmartNav", Icons.Outlined.Explore),
     Settings("Settings", Icons.Outlined.Settings),
 }
+
+/** The pages the signed-in role may use, in order. */
+@Composable
+private fun availableDestinations(): List<Destination> =
+    Destination.entries.filter { it.feature == null || canUse(it.feature) }
 
 @Composable
 fun App(
@@ -216,6 +228,11 @@ fun App(
         }
         val account = remember(signedIn, accessPolicy) { SignedIn(signedIn, accessPolicy, sessionManager::end) }
         CompositionLocalProvider(LocalSignedIn provides account) {
+            // The page shown: the one chosen, unless this role may not use it (a User never sees Files, and
+            // the page chosen by a Developer before signing out is not carried over to a User). Transfers is
+            // open to every role, so there is always one to fall back to.
+            val available = availableDestinations()
+            val shown = if (destination in available) destination else Destination.SmartNav
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 // A soft wash over the canvas, running from the bottom up: the accent's tint along the bottom,
                 // fading through the plain background to a quiet slate tint at the top. It follows the accent
@@ -237,7 +254,7 @@ fun App(
                             onLayoutChange = { changeLayout(it) },
                             onResize = { changeLayout(it, persist = false) },
                             onResizeDone = { SidebarLayoutStore.save(layout) },
-                            selected = destination,
+                            selected = shown,
                             activeTransfers = activeTransfers,
                             connection = connection,
                             transfersByDevice = transfersByDevice,
@@ -254,7 +271,7 @@ fun App(
                                 onDisconnect = connectionViewModel::disconnect,
                                 modifier = Modifier.weight(1f),
                                 transfers = transfersByDevice,
-                                targets = if (destination == Destination.SmartNav) {
+                                targets = if (shown == Destination.SmartNav) {
                                     SidebarTargets(
                                         ticked = targetIds,
                                         onToggle = smartNavViewModel::toggleTarget,
@@ -269,7 +286,7 @@ fun App(
                     }
                     if (layout.side == DockSide.Left) sidebar()
                     Box(Modifier.weight(1f).fillMaxHeight()) {
-                        when (destination) {
+                        when (shown) {
                             Destination.Files -> FileBrowserScreen(
                                 viewModel = fileBrowserViewModel,
                                 transferViewModel = transferViewModel,
@@ -553,7 +570,7 @@ private fun SidebarRail(
         SidebarLogo(compact = true)
         DockButtons(layout, onLayoutChange, vertical = true)
         RailDivider()
-        Destination.entries.forEach { item ->
+        availableDestinations().forEach { item ->
             RailButton(item.icon, item.title, selected = item == selected, onClick = { onNavigate(item) }) {
                 if (item == Destination.Transfers && activeTransfers > 0) {
                     CountBadge(activeTransfers, Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp))
@@ -653,7 +670,7 @@ private fun Sidebar(
 
         SidebarLabel("Workspace")
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Destination.entries.forEach { item ->
+            availableDestinations().forEach { item ->
                 SidebarNavItem(item.icon, item.title, selected = item == selected, onClick = { onNavigate(item) }) {
                     if (item == Destination.Transfers && activeTransfers > 0) CountBadge(activeTransfers)
                 }

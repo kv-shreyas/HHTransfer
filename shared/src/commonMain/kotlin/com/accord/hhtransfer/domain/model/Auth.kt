@@ -23,6 +23,9 @@ enum class Feature {
     /** Developer-only tools and diagnostics. */
     DeveloperTools,
 
+    /** The Files screen: browsing a phone's files and moving them to and from this computer. */
+    FileExplorer,
+
     /** Setting another role's password, not only one's own. */
     ManagePasswords,
 }
