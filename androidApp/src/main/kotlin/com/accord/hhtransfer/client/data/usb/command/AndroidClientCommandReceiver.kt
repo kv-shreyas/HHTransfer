@@ -4,7 +4,7 @@ import com.example.secureqt.sdk.SecureQtSdk
 import com.example.secureqt.sdk.channel.SecureChannel
 import com.example.secureqt.sdk.protocol.CommandPayloadParser
 import com.accord.hhtransfer.client.data.logging.UsbLogger
-import com.accord.hhtransfer.client.domain.command.AppCommandRegistry
+import com.accord.hhtransfer.client.data.usb.protocol.AppCommandRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive

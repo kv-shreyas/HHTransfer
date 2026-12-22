@@ -11,9 +11,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.accord.hhtransfer.client.data.logging.UsbLogger
-import com.accord.hhtransfer.client.domain.command.InstallReply
-import com.accord.hhtransfer.client.domain.command.InstallResult
-import com.accord.hhtransfer.client.domain.command.InstalledPackage
+import com.accord.hhtransfer.client.data.usb.protocol.InstallReply
+import com.accord.hhtransfer.client.data.usb.protocol.InstallResult
+import com.accord.hhtransfer.client.data.usb.protocol.InstalledPackage
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject

@@ -41,6 +41,10 @@ import com.accord.hhtransfer.ui.smartnav.TextAction
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.cardBorder
+import com.accord.hhtransfer.presentation.common.labelRes
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.gen_not_ready_yet
 
 @Composable
 internal fun GenerateFooter(
@@ -57,7 +61,7 @@ internal fun GenerateFooter(
         if (missing.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    InfoCallout("Not ready yet: ${missing.joinToString { it.title }}.", tone = HHTheme.colors.warning, icon = Icons.Outlined.WarningAmber)
+                    InfoCallout(stringResource(Res.string.gen_not_ready_yet, missing.map { stringResource(it.labelRes) }.joinToString()), tone = HHTheme.colors.warning, icon = Icons.Outlined.WarningAmber)
                 }
                 TextAction("Set up tools", onOpenTools)
             }

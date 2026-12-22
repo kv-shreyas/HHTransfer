@@ -1,4 +1,6 @@
-package com.accord.hhtransfer.client.domain.model.deviceinfo
+package com.accord.hhtransfer.client.data.usb.protocol
+
+import com.accord.hhtransfer.client.domain.model.deviceinfo.ClientAppDetails
 
 import java.nio.ByteBuffer
 

@@ -38,15 +38,14 @@ class UsbClientForegroundService : Service() {
     companion object {
         private const val TAG = "UsbClientForegroundSvc"
         private const val CHANNEL_ID = "usb_client_channel"
-        private const val CHANNEL_NAME = "USB Client Service"
-        private const val NOTIFICATION_ID = 2026
+                private const val NOTIFICATION_ID = 2026
     }
 
     override fun onCreate() {
         super.onCreate()
         usbLogger.i(TAG, "onCreate: Initializing UsbClientForegroundService...")
         createNotificationChannel()
-        val notification = buildNotification("USB Client Active", "Listening for USB Host connections...")
+        val notification = buildNotification(getString(R.string.notif_client_active), getString(R.string.notif_listening))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
                 startForeground(
@@ -94,15 +93,15 @@ class UsbClientForegroundService : Service() {
 
         if (accessory != null) {
             usbLogger.i(TAG, "Starting client loop for accessory: ${accessory.model} (${accessory.manufacturer})")
-            updateNotification("USB Client Connected", "Host: ${accessory.model ?: "USB Host"} - Listening...")
+            updateNotification(getString(R.string.notif_client_connected), getString(R.string.notif_host_listening, accessory.model ?: getString(R.string.notif_usb_host)))
             serviceScope.launch {
-                controller.runClientLoop(accessory) { statusMsg ->
-                    updateNotification("USB Client Mode", statusMsg)
+                controller.runClientLoop(accessory) { status ->
+                    updateNotification(getString(R.string.notif_client_mode), describe(status))
                 }
             }
         } else {
             usbLogger.w(TAG, "No UsbAccessory attached right now. Service running in standby mode...")
-            updateNotification("USB Client Active", "Waiting for USB Host cable connection...")
+            updateNotification(getString(R.string.notif_client_active), getString(R.string.notif_waiting_cable))
         }
 
         return START_NOT_STICKY
@@ -121,10 +120,10 @@ class UsbClientForegroundService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                CHANNEL_NAME,
+                getString(R.string.notif_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Runs background USB data transfer when Android acts as Client/Accessory"
+                description = getString(R.string.notif_channel_description)
                 setShowBadge(false)
             }
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -166,6 +165,22 @@ class UsbClientForegroundService : Service() {
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
+    }
+
+    /** The notification's line for what the client loop is doing. */
+    private fun describe(status: ClientServiceStatus): String = when (status) {
+        is ClientServiceStatus.Connecting -> getString(R.string.notif_connecting, status.hostModel ?: getString(R.string.notif_usb_host))
+        ClientServiceStatus.ConnectionFailed -> getString(R.string.notif_connection_failed)
+        ClientServiceStatus.WaitingForHost -> getString(R.string.notif_waiting_host)
+        ClientServiceStatus.Listening -> getString(R.string.notif_listening_commands)
+        is ClientServiceStatus.Receiving ->
+            if (status.size.isEmpty()) getString(R.string.notif_receiving, status.fileName)
+            else getString(R.string.notif_receiving_size, status.fileName, status.size)
+        is ClientServiceStatus.Received -> getString(R.string.notif_received, status.fileName)
+        ClientServiceStatus.Ready -> getString(R.string.notif_ready)
+        ClientServiceStatus.Standby -> getString(R.string.notif_standby)
+        is ClientServiceStatus.ConnectedTo -> getString(R.string.notif_connected_to, status.deviceId)
+        is ClientServiceStatus.Failed -> getString(R.string.notif_error, status.detail)
     }
 
     private fun updateNotification(title: String, content: String) {

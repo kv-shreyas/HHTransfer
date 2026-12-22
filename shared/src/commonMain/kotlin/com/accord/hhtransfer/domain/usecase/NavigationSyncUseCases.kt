@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.domain.usecase
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.logging.AppLogger
 import com.accord.hhtransfer.domain.logging.NoOpLogger
 import com.accord.hhtransfer.domain.model.HostError
@@ -135,7 +136,7 @@ class PushSelectedNavigationUseCase(
         transfers.execute(deviceId, TransferRequest.FetchFile(remotePath, phoneCopy, SmartNavDatabase.FILE_NAME)) {}
             .getOrElse {
                 logger.w(TAG, "[$deviceId] push selected: fetch failed after ${started.elapsedNow()}: ${it.message}")
-                return Result.failure(HostError.InvalidInput("Couldn't copy the phone's database to add to it (${it.message}). Push the whole database instead."))
+                return Result.failure(HostError.Invalid(ValidationProblem.PhoneDatabaseMergeFailed(it.message.orEmpty())))
             }
         logger.i(TAG, "[$deviceId] push selected: fetched in ${started.elapsedNow()}; merging")
         val summary = database.mergeInto(dbPath, phoneCopy, waypointIds, routeIds).getOrElse {

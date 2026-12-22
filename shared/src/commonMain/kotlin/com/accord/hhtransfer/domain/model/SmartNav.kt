@@ -7,7 +7,9 @@ package com.accord.hhtransfer.domain.model
  */
 object SmartNavLayout {
     const val SDCARD_ROOT = "/sdcard"
-    const val APP_ROOT = "/sdcard/Android/data/com.example.smartnav_v3/files/SmartNavV3"
+    /** SmartNav's own folder on the phone, the last part of [APP_ROOT]. */
+    const val APP_DIR_NAME = "SmartNavV3"
+    const val APP_ROOT = "/sdcard/Android/data/com.example.smartnav_v3/files/$APP_DIR_NAME"
 
     const val PASSWORD_DIR = "password"
     const val APP_UPDATE_DIR = "updateApp"
@@ -42,11 +44,12 @@ object SmartNavLayout {
 
 data class WorkspaceFile(val relativePath: String, val contents: String)
 
-enum class SmartNavCredential(val label: String, val fileName: String, val defaultValue: String) {
-    Password("Password", "password.txt", "123456"),
-    Maintenance("Maintenance password", "maintenancepassword.txt", "Handheld_123"),
-    Kmm("KMM password", "kmmpassword.txt", "kmm@123"),
-    SecurityId("Security ID password", "securityidpassword.txt", "sec@123"),
+/** The UI names each one (see `presentation.common.labelRes`). */
+enum class SmartNavCredential(val fileName: String, val defaultValue: String) {
+    Password("password.txt", "123456"),
+    Maintenance("maintenancepassword.txt", "Handheld_123"),
+    Kmm("kmmpassword.txt", "kmm@123"),
+    SecurityId("securityidpassword.txt", "sec@123"),
     ;
 
     companion object {
@@ -54,9 +57,10 @@ enum class SmartNavCredential(val label: String, val fileName: String, val defau
     }
 }
 
-enum class SmartNavLog(val title: String, val directoryName: String) {
-    Dev("Dev logs", "devLogs"),
-    Gnss("GNSS data logs", "gnssDataLogs"),
+/** The UI names each one (see `presentation.common.titleRes`). */
+enum class SmartNavLog(val directoryName: String) {
+    Dev("devLogs"),
+    Gnss("gnssDataLogs"),
     ;
 
     val remotePath: String get() = "${SmartNavLayout.APP_ROOT}/$directoryName"

@@ -1,5 +1,6 @@
 package com.accord.hhtransfer
 
+import com.accord.hhtransfer.presentation.common.asUiText
 import com.accord.hhtransfer.domain.model.ConnectionState
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.LocalFile
@@ -48,6 +49,17 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.resources.count_device
+import com.accord.hhtransfer.resources.smartnav_dry_run_found
+import com.accord.hhtransfer.presentation.common.uiPlural
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.smartnav_enter_value
+import com.accord.hhtransfer.resources.credential_password
+import com.accord.hhtransfer.resources.error_connection_lost
+import com.accord.hhtransfer.resources.smartnav_nothing_staged
+import com.accord.hhtransfer.resources.smartnav_action_map_upload
 
 private const val ROOT = SmartNavLayout.APP_ROOT
 
@@ -294,7 +306,7 @@ class SmartNavTest {
         val vm = viewModel(devices, FakeWorkspace(listOf(mapsFolder)), scheduler, SmartNavConnections("a", "b"))
         vm.cloneSelected()
         assertTrue(scheduler.requests.isEmpty())
-        assertTrue(vm.state.value.error!!.contains("Phone b"))
+        assertTrue((vm.state.value.error as UiText.Resource).args.contains("Phone b"))
     }
 
     @Test
@@ -316,7 +328,7 @@ class SmartNavTest {
         vm.updateCredential(SmartNavCredential.Password, "")
         vm.uploadCredentials()
         assertTrue(scheduler.requests.isEmpty())
-        assertTrue(vm.state.value.error!!.contains("Password"))
+        assertEquals(uiText(Res.string.smartnav_enter_value, UiText.Joined(listOf(uiText(Res.string.credential_password)), ", ")), vm.state.value.error)
     }
 
     @Test
@@ -373,7 +385,7 @@ class SmartNavTest {
         val storage = vm.state.value.storage
         assertEquals(9L, storage.getValue("a").report!!.totalBytes)
         assertNull(storage.getValue("b").report)
-        assertEquals("The connection to the device was lost.", storage.getValue("b").error)
+        assertEquals(uiText(Res.string.error_connection_lost), storage.getValue("b").error)
     }
 
     @Test
@@ -393,7 +405,7 @@ class SmartNavTest {
         val scheduler = RecordingScheduler()
         val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(listOf(mapsFolder)), scheduler)
         vm.cloneSelected()
-        scheduler.finishAll(TransferStatus.Failed("boom"))
+        scheduler.finishAll(TransferStatus.Failed("boom".asUiText()))
         assertEquals(TaskState.Failed(1, 1), vm.state.value.task(SmartNavTask.Clone))
     }
 
@@ -404,7 +416,7 @@ class SmartNavTest {
         vm.checkCloneConflicts()
         assertTrue(scheduler.requests.isEmpty())
         assertNull(vm.state.value.confirmation)
-        assertTrue(vm.state.value.message!!.startsWith("1 file already exists"))
+        assertEquals(uiPlural(Res.plurals.smartnav_dry_run_found, 1, 1, uiPlural(Res.plurals.count_device, 1)), vm.state.value.message)
     }
 
     @Test
@@ -541,7 +553,7 @@ class SmartNavTest {
         val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(), scheduler)
         vm.pushSelectedPackages()
         assertTrue(scheduler.requests.isEmpty())
-        assertTrue(vm.state.value.error!!.contains("staged"))
+        assertEquals(uiText(Res.string.smartnav_nothing_staged), vm.state.value.error)
     }
 
     @Test
@@ -572,7 +584,7 @@ class SmartNavTest {
 
         vm.uploadMapSets()
         val alert = assertIs<SmartNavConfirmation.TransferInProgress>(vm.state.value.confirmation)
-        assertEquals("map upload", alert.action)
+        assertEquals(Res.string.smartnav_action_map_upload, alert.action)
         assertEquals(1, scheduler.requests.size, "nothing is queued until a choice is made")
 
         vm.resolveTransferInProgress(addToQueue = false)

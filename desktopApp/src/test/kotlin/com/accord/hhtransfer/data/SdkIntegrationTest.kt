@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.data
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.OsUpdateProgress
 import com.accord.hhtransfer.data.repository.SdkOsUpdateRepository
 import com.accord.hhtransfer.data.repository.SdkConnectionRepository
@@ -373,7 +374,7 @@ class SdkIntegrationTest {
         }
         val error = SdkAppInstallRepository { old }.installedApp("a", "com.example.smartnav_v3").exceptionOrNull()
         assertIs<HostError.InvalidInput>(error)
-        assertTrue(error.message!!.contains("doesn't support Update on the Go"))
+        assertEquals(ValidationProblem.PhoneAppTooOldForUpdates, (error as HostError.Invalid).problem)
     }
 
     @Test
@@ -422,7 +423,7 @@ class SdkIntegrationTest {
         assertEquals(listOf<Byte>(0x15, 0x16, 0x16, 0x16, 0x16, 0x16), sent, "0x14 isn't used when the phone knows 0x15")
         assertContentEquals(str("/sdcard/x/receiver_firmware.bin"), startPayload)
         assertEquals(listOf(0, 10, 55, 100), progress.map { it.percent }, "repeats aren't passed on")
-        assertEquals("Writing the firmware", progress[2].label)
+        assertEquals("TRANSFERRING_DATA", progress[2].step)
         assertTrue(outcome.updated)
         assertEquals("Receiver firmware updated to 70.0.1.", outcome.message)
     }
@@ -546,6 +547,6 @@ class SdkIntegrationTest {
             override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? = awaitCancellation()
         }
         val error = SdkOsUpdateRepository(client = { client }, timing = fastOs).check("a").exceptionOrNull()
-        assertTrue(error!!.message!!.contains("Update HHTransfer first"))
+        assertEquals(ValidationProblem.PhoneAppTooOldForOsUpdate, (error as HostError.Invalid).problem)
     }
 }

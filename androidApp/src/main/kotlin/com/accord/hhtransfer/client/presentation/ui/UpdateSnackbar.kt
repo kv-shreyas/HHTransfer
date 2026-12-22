@@ -31,8 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.accord.hhtransfer.client.data.update.UpdateActivity
-import com.accord.hhtransfer.client.data.update.UpdateProgressReporter
+import com.accord.hhtransfer.client.domain.model.UpdateActivity
 import com.accord.hhtransfer.client.presentation.theme.HHTheme
 import com.accord.hhtransfer.client.presentation.theme.cardBorder
 import com.accord.hhtransfer.client.presentation.ui.components.Tile
@@ -51,7 +50,7 @@ fun UpdateSnackbar(activity: UpdateActivity?, onDismiss: () -> Unit) {
     // A finished update clears itself after a short while.
     LaunchedEffect(activity) {
         if (activity?.isFinished == true) {
-            delay(UpdateProgressReporter.FINISHED_VISIBLE_MS.milliseconds)
+            delay(UpdateActivity.FINISHED_VISIBLE_MS.milliseconds)
             onDismiss()
         }
     }

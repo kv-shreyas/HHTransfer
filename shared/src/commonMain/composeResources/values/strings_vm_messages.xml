@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings -->
+    <string name="settings_couldnt_open">Couldn't open %1$s.</string>
+
+    <!-- Transfers -->
+    <string name="transfer_failed_fallback">Transfer failed.</string>
+
+    <!-- Map preview and information -->
+    <string name="map_couldnt_open">Couldn't open %1$s.</string>
+    <string name="map_couldnt_open_title">Couldn't open %1$s</string>
+    <string name="map_not_a_map">%1$s isn't a map. Choose a Mapsforge .map file or an MBTiles .mbtiles file.</string>
+    <string name="map_info_unreadable">%1$s couldn't be read.</string>
+
+    <!-- Custom command -->
+    <string name="command_device_id_sent">Device ID sent.</string>
+    <string name="command_enter_hex">Enter the command ID and payload as hex, for example 40 and 0A 1B.</string>
+    <string name="command_completed">Command completed.</string>
+
+    <!-- Tracks -->
+    <string name="tracks_picker_title">Open SmartNav track</string>
+    <string name="tracks_not_a_track">%1$s isn't a SmartNav track log. Choose an .atf file.</string>
+    <string name="tracks_couldnt_read">Couldn't read %1$s.</string>
+
+    <!-- OS Flash Station -->
+    <string name="flash_already_open">OS Flash Station is already open.</string>
+    <string name="flash_couldnt_start">Couldn't start the OS Flash Station: %1$s</string>
+    <string name="flash_exit_code">OS Flash Station stopped with exit code %1$s.</string>
+    <string name="flash_unsupported_system">OS Flash Station runs on Linux (x86-64) only.</string>
+    <string name="flash_not_installed">OS Flash Station isn't installed: %1$s is missing.</string>
+    <string name="flash_tooltip_running">OS Flash Station · running; click to bring it to the front</string>
+    <string name="flash_tooltip_unavailable">OS Flash Station · %1$s</string>
+    <string name="flash_tooltip_ready">OS Flash Station · opens in its own window</string>
+    <string name="flash_running">Running</string>
+    <string name="flash_unavailable">Unavailable</string>
+    <string name="flash_opens_own_window">Opens in its own window</string>
+</resources>

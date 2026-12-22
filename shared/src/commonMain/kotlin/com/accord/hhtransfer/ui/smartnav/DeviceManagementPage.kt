@@ -63,6 +63,7 @@ import com.accord.hhtransfer.ui.components.ErrorBanner
 import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.Tone
+import com.accord.hhtransfer.presentation.common.asString
 
 /** The two halves of each Device management screen. */
 internal enum class DeviceManagementTab(val title: String) { Database("Database"), Files("Files") }
@@ -297,8 +298,8 @@ private fun ColumnScope.ManagementTabs(
     }
     val onDatabase = tab == DeviceManagementTab.Database
     val dismiss = if (onDatabase) database::dismissMessage else files::dismissMessage
-    (if (onDatabase) dbState.error else fileState.error)?.let { ErrorBanner(it, onDismiss = dismiss) }
-    (if (onDatabase) dbState.message else fileState.message)?.let { NoticeBanner(it, dismiss) }
+    (if (onDatabase) dbState.error else fileState.error)?.let { ErrorBanner(it.asString(), onDismiss = dismiss) }
+    (if (onDatabase) dbState.message else fileState.message)?.let { NoticeBanner(it.asString(), dismiss) }
 
     Card(Modifier.fillMaxWidth().weight(1f), padding = PaddingValues(0.dp)) {
         when (tab) {

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ThemeEditorViewModel -->
+    <string name="theme_none_title">No theme to edit</string>
+    <string name="theme_none_message">%1$s has no theme file next to it, so SmartNav draws it with its built-in style. Add %2$s.xml to the staging folder to edit it here.</string>
+    <string name="theme_open_failed_title">Couldn't open the theme</string>
+    <string name="theme_open_failed_fallback">The theme file couldn't be read.</string>
+    <string name="theme_change_failed_title">That change couldn't be made</string>
+    <string name="theme_change_failed_fallback">The theme couldn't be changed.</string>
+    <string name="theme_saved_title">Theme saved</string>
+    <string name="theme_saved_message">%1$s is in the theme library for %2$s. The handhelds keep drawing the map as before until you use it on them.</string>
+    <string name="theme_save_failed_title">Couldn't save the theme</string>
+    <string name="theme_save_failed_fallback">The theme couldn't be saved.</string>
+    <string name="theme_map_not_staged_title">Map not staged</string>
+    <string name="theme_map_not_staged_preview">%1$s is for %2$s.map, which isn't in the staging folder. Stage the map to preview it.</string>
+    <string name="theme_map_not_staged_send">%1$s.map isn't in the staging folder, so there's nothing to send the theme with.</string>
+    <string name="theme_staged_title">Theme staged for the handhelds</string>
+    <string name="theme_staged_message">%1$s is now %2$s.xml in the staging folder. Clone the maps to the handhelds to send it. The theme that was there before is kept in the library as "Original".</string>
+    <string name="theme_stage_failed_title">Couldn't stage the theme</string>
+    <string name="theme_delete_failed_title">Couldn't delete the theme</string>
+    <string name="theme_name_taken">%1$s is already saved for this map. Pick another name.</string>
+</resources>

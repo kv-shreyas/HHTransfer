@@ -32,9 +32,17 @@ interface DisplayFormatter {
  * Starts a separate desktop program that ships with the app, such as the Handheld OS Flash Station,
  * and hands back the running process to watch.
  */
+/** Why an [ExternalToolLauncher]'s tool can't run on this computer. */
+sealed interface ToolUnavailable {
+    /** The tool is built for another system (it runs on Linux x86-64 only). */
+    data object UnsupportedSystem : ToolUnavailable
+    /** [executable] isn't next to the app. */
+    data class NotInstalled(val executable: String) : ToolUnavailable
+}
+
 interface ExternalToolLauncher {
-    /** Null when the tool can run here; otherwise why not (missing, or built for another system). */
-    fun unavailableReason(): String?
+    /** Null when the tool can run here; otherwise why not. */
+    fun unavailableReason(): ToolUnavailable?
 
     fun launch(): Result<ExternalToolProcess>
 }

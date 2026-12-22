@@ -79,6 +79,7 @@ import com.accord.hhtransfer.ui.components.SectionCard
 import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.components.dialog.InputDialog
 import com.accord.hhtransfer.ui.components.dialog.ConfirmationDialog
+import com.accord.hhtransfer.presentation.common.asString
 
 private sealed interface FileDialog {
     data object NewFolder : FileDialog
@@ -120,7 +121,7 @@ fun FileBrowserScreen(
             }
         }
         PathBar(state.currentPath, onOpen = viewModel::open, onUp = viewModel::navigateUp, onRefresh = viewModel::refresh)
-        state.message?.let { ErrorBanner(it, viewModel::dismissMessage) }
+        state.message?.let { ErrorBanner(it.asString(), viewModel::dismissMessage) }
 
         SectionCard(Modifier.weight(1f).fillMaxWidth()) {
             Column {

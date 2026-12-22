@@ -11,7 +11,7 @@ import com.accord.hhtransfer.client.data.usb.command.CommandContext
 import com.accord.hhtransfer.client.data.usb.command.ICommandHandler
 import com.accord.hhtransfer.client.data.usb.storage.AndroidFilePathResolver
 import com.accord.hhtransfer.client.data.usb.storage.SmartNavStorageResolver
-import com.accord.hhtransfer.client.domain.command.AppCommandIds
+import com.accord.hhtransfer.client.data.usb.protocol.AppCommandIds
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -25,6 +25,7 @@ import java.io.OutputStream
 import java.nio.ByteBuffer
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.accord.hhtransfer.client.R
 
 private const val TAG = "ReceiveFileHandler"
 
@@ -99,10 +100,10 @@ class ReceiveFileHandler @Inject constructor(
     }
 
     private fun quietly(name: String, ctx: CommandContext) = ctx.copy(
-        onReceiveStarted = { _, _ -> updateProgress.started("Receiving an update", "$name from the desktop", 0) },
+        onReceiveStarted = { _, _ -> updateProgress.started(updateProgress.text(R.string.update_receiving), updateProgress.text(R.string.update_receiving_detail, name), 0) },
         onReceiveProgress = { fraction -> updateProgress.progress((fraction * 100).toInt()) },
-        onReceiveFinished = { updateProgress.finished("Update received", "$name is on the phone; installing it next.") },
-        onReceiveError = { message -> updateProgress.failed("Update not received", message) },
+        onReceiveFinished = { updateProgress.finished(updateProgress.text(R.string.update_received), updateProgress.text(R.string.update_received_detail, name)) },
+        onReceiveError = { message -> updateProgress.failed(updateProgress.text(R.string.update_not_received), message) },
     )
 
     /**

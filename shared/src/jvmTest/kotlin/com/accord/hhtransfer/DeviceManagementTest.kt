@@ -56,6 +56,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import com.accord.hhtransfer.domain.model.ValidationProblem
+import com.accord.hhtransfer.domain.model.HostError
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.files_work_directory
 
 /** Databases by path, in memory: enough of SQLite's behaviour for the screen's logic. */
 private class MemoryDatabases : NavigationDataRepository, SmartNavExtrasRepository {
@@ -68,7 +74,7 @@ private class MemoryDatabases : NavigationDataRepository, SmartNavExtrasReposito
         zones[path] = mutableListOf()
     }
 
-    private fun missing(path: String) = Result.failure<Nothing>(IllegalStateException("There is no SmartNav database at $path."))
+    private fun missing(path: String) = Result.failure<Nothing>(HostError.NoDatabase(path))
 
     override suspend fun load(dbPath: String): Result<NavigationData> =
         waypoints[dbPath]?.let { Result.success(NavigationData(it.toList(), emptyList())) } ?: missing(dbPath)
@@ -320,16 +326,16 @@ class DeviceManagementTest {
         vm.selectCategory(DatabaseCategory.Zones)
         vm.newRecord()
         vm.updateEditor { (it as RecordEditor.EditZone).copy(fields = it.fields.copy(scalingFactor = "0")) }
-        assertEquals("Scaling factor must be more than 0.", vm.editorProblem(vm.state.value.editor!!))
+        assertEquals(ValidationProblem.ZoneScalingFactor, vm.editorProblem(vm.state.value.editor!!))
         vm.updateEditor { (it as RecordEditor.EditZone).copy(fields = it.fields.copy(scalingFactor = "abc")) }
-        assertEquals("Enter every value as a number.", vm.editorProblem(vm.state.value.editor!!))
+        assertEquals(ValidationProblem.NotANumber, vm.editorProblem(vm.state.value.editor!!))
         vm.closeEditor()
 
         vm.selectCategory(DatabaseCategory.Routes)
         vm.newRecord()
         val gate = vm.state.value.waypoints.single().id
         vm.updateEditor { (it as RecordEditor.EditRoute).copy(waypointIds = listOf(gate)) }
-        assertEquals("A route needs at least 2 points.", vm.editorProblem(vm.state.value.editor!!))
+        assertEquals(ValidationProblem.RouteTooFewPoints(2), vm.editorProblem(vm.state.value.editor!!))
         vm.closeEditor()
 
         vm.selectCategory(DatabaseCategory.Messages)
@@ -352,7 +358,7 @@ class DeviceManagementTest {
         vm.goTo("/")
         assertEquals("/ws", vm.state.value.currentPath, "outside the workspace is refused")
         vm.open(vm.state.value.entries.single())
-        assertEquals(listOf("Work directory" to "/ws", "maps" to "/ws/maps"), vm.state.value.breadcrumb)
+        assertEquals(listOf(uiText(Res.string.files_work_directory) to "/ws", UiText.Raw("maps") to "/ws/maps"), vm.state.value.breadcrumb)
         vm.up()
         assertEquals("/ws", vm.state.value.currentPath)
 
@@ -440,7 +446,7 @@ class DeviceManagementTest {
         val vm = filesViewModel()
         vm.newFolder()
         vm.updateEditorName("Maps")
-        assertEquals("Maps is already here.", vm.editorProblem(vm.state.value.editor!!))
+        assertEquals(ValidationProblem.FileAlreadyHere("Maps"), vm.editorProblem(vm.state.value.editor!!))
         vm.updateEditorName("a/b")
         assertNotNull(vm.editorProblem(vm.state.value.editor!!))
         vm.updateEditorName("notes")

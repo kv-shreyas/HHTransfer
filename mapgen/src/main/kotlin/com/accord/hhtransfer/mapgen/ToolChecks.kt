@@ -1,7 +1,9 @@
 package com.accord.hhtransfer.mapgen
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.MapTool
+import com.accord.hhtransfer.domain.model.ToolProblem
 import com.accord.hhtransfer.domain.model.ToolStatus
 import java.io.File
 import java.nio.file.Files
@@ -34,11 +36,11 @@ internal class JavaCheck(choices: ToolChoices, private val finder: ProgramFinder
         val java = choices.path(tool) ?: finder.find("java")
             // The Java the app itself runs on will do.
             ?: ProcessHandle.current().info().command().map { File(it) }.orElse(null)
-            ?: return ToolStatus(tool, problem = "Not found.")
-        val output = finder.output(listOf(java.path, "-version")) ?: return ToolStatus(tool, java.path, problem = "It didn't start.")
+            ?: return ToolStatus(tool, problem = ToolProblem.NotFound)
+        val output = finder.output(listOf(java.path, "-version")) ?: return ToolStatus(tool, java.path, problem = ToolProblem.DidNotStart)
         val version = Regex("version \"([^\"]+)\"").find(output)?.groupValues?.get(1)
         val major = version?.removePrefix("1.")?.substringBefore('.')?.substringBefore('-')?.toIntOrNull()
-        return ToolStatus(tool, java.path, version, problem = if (major != null && major < 17) "Java $version is too old; Osmosis needs 17 or later." else null)
+        return ToolStatus(tool, java.path, version, problem = if (major != null && major < 17) ToolProblem.JavaTooOld(version.orEmpty()) else null)
     }
 }
 
@@ -61,17 +63,17 @@ internal class OsmosisLocation(private val choices: ToolChoices, private val fin
 
 internal class OsmosisCheck(choices: ToolChoices, private val osmosis: OsmosisLocation) : RememberedTool(MapTool.Osmosis, choices) {
     override fun status(): ToolStatus {
-        val program = osmosis.program() ?: return ToolStatus(tool, problem = "Not found.")
-        if (!program.isFile) return ToolStatus(tool, program.path, problem = "${program.name} isn't there any more.")
+        val program = osmosis.program() ?: return ToolStatus(tool, problem = ToolProblem.NotFound)
+        if (!program.isFile) return ToolStatus(tool, program.path, problem = ToolProblem.FileGone(program.name))
         // Osmosis comes with a launcher for each: osmosis.bat is for Windows, osmosis for Linux and macOS.
         if (!osmosis.windows && program.extension.equals("bat", ignoreCase = true)) {
-            return ToolStatus(tool, program.path, problem = "That's the Windows launcher. On Linux, choose bin/osmosis, the file beside it without an extension.")
+            return ToolStatus(tool, program.path, problem = ToolProblem.WindowsLauncher)
         }
         if (!osmosis.windows && !program.canExecute()) {
-            return ToolStatus(tool, program.path, problem = "It isn't allowed to run. In a terminal: chmod +x \"${program.path}\"")
+            return ToolStatus(tool, program.path, problem = ToolProblem.NotExecutable(program.path))
         }
         val jars = osmosis.jars()
-            ?: return ToolStatus(tool, program.path, problem = "This doesn't look like an unzipped Osmosis: there's no osmosis-core jar in its lib folder.")
+            ?: return ToolStatus(tool, program.path, problem = ToolProblem.NotUnzippedOsmosis)
         val version = jars.listFiles().orEmpty().firstNotNullOfOrNull { Regex("osmosis-core-([\\d.]+)\\.jar").matchEntire(it.name)?.groupValues?.get(1) }
         return ToolStatus(tool, program.path, version)
     }
@@ -95,19 +97,19 @@ internal class PluginCheck(override val tool: MapTool, private val artifact: Str
     override fun status(): ToolStatus {
         val jars = plugins.listFiles().orEmpty().filter { it.name.startsWith(artifact) && it.extension == "jar" }
         val jar = jars.maxByOrNull { it.name }
-            ?: return ToolStatus(tool, problem = "Not in Osmosis's plug-ins folder (${plugins.path}) yet. Choose the jar-with-dependencies file to add it.")
+            ?: return ToolStatus(tool, problem = ToolProblem.PluginNotInstalled(plugins.path))
         val version = Regex("$artifact-([\\d.]+)").find(jar.name)?.groupValues?.get(1)
         val problem = when {
-            jars.size > 1 -> "Osmosis's plug-ins folder has ${jars.size} versions of it (${jars.joinToString { it.name }}); remove all but one."
-            "jar-with-dependencies" !in jar.name -> "This is the plain jar; Osmosis needs the jar-with-dependencies one."
+            jars.size > 1 -> ToolProblem.PluginDuplicates(jars.map { it.name })
+            "jar-with-dependencies" !in jar.name -> ToolProblem.PluginPlainJar
             else -> null
         }
         return ToolStatus(tool, jar.path, version, problem)
     }
 
     override fun choose(file: File) {
-        if (!file.name.startsWith(artifact) || file.extension != "jar") throw HostError.InvalidInput("Choose a $artifact jar file.")
-        if (!plugins.isDirectory && !plugins.mkdirs()) throw HostError.InvalidInput("${plugins.path} couldn't be created.")
+        if (!file.name.startsWith(artifact) || file.extension != "jar") throw HostError.Invalid(ValidationProblem.WrongJar(artifact))
+        if (!plugins.isDirectory && !plugins.mkdirs()) throw HostError.Invalid(ValidationProblem.CouldNotCreate(plugins.path))
         plugins.listFiles().orEmpty().filter { it.name.startsWith(artifact) && it.name != file.name }.forEach { it.delete() }
         if (file.absoluteFile.parentFile != plugins.absoluteFile) {
             Files.copy(file.toPath(), File(plugins, file.name).toPath(), StandardCopyOption.REPLACE_EXISTING)
@@ -127,8 +129,8 @@ internal class ProgramCheck(
     private val versionOf: (String) -> String?,
 ) : RememberedTool(tool, choices) {
     override fun status(): ToolStatus {
-        val program = choices.path(tool) ?: finder.find(name) ?: return ToolStatus(tool, problem = "Not found.")
-        val output = finder.output(listOf(program.path, "--version")) ?: return ToolStatus(tool, program.path, problem = "It didn't start.")
+        val program = choices.path(tool) ?: finder.find(name) ?: return ToolStatus(tool, problem = ToolProblem.NotFound)
+        val output = finder.output(listOf(program.path, "--version")) ?: return ToolStatus(tool, program.path, problem = ToolProblem.DidNotStart)
         return ToolStatus(tool, program.path, versionOf(output))
     }
 }
@@ -136,13 +138,13 @@ internal class ProgramCheck(
 /** GDAL is gdal_translate with gdalbuildvrt, gdalwarp and gdaladdo beside it. */
 internal class GdalCheck(choices: ToolChoices, private val finder: ProgramFinder) : RememberedTool(MapTool.Gdal, choices) {
     override fun status(): ToolStatus {
-        val translate = choices.path(tool) ?: finder.find("gdal_translate") ?: return ToolStatus(tool, problem = "Not found.")
+        val translate = choices.path(tool) ?: finder.find("gdal_translate") ?: return ToolStatus(tool, problem = ToolProblem.NotFound)
         val folder = translate.absoluteFile.parentFile
         val missing = COMPANIONS.filterNot { File(folder, finder.executable(it)).isFile }
         val version = finder.output(listOf(translate.path, "--version"))?.let { Regex("GDAL ([\\d.]+)").find(it)?.groupValues?.get(1) }
         val problem = when {
-            missing.isNotEmpty() -> "${missing.joinToString()} must be beside gdal_translate."
-            version == null -> "It didn't start."
+            missing.isNotEmpty() -> ToolProblem.GdalCompanionsMissing(missing)
+            version == null -> ToolProblem.DidNotStart
             else -> null
         }
         return ToolStatus(tool, translate.path, version, problem)
@@ -156,8 +158,8 @@ internal class GdalCheck(choices: ToolChoices, private val finder: ProgramFinder
 /** GraphHopper's jar, which is only ever chosen; a chosen .yml becomes its configuration instead. */
 internal class GraphHopperCheck(choices: ToolChoices) : RememberedTool(MapTool.GraphHopper, choices) {
     override fun status(): ToolStatus {
-        val jar = choices.path(tool) ?: return ToolStatus(tool, problem = "Choose the graphhopper-web jar.")
-        if (!jar.isFile) return ToolStatus(tool, jar.path, problem = "${jar.name} isn't there any more.")
+        val jar = choices.path(tool) ?: return ToolStatus(tool, problem = ToolProblem.ChooseGraphHopperJar)
+        if (!jar.isFile) return ToolStatus(tool, jar.path, problem = ToolProblem.FileGone(jar.name))
         val version = Regex("graphhopper-web-([\\w.-]+)\\.jar").find(jar.name)?.groupValues?.get(1)
         val config = choices.graphHopperConfig()?.let { " · configuration ${File(it).name}" }.orEmpty()
         return ToolStatus(tool, jar.path, (version ?: "unknown version") + config)

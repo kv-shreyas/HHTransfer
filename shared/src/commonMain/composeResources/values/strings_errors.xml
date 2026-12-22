@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- How the host's failures read (presentation.common.toUiText) -->
+    <string name="error_connection_failed">Could not connect. Check that the phone is unlocked and the client app is open and allowed to use the accessory. On Linux, also check the udev rule described in the README.</string>
+    <string name="error_not_connected">No device is connected.</string>
+    <string name="error_connection_lost">The connection to the device was lost.</string>
+    <string name="error_operation_failed">The device could not complete: %1$s.</string>
+    <string name="error_transfer_cancelled">The transfer was cancelled.</string>
+    <string name="error_unexpected">An unexpected error occurred.</string>
+    <string name="error_no_database">There is no SmartNav database at %1$s.</string>
+</resources>

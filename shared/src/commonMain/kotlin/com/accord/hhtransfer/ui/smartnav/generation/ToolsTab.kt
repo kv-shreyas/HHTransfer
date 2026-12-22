@@ -39,6 +39,10 @@ import com.accord.hhtransfer.ui.smartnav.TextAction
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.cardBorder
+import com.accord.hhtransfer.presentation.common.labelRes
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.asString
 
 @Composable
 internal fun ToolsTab(state: MapGenerationUiState, viewModel: MapGenerationViewModel) {
@@ -88,7 +92,7 @@ private fun ToolCard(tool: MapTool, status: ToolStatus?, viewModel: MapGeneratio
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tool.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(tool.labelRes), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Pill(label, tone, dot = true)
                     status?.version?.let { Text(it, style = CodeTextStyle.copy(fontSize = 12.sp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
@@ -98,7 +102,7 @@ private fun ToolCard(tool: MapTool, status: ToolStatus?, viewModel: MapGeneratio
             if (status?.path != null) TextAction("Find by itself", { viewModel.forgetTool(tool) })
         }
         status?.path?.let { SelectionContainer { Text(it, style = CodeTextStyle.copy(fontSize = 12.sp, lineHeight = 17.sp), color = MaterialTheme.colorScheme.onSurfaceVariant) } }
-        status?.problem?.let { InfoCallout(it, tone = if (status.path == null) HHTheme.colors.warning else HHTheme.colors.danger, icon = Icons.Outlined.ErrorOutline) }
+        status?.problem?.let { InfoCallout(it.toUiText().asString(), tone = if (status.path == null) HHTheme.colors.warning else HHTheme.colors.danger, icon = Icons.Outlined.ErrorOutline) }
         if (status?.isReady != true) {
             SelectionContainer { Text("How to get it: ${tool.install}", style = MaterialTheme.typography.bodySmall) }
         }

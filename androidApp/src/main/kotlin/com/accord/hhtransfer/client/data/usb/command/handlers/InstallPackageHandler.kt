@@ -1,6 +1,5 @@
 package com.accord.hhtransfer.client.data.usb.command.handlers
 
-import com.accord.hhtransfer.client.data.update.UpdateWording
 import com.accord.hhtransfer.client.data.update.UpdateProgressReporter
 import android.content.Context
 import com.example.secureqt.sdk.channel.SecureChannel
@@ -11,10 +10,10 @@ import com.accord.hhtransfer.client.data.usb.command.ICommandHandler
 import com.accord.hhtransfer.client.data.usb.install.SilentPackageInstaller
 import com.accord.hhtransfer.client.data.usb.storage.AndroidFilePathResolver
 import com.accord.hhtransfer.client.data.usb.storage.SmartNavStorageResolver
-import com.accord.hhtransfer.client.domain.command.AppCommandIds
-import com.accord.hhtransfer.client.domain.command.InstallReply
-import com.accord.hhtransfer.client.domain.command.InstallResult
-import com.accord.hhtransfer.client.domain.command.PackageCommandCodec
+import com.accord.hhtransfer.client.data.usb.protocol.AppCommandIds
+import com.accord.hhtransfer.client.data.usb.protocol.InstallReply
+import com.accord.hhtransfer.client.data.usb.protocol.InstallResult
+import com.accord.hhtransfer.client.data.usb.protocol.PackageCommandCodec
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.nio.ByteBuffer
@@ -22,6 +21,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.accord.hhtransfer.client.R
+import com.accord.hhtransfer.client.domain.constants.Constants
 
 private const val TAG = "InstallPackageHandler"
 
@@ -48,8 +49,8 @@ class InstallPackageHandler @Inject constructor(
         val before = installer.packageInfo(expectedPackage)
         usbLogger.i(TAG, "Currently installed: " + if (before.installed) "${before.versionName} (${before.versionCode})" else "not installed")
         // Shown as a silent notification and a snackbar, never a dialog over whatever is on screen.
-        val name = UpdateWording.appName(expectedPackage, context.packageName)
-        progress.started("Updating $name", "Installing the update from the desktop…")
+        val name = progress.appName(expectedPackage)
+        progress.started(progress.text(R.string.update_app_title, name), progress.text(R.string.update_app_installing))
 
         val apk = try {
             localCopy(apkPath)
@@ -73,7 +74,7 @@ class InstallPackageHandler @Inject constructor(
                     channel.sendSecure(PackageCommandCodec.encodeInstall(restarting))
                     announcedRestart = true
                     usbLogger.i(TAG, "<<< CMD_INSTALL_PACKAGE reply: RESTARTING to ${incoming.versionName} (${incoming.versionCode})")
-                    progress.started("Updating HHTransfer", "Installing ${incoming.versionName}. HHTransfer restarts to finish, then reconnects by itself.")
+                    progress.started(progress.text(R.string.update_app_title, Constants.App.NAME), progress.text(R.string.update_self_installing, incoming.versionName))
                 }
             } finally {
                 if (apk.temporary) apk.file.delete()
@@ -93,9 +94,9 @@ class InstallPackageHandler @Inject constructor(
         }
 
         if (reply.result == InstallResult.INSTALLED) {
-            progress.finished("$name updated", "Now version ${reply.installedPackage.versionName.ifEmpty { "?" }}.")
+            progress.finished(progress.text(R.string.update_app_done, name), progress.text(R.string.update_now_version, reply.installedPackage.versionName.ifEmpty { "?" }))
         } else {
-            progress.failed("$name wasn't updated", reply.message)
+            progress.failed(progress.text(R.string.update_app_failed, name), reply.message)
         }
         channel.sendSecure(PackageCommandCodec.encodeInstall(reply))
         usbLogger.i(

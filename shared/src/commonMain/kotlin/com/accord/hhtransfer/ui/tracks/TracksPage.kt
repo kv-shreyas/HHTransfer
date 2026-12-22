@@ -91,6 +91,7 @@ import com.accord.hhtransfer.ui.smartnav.map.MapViewport
 import com.accord.hhtransfer.ui.smartnav.plural
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.presentation.common.asString
 
 /** About 50 m: frames even a short track closely, unlike the ~1 km a waypoint gets. */
 private const val TRACK_MIN_PAD = 0.0005
@@ -145,8 +146,8 @@ private fun TrackPanel(state: TracksUiState, viewModel: TracksViewModel, phones:
                 SecondaryButton("Open track…", viewModel::openFromDisk, icon = Icons.Outlined.FolderOpen)
             }
             FetchStatus(state.fetch, phones.size)
-            state.pickError?.let { InfoCallout(it, tone = HHTheme.colors.danger, icon = Icons.Outlined.ErrorOutline) }
-            state.deleteError?.let { InfoCallout(it, tone = HHTheme.colors.danger, icon = Icons.Outlined.ErrorOutline) }
+            state.pickError?.let { InfoCallout(it.asString(), tone = HHTheme.colors.danger, icon = Icons.Outlined.ErrorOutline) }
+            state.deleteError?.let { InfoCallout(it.asString(), tone = HHTheme.colors.danger, icon = Icons.Outlined.ErrorOutline) }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         val tracks = state.allTracks
@@ -240,7 +241,7 @@ private fun TrackRow(file: TrackFile, state: TracksUiState, viewModel: TracksVie
             }
         }
         state.errors[file.path]?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = HHTheme.colors.danger.content, modifier = Modifier.padding(top = 2.dp))
+            Text(it.asString(), style = MaterialTheme.typography.bodySmall, color = HHTheme.colors.danger.content, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }

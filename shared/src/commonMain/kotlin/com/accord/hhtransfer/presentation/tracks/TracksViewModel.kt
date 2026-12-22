@@ -23,6 +23,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.uiPlural
+import com.accord.hhtransfer.presentation.common.asUiText
+import org.jetbrains.compose.resources.getString
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.tracks_picker_title
+import com.accord.hhtransfer.resources.tracks_not_a_track
+import com.accord.hhtransfer.resources.tracks_not_deleted
+import com.accord.hhtransfer.resources.tracks_couldnt_read
 
 /** Copying track logs from the phones: how many downloads are done, and how it ended. */
 sealed interface TrackFetchState {
@@ -53,16 +64,16 @@ data class TracksUiState(
     val loaded: Map<String, Track> = emptyMap(),
     val visible: Set<String> = emptySet(),
     val loading: Set<String> = emptySet(),
-    val errors: Map<String, String> = emptyMap(),
+    val errors: Map<String, UiText> = emptyMap(),
     val replay: ReplaySession? = null,
     /** A replay that just reached its end and closed, for the "finished" message, until dismissed. */
     val completedReplay: TrackFile? = null,
     val fetch: TrackFetchState = TrackFetchState.Idle,
-    val pickError: String? = null,
+    val pickError: UiText? = null,
     /** Workspace tracks waiting on the "delete?" answer. */
     val pendingDelete: List<TrackFile> = emptyList(),
     /** Why the last delete didn't remove everything, until the next one. */
-    val deleteError: String? = null,
+    val deleteError: UiText? = null,
     /** The track the map should move to, and a counter so asking twice moves it again. */
     val focusPath: String? = null,
     val focusRequest: Int = 0,
@@ -133,9 +144,9 @@ class TracksViewModel(
 
     fun openFromDisk() {
         viewModelScope.launch {
-            val picked = pathPicker.pickFile("Open SmartNav track", setOf(TrackLayout.EXTENSION)) ?: return@launch
+            val picked = pathPicker.pickFile(getString(Res.string.tracks_picker_title), setOf(TrackLayout.EXTENSION)) ?: return@launch
             if (!TrackLayout.isTrack(picked.name)) {
-                _state.update { it.copy(pickError = "${picked.name} isn't a SmartNav track log. Choose an .atf file.") }
+                _state.update { it.copy(pickError = uiText(Res.string.tracks_not_a_track, picked.name)) }
                 return@launch
             }
             val file = TrackFile(picked.name, picked.path, picked.sizeBytes, location = picked.path.substringBeforeLast('/', ""))
@@ -166,7 +177,7 @@ class TracksViewModel(
                 state.copy(
                     workspaceTracks = state.workspaceTracks.filterNot { file -> result.deleted.any { it.path == file.path } },
                     deleteError = result.failed.values.firstOrNull()?.let { reason ->
-                        if (result.failed.size == 1) reason else "${result.failed.size} tracks weren't deleted. $reason"
+                        if (result.failed.size == 1) reason.asUiText() else uiPlural(Res.plurals.tracks_not_deleted, result.failed.size, result.failed.size, reason)
                     },
                 )
             }
@@ -282,7 +293,7 @@ class TracksViewModel(
             _state.update { state ->
                 result.fold(
                     onSuccess = { state.copy(loaded = state.loaded + (file.path to it), loading = state.loading - file.path) },
-                    onFailure = { state.copy(loading = state.loading - file.path, errors = state.errors + (file.path to (it.message ?: "Couldn't read ${file.name}."))) },
+                    onFailure = { state.copy(loading = state.loading - file.path, errors = state.errors + (file.path to it.toUiText(uiText(Res.string.tracks_couldnt_read, file.name)))) },
                 )
             }
             if (result.isSuccess) then()

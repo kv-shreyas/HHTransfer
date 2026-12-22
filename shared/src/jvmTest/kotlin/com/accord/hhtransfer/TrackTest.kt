@@ -1,5 +1,6 @@
 package com.accord.hhtransfer
 
+import com.accord.hhtransfer.presentation.common.asUiText
 import com.accord.hhtransfer.domain.model.ConnectionState
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.LocalFile
@@ -49,6 +50,10 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.tracks_not_a_track
 
 private const val T0 = 1_786_000_000_000L
 
@@ -227,7 +232,7 @@ class TrackTest {
         val s = setup()
         s.vm.refresh("/ws")
         s.vm.fetchFromPhones(listOf(phone("a")))
-        s.scheduler.finish(1, TransferStatus.Failed("no tracks folder"))
+        s.scheduler.finish(1, TransferStatus.Failed("no tracks folder".asUiText()))
         runCurrent()
         assertEquals(TrackFetchState.Failed(1, 1), s.vm.state.value.fetch)
     }
@@ -239,7 +244,7 @@ class TrackTest {
         s.vm.openFromDisk()
         runCurrent()
         assertEquals(setOf("atf"), s.picker.asked)
-        assertTrue(s.vm.state.value.pickError!!.contains(".atf"))
+        assertEquals(uiText(Res.string.tracks_not_a_track, "notes.txt"), s.vm.state.value.pickError)
 
         s.picker.next = LocalPath("/home/me/pos_log.atf", "pos_log.atf", 103_914)
         s.vm.openFromDisk()
@@ -273,7 +278,7 @@ class TrackTest {
         s.vm.setVisible(b, true)
         runCurrent()
         assertFalse(s.vm.state.value.isVisible(b))
-        assertEquals("b.atf has no positions to show.", s.vm.state.value.errors[b.path])
+        assertEquals(UiText.Raw("b.atf has no positions to show."), s.vm.state.value.errors[b.path])
     }
 
     // ---- Replay
@@ -465,7 +470,7 @@ class TrackTest {
         s.vm.confirmDelete(accept = true)
         runCurrent()
         assertEquals(listOf("/ws/tracks/Phone_a/a.atf"), s.remover.deleted)
-        assertEquals("Couldn't delete b.ATF. Is it open in another program?", s.vm.state.value.deleteError)
+        assertEquals(UiText.Raw("Couldn't delete b.ATF. Is it open in another program?"), s.vm.state.value.deleteError)
         assertEquals(listOf("b.ATF", "pos_log.atf"), s.vm.state.value.allTracks.map { it.name })
     }
 

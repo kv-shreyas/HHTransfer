@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.data.map
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.GeoBounds
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.MapMetadata
@@ -35,7 +36,7 @@ class FileMapMetadataReader : MapMetadataReader {
     override suspend fun read(file: OfflineMapFile): Result<MapMetadata> = withContext(Dispatchers.IO) {
         try {
             val source = File(file.path)
-            if (!source.isFile) throw HostError.InvalidInput("${file.name} no longer exists.")
+            if (!source.isFile) throw HostError.Invalid(ValidationProblem.FileGone(file.name))
             val sections = when (file.kind) {
                 OfflineMapKind.Raster -> raster(source)
                 OfflineMapKind.Vector -> vector(source)
@@ -70,7 +71,7 @@ class FileMapMetadataReader : MapMetadataReader {
                 listOfNotNull(metadataSection(metadata), tilesSection(db, metadata["format"]), sidecarSection(source), schemaSection(db))
             }
         } catch (error: java.sql.SQLException) {
-            throw HostError.InvalidInput("${source.name} isn't an MBTiles database (${error.message}).")
+            throw HostError.Invalid(ValidationProblem.NotMbTiles(source.name, error.message.orEmpty()))
         }
     }
 
@@ -158,7 +159,7 @@ class FileMapMetadataReader : MapMetadataReader {
         val mapFile = try {
             MapFile(source)
         } catch (error: Exception) {
-            throw HostError.InvalidInput("${source.name} isn't a Mapsforge map, or it is incomplete: ${error.message}")
+            throw HostError.Invalid(ValidationProblem.NotMapsforgeMap(source.name, error.message))
         }
         try {
             val info = mapFile.mapFileInfo

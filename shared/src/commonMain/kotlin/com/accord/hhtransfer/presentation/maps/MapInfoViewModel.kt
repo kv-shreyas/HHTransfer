@@ -11,13 +11,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.asUiText
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.map_info_unreadable
 
 /** [file] is the map whose information is shown; [metadata] is set once it has been read. */
 data class MapInfoUiState(
     val file: OfflineMapFile? = null,
     val metadata: MapMetadata? = null,
     val isLoading: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
 )
 
 /** The Map preview's "Map information": what a raster or vector map file says about itself. */
@@ -38,7 +44,7 @@ class MapInfoViewModel(private val reader: MapMetadataReader) : ViewModel() {
                 if (state.file?.path != file.path) return@update state
                 result.fold(
                     onSuccess = { state.copy(metadata = it, isLoading = false) },
-                    onFailure = { state.copy(isLoading = false, error = it.message ?: "${file.name} couldn't be read.") },
+                    onFailure = { state.copy(isLoading = false, error = it.toUiText(uiText(Res.string.map_info_unreadable, file.name))) },
                 )
             }
         }

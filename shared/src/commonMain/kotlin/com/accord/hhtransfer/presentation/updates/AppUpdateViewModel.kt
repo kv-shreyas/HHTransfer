@@ -28,6 +28,24 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.accord.hhtransfer.domain.model.FileExtensions
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.toUiText
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.update_kind_app
+import com.accord.hhtransfer.resources.update_kind_firmware
+import com.accord.hhtransfer.resources.update_kind_os
+import com.accord.hhtransfer.resources.update_couldnt_ask
+import com.accord.hhtransfer.resources.update_choose_file
+import com.accord.hhtransfer.resources.update_wrong_file_type
+import com.accord.hhtransfer.resources.update_os_folder_missing
+import com.accord.hhtransfer.resources.update_failed
+import com.accord.hhtransfer.resources.update_firmware_failed
+import com.accord.hhtransfer.resources.update_os_new_restarting
+import com.accord.hhtransfer.resources.update_os_new_restart_to_finish
+import com.accord.hhtransfer.resources.update_os_failed
 
 /** The three steps every "on the Go" update goes through on a phone, in order. */
 enum class UpdateStage { Check, Send, Install }
@@ -50,11 +68,12 @@ sealed interface PhoneUpdate {
      * Android installing the app, or the receiver being flashed. [percent] and [detail] are the
      * phone's own progress, when it reports one (receiver firmware with a current transfer app).
      */
-    data class Installing(val percent: Int? = null, val detail: String? = null) : PhoneUpdate
-    data class Updated(val versionName: String) : PhoneUpdate
+    data class Installing(val percent: Int? = null, val detail: UiText? = null) : PhoneUpdate
+    /** [note] stands in for a version when there is none to show, e.g. "the new OS (restarting)". */
+    data class Updated(val versionName: String, val note: UiText? = null) : PhoneUpdate
 
     /** [at] is the step that failed, or null when it wasn't part of an update (a version check). */
-    data class Failed(val reason: String, val at: UpdateStage? = null) : PhoneUpdate
+    data class Failed(val reason: UiText, val at: UpdateStage? = null) : PhoneUpdate
 
     val isBusy: Boolean get() = this is ReadingVersion || this is Checking || this is Uploading || this is Installing
 
@@ -70,11 +89,11 @@ sealed interface PhoneUpdate {
 }
 
 /** What each update installs, and the one file type it takes ([extension] has no dot). */
-enum class UpdateKind(val fileLabel: String, val extension: String) {
-    App("SmartNav APK", FileExtensions.APK),
-    Firmware("Receiver firmware", "bin"),
+enum class UpdateKind(val fileLabel: StringResource, val extension: String) {
+    App(Res.string.update_kind_app, FileExtensions.APK),
+    Firmware(Res.string.update_kind_firmware, FileExtensions.BIN),
     /** An A/B OTA: payload.bin, with payload_properties.txt next to it; chosen as the folder holding both. */
-    Os("OS update (payload.bin)", "bin"),
+    Os(Res.string.update_kind_os, FileExtensions.BIN),
     ;
 
     fun accepts(fileName: String): Boolean = fileName.endsWith(".$extension", ignoreCase = true)
@@ -102,7 +121,7 @@ data class AppUpdateUiState(
     /** A file picked from this computer, used instead of the staged one. */
     val chosenFiles: Map<UpdateKind, LocalFile> = emptyMap(),
     /** Why the last pick wasn't taken, until the next pick. */
-    val pickErrors: Map<UpdateKind, String> = emptyMap(),
+    val pickErrors: Map<UpdateKind, UiText> = emptyMap(),
 ) {
     /** One update at a time: the app and the receiver firmware share the phone's USB link and SmartNav. */
     val isBusy: Boolean
@@ -156,7 +175,7 @@ class AppUpdateViewModel(
                             },
                             onFailure = { error ->
                                 logger.w(TAG, "[${device.id}] Version check failed: ${error.message}", error)
-                                setApp(listOf(device), PhoneUpdate.Failed(error.message ?: "Couldn't ask the phone."))
+                                setApp(listOf(device), PhoneUpdate.Failed(error.toUiText(Res.string.update_couldnt_ask)))
                             },
                         )
                     }
@@ -180,7 +199,7 @@ class AppUpdateViewModel(
                                 logger.i(TAG, "[${device.id}] OS ${check.osVersion}; update_engine reachable=${check.reachable}")
                                 _state.update { it.copy(osChecks = it.osChecks + (device.id to check), osProgress = it.osProgress + (device.id to PhoneUpdate.Idle)) }
                             },
-                            onFailure = { error -> setOs(listOf(device), PhoneUpdate.Failed(error.message ?: "Couldn't ask the phone.")) },
+                            onFailure = { error -> setOs(listOf(device), PhoneUpdate.Failed(error.toUiText(Res.string.update_couldnt_ask))) },
                         )
                     }
                 }.awaitAll()
@@ -195,10 +214,10 @@ class AppUpdateViewModel(
         if (_state.value.isBusy) return
         if (kind == UpdateKind.Os) return chooseOsFolder()
         viewModelScope.launch {
-            val picked = picker.pickFile("Choose ${kind.fileLabel}", setOf(kind.extension)) ?: return@launch
+            val picked = picker.pickFile(getString(Res.string.update_choose_file, getString(kind.fileLabel)), setOf(kind.extension)) ?: return@launch
             if (!kind.accepts(picked.name)) {
                 logger.w(TAG, "$kind file ${picked.path} refused: not a .${kind.extension} file")
-                _state.update { it.copy(pickErrors = it.pickErrors + (kind to "${picked.name} isn't a .${kind.extension} file. Choose a ${kind.fileLabel} (.${kind.extension}).")) }
+                _state.update { it.copy(pickErrors = it.pickErrors + (kind to uiText(Res.string.update_wrong_file_type, picked.name, kind.extension, uiText(kind.fileLabel)))) }
                 return@launch
             }
             logger.i(TAG, "$kind file chosen from this computer: ${picked.path} (${picked.sizeBytes} bytes)")
@@ -218,7 +237,7 @@ class AppUpdateViewModel(
                 OsUpdateTarget.PROPERTIES.takeIf { files.none { it.name == OsUpdateTarget.PROPERTIES } },
             )
             if (payload == null || missing.isNotEmpty()) {
-                _state.update { it.copy(pickErrors = it.pickErrors + (UpdateKind.Os to "${picked.name} needs ${missing.joinToString(" and ")}. Choose the folder of an A/B OTA (payload.bin and payload_properties.txt).")) }
+                _state.update { it.copy(pickErrors = it.pickErrors + (UpdateKind.Os to uiText(Res.string.update_os_folder_missing, picked.name, missing.joinToString(" + ")))) }
                 return@launch
             }
             logger.i(TAG, "OS update chosen from this computer: ${picked.path} (payload ${payload.sizeBytes} bytes)")
@@ -285,7 +304,7 @@ class AppUpdateViewModel(
             }
             .onFailure { error ->
                 val at = _state.value.progressOf(device.id).stage ?: UpdateStage.Check
-                setApp(listOf(device), PhoneUpdate.Failed(error.message ?: "The update failed.", at))
+                setApp(listOf(device), PhoneUpdate.Failed(error.toUiText(Res.string.update_failed), at))
             }
     }
 
@@ -294,7 +313,7 @@ class AppUpdateViewModel(
             .onSuccess { outcome -> setFirmware(listOf(device), PhoneUpdate.Updated(outcome.firmwareVersion)) }
             .onFailure { error ->
                 val at = _state.value.firmwareProgressOf(device.id).stage ?: UpdateStage.Check
-                setFirmware(listOf(device), PhoneUpdate.Failed(error.message ?: "The firmware update failed.", at))
+                setFirmware(listOf(device), PhoneUpdate.Failed(error.toUiText(Res.string.update_firmware_failed), at))
             }
     }
 
@@ -304,11 +323,11 @@ class AppUpdateViewModel(
         onEachPhone(UpdateKind.Os, devices) { device ->
             update(device.id, payloadPath, restart) { setOs(listOf(device), it.toPhoneUpdate()) }
                 .onSuccess { outcome ->
-                    setOs(listOf(device), PhoneUpdate.Updated(if (outcome.restarted) "the new OS (restarting)" else "the new OS (restart to finish)"))
+                    setOs(listOf(device), PhoneUpdate.Updated("", uiText(if (outcome.restarted) Res.string.update_os_new_restarting else Res.string.update_os_new_restart_to_finish)))
                 }
                 .onFailure { error ->
                     val at = _state.value.osProgressOf(device.id).stage ?: UpdateStage.Check
-                    setOs(listOf(device), PhoneUpdate.Failed(error.message ?: "The OS update failed.", at))
+                    setOs(listOf(device), PhoneUpdate.Failed(error.toUiText(Res.string.update_os_failed), at))
                 }
         }
     }
@@ -341,7 +360,7 @@ class AppUpdateViewModel(
         UpdateStep.Checking -> PhoneUpdate.Checking
         is UpdateStep.Uploading -> PhoneUpdate.Uploading(sentBytes, totalBytes)
         UpdateStep.Installing -> PhoneUpdate.Installing()
-        is UpdateStep.Flashing -> PhoneUpdate.Installing(percent.coerceIn(0, 100), label)
+        is UpdateStep.Flashing -> PhoneUpdate.Installing(percent.coerceIn(0, 100), stage.toUiText())
         UpdateStep.Reconnecting -> PhoneUpdate.Installing()
     }
 

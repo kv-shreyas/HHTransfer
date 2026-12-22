@@ -5,8 +5,8 @@ import com.example.secureqt.sdk.protocol.CommandPayloadParser
 import com.accord.hhtransfer.client.data.logging.UsbLogger
 import com.accord.hhtransfer.client.data.usb.command.CommandContext
 import com.accord.hhtransfer.client.data.usb.command.ICommandHandler
-import com.accord.hhtransfer.client.domain.command.AppCommandIds
-import com.accord.hhtransfer.client.domain.command.OsUpdateCommandCodec
+import com.accord.hhtransfer.client.data.usb.protocol.AppCommandIds
+import com.accord.hhtransfer.client.data.usb.protocol.OsUpdateCommandCodec
 import com.accord.hhtransfer.client.osupdate.OsUpdateJob
 import java.nio.ByteBuffer
 import javax.inject.Inject

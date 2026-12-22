@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.data.repository
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.logging.AppLogger
 import com.accord.hhtransfer.domain.logging.NoOpLogger
 import com.accord.hhtransfer.domain.model.HostError
@@ -37,9 +38,7 @@ class SdkAppInstallRepository(
             }
         } ?: run {
             logger.w(TAG, "[$deviceId] 0x12 GET_PACKAGE_INFO: no answer in ${INFO_TIMEOUT_MS} ms; the transfer app is probably too old")
-            throw HostError.InvalidInput(
-                "The HHTransfer app on this phone doesn't support Update on the Go. Install its latest version on the phone first.",
-            )
+            throw HostError.Invalid(ValidationProblem.PhoneAppTooOldForUpdates)
         }
         logged(deviceId, "0x12 reply", reply) { decodePackage(ByteBuffer.wrap(reply)) }.also {
             logger.d(TAG, "[$deviceId] <<< 0x12 ${reply.size} bytes in ${System.currentTimeMillis() - started} ms: installed=${it.installed} ${it.versionName} (${it.versionCode})")

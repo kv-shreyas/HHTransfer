@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.mapgen
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.MapTool
 import com.accord.hhtransfer.domain.model.ToolStatus
@@ -40,7 +41,7 @@ class FileMapToolsRepository internal constructor(
     override suspend fun choose(tool: MapTool, path: String): Result<ToolStatus> = withContext(Dispatchers.IO) {
         try {
             val file = File(path)
-            if (!file.exists()) throw HostError.InvalidInput("${file.name} doesn't exist.")
+            if (!file.exists()) throw HostError.Invalid(ValidationProblem.FileGone(file.name))
             val check = checkFor(tool)
             check.choose(file)
             Result.success(check.status())

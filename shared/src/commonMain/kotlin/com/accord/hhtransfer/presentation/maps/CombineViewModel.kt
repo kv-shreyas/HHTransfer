@@ -32,9 +32,33 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.domain.model.ValidationProblem
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.combine_saved_title
+import com.accord.hhtransfer.resources.combine_saved_message
+import com.accord.hhtransfer.resources.combine_failed_title
+import com.accord.hhtransfer.resources.combine_failed_message
+import com.accord.hhtransfer.resources.combine_failed_fallback
+import com.accord.hhtransfer.resources.combine_gap_warning
+import com.accord.hhtransfer.resources.combine_layer_line
+import com.accord.hhtransfer.resources.combine_vector
+import com.accord.hhtransfer.resources.combine_raster
+import com.accord.hhtransfer.resources.combine_labels_only
+import com.accord.hhtransfer.resources.combine_in_full
+import com.accord.hhtransfer.resources.combine_opacity
+import com.accord.hhtransfer.resources.combine_levels
+import com.accord.hhtransfer.resources.combine_no_levels
+import com.accord.hhtransfer.resources.combine_fill_raster_area
+import com.accord.hhtransfer.resources.combine_fill_vector_area
+import com.accord.hhtransfer.resources.time_seconds
+import com.accord.hhtransfer.resources.time_min_sec
+import com.accord.hhtransfer.resources.time_h_min
 
 /** What to tell the person once a save has finished or failed. [saved] is the new map. */
-data class CombineNotice(val title: String, val message: String, val isError: Boolean = false, val saved: OfflineMapFile? = null)
+data class CombineNotice(val title: UiText, val message: UiText, val isError: Boolean = false, val saved: OfflineMapFile? = null)
 
 /**
  * Combining raster maps. [selected] is in priority order: where two maps overlap, the one earlier in
@@ -80,9 +104,9 @@ data class CombineUiState(
     val isSaving: Boolean = false,
     val notice: CombineNotice? = null,
 ) {
-    val nameProblem: String? get() = if (selected.size < 2) null else CombinedMapNames.problem(name, available)
+    val nameProblem: ValidationProblem? get() = if (selected.size < 2) null else CombinedMapNames.problem(name, available)
     /** Why the chosen maps can't be combined yet, or null when they can. */
-    val selectionProblem: String? get() = if (selected.isEmpty()) null else CombineRules.problem(layers)
+    val selectionProblem: ValidationProblem? get() = if (selected.isEmpty()) null else CombineRules.problem(layers)
     val canSave: Boolean get() = selected.size >= 2 && selectionProblem == null && nameProblem == null && !isSaving
     val hasVector: Boolean get() = selected.any { it.kind == OfflineMapKind.Vector }
     val unselected: List<OfflineMapFile> get() = available.filter { file -> selected.none { it.path == file.path } }
@@ -125,12 +149,12 @@ data class CombineUiState(
     }
 
     /** How each chosen map will be used, top first, one line each: shown under Save before saving. */
-    val summary: List<String> get() = layers.map { layer -> "${layer.file.name}: ${layer.settingsText(levelsUsedBy(layer.file))}" }
+    val summary: List<UiText> get() = layers.map { layer -> uiText(Res.string.combine_layer_line, layer.file.name, layer.settingsUiText(levelsUsedBy(layer.file))) }
 
     /** A vector map left out of some of the raster levels, which is easy to set by accident; null when none is. */
-    val gapWarning: String?
-        get() = vectorGaps(layers, rasterLevels).takeIf { it.isNotEmpty() }?.joinToString(" ") { (layer, levels) ->
-            "${layer.file.name} isn't drawn at levels ${formatLevels(levels)}, where the raster maps have tiles."
+    val gapWarning: UiText?
+        get() = vectorGaps(layers, rasterLevels).takeIf { it.isNotEmpty() }?.let { gaps ->
+            UiText.Joined(gaps.map { (layer, levels) -> uiText(Res.string.combine_gap_warning, layer.file.name, formatLevels(levels)) })
         }
     /** Whether saving will mix tiles, which takes longer than copying them. */
     val blends: Boolean get() = layers.dropLast(1).any { it.isSeeThrough }
@@ -354,7 +378,7 @@ class CombineViewModel(
             // One map, or maps that can't be combined yet (only vector maps): the top one alone.
             selected.size == 1 || CombineRules.problem(layers) != null -> viewer.open(selected.first())
             else -> viewer.show(
-                OfflineMapFile("${selected.size} maps combined", selected.joinToString("+", prefix = "combined:") { it.path }, OfflineMapKind.Raster),
+                OfflineMapFile(selected.joinToString(" + ") { it.name }, selected.joinToString("+", prefix = "combined:") { it.path }, OfflineMapKind.Raster),
             ) { combiner.open(layers, _state.value.tileSize, _state.value.crop) }
         }
     }
@@ -390,8 +414,8 @@ class CombineViewModel(
                         it.copy(
                             isActive = false, isSaving = false, progress = null, saveStartedAt = null, selected = emptyList(), crop = null, drawingCrop = false,
                             notice = CombineNotice(
-                                "Combined map saved in $took",
-                                "${saved.name} and its .json are in the staging folder next to the other raster maps. Saving took $took. Clone the maps to send it to the handhelds.",
+                                uiText(Res.string.combine_saved_title, took),
+                                uiText(Res.string.combine_saved_message, saved.name, took),
                                 saved = saved,
                             ),
                         )
@@ -401,7 +425,7 @@ class CombineViewModel(
                 },
                 onFailure = { error ->
                     _state.update {
-                        it.copy(isSaving = false, progress = null, saveStartedAt = null, notice = CombineNotice("Couldn't save the combined map", (error.message ?: "The maps couldn't be combined.") + " (after $took)", isError = true))
+                        it.copy(isSaving = false, progress = null, saveStartedAt = null, notice = CombineNotice(uiText(Res.string.combine_failed_title), uiText(Res.string.combine_failed_message, error.toUiText(Res.string.combine_failed_fallback), took), isError = true))
                     }
                 },
             )
@@ -431,8 +455,26 @@ class CombineViewModel(
 }
 
 /** A time taken, exactly enough to compare saves: "42 s", "12 min 4 s", "3 h 05 min". */
-fun timeTaken(seconds: Long): String = when {
-    seconds < 60 -> "$seconds s"
-    seconds < 3_600 -> "${seconds / 60} min ${seconds % 60} s"
-    else -> "${seconds / 3_600} h ${(seconds % 3_600 / 60).toString().padStart(2, '0')} min"
+fun timeTaken(seconds: Long): UiText = when {
+    seconds < 60 -> uiText(Res.string.time_seconds, seconds)
+    seconds < 3_600 -> uiText(Res.string.time_min_sec, seconds / 60, seconds % 60)
+    else -> uiText(Res.string.time_h_min, seconds / 3_600, (seconds % 3_600 / 60).toString().padStart(2, '0'))
 }
+
+/** How a layer will be used, as [settingsText] says it, worded for the screen. */
+fun CombineLayer.settingsUiText(levels: IntRange?): UiText = UiText.Joined(
+    listOfNotNull(
+        uiText(if (isVector) Res.string.combine_vector else Res.string.combine_raster),
+        if (isVector) uiText(if (labelsOnly) Res.string.combine_labels_only else Res.string.combine_in_full) else null,
+        if (isSeeThrough) uiText(Res.string.combine_opacity, kotlin.math.round(opacity * 100).toInt()) else null,
+        levels?.takeIf { !it.isEmpty() }?.let { uiText(Res.string.combine_levels, it.first, it.last) } ?: uiText(Res.string.combine_no_levels),
+        if (fills) {
+            when (fill) {
+                VectorFill.None -> null
+                VectorFill.RasterArea -> uiText(Res.string.combine_fill_raster_area)
+                VectorFill.VectorArea -> uiText(Res.string.combine_fill_vector_area)
+            }
+        } else null,
+    ),
+    ", ",
+)

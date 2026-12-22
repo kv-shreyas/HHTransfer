@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DeviceDatabaseViewModel -->
+    <string name="db_category_waypoints">Waypoints</string>
+    <string name="db_category_routes">Routes</string>
+    <string name="db_category_zones">Grid zones</string>
+    <string name="db_category_igrs">IGRS zones</string>
+    <string name="db_category_messages">Messages</string>
+    <string name="db_phone_disconnected">%1$s was disconnected, so its fetched data was cleared. It is fetched again when it reconnects.</string>
+    <string name="db_busy_creating">Creating the database…</string>
+    <string name="db_busy_fetching">Fetching smartnav.db from %1$s…</string>
+    <string name="db_busy_saving_computer">Saving %1$s's database to this computer…</string>
+    <string name="db_saved_computer">Saved to this computer. The one it replaced is in database/backups.</string>
+    <string name="db_busy_saving_phone">Saving smartnav.db to %1$s…</string>
+    <string name="db_saved_phone">Saved to %1$s. SmartNav reopens its database by itself.</string>
+    <string name="db_busy_saving">Saving…</string>
+    <string name="db_busy_deleting">Deleting…</string>
+    <string name="db_routes_lose_point">These routes lose a point: %1$s.</string>
+    <string name="db_routes_deleted_too">These routes would have fewer than two points, so they are deleted too: %1$s.</string>
+    <string name="db_waypoints_kept">Their waypoints are kept.</string>
+    <string name="db_zone_in_use">%1$s is the zone SmartNav is using.</string>
+
+    <!-- DeviceFilesViewModel -->
+    <string name="files_work_directory">Work directory</string>
+    <string name="files_phone_disconnected">%1$s was disconnected, so its files were cleared. They are listed again when it reconnects.</string>
+    <string name="files_copies_failed">%1$s failed. The Transfers screen says why.</string>
+    <string name="files_delete_database_warning">This includes SmartNav's database, which SmartNav has open. SmartNav loses its waypoints, routes and zones until a database is put back.</string>
+    <string name="files_delete_phone_warning">They are deleted from the phone, not moved to a bin.</string>
+    <string name="files_deleted">Deleted %1$s.</string>
+    <string name="files_sending">Sending %1$s to %2$s.</string>
+    <string name="files_copying">Copying %1$s to this computer.</string>
+    <string name="files_added">Added %1$s.</string>
+    <string name="files_adding_to_phone">Adding to the phone.</string>
+    <string name="files_queued">%1$s %2$s queued.</string>
+</resources>

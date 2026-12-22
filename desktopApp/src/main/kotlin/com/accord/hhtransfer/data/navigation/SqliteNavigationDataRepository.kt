@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.data.navigation
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.BoundingBox
 import com.accord.hhtransfer.domain.model.GeoPoint
 import com.accord.hhtransfer.domain.model.HostError
@@ -111,7 +112,7 @@ class SqliteNavigationDataRepository(
 
     override suspend fun createEmpty(dbPath: String): Result<Unit> = io {
         val file = File(dbPath)
-        if (file.exists()) throw HostError.InvalidInput("${file.name} already exists.")
+        if (file.exists()) throw HostError.Invalid(ValidationProblem.FileExists(file.name))
         file.parentFile?.mkdirs()
         connect(file).use { db ->
             db.autoCommit = false
@@ -129,8 +130,8 @@ class SqliteNavigationDataRepository(
         edit(dbPath) { db ->
             val name = waypoint.name.trim()
             val taken = db.query("SELECT Name FROM Waypoint WHERE Id != ?", waypoint.id) { getString(1).orEmpty() }
-            NavigationRules.nameProblem(name, taken)?.let { throw HostError.InvalidInput(it) }
-            NavigationRules.coordinateProblem(waypoint.latitude, waypoint.longitude)?.let { throw HostError.InvalidInput(it) }
+            NavigationRules.nameProblem(name, taken)?.let { throw HostError.Invalid(it) }
+            NavigationRules.coordinateProblem(waypoint.latitude, waypoint.longitude)?.let { throw HostError.Invalid(it) }
 
             val saved = waypoint.copy(name = name, timeStamp = if (waypoint.id == 0L) now() else waypoint.timeStamp)
             if (saved.id == 0L) {
@@ -144,7 +145,7 @@ class SqliteNavigationDataRepository(
                     "UPDATE Waypoint SET Name = ?, Latitude = ?, Longitude = ?, Altitude = ?, Category = ?, SubCategory = ?, Note = ?, TimeStamp = ?, IsOnMap = ? WHERE Id = ?",
                     saved.name, saved.latitude, saved.longitude, saved.altitude, saved.category.id, saved.subCategory, saved.note, saved.timeStamp, saved.isOnMap, saved.id,
                 )
-                if (changed == 0) throw HostError.InvalidInput("${saved.name} is no longer in the database.")
+                if (changed == 0) throw HostError.Invalid(ValidationProblem.RecordGone(saved.name))
                 // Moving a waypoint changes the length of every route through it.
                 db.query("SELECT RouteId FROM RouteWaypointMapping WHERE WaypointId = ?", saved.id) { getLong(1) }.forEach { db.refreshRoute(it) }
                 saved
@@ -167,8 +168,8 @@ class SqliteNavigationDataRepository(
         edit(dbPath) { db ->
             val name = route.name.trim()
             val taken = db.query("SELECT Name FROM Route WHERE Id != ?", route.id) { getString(1).orEmpty() }
-            NavigationRules.nameProblem(name, taken)?.let { throw HostError.InvalidInput(it) }
-            NavigationRules.routeProblem(stops)?.let { throw HostError.InvalidInput(it) }
+            NavigationRules.nameProblem(name, taken)?.let { throw HostError.Invalid(it) }
+            NavigationRules.routeProblem(stops)?.let { throw HostError.Invalid(it) }
 
             // Points placed on the map become waypoints, named the way SmartNav names them.
             var next = NavigationRules.nextRoutePointNumber(db.query("SELECT Name FROM Waypoint WHERE Name LIKE ?", "${NavigationRules.ROUTE_POINT_PREFIX}%") { getString(1).orEmpty() })
@@ -176,7 +177,7 @@ class SqliteNavigationDataRepository(
             val ids = stops.map { stop ->
                 when (stop) {
                     is RouteStop.Existing -> stop.waypointId.also {
-                        if (db.query("SELECT 1 FROM Waypoint WHERE Id = ?", it) { 1 }.isEmpty()) throw HostError.InvalidInput("A waypoint in this route was deleted.")
+                        if (db.query("SELECT 1 FROM Waypoint WHERE Id = ?", it) { 1 }.isEmpty()) throw HostError.Invalid(ValidationProblem.RouteWaypointDeleted)
                     }
                     is RouteStop.NewPoint -> db.insert(
                         "INSERT INTO Waypoint (Name, Latitude, Longitude, Altitude, Category, SubCategory, Note, TimeStamp, IsOnMap) VALUES (?, ?, ?, 0, ?, ?, NULL, ?, 0)",
@@ -191,7 +192,7 @@ class SqliteNavigationDataRepository(
                 db.insert("INSERT INTO Route (Name, Distance, Note, TimeStamp, IsOnMap) VALUES (?, ?, ?, ?, ?)", saved.name, distance, saved.note, saved.timeStamp, saved.isOnMap)
             } else {
                 val changed = db.update("UPDATE Route SET Name = ?, Distance = ?, Note = ?, TimeStamp = ?, IsOnMap = ? WHERE Id = ?", saved.name, distance, saved.note, saved.timeStamp, saved.isOnMap, saved.id)
-                if (changed == 0) throw HostError.InvalidInput("${saved.name} is no longer in the database.")
+                if (changed == 0) throw HostError.Invalid(ValidationProblem.RecordGone(saved.name))
                 db.update("DELETE FROM RouteWaypointMapping WHERE RouteId = ?", saved.id)
                 saved.id
             }
@@ -262,8 +263,8 @@ class SqliteNavigationDataRepository(
     override suspend fun saveZone(dbPath: String, zone: ProjectionZone): Result<ProjectionZone> = io {
         edit(dbPath) { db ->
             val name = zone.name.trim()
-            ZoneRules.nameProblem(name, db.query("SELECT Name FROM UserDefinedZone WHERE Id != ?", zone.id) { getString(1).orEmpty() })?.let { throw HostError.InvalidInput(it) }
-            ZoneRules.parametersProblem(zone.parameters)?.let { throw HostError.InvalidInput(it) }
+            ZoneRules.nameProblem(name, db.query("SELECT Name FROM UserDefinedZone WHERE Id != ?", zone.id) { getString(1).orEmpty() })?.let { throw HostError.Invalid(it) }
+            ZoneRules.parametersProblem(zone.parameters)?.let { throw HostError.Invalid(it) }
             val saved = zone.copy(name = name)
             // SmartNav works in one grid zone at a time.
             if (saved.isSelected) db.update("UPDATE UserDefinedZone SET IsSelected = 0 WHERE Id != ?", saved.id)
@@ -272,7 +273,7 @@ class SqliteNavigationDataRepository(
                 saved.copy(id = db.insert("INSERT INTO UserDefinedZone (Name, $ZONE_COLUMNS, IsSelected) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", *values))
             } else {
                 val changed = db.update("UPDATE UserDefinedZone SET Name = ?, $ZONE_ASSIGNMENTS, IsSelected = ? WHERE Id = ?", *values, saved.id)
-                if (changed == 0) throw HostError.InvalidInput("${saved.name} is no longer in the database.")
+                if (changed == 0) throw HostError.Invalid(ValidationProblem.RecordGone(saved.name))
                 saved
             }
         }
@@ -283,9 +284,9 @@ class SqliteNavigationDataRepository(
     override suspend fun saveIgrsZone(dbPath: String, zone: IgrsZone): Result<IgrsZone> = io {
         edit(dbPath) { db ->
             val name = zone.name.trim()
-            ZoneRules.nameProblem(name, db.query("SELECT Name FROM UserDefinedIGRSZone WHERE Id != ?", zone.id) { getString(1).orEmpty() })?.let { throw HostError.InvalidInput(it) }
-            ZoneRules.parametersProblem(zone.parameters)?.let { throw HostError.InvalidInput(it) }
-            ZoneRules.boundsProblem(zone.bounds)?.let { throw HostError.InvalidInput(it) }
+            ZoneRules.nameProblem(name, db.query("SELECT Name FROM UserDefinedIGRSZone WHERE Id != ?", zone.id) { getString(1).orEmpty() })?.let { throw HostError.Invalid(it) }
+            ZoneRules.parametersProblem(zone.parameters)?.let { throw HostError.Invalid(it) }
+            ZoneRules.boundsProblem(zone.bounds)?.let { throw HostError.Invalid(it) }
             val saved = zone.copy(name = name)
             val b = saved.bounds
             val values = arrayOf<Any?>(saved.name, *saved.parameters.values(), b.latitudeMin, b.longitudeMin, b.latitudeMax, b.longitudeMax)
@@ -301,7 +302,7 @@ class SqliteNavigationDataRepository(
                     "UPDATE UserDefinedIGRSZone SET Name = ?, $ZONE_ASSIGNMENTS, LatitudeBoundBoxMin = ?, LongitudeBoundBoxMin = ?, LatitudeBoundBoxMax = ?, LongitudeBoundBoxMax = ? WHERE Id = ?",
                     *values, saved.id,
                 )
-                if (changed == 0) throw HostError.InvalidInput("${saved.name} is no longer in the database.")
+                if (changed == 0) throw HostError.Invalid(ValidationProblem.RecordGone(saved.name))
                 saved
             }
         }
@@ -331,14 +332,14 @@ class SqliteNavigationDataRepository(
     /** Opens an existing SmartNav database and checks it is the version HHTransfer knows. */
     private fun <T> open(path: String, block: (Connection) -> T): T {
         val file = File(path)
-        if (!file.isFile) throw HostError.InvalidInput("There is no SmartNav database at $path.")
+        if (!file.isFile) throw HostError.NoDatabase(path)
         return try {
             connect(file).use { db ->
                 db.checkSchema(file.name)
                 block(db)
             }
         } catch (error: SQLException) {
-            throw HostError.InvalidInput("${file.name} couldn't be read as a SmartNav database: ${error.message}")
+            throw HostError.Invalid(ValidationProblem.DatabaseUnreadable(file.name, error.message.orEmpty()))
         }
     }
 
@@ -358,17 +359,14 @@ class SqliteNavigationDataRepository(
         val version = query("PRAGMA user_version") { getInt(1) }.firstOrNull()
         val hash = runCatching { query("SELECT identity_hash FROM room_master_table WHERE id = 42") { getString(1) }.firstOrNull() }.getOrNull()
         if (version != RoomSchema.VERSION || hash != RoomSchema.IDENTITY_HASH) {
-            throw HostError.InvalidInput(
-                "$name is from a SmartNav version HHTransfer doesn't support (database version ${version ?: "unknown"}). " +
-                    "It works with SmartNav's database version ${RoomSchema.VERSION}.",
-            )
+            throw HostError.Invalid(ValidationProblem.DatabaseUnsupported(name, version, RoomSchema.VERSION))
         }
     }
 
     private fun Connection.checkIntegrity(name: String) {
         val result = query("PRAGMA integrity_check") { getString(1) }.firstOrNull()
-        if (result != "ok") throw HostError.InvalidInput("$name is damaged ($result).")
-        if (query("PRAGMA foreign_key_check") { 1 }.isNotEmpty()) throw HostError.InvalidInput("$name has routes that point to missing waypoints.")
+        if (result != "ok") throw HostError.Invalid(ValidationProblem.DatabaseDamaged(name, result.toString()))
+        if (query("PRAGMA foreign_key_check") { 1 }.isNotEmpty()) throw HostError.Invalid(ValidationProblem.DatabaseBrokenRoutes(name))
     }
 
     /** Re-measures a route, and deletes it if fewer than two points are left, as SmartNav needs at least two. */

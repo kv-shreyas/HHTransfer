@@ -1,0 +1,37 @@
+package com.accord.hhtransfer.client.di
+
+import com.accord.hhtransfer.client.data.logging.UsbLogger
+import com.accord.hhtransfer.client.data.preferences.UsbPreferencesManager
+import com.accord.hhtransfer.client.data.update.ApkSelfUpdateInstaller
+import com.accord.hhtransfer.client.data.update.UpdateProgressReporter
+import com.accord.hhtransfer.client.data.usb.connection.UsbLinkRepositoryImpl
+import com.accord.hhtransfer.client.domain.repo.ClientLog
+import com.accord.hhtransfer.client.domain.repo.SelfUpdateInstaller
+import com.accord.hhtransfer.client.domain.repo.SessionStore
+import com.accord.hhtransfer.client.domain.repo.UpdateActivitySource
+import com.accord.hhtransfer.client.domain.repo.UsbLinkRepository
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+
+/** Binds each domain interface the presentation layer uses to its data-layer implementation. */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RepositoryModule {
+
+    @Binds
+    abstract fun bindUsbLinkRepository(impl: UsbLinkRepositoryImpl): UsbLinkRepository
+
+    @Binds
+    abstract fun bindSessionStore(impl: UsbPreferencesManager): SessionStore
+
+    @Binds
+    abstract fun bindClientLog(impl: UsbLogger): ClientLog
+
+    @Binds
+    abstract fun bindUpdateActivitySource(impl: UpdateProgressReporter): UpdateActivitySource
+
+    @Binds
+    abstract fun bindSelfUpdateInstaller(impl: ApkSelfUpdateInstaller): SelfUpdateInstaller
+}

@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.data.repository
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.logging.AppLogger
 import com.accord.hhtransfer.domain.logging.NoOpLogger
 import com.accord.hhtransfer.domain.model.HostError
@@ -130,9 +131,7 @@ class SdkOsUpdateRepository(
             }
         }
 
-    private fun tooOld() = HostError.InvalidInput(
-        "The HHTransfer app on this phone doesn't support OS Update on the Go. Update HHTransfer first (Settings → HHTransfer on the phones).",
-    )
+    private fun tooOld() = HostError.Invalid(ValidationProblem.PhoneAppTooOldForOsUpdate)
 
     private fun string(value: String): ByteArray {
         val bytes = value.toByteArray(Charsets.UTF_8)

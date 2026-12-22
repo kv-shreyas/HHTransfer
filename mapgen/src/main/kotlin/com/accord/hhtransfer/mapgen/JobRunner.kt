@@ -1,5 +1,7 @@
 package com.accord.hhtransfer.mapgen
 
+import com.accord.hhtransfer.domain.model.MapStep
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.logging.AppLogger
 import com.accord.hhtransfer.domain.model.GeneratedMap
 import com.accord.hhtransfer.domain.model.GenerationEvent
@@ -26,7 +28,7 @@ import kotlinx.coroutines.flow.flowOn
 internal class JobRunner(private val runner: CommandRunner, private val machine: Machine, private val logger: AppLogger) {
 
     fun run(name: String, workDirectory: String, kind: OfflineMapKind, body: suspend RunningJob.() -> List<File>): Flow<GenerationEvent> = channelFlow {
-        if (workDirectory.isBlank()) throw HostError.InvalidInput("Choose a work directory in Settings first.")
+        if (workDirectory.isBlank()) throw HostError.Invalid(ValidationProblem.WorkDirectoryNotSet)
         val root = File(workDirectory, ROOT)
         val scratch = File(root, ".${name.trim()}.work")
         val built = File(scratch, "out")
@@ -39,7 +41,7 @@ internal class JobRunner(private val runner: CommandRunner, private val machine:
         val started = System.nanoTime()
         try {
             scratch.deleteRecursively()
-            if (!built.mkdirs()) throw HostError.InvalidInput("${scratch.path} couldn't be created.")
+            if (!built.mkdirs()) throw HostError.Invalid(ValidationProblem.CouldNotCreate(scratch.path))
             val made = RunningJob(this, runner, scratch, built, log, StepTimings.at(workDirectory)).body()
             // Only now, with every step done, does it replace an earlier map of the same name.
             output.deleteRecursively()
@@ -96,7 +98,7 @@ internal class RunningJob(
         steps = planned
         val estimates = estimates(planned)
         log.info("Plan: ${planned.mapIndexed { i, step -> "${step.title} (~${estimates[i] ?: "?"} s)" }.joinToString(", ")}")
-        if (together.isNotEmpty()) log.info("Side by side: ${together.joinToString { planned[it].title }}")
+        if (together.isNotEmpty()) log.info("Side by side: ${together.joinToString { planned[it].title.toString() }}")
         log.info("Estimated in all: ~${timings.total(planned, together)} s")
         producer.send(GenerationEvent.Planned(planned.map { it.title }, estimates, together))
     }
@@ -110,7 +112,7 @@ internal class RunningJob(
     private fun estimates(planned: List<PlannedStep>): List<Long?> = planned.map { timings.secondsFor(it) }
 
     /** Runs [command]; a tool that ends with an error stops the job, saying which step it was and why. */
-    suspend fun step(title: String, command: List<String>, environment: Map<String, String> = emptyMap(), progress: (String) -> Int? = ::percentIn) {
+    suspend fun step(title: MapStep, command: List<String>, environment: Map<String, String> = emptyMap(), progress: (String) -> Int? = ::percentIn) {
         val index = steps.indexOfFirst { it.title == title }
         val program = File(command.first()).name
         log.info("Step ${index + 1}/${steps.size}: $title")
@@ -131,7 +133,7 @@ internal class RunningJob(
         val seconds = (System.nanoTime() - started) / 1_000_000_000
         if (exit != 0) {
             log.error("$title: $program exited with code $exit after $seconds s.")
-            throw HostError.InvalidInput(failureMessage(title, program, exit))
+            throw HostError.Invalid(ValidationProblem.ToolFailed(title, program, exit))
         }
         log.info("$title done in $seconds s.")
         steps.getOrNull(index)?.timing?.let { timings.record(it.key, it.bytes, seconds) }
@@ -139,7 +141,7 @@ internal class RunningJob(
     }
 
     /** A step the app does itself. */
-    suspend fun quickStep(title: String, action: () -> Unit) {
+    suspend fun quickStep(title: MapStep, action: () -> Unit) {
         val index = steps.indexOfFirst { it.title == title }
         log.info("Step ${index + 1}/${steps.size}: $title")
         producer.send(GenerationEvent.StepStarted(index, ""))
@@ -152,15 +154,9 @@ internal class RunningJob(
  * Why a step failed, from its tool's exit code. 137 is the tool being killed outright, which on a
  * desktop is almost always the system running out of memory.
  */
-internal fun failureMessage(title: String, program: String, exit: Int): String = when (exit) {
-    137, 9 -> "\"$title\" failed: the system stopped $program, most likely because the computer ran out of memory. " +
-        "Close other programs (an IDE, a browser), choose On disk, or limit the area, then try again."
-    143, 15 -> "\"$title\" failed: $program was told to stop (code $exit)."
-    else -> "\"$title\" failed: $program stopped with code $exit. The last lines it printed are in the log."
-}
 
 /** Stops a job before it starts when a tool it needs isn't ready, naming each. */
 internal fun ToolPaths.require(needed: Set<MapTool>) {
     val missing = needed.filter { pathOf(it) == null }
-    if (missing.isNotEmpty()) throw HostError.InvalidInput("Missing: ${missing.joinToString { it.title }}. Set them up on the Tools tab.")
+    if (missing.isNotEmpty()) throw HostError.Invalid(ValidationProblem.ToolsMissing(missing))
 }

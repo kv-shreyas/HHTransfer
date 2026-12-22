@@ -7,6 +7,7 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.accord.hhtransfer.presentation.port.ToolUnavailable
 
 /**
  * Starts the Handheld OS Flash Station, a Linux x86-64 program that ships with HHTransfer.
@@ -24,9 +25,9 @@ class FlashStationLauncher(
     private val logger: AppLogger,
 ) : ExternalToolLauncher {
 
-    override fun unavailableReason(): String? = when {
-        !isLinuxX64() -> "OS Flash Station runs on Linux (x86-64) only."
-        find() == null -> "OS Flash Station isn't installed: $EXECUTABLE is missing."
+    override fun unavailableReason(): ToolUnavailable? = when {
+        !isLinuxX64() -> ToolUnavailable.UnsupportedSystem
+        find() == null -> ToolUnavailable.NotInstalled(EXECUTABLE)
         else -> null
     }
 

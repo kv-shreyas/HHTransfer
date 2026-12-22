@@ -25,144 +25,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-enum class NavigationTab { Waypoints, Routes }
-
-/** A waypoint being added or edited. Coordinates stay text until saved, so half-typed numbers are kept. */
-data class WaypointDraft(
-    val id: Long = 0,
-    val name: String = "",
-    val latitude: String = "",
-    val longitude: String = "",
-    val altitude: String = "0",
-    val category: WaypointCategory = WaypointCategory.Building,
-    val subCategory: String = category.subCategories.first(),
-    val note: String = "",
-    val isOnMap: Boolean = true,
-    val timeStamp: Long = 0,
-) {
-    val isNew: Boolean get() = id == 0L
-    val point: GeoPoint? get() = latitude.toCoordinate()?.let { lat -> longitude.toCoordinate()?.let { GeoPoint(lat, it) } }
-
-    companion object {
-        fun of(waypoint: Waypoint) = WaypointDraft(
-            id = waypoint.id, name = waypoint.name, latitude = waypoint.latitude.toString(), longitude = waypoint.longitude.toString(),
-            altitude = waypoint.altitude.toString(), category = waypoint.category,
-            subCategory = waypoint.subCategory?.takeIf { it in waypoint.category.subCategories } ?: waypoint.category.subCategories.first(),
-            note = waypoint.note.orEmpty(), isOnMap = waypoint.isOnMap, timeStamp = waypoint.timeStamp,
-        )
-    }
-}
-
-/** A route being built or edited: its points in order, existing waypoints or points placed on the map. */
-data class RouteDraft(
-    val id: Long = 0,
-    val name: String = "",
-    val note: String = "",
-    val stops: List<RouteStop> = emptyList(),
-    val isOnMap: Boolean = true,
-    val timeStamp: Long = 0,
-) {
-    val isNew: Boolean get() = id == 0L
-
-    companion object {
-        fun of(route: NavRoute) = RouteDraft(route.id, route.name, route.note.orEmpty(), route.waypointIds.map { RouteStop.Existing(it) }, route.isOnMap, route.timeStamp)
-    }
-}
-
-sealed interface NavigationEditor {
-    data class EditWaypoint(val draft: WaypointDraft) : NavigationEditor
-    data class EditRoute(val draft: RouteDraft) : NavigationEditor
-}
-
-sealed interface NavigationConfirmation {
-    /** [shortenedRoutes] lose a point; [removedRoutes] would have fewer than two left, so they go too. */
-    data class DeleteWaypoint(val waypoint: Waypoint, val shortenedRoutes: List<String>, val removedRoutes: List<String>) : NavigationConfirmation
-    data class DeleteRoute(val route: NavRoute) : NavigationConfirmation
-
-    /**
-     * Deleting everything ticked. [shortenedRoutes] and [removedRoutes] are routes not ticked themselves
-     * that lose ticked waypoints; those left with fewer than two points go too.
-     */
-    data class DeleteChecked(
-        val waypoints: List<Waypoint>,
-        val routes: List<NavRoute>,
-        val shortenedRoutes: List<String>,
-        val removedRoutes: List<String>,
-    ) : NavigationConfirmation {
-        val count: Int get() = waypoints.size + routes.size
-    }
-    data class ReplaceFromDevice(val device: UsbDevice) : NavigationConfirmation
-    data class PushToDevices(val devices: List<UsbDevice>) : NavigationConfirmation
-
-    /** [broughtAlong] are waypoints not ticked that go because a ticked route uses them. */
-    data class PushSelected(
-        val devices: List<UsbDevice>,
-        val waypoints: List<String>,
-        val routes: List<String>,
-        val broughtAlong: List<String>,
-    ) : NavigationConfirmation
-
-    /**
-     * A push was confirmed, but [busy] phones (by label) are already transferring. Adding it to the
-     * queue runs [push] anyway: it waits its turn on each phone's link and starts once that phone's
-     * transfer is done.
-     */
-    data class TransferInProgress(val busy: List<String>, val push: NavigationConfirmation) : NavigationConfirmation
-}
-
-sealed interface DeviceSync {
-    data object Pushing : DeviceSync
-    data class Pushed(val atEpochMs: Long) : DeviceSync
-    data class Failed(val reason: String) : DeviceSync
-}
-
-data class NavigationUiState(
-    val dbPath: String = "",
-    /** Null until loaded; empty data with [hasDatabase] false when the work directory has no smartnav.db. */
-    val data: NavigationData? = null,
-    val hasDatabase: Boolean = false,
-    val isLoading: Boolean = false,
-    val isBusy: Boolean = false,
-    val tab: NavigationTab = NavigationTab.Waypoints,
-    val query: String = "",
-    val categoryFilter: WaypointCategory? = null,
-    val selectedWaypointId: Long? = null,
-    val selectedRouteId: Long? = null,
-    val editor: NavigationEditor? = null,
-    /** Ticked in the lists, for pushing only these to the phones. */
-    val checkedWaypoints: Set<Long> = emptySet(),
-    val checkedRoutes: Set<Long> = emptySet(),
-    val confirmation: NavigationConfirmation? = null,
-    val sync: Map<String, DeviceSync> = emptyMap(),
-    val message: String? = null,
-    val error: String? = null,
-) {
-    val waypoints: List<Waypoint> get() = data?.waypoints.orEmpty()
-    val routes: List<NavRoute> get() = data?.routes.orEmpty()
-
-    val visibleWaypoints: List<Waypoint>
-        get() = waypoints.filter { (categoryFilter == null || it.category == categoryFilter) && it.name.contains(query.trim(), ignoreCase = true) }
-
-    val visibleRoutes: List<NavRoute> get() = routes.filter { it.name.contains(query.trim(), ignoreCase = true) }
-
-    val isPushing: Boolean get() = sync.values.any { it is DeviceSync.Pushing }
-
-    val checkedCount: Int get() = checkedWaypoints.size + checkedRoutes.size
-
-    /** The points of the route being edited, for the map and the distance. Points not saved yet are included. */
-    fun draftPoints(draft: RouteDraft): List<GeoPoint> = draft.stops.mapNotNull { stop ->
-        when (stop) {
-            is RouteStop.Existing -> data?.waypoint(stop.waypointId)?.point
-            is RouteStop.NewPoint -> stop.point
-        }
-    }
-
-    /** Names of existing waypoints, other than the one being edited, for the duplicate check. */
-    fun takenWaypointNames(exceptId: Long): List<String> = waypoints.filter { it.id != exceptId }.map { it.name }
-
-    fun takenRouteNames(exceptId: Long): List<String> = routes.filter { it.id != exceptId }.map { it.name }
-}
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.uiPlural
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.domain.model.ValidationProblem
+import com.accord.hhtransfer.domain.model.HostError
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.common_x_and_y
+import com.accord.hhtransfer.resources.count_waypoint
+import com.accord.hhtransfer.resources.count_route
+import com.accord.hhtransfer.resources.count_device
+import com.accord.hhtransfer.resources.nav_waypoint_saved
+import com.accord.hhtransfer.resources.nav_created_empty
+import com.accord.hhtransfer.resources.nav_imported
+import com.accord.hhtransfer.resources.nav_item_deleted
+import com.accord.hhtransfer.resources.nav_queued_pushes
+import com.accord.hhtransfer.resources.nav_deleted_local
+import com.accord.hhtransfer.resources.nav_pulled
+import com.accord.hhtransfer.resources.nav_pull_failed
+import com.accord.hhtransfer.resources.nav_pushed
+import com.accord.hhtransfer.resources.nav_device_line
+import com.accord.hhtransfer.resources.nav_push_failed
 
 /**
  * Waypoints and routes in the work directory's master smartnav.db. Edits are saved straight into it;
@@ -204,11 +88,11 @@ class NavigationDataViewModel(
                 }
             }
             .onFailure { error ->
-                val missing = error.message?.startsWith("There is no SmartNav database") == true
+                val missing = error is HostError.NoDatabase
                 _state.update {
                     it.copy(
                         data = if (missing) NavigationData(emptyList(), emptyList()) else null, hasDatabase = false, isLoading = false,
-                        error = if (missing) null else error.message,
+                        error = if (missing) null else error.toUiText(),
                     )
                 }
             }
@@ -280,7 +164,7 @@ class NavigationDataViewModel(
         val draft = (_state.value.editor as? NavigationEditor.EditWaypoint)?.draft ?: return
         val problem = waypointProblem(draft)
         if (problem != null) {
-            _state.update { it.copy(error = problem) }
+            _state.update { it.copy(error = problem.toUiText()) }
             return
         }
         val point = draft.point!!
@@ -290,16 +174,16 @@ class NavigationDataViewModel(
         )
         viewModelScope.launch {
             busy { repository.saveWaypoint(_state.value.dbPath, waypoint) }?.let { saved ->
-                _state.update { it.copy(editor = null, selectedWaypointId = saved.id, message = "${saved.name} saved. Push to devices to send it to the phones.") }
+                _state.update { it.copy(editor = null, selectedWaypointId = saved.id, message = uiText(Res.string.nav_waypoint_saved, saved.name)) }
             }
         }
     }
 
     /** What stops the draft from being saved, checked the way SmartNav checks it; null if nothing. */
-    fun waypointProblem(draft: WaypointDraft): String? =
+    fun waypointProblem(draft: WaypointDraft): ValidationProblem? =
         NavigationRules.nameProblem(draft.name, _state.value.takenWaypointNames(draft.id))
             ?: NavigationRules.coordinateProblem(draft.latitude.toCoordinate(), draft.longitude.toCoordinate())
-            ?: if (draft.altitude.isNotBlank() && draft.altitude.toCoordinate() == null) "Enter the altitude in metres, or leave it at 0." else null
+            ?: if (draft.altitude.isNotBlank() && draft.altitude.toCoordinate() == null) ValidationProblem.AltitudeNotNumber(optional = true) else null
 
     fun askDeleteWaypoint(id: Long) {
         val data = _state.value.data ?: return
@@ -350,19 +234,19 @@ class NavigationDataViewModel(
         draft.copy(stops = draft.stops.toMutableList().apply { set(index, RouteStop.NewPoint(point)) })
     }
 
-    fun routeProblem(draft: RouteDraft): String? =
+    fun routeProblem(draft: RouteDraft): ValidationProblem? =
         NavigationRules.nameProblem(draft.name, _state.value.takenRouteNames(draft.id)) ?: NavigationRules.routeProblem(draft.stops)
 
     fun saveRoute() {
         val draft = (_state.value.editor as? NavigationEditor.EditRoute)?.draft ?: return
         routeProblem(draft)?.let { problem ->
-            _state.update { it.copy(error = problem) }
+            _state.update { it.copy(error = problem.toUiText()) }
             return
         }
         val route = NavRoute(id = draft.id, name = draft.name.trim(), waypointIds = emptyList(), note = draft.note.trim().ifEmpty { null }, timeStamp = draft.timeStamp, isOnMap = draft.isOnMap)
         viewModelScope.launch {
             busy { repository.saveRoute(_state.value.dbPath, route, draft.stops) }?.let { saved ->
-                _state.update { it.copy(editor = null, selectedRouteId = saved.id, message = "${saved.name} saved. Push to devices to send it to the phones.") }
+                _state.update { it.copy(editor = null, selectedRouteId = saved.id, message = uiText(Res.string.nav_waypoint_saved, saved.name)) }
             }
         }
     }
@@ -396,8 +280,8 @@ class NavigationDataViewModel(
         viewModelScope.launch {
             _state.update { it.copy(isBusy = true) }
             repository.createEmpty(_state.value.dbPath)
-                .onSuccess { _state.update { it.copy(isBusy = false, message = "Created an empty SmartNav database in the work directory.") } }
-                .onFailure { error -> _state.update { it.copy(isBusy = false, error = error.message) } }
+                .onSuccess { _state.update { it.copy(isBusy = false, message = uiText(Res.string.nav_created_empty)) } }
+                .onFailure { error -> _state.update { it.copy(isBusy = false, error = error.toUiText()) } }
             reload()
         }
     }
@@ -407,7 +291,7 @@ class NavigationDataViewModel(
         viewModelScope.launch {
             val picked = pathPicker.pickFile() ?: return@launch
             busy { repository.importDatabase(picked.path, _state.value.dbPath, deleteSource = false) }?.let {
-                _state.update { it.copy(message = "${picked.name} is now this computer's database.") }
+                _state.update { it.copy(message = uiText(Res.string.nav_imported, picked.name)) }
             }
         }
     }
@@ -451,12 +335,12 @@ class NavigationDataViewModel(
         when (confirmation) {
             is NavigationConfirmation.DeleteWaypoint -> viewModelScope.launch {
                 busy { repository.deleteWaypoints(_state.value.dbPath, listOf(confirmation.waypoint.id)) }?.let {
-                    _state.update { s -> s.copy(editor = null, selectedWaypointId = null, message = "${confirmation.waypoint.name} deleted.") }
+                    _state.update { s -> s.copy(editor = null, selectedWaypointId = null, message = uiText(Res.string.nav_item_deleted, confirmation.waypoint.name)) }
                 }
             }
             is NavigationConfirmation.DeleteRoute -> viewModelScope.launch {
                 busy { repository.deleteRoutes(_state.value.dbPath, listOf(confirmation.route.id)) }?.let {
-                    _state.update { s -> s.copy(editor = null, selectedRouteId = null, message = "${confirmation.route.name} deleted.") }
+                    _state.update { s -> s.copy(editor = null, selectedRouteId = null, message = uiText(Res.string.nav_item_deleted, confirmation.route.name)) }
                 }
             }
             is NavigationConfirmation.DeleteChecked -> deleteChecked(confirmation)
@@ -487,7 +371,7 @@ class NavigationDataViewModel(
 
     private fun startPush(push: NavigationConfirmation, queuedBehind: List<String>) {
         // Said while it waits, so a push that hasn't started yet isn't taken for a stuck one.
-        val note = if (queuedBehind.isEmpty()) null else "Queued: pushes to ${queuedBehind.joinToString()} once the current transfer finishes."
+        val note = if (queuedBehind.isEmpty()) null else uiText(Res.string.nav_queued_pushes, queuedBehind.joinToString())
         when (push) {
             is NavigationConfirmation.PushToDevices -> pushTo(push.devices, note)
             is NavigationConfirmation.PushSelected -> pushSelectedTo(push.devices, note)
@@ -505,10 +389,9 @@ class NavigationDataViewModel(
                 val routes = if (routeIds.isEmpty()) Result.success(Unit) else repository.deleteRoutes(path, routeIds)
                 if (routes.isFailure || waypointIds.isEmpty()) routes else repository.deleteWaypoints(path, waypointIds)
             }?.let {
-                val what = listOfNotNull(
-                    confirmation.waypoints.size.takeIf { it > 0 }?.let { n -> if (n == 1) "1 waypoint" else "$n waypoints" },
-                    confirmation.routes.size.takeIf { it > 0 }?.let { n -> if (n == 1) "1 route" else "$n routes" },
-                ).joinToString(" and ")
+                val waypoints = confirmation.waypoints.size.takeIf { it > 0 }?.let { n -> uiPlural(Res.plurals.count_waypoint, n) }
+                val routes = confirmation.routes.size.takeIf { it > 0 }?.let { n -> uiPlural(Res.plurals.count_route, n) }
+                val what = if (waypoints != null && routes != null) uiText(Res.string.common_x_and_y, waypoints, routes) else waypoints ?: routes ?: UiText.Raw("")
                 _state.update { s ->
                     // The item being edited may be gone: deleted, or a route left with too few points.
                     val editedGone = when (val editor = s.editor) {
@@ -520,7 +403,7 @@ class NavigationDataViewModel(
                         editor = if (editedGone) null else s.editor,
                         checkedWaypoints = s.checkedWaypoints - waypointIds.toSet(),
                         checkedRoutes = s.checkedRoutes - routeIds.toSet(),
-                        message = "Deleted $what from this computer. Push to devices to remove them from the phones too.",
+                        message = uiText(Res.string.nav_deleted_local, what),
                     )
                 }
             }
@@ -531,14 +414,14 @@ class NavigationDataViewModel(
         viewModelScope.launch {
             _state.update { it.copy(isBusy = true, editor = null, message = null, error = null) }
             pull(device.id, _state.value.dbPath)
-                .onSuccess { _state.update { it.copy(isBusy = false, message = "Copied the database from ${device.label}. The previous copy is in database/backups.") } }
-                .onFailure { error -> _state.update { it.copy(isBusy = false, error = "Couldn't copy the database from ${device.label}: ${error.message}") } }
+                .onSuccess { _state.update { it.copy(isBusy = false, message = uiText(Res.string.nav_pulled, device.label)) } }
+                .onFailure { error -> _state.update { it.copy(isBusy = false, error = uiText(Res.string.nav_pull_failed, device.label, error.toUiText())) } }
             reload()
         }
     }
 
     /** Each phone has its own USB link, so they are updated at the same time. */
-    private fun pushTo(devices: List<UsbDevice>, note: String? = null) {
+    private fun pushTo(devices: List<UsbDevice>, note: UiText? = null) {
         val path = _state.value.dbPath
         viewModelScope.launch {
             _state.update { it.copy(sync = it.sync + devices.associate { d -> d.id to DeviceSync.Pushing }, message = note, error = null) }
@@ -547,17 +430,17 @@ class NavigationDataViewModel(
             _state.update { state ->
                 state.copy(
                     sync = state.sync + results.associate { (device, result) ->
-                        device.id to result.fold({ DeviceSync.Pushed(now()) }, { DeviceSync.Failed(it.message ?: "Push failed.") })
+                        device.id to result.fold({ DeviceSync.Pushed(now()) }, { DeviceSync.Failed(it.toUiText(Res.string.nav_push_failed)) })
                     },
-                    message = if (failed.isEmpty()) "Waypoints and routes are on ${plural(devices.size)}. SmartNav reloads them within a few seconds." else null,
-                    error = if (failed.isEmpty()) null else failed.joinToString(" ") { (device, result) -> "${device.label}: ${result.exceptionOrNull()?.message}" },
+                    message = if (failed.isEmpty()) uiText(Res.string.nav_pushed, plural(devices.size)) else null,
+                    error = if (failed.isEmpty()) null else perDevice(failed) { it.exceptionOrNull()?.toUiText() },
                 )
             }
         }
     }
 
     /** Adds the ticked items to each phone's own database, which keeps everything else it has. */
-    private fun pushSelectedTo(devices: List<UsbDevice>, note: String? = null) {
+    private fun pushSelectedTo(devices: List<UsbDevice>, note: UiText? = null) {
         val state = _state.value
         val waypoints = state.checkedWaypoints
         val routes = state.checkedRoutes
@@ -570,14 +453,14 @@ class NavigationDataViewModel(
             _state.update { current ->
                 current.copy(
                     sync = current.sync + results.associate { (device, result) ->
-                        device.id to result.fold({ DeviceSync.Pushed(now()) }, { DeviceSync.Failed(it.message ?: "Push failed.") })
+                        device.id to result.fold({ DeviceSync.Pushed(now()) }, { DeviceSync.Failed(it.toUiText(Res.string.nav_push_failed)) })
                     },
                     // Ticks stay after a failure, so the same items can be tried again.
                     checkedWaypoints = if (failed.isEmpty()) emptySet() else current.checkedWaypoints,
                     checkedRoutes = if (failed.isEmpty()) emptySet() else current.checkedRoutes,
                     message = results.filter { it.second.isSuccess }.takeIf { it.isNotEmpty() }
-                        ?.joinToString(" ") { (device, result) -> "${device.label}: ${result.getOrThrow()}." },
-                    error = if (failed.isEmpty()) null else failed.joinToString(" ") { (device, result) -> "${device.label}: ${result.exceptionOrNull()?.message}" },
+                        ?.let { pushed -> perDevice(pushed) { it.getOrNull()?.toUiText() } },
+                    error = if (failed.isEmpty()) null else perDevice(failed) { it.exceptionOrNull()?.toUiText() },
                 )
             }
         }
@@ -588,11 +471,15 @@ class NavigationDataViewModel(
         _state.update { it.copy(isBusy = true, message = null, error = null) }
         val result = action()
         reload()
-        _state.update { it.copy(isBusy = false, error = result.exceptionOrNull()?.message ?: it.error) }
+        _state.update { it.copy(isBusy = false, error = result.exceptionOrNull()?.toUiText() ?: it.error) }
         return result.getOrNull()
     }
 
-    private fun plural(count: Int) = if (count == 1) "1 device" else "$count devices"
+    private fun plural(count: Int): UiText = uiPlural(Res.plurals.count_device, count)
+
+    /** One "Phone: what happened." per device, as one line. */
+    private fun <T> perDevice(results: List<Pair<UsbDevice, Result<T>>>, what: (Result<T>) -> UiText?): UiText =
+        UiText.Joined(results.map { (device, result) -> uiText(Res.string.nav_device_line, device.label, what(result) ?: "") })
 
     /** One after the highest <prefix><n> in use, or 1. */
     private fun nextSerial(names: List<String>, prefix: String): Int =
@@ -603,14 +490,4 @@ class NavigationDataViewModel(
         const val WAYPOINT_PREFIX = "WP_"
         const val ROUTE_PREFIX = "Route"
     }
-}
-
-private fun String.toCoordinate(): Double? = trim().replace(',', '.').toDoubleOrNull()
-
-/** Six decimals: about 10 cm, as precise as a handheld GPS fix. */
-private fun Double.coordinate(): String {
-    val scaled = kotlin.math.round(this * 1_000_000).toLong()
-    val sign = if (scaled < 0) "-" else ""
-    val abs = kotlin.math.abs(scaled)
-    return "$sign${abs / 1_000_000}.${(abs % 1_000_000).toString().padStart(6, '0')}"
 }

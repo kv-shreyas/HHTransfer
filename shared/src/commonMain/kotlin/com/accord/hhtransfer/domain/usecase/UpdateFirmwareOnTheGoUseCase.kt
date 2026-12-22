@@ -3,6 +3,7 @@ package com.accord.hhtransfer.domain.usecase
 import com.accord.hhtransfer.domain.logging.AppLogger
 import com.accord.hhtransfer.domain.logging.NoOpLogger
 import com.accord.hhtransfer.domain.logging.UploadProgressLog
+import com.accord.hhtransfer.domain.model.FlashStage
 import com.accord.hhtransfer.domain.model.AppUpdateTarget
 import com.accord.hhtransfer.domain.model.FirmwareOutcome
 import com.accord.hhtransfer.domain.model.HostError
@@ -57,7 +58,7 @@ class UpdateFirmwareOnTheGoUseCase(
         logger.i(TAG, "[$deviceId] [3/3] Asking the phone to flash the receiver (can take several minutes)")
         val flashStarted = TimeSource.Monotonic.markNow()
         val outcome = firmware.updateFirmware(deviceId, remote) { progress ->
-            onStep(UpdateStep.Flashing(progress.percent, progress.label))
+            onStep(UpdateStep.Flashing(progress.percent, FlashStage.Firmware(progress.step)))
         }.getOrElse { return fail("flash", it) }
         val result = when {
             outcome.updated -> "UPDATED"

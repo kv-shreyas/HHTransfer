@@ -1,6 +1,10 @@
 package com.accord.hhtransfer.presentation.auth
 
 import kotlinx.coroutines.delay
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.auth_locked
 
 /** How many failed password attempts in a row are allowed, and how long the pause after them lasts. */
 data class LockoutPolicy(val maxAttempts: Int = 5, val lockSeconds: Int = 30) {
@@ -35,4 +39,4 @@ class AttemptLimiter(private val policy: LockoutPolicy) {
     }
 }
 
-internal fun lockedMessage(secondsLeft: Int): String = "Too many attempts. Try again in $secondsLeft s."
+internal fun lockedMessage(secondsLeft: Int): UiText = uiText(Res.string.auth_locked, secondsLeft)

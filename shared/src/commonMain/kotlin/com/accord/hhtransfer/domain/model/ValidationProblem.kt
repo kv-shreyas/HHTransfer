@@ -1,0 +1,119 @@
+package com.accord.hhtransfer.domain.model
+
+/**
+ * Why an input can't be used. The domain rules say which rule failed; the UI words it
+ * (see `presentation.common.toUiText`). The data layer throws one as [HostError.Invalid].
+ */
+sealed interface ValidationProblem {
+    // Waypoint, route and zone names
+    data object NameBlank : ValidationProblem
+    data class NameTooLong(val max: Int) : ValidationProblem
+    data class NameTaken(val name: String) : ValidationProblem
+
+    // Theme and map file names
+    data object ThemeNameBlank : ValidationProblem
+    data class ThemeNameTooLong(val max: Int) : ValidationProblem
+    data object ThemeNameForbiddenCharacters : ValidationProblem
+    data object ThemeNameStartsWithDot : ValidationProblem
+    /** [mapName] can't be used as the folder its themes are kept in, because of [problem]. */
+    data class ThemeFolderName(val mapName: String, val problem: ValidationProblem) : ValidationProblem
+
+    // Coordinates
+    data object CoordinatesMissing : ValidationProblem
+    data object LatitudeOutOfRange : ValidationProblem
+    data object LongitudeOutOfRange : ValidationProblem
+    /** The altitude isn't a number; [optional] when it may be left at 0. */
+    data class AltitudeNotNumber(val optional: Boolean) : ValidationProblem
+
+    // Routes
+    data class RouteTooFewPoints(val min: Int) : ValidationProblem
+    data class RouteTooManyPoints(val max: Int) : ValidationProblem
+    data object RouteRepeatsWaypoint : ValidationProblem
+
+    // Zones
+    data object ZoneOriginLatitude : ValidationProblem
+    data object ZoneCentralMeridian : ValidationProblem
+    data object ZoneStandardParallels : ValidationProblem
+    data object ZoneScalingFactor : ValidationProblem
+    data object ZoneBoundsLatitude : ValidationProblem
+    data object ZoneBoundsLongitude : ValidationProblem
+    data object ZoneLatitudeOrder : ValidationProblem
+    data object ZoneLongitudeOrder : ValidationProblem
+    /** A form field that should hold a number doesn't. */
+    data object NotANumber : ValidationProblem
+
+    // Combining raster maps
+    data object CombineTooFewMaps : ValidationProblem
+    data object CombineNoRaster : ValidationProblem
+    data class CombinedMapExists(val fileName: String) : ValidationProblem
+
+    // Making maps
+    data object MapNameBlank : ValidationProblem
+    data object MapNoOsmSources : ValidationProblem
+    data object MapSourcesNotOsm : ValidationProblem
+    data object MapAreaInverted : ValidationProblem
+    data object MapAreaOutOfRange : ValidationProblem
+    data object MapStartZoomOutOfRange : ValidationProblem
+    data object MapStartZoomNotWhole : ValidationProblem
+    data class MapDegreesNotNumber(val field: MapCoordinateField) : ValidationProblem
+    data object MapNoImages : ValidationProblem
+    data object MapMinZoomOutOfRange : ValidationProblem
+    data object MapMaxZoomOutOfRange : ValidationProblem
+    data object MapMaxZoomBelowMin : ValidationProblem
+    data object MapMinZoomNotWhole : ValidationProblem
+    data object MapMaxZoomNotWhole : ValidationProblem
+    data object MapQualityOutOfRange : ValidationProblem
+    data object MapQualityNotWhole : ValidationProblem
+
+    // Files, maps and databases the data layer can't use
+    data class FileGone(val name: String) : ValidationProblem
+    data class FileExists(val name: String) : ValidationProblem
+    data class NotAFolder(val path: String) : ValidationProblem
+    data class CouldNotCreate(val path: String) : ValidationProblem
+    data class CouldNotDelete(val name: String) : ValidationProblem
+    data class FileInUse(val name: String) : ValidationProblem
+    data class NameUnusable(val name: String) : ValidationProblem
+    data class AlreadyInWorkspace(val name: String) : ValidationProblem
+    data class NotMapsforgeMap(val name: String, val detail: String? = null) : ValidationProblem
+    data class NotMbTiles(val name: String, val detail: String) : ValidationProblem
+    data class MbTilesNoTiles(val name: String) : ValidationProblem
+    data class MbTilesNoTileTable(val name: String) : ValidationProblem
+    data class Unreadable(val name: String, val detail: String) : ValidationProblem
+    data class ThemeUnreadable(val detail: String) : ValidationProblem
+    data object NotATheme : ValidationProblem
+    data class ThemeStyleUnreadable(val name: String, val detail: String) : ValidationProblem
+    data class RasterHasNoTheme(val name: String) : ValidationProblem
+    data class MapNotStaged(val name: String) : ValidationProblem
+    data class TrackHasNoPositions(val name: String) : ValidationProblem
+    data class RecordGone(val name: String) : ValidationProblem
+    data object RouteWaypointDeleted : ValidationProblem
+    data class DatabaseUnreadable(val name: String, val detail: String) : ValidationProblem
+    data class DatabaseUnsupported(val name: String, val version: Int?, val supported: Int) : ValidationProblem
+    data class DatabaseDamaged(val name: String, val detail: String) : ValidationProblem
+    data class DatabaseBrokenRoutes(val name: String) : ValidationProblem
+    data class PhoneDatabaseFetchFailed(val detail: String) : ValidationProblem
+    data class PhoneDatabaseMergeFailed(val detail: String) : ValidationProblem
+    data object WorkDirectoryNotSet : ValidationProblem
+    data class CommandIdReserved(val id: Int) : ValidationProblem
+    data object DeviceIdBlank : ValidationProblem
+    data object OsUpdatePendingRestart : ValidationProblem
+    data object PhoneAppTooOldForOsUpdate : ValidationProblem
+    data object PhoneAppTooOldForUpdates : ValidationProblem
+    data object SelfUpdateNoReconnect : ValidationProblem
+    data class SelfUpdateNotInstalled(val versionName: String, val versionCode: Long, val expectedName: String?, val expectedCode: Long?) : ValidationProblem
+    data object CombineNoTilesInArea : ValidationProblem
+    data object CombineNoTilesAtLevels : ValidationProblem
+    data class ToolFailed(val step: MapStep, val program: String, val exitCode: Int) : ValidationProblem
+    data class ToolsMissing(val tools: List<MapTool>) : ValidationProblem
+    data class ToolNotStarted(val program: String, val detail: String) : ValidationProblem
+    data object GdalNoTiles : ValidationProblem
+    data class GdalProgramMissing(val program: String) : ValidationProblem
+    data class WrongJar(val artifact: String) : ValidationProblem
+
+    // Files on the phone or this computer
+    data object FileNameInvalid : ValidationProblem
+    data class FileAlreadyHere(val name: String) : ValidationProblem
+}
+
+/** The coordinate fields of a map-making form. */
+enum class MapCoordinateField { South, West, North, East, StartLatitude, StartLongitude }

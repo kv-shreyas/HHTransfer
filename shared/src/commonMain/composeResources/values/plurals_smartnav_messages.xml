@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="smartnav_dry_run_found">
+        <item quantity="one">%1$s file already exists on %2$s. You'll be asked before it is replaced.</item>
+        <item quantity="other">%1$s files already exist on %2$s. You'll be asked before they are replaced.</item>
+    </plurals>
+    <plurals name="smartnav_uploads_queued">
+        <item quantity="one">%1$s upload added to Transfers.</item>
+        <item quantity="other">%1$s uploads added to Transfers.</item>
+    </plurals>
+    <plurals name="smartnav_uploads_queued_across">
+        <item quantity="one">%1$s upload added to Transfers across %2$s.</item>
+        <item quantity="other">%1$s uploads added to Transfers across %2$s.</item>
+    </plurals>
+</resources>

@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.data.map
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.MapTheme
 import com.accord.hhtransfer.domain.model.ThemeCategory
@@ -126,9 +127,9 @@ internal object ThemeXml {
         val document = try {
             factory.newDocumentBuilder().apply { setErrorHandler(null) }.parse(ByteArrayInputStream(xml))
         } catch (error: SAXException) {
-            throw HostError.InvalidInput("This theme file can't be read: ${error.message}")
+            throw HostError.Invalid(ValidationProblem.ThemeUnreadable(error.message.orEmpty()))
         }
-        if (document.documentElement?.name != "rendertheme") throw HostError.InvalidInput("This isn't a Mapsforge theme file.")
+        if (document.documentElement?.name != "rendertheme") throw HostError.Invalid(ValidationProblem.NotATheme)
         return document
     }
 

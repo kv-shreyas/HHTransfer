@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.data
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.data.navigation.SqliteNavigationDataRepository
 import com.accord.hhtransfer.domain.model.GeoPoint
 import com.accord.hhtransfer.domain.model.HostError
@@ -164,7 +165,7 @@ class NavigationDataRepositoryTest {
         DriverManager.getConnection("jdbc:sqlite:$db").use { c -> c.createStatement().use { it.execute("PRAGMA user_version = 3") } }
         val error = repository.load(db).exceptionOrNull()
         assertIs<HostError.InvalidInput>(error)
-        assertTrue(error.message!!.contains("database version 3"))
+        assertEquals(3, ((error as HostError.Invalid).problem as ValidationProblem.DatabaseUnsupported).version)
         assertIs<HostError.InvalidInput>(repository.saveWaypoint(db, Waypoint(name = "X", latitude = 1.0, longitude = 1.0)).exceptionOrNull())
         assertIs<HostError.InvalidInput>(repository.load(File(root, "missing.db").path).exceptionOrNull())
     }

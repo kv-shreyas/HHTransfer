@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ValidationProblem: files, maps and databases the data layer refuses -->
+    <string name="input_file_gone">%1$s no longer exists.</string>
+    <string name="input_file_exists">%1$s already exists.</string>
+    <string name="input_not_a_folder">%1$s is not a folder.</string>
+    <string name="input_could_not_create">%1$s couldn't be created.</string>
+    <string name="input_could_not_delete">%1$s couldn't be deleted.</string>
+    <string name="input_file_in_use">Couldn't delete %1$s. Is it open in another program?</string>
+    <string name="input_name_unusable">%1$s can't be used as a name.</string>
+    <string name="input_already_in_workspace">%1$s is already in the workspace.</string>
+    <string name="input_not_mapsforge">%1$s isn't a Mapsforge map, or it is incomplete.</string>
+    <string name="input_not_mbtiles">%1$s isn't an MBTiles database (%2$s).</string>
+    <string name="input_mbtiles_no_tiles">%1$s has no tiles.</string>
+    <string name="input_mbtiles_no_table">%1$s isn't an MBTiles map: it has no tiles table.</string>
+    <string name="input_unreadable">%1$s couldn't be read: %2$s</string>
+    <string name="input_theme_unreadable">This theme file can't be read: %1$s</string>
+    <string name="input_not_a_theme">This isn't a Mapsforge theme file.</string>
+    <string name="input_theme_style_unreadable">The theme %1$s couldn't be read: %2$s</string>
+    <string name="input_raster_no_theme">%1$s is a raster map; only vector maps have a theme.</string>
+    <string name="input_map_not_staged">%1$s is no longer in the staging folder.</string>
+    <string name="input_track_no_positions">%1$s has no positions to show. Is it a SmartNav track log?</string>
+    <string name="input_record_gone">%1$s is no longer in the database.</string>
+    <string name="input_route_waypoint_deleted">A waypoint in this route was deleted.</string>
+    <string name="input_db_unreadable">%1$s couldn't be read as a SmartNav database: %2$s</string>
+    <string name="input_db_unsupported">%1$s is from a SmartNav version HHTransfer doesn't support (database version %2$s). It works with SmartNav's database version %3$s.</string>
+    <string name="input_db_damaged">%1$s is damaged (%2$s).</string>
+    <string name="input_db_broken_routes">%1$s has routes that point to missing waypoints.</string>
+    <string name="input_phone_db_fetch_failed">Couldn't fetch smartnav.db from the phone: %1$s</string>
+    <string name="input_phone_db_merge_failed">Couldn't copy the phone's database to add to it (%1$s). Push the whole database instead.</string>
+    <string name="input_work_directory_not_set">Choose a work directory in Settings first.</string>
+    <string name="input_command_id_reserved">Command ID %1$s is reserved for a built-in SDK operation.</string>
+    <string name="input_device_id_blank">Device ID cannot be empty.</string>
+    <string name="input_os_update_pending_restart">An OS update is already applied on this phone and waits for a restart. Restart it first.</string>
+    <string name="input_phone_app_too_old_os">The HHTransfer app on this phone doesn't support OS Update on the Go. Update HHTransfer first (Settings → HHTransfer on the phones).</string>
+    <string name="input_phone_app_too_old_updates">The HHTransfer app on this phone doesn't support Update on the Go. Install its latest version on the phone first.</string>
+    <string name="input_self_update_no_reconnect">The update was sent and HHTransfer was told to install it, but it hasn't reconnected. Open HHTransfer on the phone, or plug the cable in again, then check the version.</string>
+    <string name="input_self_update_not_installed">HHTransfer came back as %1$s (%2$s), so the update wasn't installed. The phone's own log (usb_transfer_debug.log in Downloads) says why.</string>
+    <string name="input_combine_no_tiles_area">The area chosen has none of the raster maps' tiles at the zoom levels chosen. Move it over the maps.</string>
+    <string name="input_combine_no_tiles_levels">The zoom levels chosen leave no raster map with any tiles to save.</string>
+    <string name="input_tool_failed">"%1$s" failed: %2$s stopped with code %3$s. The last lines it printed are in the log.</string>
+    <string name="input_tools_missing">Missing: %1$s. Set them up on the Tools tab.</string>
+    <string name="input_tool_not_started">%1$s couldn't be started: %2$s</string>
+    <string name="input_gdal_no_tiles">GDAL made no tiles. Check that the images say where they are on Earth (a GeoTIFF does).</string>
+    <string name="input_gdal_program_missing">%1$s wasn't found beside gdal_translate.</string>
+    <string name="input_wrong_jar">Choose a %1$s jar file.</string>
+    <string name="input_not_mapsforge_detail">%1$s isn't a Mapsforge map, or it is incomplete: %2$s</string>
+    <string name="input_db_version_unknown">unknown</string>
+    <string name="input_self_update_not_installed_expected">HHTransfer came back as %1$s (%2$s) instead of %3$s (%4$s), so the update wasn't installed. The phone's own log (usb_transfer_debug.log in Downloads) says why.</string>
+    <string name="input_tool_out_of_memory">"%1$s" failed: the system stopped %2$s, most likely because the computer ran out of memory. Close other programs (an IDE, a browser), choose On disk, or limit the area, then try again.</string>
+    <string name="input_tool_told_to_stop">"%1$s" failed: %2$s was told to stop (code %3$s).</string>
+</resources>

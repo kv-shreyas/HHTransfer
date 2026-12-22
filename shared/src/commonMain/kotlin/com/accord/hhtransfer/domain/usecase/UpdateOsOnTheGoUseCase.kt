@@ -1,5 +1,7 @@
 package com.accord.hhtransfer.domain.usecase
 
+import com.accord.hhtransfer.domain.model.FlashStage
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.logging.AppLogger
 import com.accord.hhtransfer.domain.logging.NoOpLogger
 import com.accord.hhtransfer.domain.logging.UploadProgressLog
@@ -55,7 +57,7 @@ class UpdateOsOnTheGoUseCase(
         logger.i(TAG, "[$deviceId] [1/4] OS ${check.osVersion}; update_engine reachable=${check.reachable}, pending restart=${check.pendingRestart}")
         if (!check.reachable) return fail("check", HostError.InvalidInput(check.message))
         if (check.pendingRestart) {
-            return fail("check", HostError.InvalidInput("An OS update is already applied on this phone and waits for a restart. Restart it first."))
+            return fail("check", HostError.Invalid(ValidationProblem.OsUpdatePendingRestart))
         }
 
         // Properties first: small, and it makes a missing payload_properties.txt show up before the big upload.
@@ -69,9 +71,9 @@ class UpdateOsOnTheGoUseCase(
             onStep(UpdateStep.Uploading(progress.transferredBytes, progress.totalBytes))
         }.getOrElse { return fail("send payload", it) }
 
-        onStep(UpdateStep.Flashing(0, "Starting the OS update"))
+        onStep(UpdateStep.Flashing(0, FlashStage.OsStarting))
         logger.i(TAG, "[$deviceId] [3/4] Applying with update_engine")
-        val outcome = os.apply(deviceId, OsUpdateTarget.DIRECTORY) { progress -> onStep(UpdateStep.Flashing(progress.percent, progress.label)) }
+        val outcome = os.apply(deviceId, OsUpdateTarget.DIRECTORY) { progress -> onStep(UpdateStep.Flashing(progress.percent, FlashStage.Phone(progress.label))) }
             .getOrElse { return fail("apply", it) }
             .copy(osVersionBefore = check.osVersion)
         if (!outcome.applied) return fail("apply", HostError.InvalidInput(outcome.message))
@@ -91,7 +93,7 @@ class UpdateOsOnTheGoUseCase(
             logger.i(TAG, "[$deviceId] === OS update END in ${started.elapsedNow()}: applied; restart left to the user")
             return Result.success(outcome)
         }
-        onStep(UpdateStep.Flashing(100, "Restarting the phone into the new OS"))
+        onStep(UpdateStep.Flashing(100, FlashStage.OsRestarting))
         logger.i(TAG, "[$deviceId] [4/4] Restarting the phone")
         os.restart(deviceId).getOrElse { return fail("restart", it) }
         logger.i(TAG, "[$deviceId] === OS update END in ${started.elapsedNow()}: applied, phone restarting")

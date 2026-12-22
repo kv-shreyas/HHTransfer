@@ -35,6 +35,8 @@ import com.accord.hhtransfer.ui.smartnav.Tile
 import com.accord.hhtransfer.ui.smartnav.plural
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.domain.model.FileExtensions
+import com.accord.hhtransfer.presentation.common.labelRes
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun RasterTab(state: MapGenerationUiState, viewModel: MapGenerationViewModel, workDirectory: String, onOpenTools: () -> Unit) {
@@ -70,7 +72,7 @@ internal fun RasterTab(state: MapGenerationUiState, viewModel: MapGenerationView
         SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
             RasterTileFormat.entries.forEachIndexed { index, format ->
                 SegmentedButton(form.format == format, { edit { it.copy(format = format) } }, SegmentedButtonDefaults.itemShape(index, RasterTileFormat.entries.size)) {
-                    Text(format.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(format.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.data.repository
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.RemoteFile
 import com.accord.hhtransfer.domain.model.RemotePath
@@ -194,7 +195,7 @@ class SdkDeviceCommandRepository(
 
     override suspend fun executeCustomCommand(deviceId: String, commandId: Byte, payload: ByteArray): Result<ByteArray> = sdkResult {
         if (commandId in reservedCommandIds) {
-            throw HostError.InvalidInput("Command ID $commandId is reserved for a built-in SDK operation.")
+            throw HostError.Invalid(ValidationProblem.CommandIdReserved(commandId.toInt()))
         }
         // Without a handler on the device no reply ever arrives, so don't wait forever.
         links.exclusive(deviceId, "custom command $commandId") {

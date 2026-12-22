@@ -36,6 +36,7 @@ import com.accord.hhtransfer.ui.smartnav.combine.CombinePanel
 import com.accord.hhtransfer.ui.smartnav.combine.combineOutlines
 import com.accord.hhtransfer.ui.smartnav.map.MapViewport
 import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.presentation.common.asString
 
 /**
  * Merging: raster + raster and vector + raster are the Combine panel, beside a live preview; vector +
@@ -63,8 +64,8 @@ internal fun MergeTab(
             combine.dismissNotice()
             combine.start()
         }
-        if (notice.isError) ErrorDialog(notice.title, notice.message, onDismiss = combine::dismissNotice, buttonsOnly = true)
-        else SuccessDialog(notice.title, notice.message, onDismiss = done, buttonsOnly = true)
+        if (notice.isError) ErrorDialog(notice.title.asString(), notice.message.asString(), onDismiss = combine::dismissNotice, buttonsOnly = true)
+        else SuccessDialog(notice.title.asString(), notice.message.asString(), onDismiss = done, buttonsOnly = true)
     }
 
     Column(modifier.fillMaxSize()) {

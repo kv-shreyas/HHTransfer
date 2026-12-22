@@ -9,7 +9,7 @@ import com.accord.hhtransfer.client.data.usb.command.CommandContext
 import com.accord.hhtransfer.client.data.usb.command.ICommandHandler
 import com.accord.hhtransfer.client.data.usb.storage.AndroidFilePathResolver
 import com.accord.hhtransfer.client.data.usb.storage.SmartNavStorageResolver
-import com.accord.hhtransfer.client.domain.command.AppCommandIds
+import com.accord.hhtransfer.client.data.usb.protocol.AppCommandIds
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel

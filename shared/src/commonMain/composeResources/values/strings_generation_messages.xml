@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- MapGenerationViewModel -->
+    <string name="gen_tool_not_set">%1$s couldn't be set.</string>
+    <string name="gen_pick_osm">OpenStreetMap data</string>
+    <string name="gen_pick_tag_mapping">Tag mapping</string>
+    <string name="gen_pick_theme">Theme</string>
+    <string name="gen_pick_images">Images</string>
+    <string name="gen_already_running">A map is already being made. Wait for it, or stop it.</string>
+    <string name="gen_stopped">Stopped. Nothing was kept.</string>
+    <string name="gen_failed_fallback">The map couldn't be made.</string>
+    <string name="gen_choose_staging">Choose the staging folder in Settings first.</string>
+    <string name="gen_stage_failed">Couldn't stage the map: %1$s</string>
+    <string name="gen_something_wrong">Something went wrong.</string>
+</resources>

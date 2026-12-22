@@ -17,6 +17,21 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.labelRes
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.password_changed_yours
+import com.accord.hhtransfer.resources.password_changed_role
+import com.accord.hhtransfer.resources.password_not_signed_in
+import com.accord.hhtransfer.resources.password_not_allowed
+import com.accord.hhtransfer.resources.password_wrong_current
+import com.accord.hhtransfer.resources.password_in_use
+import com.accord.hhtransfer.resources.password_too_short
+import com.accord.hhtransfer.resources.password_mismatch
+import com.accord.hhtransfer.resources.password_same_as_current
+import com.accord.hhtransfer.resources.password_save_failed
 
 data class ChangePasswordUiState(
     /** Who is signed in; null when nobody is. */
@@ -31,8 +46,8 @@ data class ChangePasswordUiState(
     val confirm: String = "",
     val minLength: Int = 0,
     val isSaving: Boolean = false,
-    val error: String? = null,
-    val message: String? = null,
+    val error: UiText? = null,
+    val message: UiText? = null,
     /** Seconds left before another attempt is allowed, after too many failed ones; 0 when not locked. */
     val lockedSeconds: Int = 0,
 ) {
@@ -114,25 +129,20 @@ class ChangePasswordViewModel(
         }
     }
 
-    private fun successMessage(target: UserRole, me: UserRole?): String =
-        if (target == me) "Your password has been changed." else "The ${target.label} password has been changed."
-
-    companion object {
-        const val WRONG_CURRENT = "Your current password is incorrect."
-        const val IN_USE = "Choose a different password."
-    }
+    private fun successMessage(target: UserRole, me: UserRole?): UiText =
+        if (target == me) uiText(Res.string.password_changed_yours) else uiText(Res.string.password_changed_role, uiText(target.labelRes))
 }
 
-private fun ChangePasswordResult.message(): String? = when (this) {
+private fun ChangePasswordResult.message(): UiText? = when (this) {
     ChangePasswordResult.Changed -> null
-    ChangePasswordResult.NotSignedIn -> "Sign in again to change a password."
-    ChangePasswordResult.NotAllowed -> "You can't change that account's password."
-    ChangePasswordResult.WrongCurrentPassword -> ChangePasswordViewModel.WRONG_CURRENT
-    ChangePasswordResult.InUse -> ChangePasswordViewModel.IN_USE
+    ChangePasswordResult.NotSignedIn -> uiText(Res.string.password_not_signed_in)
+    ChangePasswordResult.NotAllowed -> uiText(Res.string.password_not_allowed)
+    ChangePasswordResult.WrongCurrentPassword -> uiText(Res.string.password_wrong_current)
+    ChangePasswordResult.InUse -> uiText(Res.string.password_in_use)
     is ChangePasswordResult.Invalid -> when (val problem = problem) {
-        is PasswordProblem.TooShort -> "Use at least ${problem.minLength} characters."
-        PasswordProblem.Mismatch -> "The new passwords don't match."
-        PasswordProblem.SameAsCurrent -> "The new password is the same as the current one."
+        is PasswordProblem.TooShort -> uiText(Res.string.password_too_short, problem.minLength)
+        PasswordProblem.Mismatch -> uiText(Res.string.password_mismatch)
+        PasswordProblem.SameAsCurrent -> uiText(Res.string.password_same_as_current)
     }
-    is ChangePasswordResult.Failed -> cause.message ?: "The password couldn't be saved."
+    is ChangePasswordResult.Failed -> cause.toUiText(Res.string.password_save_failed)
 }

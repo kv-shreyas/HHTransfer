@@ -46,6 +46,7 @@ import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.cardBorder
 import kotlinx.coroutines.delay
+import com.accord.hhtransfer.presentation.common.asString
 
 /**
  * A map file's information, in sections. Values can be selected and copied one by one, or all at
@@ -85,7 +86,7 @@ internal fun MapInfoDialog(state: MapInfoUiState, onClose: () -> Unit) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 Muted("Reading the file… Large raster maps take a few seconds to count.")
             }
-            state.error != null -> InfoCallout(state.error, tone = HHTheme.colors.danger)
+            state.error != null -> InfoCallout(state.error.asString(), tone = HHTheme.colors.danger)
             else -> state.metadata?.let { metadata ->
                 SelectionContainer {
                     Column(

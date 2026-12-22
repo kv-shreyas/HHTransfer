@@ -1,9 +1,9 @@
 package com.accord.hhtransfer.domain.model
 
 /** The two kinds of offline map SmartNav reads: Mapsforge vector files and MBTiles raster files. */
-enum class OfflineMapKind(val title: String) {
-    Vector("Vector"),
-    Raster("Raster"),
+enum class OfflineMapKind {
+    Vector,
+    Raster,
     ;
 
     companion object {

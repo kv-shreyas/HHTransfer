@@ -8,7 +8,7 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
-import com.accord.hhtransfer.client.data.UsbRole
+import com.accord.hhtransfer.client.domain.model.UsbRole
 import com.accord.hhtransfer.client.data.preferences.UsbPreferencesManager
 import com.accord.hhtransfer.client.data.usb.service.ClientServiceController
 import com.accord.hhtransfer.client.data.usb.service.UsbClientForegroundService

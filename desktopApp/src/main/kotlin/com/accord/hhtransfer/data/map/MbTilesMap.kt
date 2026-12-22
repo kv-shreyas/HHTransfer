@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.data.map
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.GeoBounds
 import com.accord.hhtransfer.domain.model.GeoPoint
 import com.accord.hhtransfer.domain.model.HostError
@@ -50,12 +51,12 @@ internal class MbTilesMap private constructor(
     companion object {
         fun open(file: OfflineMapFile): MbTilesMap {
             val source = File(file.path)
-            if (!source.isFile) throw HostError.InvalidInput("${file.name} no longer exists.")
+            if (!source.isFile) throw HostError.Invalid(ValidationProblem.FileGone(file.name))
             val connection = try {
                 val config = SQLiteConfig().apply { setReadOnly(true) }
                 DriverManager.getConnection("jdbc:sqlite:${source.absolutePath}", config.toProperties())
             } catch (error: SQLException) {
-                throw HostError.InvalidInput("${file.name} isn't an MBTiles database (${error.message}).")
+                throw HostError.Invalid(ValidationProblem.NotMbTiles(file.name, error.message.orEmpty()))
             }
             try {
                 return MbTilesMap(file, connection, readInfo(connection, source, file.name))
@@ -79,12 +80,12 @@ internal class MbTilesMap private constructor(
                     // MIN and MAX come straight from the tiles index, where counting would read every row.
                     statement.executeQuery("SELECT MIN(zoom_level), MAX(zoom_level) FROM tiles").use { rows ->
                         rows.next()
-                        if (rows.getObject(1) == null) throw HostError.InvalidInput("$name has no tiles.")
+                        if (rows.getObject(1) == null) throw HostError.Invalid(ValidationProblem.MbTilesNoTiles(name))
                         rows.getInt(1) to rows.getInt(2)
                     }
                 }
             } catch (error: SQLException) {
-                throw HostError.InvalidInput("$name isn't an MBTiles map: it has no tiles table.")
+                throw HostError.Invalid(ValidationProblem.MbTilesNoTileTable(name))
             }
 
             // SmartNav ships a .json next to each raster map with its area; MBTiles metadata may have it too.

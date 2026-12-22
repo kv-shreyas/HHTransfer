@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.data.track
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.TrackFile
 import com.accord.hhtransfer.domain.repository.TrackFileRemover
@@ -18,7 +19,7 @@ class FileTrackRemover : TrackFileRemover {
         try {
             val track = File(file.path)
             if (track.exists() && !track.delete()) {
-                return@withContext Result.failure(HostError.InvalidInput("Couldn't delete ${file.name}. Is it open in another program?"))
+                return@withContext Result.failure(HostError.Invalid(ValidationProblem.FileInUse(file.name)))
             }
             val metaDir = File(track.parentFile, "meta")
             File(metaDir, "${track.name}.meta").delete()

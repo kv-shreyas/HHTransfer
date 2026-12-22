@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- MapTool -->
+    <string name="map_tool_java">Java 17 or later</string>
+    <string name="map_tool_osmosis">Osmosis</string>
+    <string name="map_tool_map_writer">Mapsforge map-writer plug-in</string>
+    <string name="map_tool_poi_writer">Mapsforge POI-writer plug-in</string>
+    <string name="map_tool_osmium">osmium-tool</string>
+    <string name="map_tool_gdal">GDAL</string>
+    <string name="map_tool_graphhopper">GraphHopper</string>
+    <!-- OfflineMapKind -->
+    <string name="map_kind_vector">Vector</string>
+    <string name="map_kind_raster">Raster</string>
+    <!-- RasterTileFormat -->
+    <string name="tile_format_png">PNG: maps, text and lines; keeps see-through parts</string>
+    <string name="tile_format_jpeg">JPEG: photos and imagery; much smaller files</string>
+    <!-- VectorFill -->
+    <string name="vector_fill_none">Leave empty</string>
+    <string name="vector_fill_raster_area">Raster maps' area</string>
+    <string name="vector_fill_vector_area">Its own area</string>
+    <!-- ThemeMode -->
+    <string name="theme_mode_system">System</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
+    <!-- AccentColor -->
+    <string name="accent_cobalt">Cobalt</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_magenta">Magenta</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_slate">Slate</string>
+    <string name="accent_indigo">Indigo</string>
+    <string name="accent_sage">Sage</string>
+    <string name="accent_bronze">Bronze</string>
+    <string name="accent_wine">Wine</string>
+    <string name="accent_copper">Copper</string>
+    <string name="accent_graphite">Graphite</string>
+    <!-- TileResolution -->
+    <string name="tile_resolution_standard">Standard (256 px)</string>
+    <string name="tile_resolution_high">High (512 px)</string>
+    <!-- ToolProblem -->
+    <string name="tool_problem_not_found">Not found.</string>
+    <string name="tool_problem_did_not_start">It didn't start.</string>
+    <string name="tool_problem_java_too_old">Java %1$s is too old; Osmosis needs 17 or later.</string>
+    <string name="tool_problem_file_gone">%1$s isn't there any more.</string>
+    <string name="tool_problem_windows_launcher">That's the Windows launcher. On Linux, choose bin/osmosis, the file beside it without an extension.</string>
+    <string name="tool_problem_not_executable">It isn't allowed to run. In a terminal: chmod +x "%1$s"</string>
+    <string name="tool_problem_not_unzipped_osmosis">This doesn't look like an unzipped Osmosis: there's no osmosis-core jar in its lib folder.</string>
+    <string name="tool_problem_plugin_not_installed">Not in Osmosis's plug-ins folder (%1$s) yet. Choose the jar-with-dependencies file to add it.</string>
+    <string name="tool_problem_plugin_duplicates">Osmosis's plug-ins folder has %1$s versions of it (%2$s); remove all but one.</string>
+    <string name="tool_problem_plugin_plain_jar">This is the plain jar; Osmosis needs the jar-with-dependencies one.</string>
+    <string name="tool_problem_gdal_companions">%1$s must be beside gdal_translate.</string>
+    <string name="tool_problem_choose_graphhopper">Choose the graphhopper-web jar.</string>
+    <string name="gen_not_ready_yet">Not ready yet: %1$s.</string>
+    <!-- FlashStage -->
+    <string name="flash_step_idle">Starting</string>
+    <string name="flash_step_preparing">Closing SmartNav and preparing the receiver</string>
+    <string name="flash_step_validating_file">Checking the firmware file</string>
+    <string name="flash_step_initializing">Preparing the receiver</string>
+    <string name="flash_step_factory_connecting">Connecting to the receiver</string>
+    <string name="flash_step_factory_loading">Loading the receiver's updater</string>
+    <string name="flash_step_requesting_upgrade">Requesting the update</string>
+    <string name="flash_step_entering_swug_mode">Entering update mode</string>
+    <string name="flash_step_requesting_crc">Reading the receiver's checksums</string>
+    <string name="flash_step_sending_crc">Sending the configuration</string>
+    <string name="flash_step_transferring_data">Writing the firmware</string>
+    <string name="flash_step_completing">Verifying after the receiver restarts</string>
+    <string name="flash_step_success">Done</string>
+    <string name="flash_step_failed">Failed</string>
+    <string name="flash_os_starting">Starting the OS update</string>
+    <string name="flash_os_restarting">Restarting the phone into the new OS</string>
+    <!-- MapStep -->
+    <string name="map_step_join">Join the images</string>
+    <string name="map_step_tiles">Make the tiles</string>
+    <string name="map_step_lower_levels">Add the lower zoom levels</string>
+    <string name="map_step_write_json">Write SmartNav's .json</string>
+    <string name="map_step_merge">Merge the OpenStreetMap files</string>
+    <string name="map_step_cut">Cut out the area</string>
+    <string name="map_step_leave_out">Leave out what the map doesn't show</string>
+    <string name="map_step_roads">Keep the roads for routing</string>
+    <string name="map_step_write_map">Write the map</string>
+    <string name="map_step_write_search">Write the search data</string>
+    <string name="map_step_build_routing">Build the routing data</string>
+    <string name="map_step_add_theme">Add the theme</string>
+    <string name="map_step_resample">Set the detail for zoom %1$s</string>
+</resources>

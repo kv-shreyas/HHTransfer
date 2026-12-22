@@ -36,13 +36,21 @@ object AppUpdateTarget {
 data class FirmwareOutcome(val updated: Boolean, val rejected: Boolean, val message: String, val firmwareVersion: String)
 
 /** Where an "Update on the Go" run on one phone has got to. */
+/** What is being flashed: a receiver firmware step by its code (TRANSFERRING_DATA), or the phone's own words for an OS update step. */
+sealed interface FlashStage {
+    data class Firmware(val step: String) : FlashStage
+    data object OsStarting : FlashStage
+    data object OsRestarting : FlashStage
+    data class Phone(val text: String) : FlashStage
+}
+
 sealed interface UpdateStep {
     data object Checking : UpdateStep
     data class Uploading(val sentBytes: Long, val totalBytes: Long) : UpdateStep
     data object Installing : UpdateStep
 
     /** The receiver being flashed, as the phone reports it: [percent] is the overall 0..100. */
-    data class Flashing(val percent: Int, val label: String) : UpdateStep
+    data class Flashing(val percent: Int, val stage: FlashStage) : UpdateStep
 
     /** The HHTransfer app was replaced and is restarting; waiting for the phone to reconnect. */
     data object Reconnecting : UpdateStep
@@ -52,28 +60,7 @@ sealed interface UpdateStep {
  * How far a receiver firmware flash has got, as the HHTransfer app reports it while it runs.
  * [step] is the phone's step name (SmartNav's FirmwareUpgradeStep, or PREPARING before it starts).
  */
-data class FirmwareProgress(val step: String, val percent: Int) {
-    val label: String get() = STEP_LABELS[step] ?: step.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
-
-    private companion object {
-        val STEP_LABELS = mapOf(
-            "IDLE" to "Starting",
-            "PREPARING" to "Closing SmartNav and preparing the receiver",
-            "VALIDATING_FILE" to "Checking the firmware file",
-            "INITIALIZING" to "Preparing the receiver",
-            "FACTORY_CONNECTING" to "Connecting to the receiver",
-            "FACTORY_LOADING" to "Loading the receiver's updater",
-            "REQUESTING_UPGRADE" to "Requesting the update",
-            "ENTERING_SWUG_MODE" to "Entering update mode",
-            "REQUESTING_CRC" to "Reading the receiver's checksums",
-            "SENDING_CRC" to "Sending the configuration",
-            "TRANSFERRING_DATA" to "Writing the firmware",
-            "COMPLETING" to "Verifying after the receiver restarts",
-            "SUCCESS" to "Done",
-            "FAILED" to "Failed",
-        )
-    }
-}
+data class FirmwareProgress(val step: String, val percent: Int)
 
 /** How a HHTransfer self-update ended: what was installed before, and what answered after it restarted. */
 data class SelfUpdateOutcome(val before: InstalledApp, val after: InstalledApp) {

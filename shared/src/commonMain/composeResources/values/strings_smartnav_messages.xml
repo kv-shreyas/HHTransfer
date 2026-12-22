@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SmartNav names -->
+    <string name="credential_password">Password</string>
+    <string name="credential_maintenance">Maintenance password</string>
+    <string name="credential_kmm">KMM password</string>
+    <string name="credential_security_id">Security ID password</string>
+    <string name="log_dev">Dev logs</string>
+    <string name="log_gnss">GNSS data logs</string>
+
+    <!-- SmartNavViewModel messages -->
+    <string name="smartnav_action_clone">clone</string>
+    <string name="smartnav_action_map_upload">map upload</string>
+    <string name="smartnav_summary_cloning">Cloning %1$s.</string>
+    <string name="smartnav_summary_uploading">Uploading %1$s.</string>
+    <string name="smartnav_summary_pushing">Pushing %1$s.</string>
+    <string name="smartnav_summary_writing">Writing %1$s.</string>
+    <string name="smartnav_sending_to">Sending to %1$s.</string>
+    <string name="smartnav_couldnt_check_maps">Couldn't check maps on %1$s: %2$s</string>
+    <string name="smartnav_couldnt_check_device">Couldn't check %1$s: %2$s</string>
+    <string name="smartnav_nothing_staged">None of the ticked packages has files staged. Add a package file first.</string>
+    <string name="smartnav_enter_value">Enter a value for %1$s before uploading.</string>
+    <string name="smartnav_logs_queued">%1$s from %2$s added to Transfers.</string>
+    <string name="smartnav_base_ready">Base structure is ready.</string>
+    <string name="smartnav_staged">%1$s staged in the workspace.</string>
+    <string name="smartnav_queued_note">Queued: the %1$s starts on %2$s once the current transfer finishes.</string>
+    <string name="smartnav_dry_run_none">Nothing on %1$s would be replaced.</string>
+    <string name="smartnav_nothing_to_upload">Nothing to upload. Every file is already there.</string>
+</resources>

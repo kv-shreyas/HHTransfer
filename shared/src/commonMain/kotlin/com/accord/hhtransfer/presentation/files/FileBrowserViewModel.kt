@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.toUiText
 
 /** [deviceId] is the device being browsed, or null when none is connected. */
 data class FileBrowserUiState(
@@ -21,7 +23,7 @@ data class FileBrowserUiState(
     val deviceId: String? = null,
     val files: List<RemoteFile> = emptyList(),
     val isLoading: Boolean = false,
-    val message: String? = null,
+    val message: UiText? = null,
 )
 
 class FileBrowserViewModel(
@@ -61,7 +63,7 @@ class FileBrowserViewModel(
                     _state.update { it.copy(currentPath = path, files = files, isLoading = false) }
                 }
                 .onFailure { error ->
-                    _state.update { it.copy(isLoading = false, message = error.message) }
+                    _state.update { it.copy(isLoading = false, message = error.toUiText()) }
                 }
         }
     }
@@ -83,7 +85,7 @@ class FileBrowserViewModel(
         viewModelScope.launch {
             action(deviceId)
                 .onSuccess { refresh() }
-                .onFailure { error -> _state.update { it.copy(message = error.message) } }
+                .onFailure { error -> _state.update { it.copy(message = error.toUiText()) } }
         }
     }
 }

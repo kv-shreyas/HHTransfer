@@ -96,31 +96,31 @@ object NavigationRules {
     fun routeDistance(points: List<GeoPoint>): Double = points.zipWithNext { a, b -> distanceMeters(a, b) }.sum()
 
     /** Why a waypoint or route name can't be used, or null if it can. Names are unique ignoring case. */
-    fun nameProblem(name: String, takenNames: Collection<String>): String? {
+    fun nameProblem(name: String, takenNames: Collection<String>): ValidationProblem? {
         val trimmed = name.trim()
         return when {
-            trimmed.isEmpty() -> "Enter a name."
-            trimmed.length > MAX_NAME_LENGTH -> "Use at most $MAX_NAME_LENGTH characters."
-            takenNames.any { it.equals(trimmed, ignoreCase = true) } -> "$trimmed is already used."
+            trimmed.isEmpty() -> ValidationProblem.NameBlank
+            trimmed.length > MAX_NAME_LENGTH -> ValidationProblem.NameTooLong(MAX_NAME_LENGTH)
+            takenNames.any { it.equals(trimmed, ignoreCase = true) } -> ValidationProblem.NameTaken(trimmed)
             else -> null
         }
     }
 
     /** Why a route's points can't be saved, or null if they can. A waypoint can be in a route once. */
-    fun routeProblem(stops: List<RouteStop>): String? {
+    fun routeProblem(stops: List<RouteStop>): ValidationProblem? {
         val existing = stops.filterIsInstance<RouteStop.Existing>().map { it.waypointId }
         return when {
-            stops.size < MIN_ROUTE_POINTS -> "A route needs at least $MIN_ROUTE_POINTS points."
-            stops.size > MAX_ROUTE_POINTS -> "A route can have at most $MAX_ROUTE_POINTS points."
-            existing.size != existing.toSet().size -> "A waypoint can be in a route only once."
+            stops.size < MIN_ROUTE_POINTS -> ValidationProblem.RouteTooFewPoints(MIN_ROUTE_POINTS)
+            stops.size > MAX_ROUTE_POINTS -> ValidationProblem.RouteTooManyPoints(MAX_ROUTE_POINTS)
+            existing.size != existing.toSet().size -> ValidationProblem.RouteRepeatsWaypoint
             else -> null
         }
     }
 
-    fun coordinateProblem(latitude: Double?, longitude: Double?): String? = when {
-        latitude == null || longitude == null -> "Enter a latitude and longitude in decimal degrees."
-        latitude !in -90.0..90.0 -> "Latitude must be between -90 and 90."
-        longitude !in -180.0..180.0 -> "Longitude must be between -180 and 180."
+    fun coordinateProblem(latitude: Double?, longitude: Double?): ValidationProblem? = when {
+        latitude == null || longitude == null -> ValidationProblem.CoordinatesMissing
+        latitude !in -90.0..90.0 -> ValidationProblem.LatitudeOutOfRange
+        longitude !in -180.0..180.0 -> ValidationProblem.LongitudeOutOfRange
         else -> null
     }
 

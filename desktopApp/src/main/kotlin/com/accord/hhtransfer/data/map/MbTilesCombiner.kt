@@ -1,9 +1,9 @@
 package com.accord.hhtransfer.data.map
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.CombineEstimate
 import com.accord.hhtransfer.domain.model.CombineLayer
 import com.accord.hhtransfer.domain.model.CombineProgress
-import com.accord.hhtransfer.domain.model.CombineRules
 import com.accord.hhtransfer.domain.model.CombinedMapNames
 import com.accord.hhtransfer.domain.model.GeoBounds
 import com.accord.hhtransfer.domain.model.HostError
@@ -11,7 +11,6 @@ import com.accord.hhtransfer.domain.model.OfflineMap
 import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.OfflineMapInfo
 import com.accord.hhtransfer.domain.model.OfflineMapKind
-import com.accord.hhtransfer.domain.model.SmartNavRasterJson
 import com.accord.hhtransfer.domain.model.TileGrid
 import com.accord.hhtransfer.domain.model.TileResolution
 import com.accord.hhtransfer.domain.model.VectorFill
@@ -19,8 +18,6 @@ import com.accord.hhtransfer.domain.model.tilesToFill
 import com.accord.hhtransfer.domain.model.hasLevels
 import com.accord.hhtransfer.domain.model.intersect
 import com.accord.hhtransfer.domain.model.limitedTo
-import com.accord.hhtransfer.domain.model.settingsText
-import com.accord.hhtransfer.domain.model.spanOf
 import com.accord.hhtransfer.domain.model.intersects
 import com.accord.hhtransfer.domain.repository.MapCombiner
 import java.io.File
@@ -62,11 +59,11 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
      */
     private fun vectorInfo(file: OfflineMapFile): OfflineMapInfo {
         val source = File(file.path)
-        if (!source.isFile) throw HostError.InvalidInput("${file.name} no longer exists.")
+        if (!source.isFile) throw HostError.Invalid(ValidationProblem.FileGone(file.name))
         val mapFile = try {
             MapFile(source)
         } catch (error: Exception) {
-            throw HostError.InvalidInput("${file.name} isn't a Mapsforge map, or it is incomplete.")
+            throw HostError.Invalid(ValidationProblem.NotMapsforgeMap(file.name))
         }
         try {
             val box = mapFile.boundingBox()
@@ -113,7 +110,7 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
     /** A short read-only look into [file], without reading its details as opening a map does. */
     private inline fun <T> reading(file: OfflineMapFile, block: (Connection) -> T): T {
         val source = File(file.path)
-        if (!source.isFile) throw HostError.InvalidInput("${file.name} no longer exists.")
+        if (!source.isFile) throw HostError.Invalid(ValidationProblem.FileGone(file.name))
         val config = SQLiteConfig().apply { setReadOnly(true) }
         return DriverManager.getConnection("jdbc:sqlite:${source.absolutePath}", config.toProperties()).use(block)
     }
@@ -185,17 +182,14 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
                 val rasters = rasterLayers.map { it.file }
                 val folder = File(rasters.first().path).absoluteFile.parentFile
                 val existing = folder.listFiles().orEmpty().map { OfflineMapFile(it.name, it.path, OfflineMapKind.Raster) }
-                CombinedMapNames.problem(name, existing)?.let { throw HostError.InvalidInput(it) }
+                CombinedMapNames.problem(name, existing)?.let { throw HostError.Invalid(it) }
                 val target = File(folder, "${name.trim()}${FileExtensions.RASTER_MAP_SUFFIX}")
                 // Each raster map's levels as chosen for it: the saved map's levels, area and .json come from these.
                 // Within the area to save, when one is chosen: the saved map's area and .json are that part.
                 val usedInfos = rasterLayers.associateWith { rasterInfo(it, crop) }
                 val rasterInfos = usedInfos.values.filter { it.hasLevels }
                 if (rasterInfos.isEmpty()) {
-                    throw HostError.InvalidInput(
-                        if (crop != null) "The area chosen has none of the raster maps' tiles at the zoom levels chosen. Move it over the maps."
-                        else "The zoom levels chosen leave no raster map with any tiles to save.",
-                    )
+                    throw HostError.Invalid(if (crop != null) ValidationProblem.CombineNoTilesInArea else ValidationProblem.CombineNoTilesAtLevels)
                 }
                 // Filling vector maps add levels and area of their own; the saved map's levels, area and .json include them.
                 val areas = fillAreas(layers, union(rasterInfos.mapNotNull { it.bounds }), crop)
@@ -385,19 +379,6 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
         }
     }
 
-    /** How many tiles a map has to copy at one level, and the columns they lie in. */
-    private data class LevelToCopy(val zoom: Int, val tiles: Long, val firstColumn: Int, val lastColumn: Int)
-
-    /** The attached map's tiles that [filter] keeps, level by level. */
-    private fun levelsToCopy(db: Connection, filter: String): List<LevelToCopy> = db.createStatement().use { statement ->
-        statement.executeQuery("SELECT zoom_level, COUNT(*), MIN(tile_column), MAX(tile_column) FROM source.tiles $filter GROUP BY zoom_level ORDER BY zoom_level").use { rows ->
-            buildList { while (rows.next()) add(LevelToCopy(rows.getInt(1), rows.getLong(2), rows.getInt(3), rows.getInt(4))) }
-        }
-    }
-
-    /** A place in the file being saved: its row, zoom, column and TMS row. */
-    private data class Spot(val rowid: Long, val z: Int, val x: Int, val row: Int)
-
     /** A raster layer's map info within its chosen levels. */
     private fun rasterInfo(layer: CombineLayer, crop: GeoBounds?): OfflineMapInfo =
         MbTilesMap.open(layer.file).let { map -> map.info.also { map.close() } }.limitedTo(layer.zoomRange).croppedTo(crop)
@@ -449,22 +430,6 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
         }
     }
 
-    /** The SQL that keeps only [layer]'s chosen zoom levels, or nothing when it uses them all. */
-    /** The SQL that keeps only [layer]'s chosen zoom levels and the tiles touching [crop], or nothing when it uses all. */
-    private fun where(layer: CombineLayer, crop: GeoBounds?): String = listOfNotNull(
-        layer.zoomRange?.let { "zoom_level BETWEEN ${it.first} AND ${it.last}" },
-        crop?.let { area ->
-            (0..MAX_LEVEL).joinToString(" OR ", prefix = "(", postfix = ")") { zoom ->
-                val (columns, rows) = TileGrid.tmsRange(area, zoom)
-                "(zoom_level = $zoom AND tile_column BETWEEN ${columns.first} AND ${columns.last} AND tile_row BETWEEN ${rows.first} AND ${rows.last})"
-            }
-        },
-    ).takeIf { it.isNotEmpty() }?.joinToString(" AND ", prefix = "WHERE ").orEmpty()
-
-    private fun checkLayers(layers: List<CombineLayer>) {
-        CombineRules.problem(layers)?.let { throw HostError.InvalidInput(it) }
-    }
-
     /** Runs [block] with [map] attached as `source`. SQLite can't attach inside a transaction. */
     private inline fun Connection.attached(map: OfflineMapFile, block: () -> Unit) {
         prepareStatement("ATTACH DATABASE ? AS source").use { it.setString(1, File(map.path).absolutePath); it.execute() }
@@ -488,78 +453,6 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
         }
     }
 
-    private fun readMetadata(db: Connection): Map<String, String> = runCatching {
-        db.createStatement().use { statement ->
-            statement.executeQuery("SELECT name, value FROM source.metadata").use { rows ->
-                buildMap { while (rows.next()) put(rows.getString(1).orEmpty().lowercase(), rows.getString(2).orEmpty()) }
-            }
-        }
-    }.getOrDefault(emptyMap())
-
-    /** What MBTiles readers (SmartNav among them) look for: name, type, format, area and zoom range. */
-    /**
-     * The levels each layer is drawn at in the saved map: a raster map's chosen levels; a vector map's,
-     * within the raster maps' levels, as it is drawn nowhere else.
-     */
-    private fun levelsUsed(layers: List<CombineLayer>, rasterInfos: Map<CombineLayer, OfflineMapInfo>): List<IntRange?> {
-        val rasterLevels = rasterInfos.mapValues { (_, info) -> (info.minZoom..info.maxZoom).takeIf { info.hasLevels } }
-        val span = spanOf(rasterLevels.values.filterNotNull())
-        return layers.map { layer ->
-            if (!layer.isVector) rasterLevels[layer]
-            else if (layer.fills) layer.zoomRange
-            else span?.let { raster ->
-                val range = layer.zoomRange ?: raster
-                (maxOf(raster.first, range.first)..minOf(raster.last, range.last)).takeIf { !it.isEmpty() }
-            }
-        }
-    }
-
-    private fun writeMetadata(
-        db: Connection,
-        name: String,
-        layers: List<CombineLayer>,
-        levels: List<IntRange?>,
-        infos: List<OfflineMapInfo>,
-        first: Map<String, String>,
-        tileSize: Int,
-    ) {
-        val sources = layers.map { it.file }
-        val bounds = union(infos.mapNotNull { it.bounds })
-        val values = buildMap {
-            put("name", name)
-            // How it was made, so Map information shows each map's settings later.
-            put(
-                "description",
-                "Combined at $tileSize px tiles, top first: " +
-                    layers.mapIndexed { index, layer -> "${layer.file.name} (${layer.settingsText(levels[index])})" }.joinToString("; "),
-            )
-            put("type", first["type"]?.takeIf { it.isNotBlank() } ?: "overlay")
-            put("version", first["version"]?.takeIf { it.isNotBlank() } ?: "1.1")
-            // Every tile is a PNG once anything has been drawn into it.
-            val redrawn = tileSize != TileResolution.STANDARD_TILE || sources.any { it.kind == OfflineMapKind.Vector }
-            put("format", if (redrawn) "png" else first["format"]?.takeIf { it.isNotBlank() } ?: "png")
-            put("minzoom", infos.minOf { it.minZoom }.toString())
-            put("maxzoom", infos.maxOf { it.maxZoom }.toString())
-            bounds?.let {
-                put("bounds", "${it.west},${it.south},${it.east},${it.north}")
-                put("center", "${it.center.longitude},${it.center.latitude},${infos.minOf { info -> info.minZoom }}")
-            }
-        }
-        db.prepareStatement("INSERT INTO metadata (name, value) VALUES (?, ?)").use { insert ->
-            values.forEach { (key, value) ->
-                insert.setString(1, key)
-                insert.setString(2, value)
-                insert.addBatch()
-            }
-            insert.executeBatch()
-        }
-    }
-
-    /** SmartNav's raster `.json`: the area, its centre, and the zoom levels it may be viewed at. */
-    private fun writeSidecar(file: File, infos: List<OfflineMapInfo>) {
-        file.writeText(SmartNavRasterJson.of(union(infos.mapNotNull { it.bounds }), infos.minOf { it.minZoom }, infos.maxOf { it.maxViewZoom ?: it.maxZoom }))
-    }
-
     private fun Connection.run(sql: String) = createStatement().use { it.execute(sql) }
 
     private inline fun <T> guarded(block: () -> T): Result<T> = try {
@@ -579,7 +472,7 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
         /** About how many tiles are copied at a time, between reports of how far copying has got. */
         private const val COPY_SLICE = 20_000L
         private const val VECTOR_MAX_ZOOM = 22
-        private const val MAX_LEVEL = 22
+        internal const val MAX_LEVEL = 22
         /** Roughly how long drawing one vector tile and mixing it takes, for the estimate. */
         private const val MILLIS_PER_DRAWN_TILE = 40L
         /** Enlarging a raster tile and saving it as PNG, for the estimate. */
@@ -605,92 +498,4 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
             GeoBounds(minOf(a.south, b.south), minOf(a.west, b.west), maxOf(a.north, b.north), maxOf(a.east, b.east))
         }
     }
-}
-
-/**
- * Several maps drawn as one, top first, by the same rule the saved file is made with ([TileBlender]).
- * It has tiles where the raster maps have them, at their zoom levels, as the saved file will; vector
- * maps are drawn there. Maps below a tile that covers are never read.
- */
-internal class StackedMap(
-    private val maps: List<OfflineMap>,
-    private val layers: List<CombineLayer>,
-    /** Each tile's size, as the save makes them. */
-    private val tileSize: Int = TileResolution.STANDARD_TILE,
-    /** Where filling vector layers (by place in [layers]) draw tiles of their own. */
-    private val fillAreas: Map<Int, GeoBounds> = emptyMap(),
-    /** Only the tiles touching this area, as the save keeps them; null for all. */
-    private val crop: GeoBounds? = null,
-) : OfflineMap {
-
-    private val rasterIndices = maps.indices.filter { !layers[it].isVector }
-    // Each raster map's levels as chosen for it; the combination's levels and area come from these.
-    // Each raster map's levels as chosen for it, and each filling vector map's: the combination's levels and area.
-    private val rasterInfos = (rasterIndices.map { maps[it].info.limitedTo(layers[it].zoomRange).croppedTo(crop) } + fillAreas.map { (index, area) -> filledInfo(area, layers[index].zoomRange!!) })
-        .filter { it.hasLevels }
-        .ifEmpty { rasterIndices.map { maps[it].info } }
-
-    override val file = OfflineMapFile(
-        name = "${maps.size} maps combined",
-        path = maps.joinToString("+", prefix = "combined:") { it.file.path },
-        kind = OfflineMapKind.Raster,
-    )
-
-    override val info = OfflineMapInfo(
-        bounds = MbTilesCombiner.union(rasterInfos.mapNotNull { it.bounds }),
-        minZoom = rasterInfos.minOf { it.minZoom },
-        maxZoom = rasterInfos.maxOf { it.maxZoom },
-        style = "Tiles from ${maps.joinToString(", ") { it.file.name }}",
-        maxViewZoom = rasterInfos.maxOf { it.maxViewZoom ?: it.maxZoom },
-    )
-
-    override suspend fun tile(zoom: Int, x: Int, y: Int): ByteArray? {
-        if (crop != null && !covers(crop, zoom, x, y)) return null
-        // Only where a raster map used at this level has a tile, or a vector map fills, as the save holds them.
-        val filled = fillAreas.any { (index, area) -> layers[index].showsAt(zoom) && covers(area, zoom, x, y) }
-        if (!filled && rasterIndices.none { layers[it].showsAt(zoom) && maps[it].tile(zoom, x, y) != null }) return null
-        val stack = MbTilesCombiner.stackAt(maps, layers, zoom, x, y)
-        return withContext(Dispatchers.IO) { TileBlender.blend(stack.map { it.first }, tileSize.takeIf { it != TileResolution.STANDARD_TILE }) }
-    }
-
-    override fun close() = maps.forEach { it.close() }
-}
-
-/** This map's info within [crop]: its area cut down to it, and no levels when it lies outside. */
-internal fun OfflineMapInfo.croppedTo(crop: GeoBounds?): OfflineMapInfo {
-    if (crop == null) return this
-    val inside = bounds?.intersect(crop) ?: return copy(bounds = null, minZoom = maxZoom + 1)
-    return copy(bounds = inside)
-}
-
-/** The levels and area a filling vector layer adds to a combination. */
-internal fun filledInfo(area: GeoBounds, levels: IntRange) = OfflineMapInfo(area, levels.first, levels.last, style = "Filled by a vector map", maxViewZoom = levels.last)
-
-/** Whether the tile at [zoom], [x], [y] (rows from the top) is one of those covering [area]. */
-internal fun covers(area: GeoBounds, zoom: Int, x: Int, y: Int): Boolean {
-    val (columns, rows) = TileGrid.tmsRange(area, zoom)
-    return x in columns && TileGrid.tmsRow(y, zoom) in rows
-}
-
-/** Opens a combination's maps. A seam, so the combining can be tested without a real vector map. */
-internal interface LayerMaps {
-    fun open(layer: CombineLayer, tileSize: Int): OfflineMap
-
-    /** A vector map's area, from its header. */
-    fun vectorBounds(file: OfflineMapFile): GeoBounds?
-}
-
-/** The real maps: raster maps from their MBTiles files, vector maps drawn by Mapsforge with their theme. */
-internal object FileLayerMaps : LayerMaps {
-    override fun open(layer: CombineLayer, tileSize: Int): OfflineMap =
-        if (layer.isVector) MapsforgeMap.open(layer.file, labelsOnly = layer.labelsOnly, tileSize = tileSize) else MbTilesMap.open(layer.file)
-
-    override fun vectorBounds(file: OfflineMapFile): GeoBounds? = runCatching {
-        val mapFile = MapFile(File(file.path))
-        try {
-            mapFile.boundingBox().let { GeoBounds(it.minLatitude, it.minLongitude, it.maxLatitude, it.maxLongitude) }
-        } finally {
-            mapFile.close()
-        }
-    }.getOrNull()
 }

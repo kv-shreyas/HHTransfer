@@ -1,5 +1,7 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.resources.Res
+import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.ui.theme.cardBorder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -82,6 +84,9 @@ import com.accord.hhtransfer.ui.smartnav.map.formatLongitude
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.Tone
+import com.accord.hhtransfer.presentation.common.asString
+import com.accord.hhtransfer.resources.map_couldnt_open_title
+import com.accord.hhtransfer.presentation.common.labelRes
 
 /**
  * A full-screen preview of a vector or raster map from the workspace (or anywhere on disk), drawn here
@@ -146,7 +151,7 @@ internal fun MapPreviewPage(
                 )
                 viewer.isOpening -> ViewportMessage(null, "Opening ${viewer.file?.name.orEmpty()}…", "Large maps take a moment.", busy = true)
                 viewer.file != null && viewer.error != null ->
-                    ViewportMessage(Icons.Outlined.ErrorOutline, "Couldn't open ${viewer.file.name}", viewer.error, HHTheme.colors.danger)
+                    ViewportMessage(Icons.Outlined.ErrorOutline, stringResource(Res.string.map_couldnt_open_title, viewer.file.name), viewer.error.asString(), HHTheme.colors.danger)
                 else -> ViewportMessage(
                     Icons.Outlined.Map, "Pick a map to preview it",
                     if (panelOpen) "Choose one from the list. Drag to move the map; scroll or double-click to zoom." else "Show the list of maps to choose one.",
@@ -187,17 +192,17 @@ internal fun MapPreviewPage(
 
     combining.notice?.let { notice ->
         // A save's result stays until Done (or OK) is clicked, so a stray click doesn't lose it.
-        if (notice.isError) ErrorDialog(notice.title, notice.message, onDismiss = combine::dismissNotice, buttonsOnly = true)
-        else SuccessDialog(notice.title, notice.message, onDismiss = combine::dismissNotice, buttonsOnly = true)
+        if (notice.isError) ErrorDialog(notice.title.asString(), notice.message.asString(), onDismiss = combine::dismissNotice, buttonsOnly = true)
+        else SuccessDialog(notice.title.asString(), notice.message.asString(), onDismiss = combine::dismissNotice, buttonsOnly = true)
     }
 
     editor.notice?.let { notice ->
         if (notice.isError) {
-            ErrorDialog(notice.title, notice.message, onDismiss = themes::dismissNotice)
+            ErrorDialog(notice.title.asString(), notice.message.asString(), onDismiss = themes::dismissNotice)
         } else {
             SuccessDialog(
-                notice.title,
-                notice.message,
+                notice.title.asString(),
+                notice.message.asString(),
                 onDismiss = themes::dismissNotice,
                 action = notice.offerHandhelds?.let { saved ->
                     DialogAction("Use on handhelds", icon = Icons.Outlined.PhoneAndroid) { themes.useOnHandhelds(saved) }
@@ -234,7 +239,7 @@ private fun MapPanel(
             }
             // A failed map shows its reason in the map area; this is for a file that isn't a map at all.
             viewer.error?.takeIf { viewer.file == null }?.let {
-                Box(Modifier.padding(end = 8.dp)) { InfoCallout(it, tone = HHTheme.colors.danger, icon = Icons.Outlined.ErrorOutline) }
+                Box(Modifier.padding(end = 8.dp)) { InfoCallout(it.asString(), tone = HHTheme.colors.danger, icon = Icons.Outlined.ErrorOutline) }
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -269,7 +274,7 @@ private fun MapDetails(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            Pill(map.file.kind.title, if (map.file.kind == OfflineMapKind.Vector) HHTheme.colors.mapsTile else HHTheme.colors.updatesTile)
+            Pill(stringResource(map.file.kind.labelRes), if (map.file.kind == OfflineMapKind.Vector) HHTheme.colors.mapsTile else HHTheme.colors.updatesTile)
         }
         Detail(if (map.file.kind == OfflineMapKind.Vector) "Theme" else "Tiles", info.style)
         Detail("Zoom levels", "${info.minZoom} to ${info.maxZoom}")
@@ -329,7 +334,7 @@ private fun MapFileList(
         OfflineMapKind.entries.forEach { kind ->
             val ofKind = maps.filter { it.kind == kind }
             if (ofKind.isNotEmpty()) {
-                ListLabel("${kind.title} · ${ofKind.size}")
+                ListLabel("${stringResource(kind.labelRes)} · ${ofKind.size}")
                 ofKind.forEach { MapFileRow(it, it.path == selected?.path, formatter) { onOpen(it) } }
             }
         }

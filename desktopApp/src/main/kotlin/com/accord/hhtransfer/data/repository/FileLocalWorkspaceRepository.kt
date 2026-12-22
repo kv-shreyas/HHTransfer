@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.data.repository
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.LocalFile
 import com.accord.hhtransfer.domain.model.LocalFolder
@@ -17,13 +18,13 @@ class FileLocalWorkspaceRepository : LocalWorkspaceRepository {
         val directory = File(root)
         // A workspace that was never generated is simply empty.
         if (!directory.exists()) return@io emptyList()
-        if (!directory.isDirectory) throw HostError.InvalidInput("$root is not a folder.")
+        if (!directory.isDirectory) throw HostError.Invalid(ValidationProblem.NotAFolder(root))
         directory.listFiles().orEmpty().filter { it.isDirectory }.map(::describe)
     }
 
     override suspend fun readFolder(path: String): Result<LocalFolder> = io {
         val directory = File(path)
-        if (!directory.isDirectory) throw HostError.InvalidInput("$path is not a folder.")
+        if (!directory.isDirectory) throw HostError.Invalid(ValidationProblem.NotAFolder(path))
         describe(directory)
     }
 
@@ -50,10 +51,10 @@ class FileLocalWorkspaceRepository : LocalWorkspaceRepository {
 
     override suspend fun copyInto(sourcePath: String, directory: String): Result<Unit> = io {
         val source = File(sourcePath)
-        if (!source.exists()) throw HostError.InvalidInput("$sourcePath no longer exists.")
+        if (!source.exists()) throw HostError.Invalid(ValidationProblem.FileGone(sourcePath))
         val target = File(directory, source.name)
         if (target.canonicalPath.startsWith(source.canonicalPath + File.separator) || target.canonicalPath == source.canonicalPath) {
-            throw HostError.InvalidInput("${source.name} is already in the workspace.")
+            throw HostError.Invalid(ValidationProblem.AlreadyInWorkspace(source.name))
         }
         File(directory).mkdirs()
         if (!source.copyRecursively(target, overwrite = true)) throw HostError.OperationFailed("copy ${source.name}")

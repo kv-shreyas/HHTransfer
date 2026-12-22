@@ -1,242 +1,121 @@
 package com.accord.hhtransfer.client.presentation.viewmodel
 
-import com.accord.hhtransfer.client.data.update.UpdateProgressReporter
-import com.accord.hhtransfer.client.data.update.UpdateActivity
-import android.hardware.usb.UsbAccessory
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.accord.hhtransfer.client.data.UsbRole
-import com.accord.hhtransfer.client.data.UsbUiState
-import com.accord.hhtransfer.client.data.logging.UsbLogger
-import com.accord.hhtransfer.client.data.preferences.UsbPreferencesManager
-import com.accord.hhtransfer.client.data.usb.broadcast.UsbPermissionBus
-import com.accord.hhtransfer.client.data.usb.broadcast.UsbPermissionEvent
-import com.accord.hhtransfer.client.data.usb.connection.UsbConnectionManager
-import com.accord.hhtransfer.client.data.usb.connection.UsbManagerWrapper
-import com.accord.hhtransfer.client.data.usb.service.ClientServiceController
-import com.example.secureqt.sdk.channel.SecureChannel
+import com.accord.hhtransfer.client.domain.model.HostAccessory
+import com.accord.hhtransfer.client.domain.model.LinkState
+import com.accord.hhtransfer.client.domain.model.SelfUpdateResult
 import com.accord.hhtransfer.client.domain.model.TransferProgress
+import com.accord.hhtransfer.client.domain.model.UpdateActivity
+import com.accord.hhtransfer.client.domain.model.UsbRole
+import com.accord.hhtransfer.client.domain.repo.ClientLog
+import com.accord.hhtransfer.client.domain.repo.SelfUpdateInstaller
+import com.accord.hhtransfer.client.domain.repo.SessionStore
+import com.accord.hhtransfer.client.domain.repo.UpdateActivitySource
+import com.accord.hhtransfer.client.domain.repo.UsbLinkRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import javax.inject.Inject
-import kotlin.time.Duration.Companion.milliseconds
-import com.accord.hhtransfer.client.domain.constants.Constants
-import com.accord.hhtransfer.client.R
+import com.accord.hhtransfer.client.domain.model.LinkError
+import com.accord.hhtransfer.client.domain.model.LinkEvent
+import com.accord.hhtransfer.client.domain.model.TransferStatus
 
 /**
  * Presentation ViewModel for Android Client mode.
  * Android functions exclusively as the USB Client (AOA Accessory), receiving
  * and executing commands sent by the Desktop USB Host.
+ *
+ * It depends only on domain interfaces: the USB link, the saved session, the log, the update
+ * snackbar and the self-update installer. All Android USB and SDK details live behind them.
  */
 @HiltViewModel
 class UsbTransferViewModel @Inject constructor(
-    private val usbManagerWrapper: UsbManagerWrapper,
-    private val connectionManager: UsbConnectionManager,
-    private val channel: SecureChannel,
-    private val preferencesManager: UsbPreferencesManager,
-    private val clientServiceController: ClientServiceController,
-    val usbLogger: UsbLogger,
-    private val updateProgress: UpdateProgressReporter,
+    private val link: UsbLinkRepository,
+    private val session: SessionStore,
+    val usbLogger: ClientLog,
+    private val updates: UpdateActivitySource,
+    private val selfUpdateInstaller: SelfUpdateInstaller,
 ) : ViewModel() {
 
     /** An update the desktop is running on this phone, for the snackbar; null when there is none. */
-    val updateActivity: StateFlow<UpdateActivity?> = updateProgress.current
+    val updateActivity: StateFlow<UpdateActivity?> = updates.current
 
-    fun dismissUpdate() = updateProgress.dismiss()
+    fun dismissUpdate() = updates.dismiss()
 
     companion object {
         private const val TAG = "UsbTransferVM"
-
-        /** How long to wait for a USB permission result before checking again. */
-        private val PERMISSION_POLL_TIMEOUT = 250.milliseconds
     }
 
-    private val _uiState = MutableStateFlow<UsbUiState>(UsbUiState.Idle)
-    val uiState: StateFlow<UsbUiState> = _uiState
+    private val _uiState = MutableStateFlow<LinkState>(LinkState.Idle)
+    val uiState: StateFlow<LinkState> = _uiState
 
     private val _isCablePhysicallyConnected = MutableStateFlow(false)
     val isCablePhysicallyConnected: StateFlow<Boolean> = _isCablePhysicallyConnected
 
-    private val _usbRole = MutableStateFlow<UsbRole?>(preferencesManager.usbRole)
+    private val _usbRole = MutableStateFlow<UsbRole?>(session.usbRole)
     val usbRole: StateFlow<UsbRole?> = _usbRole
 
     private val _progressState = MutableStateFlow(TransferProgress())
     val progressState: StateFlow<TransferProgress> = _progressState.asStateFlow()
 
+    /** The outcome of the last self-update attempt, for the screen to report once; see [consumeSelfUpdateResult]. */
+    private val _selfUpdateResult = MutableStateFlow<SelfUpdateResult?>(null)
+    val selfUpdateResult: StateFlow<SelfUpdateResult?> = _selfUpdateResult.asStateFlow()
+
     val logLines: StateFlow<List<String>> = usbLogger.logLines
     fun clearLogs() = usbLogger.clearLogs()
     fun getLogFilePath() = usbLogger.getLogFilePath()
 
-    fun installAppUpdate(context: android.content.Context) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val updateDirs = listOf(
-                File(android.os.Environment.getExternalStorageDirectory(), Constants.SelfUpdate.DIR),
-                File(Constants.Storage.SDCARD, Constants.SelfUpdate.DIR)
-            )
-
-            // Priority: usb_update_app.apk first, followed by usb_desktop_update.apk
-            val candidateNames = Constants.SelfUpdate.APK_CANDIDATES
-            var apkFile: File? = null
-
-            for (dir in updateDirs) {
-                for (name in candidateNames) {
-                    val candidate = File(dir, name)
-                    if (candidate.exists() && candidate.isFile) {
-                        apkFile = candidate
-                        break
-                    }
-                }
-                if (apkFile != null) break
-            }
-
-            // Fallback: check if any .apk exists in updateUsbApp directory
-            if (apkFile == null) {
-                for (dir in updateDirs) {
-                    if (dir.exists() && dir.isDirectory) {
-                        val anyApk = dir.listFiles { f -> f.isFile && f.name.endsWith(Constants.FileExtensions.APK_SUFFIX, ignoreCase = true) }
-                            ?.firstOrNull()
-                        if (anyApk != null) {
-                            apkFile = anyApk
-                            break
-                        }
-                    }
-                }
-            }
-
-            if (apkFile == null || !apkFile.exists()) {
-                val errorMsg = context.getString(
-                    R.string.update_not_found,
-                    Constants.SelfUpdate.APK_CANDIDATES.first(),
-                    "${Constants.Storage.SDCARD}/${Constants.SelfUpdate.DIR}",
-                )
-                Log.e(TAG, errorMsg)
-                usbLogger.e(TAG, errorMsg)
-                withContext(Dispatchers.Main) {
-                    android.widget.Toast.makeText(context, errorMsg, android.widget.Toast.LENGTH_LONG).show()
-                }
-                return@launch
-            }
-
-            usbLogger.i(TAG, "Found update APK: ${apkFile.absolutePath} (${apkFile.length()} bytes)")
-
-            // Check REQUEST_INSTALL_PACKAGES permission on Android 8.0+ (Oreo)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                if (!context.packageManager.canRequestPackageInstalls()) {
-                    withContext(Dispatchers.Main) {
-                        android.widget.Toast.makeText(
-                            context,
-                            context.getString(R.string.update_grant_install_permission),
-                            android.widget.Toast.LENGTH_LONG
-                        ).show()
-                        try {
-                            val settingsIntent = android.content.Intent(
-                                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                android.net.Uri.parse("package:${context.packageName}")
-                            ).apply {
-                                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            context.startActivity(settingsIntent)
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Failed to open install unknown apps settings", e)
-                        }
-                    }
-                    return@launch
-                }
-            }
-
-            try {
-                val fileToShare = try {
-                    apkFile.canonicalFile
-                } catch (e: Exception) {
-                    apkFile
-                }
-
-                val uri = androidx.core.content.FileProvider.getUriForFile(
-                    context,
-                    "${context.packageName}.fileprovider",
-                    fileToShare
-                )
-
-                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, "application/vnd.android.package-archive")
-                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-
-                val resolveInfos = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                    context.packageManager.queryIntentActivities(
-                        intent,
-                        android.content.pm.PackageManager.ResolveInfoFlags.of(android.content.pm.PackageManager.MATCH_DEFAULT_ONLY.toLong())
-                    )
-                } else {
-                    context.packageManager.queryIntentActivities(
-                        intent,
-                        android.content.pm.PackageManager.MATCH_DEFAULT_ONLY
-                    )
-                }
-                for (resolveInfo in resolveInfos) {
-                    val packageName = resolveInfo.activityInfo.packageName
-                    context.grantUriPermission(packageName, uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-
-                context.startActivity(intent)
-                usbLogger.i(TAG, "Launched installer for: ${apkFile.name}")
-            } catch (e: Exception) {
-                val msg = context.getString(R.string.update_failed, e.localizedMessage ?: e.message.orEmpty())
-                Log.e(TAG, msg, e)
-                usbLogger.e(TAG, msg)
-                withContext(Dispatchers.Main) {
-                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
-                }
-            }
+    /** Installs the update package the desktop host copied to this phone; the result lands in [selfUpdateResult]. */
+    fun installAppUpdate() {
+        viewModelScope.launch {
+            _selfUpdateResult.value = selfUpdateInstaller.install()
         }
+    }
+
+    fun consumeSelfUpdateResult() {
+        _selfUpdateResult.value = null
     }
 
     init {
         usbLogger.i(TAG, "ViewModel initialized. Role: ${_usbRole.value}")
-        if (clientServiceController.isServiceRunning.value) {
-            val savedRole = preferencesManager.usbRole
+        if (link.isServiceRunning.value) {
+            val savedRole = session.usbRole
             if (savedRole is UsbRole.Client) {
                 _usbRole.value = savedRole
             }
         }
         startCableMonitor()
         viewModelScope.launch {
-            clientServiceController.clientUiState.collect { state ->
-                if (clientServiceController.isServiceRunning.value || state is UsbUiState.NoDevice || state is UsbUiState.Idle) {
+            link.linkState.collect { state ->
+                if (link.isServiceRunning.value || state is LinkState.NoDevice || state is LinkState.Idle) {
                     _uiState.value = state
                 }
-                if (state is UsbUiState.Success && !state.deviceId.isNullOrBlank()) {
+                if (state is LinkState.Success && !state.deviceId.isNullOrBlank()) {
                     val currentRole = _usbRole.value as? UsbRole.Client
                     if (currentRole?.connectedHostName != state.deviceId) {
                         _usbRole.value = UsbRole.Client(connectedHostName = state.deviceId)
-                        preferencesManager.usbRole = _usbRole.value
+                        session.usbRole = _usbRole.value
                     }
                 }
             }
         }
         viewModelScope.launch {
-            clientServiceController.clientTransferProgress.collect { progress ->
-                if (clientServiceController.isServiceRunning.value) {
+            link.transferProgress.collect { progress ->
+                if (link.isServiceRunning.value) {
                     _progressState.value = progress
                 }
             }
         }
     }
 
-    private var currentAccessory: UsbAccessory? = null
+    private var currentHost: HostAccessory? = null
     private var commandJob: Job? = null
     private var connectJob: Job? = null
     private var cableMonitorJob: Job? = null
@@ -244,7 +123,7 @@ class UsbTransferViewModel @Inject constructor(
     private fun startCableMonitor() {
         cableMonitorJob?.cancel()
         cableMonitorJob = viewModelScope.launch {
-            usbManagerWrapper.observeCableState().collect { isConnected ->
+            link.observeCable().collect { isConnected ->
                 val wasConnected = _isCablePhysicallyConnected.value
                 if (wasConnected != isConnected) {
                     usbLogger.i(TAG, "Physical cable connection state changed: $isConnected")
@@ -252,21 +131,21 @@ class UsbTransferViewModel @Inject constructor(
                 }
 
                 if (!isConnected) {
-                    if (wasConnected || currentAccessory != null || _uiState.value !is UsbUiState.NoDevice) {
+                    if (wasConnected || currentHost != null || _uiState.value !is LinkState.NoDevice) {
                         usbLogger.i(TAG, "USB cable physically unplugged! Triggering disconnect and setting NoDevice state.")
                         disconnect(sendSignal = false)
                     } else {
-                        _uiState.value = UsbUiState.NoDevice
+                        _uiState.value = LinkState.NoDevice
                     }
                 } else {
-                    val hasAccessory = usbManagerWrapper.getAccessories()?.isNotEmpty() == true
+                    val hasHost = link.findHost() != null
                     if (!wasConnected) {
                         usbLogger.i(TAG, "USB cable physically plugged in! Detecting accessory...")
                         detectAndConnect()
-                    } else if (hasAccessory && currentAccessory == null && !isBusyOrConnected()) {
+                    } else if (hasHost && currentHost == null && !isBusyOrConnected()) {
                         usbLogger.i(TAG, "USB Accessory detected! Desktop Host initialized AOA mode. Auto-connecting...")
                         detectAndConnect()
-                    } else if (_uiState.value is UsbUiState.NoDevice && !isBusyOrConnected()) {
+                    } else if (_uiState.value is LinkState.NoDevice && !isBusyOrConnected()) {
                         detectAndConnect()
                     }
                 }
@@ -276,27 +155,25 @@ class UsbTransferViewModel @Inject constructor(
 
     fun detectDevice() {
         usbLogger.d(TAG, "detectDevice: Scanning for USB accessories...")
-        val accessories = usbManagerWrapper.getAccessories()
-        val accessory = accessories?.firstOrNull()
+        val host = link.findHost()
 
-        if (accessory != null) {
-            val hostName = accessory.description?.takeIf { it.isNotBlank() && it != "Handshake Demo" } ?: accessory.model ?: "Desktop Host"
-            usbLogger.i(TAG, "detectDevice: Found USB Accessory - ${accessory.model} (Host: $hostName)")
-            currentAccessory = accessory
-            _uiState.value = UsbUiState.DeviceDetected(name = hostName)
+        if (host != null) {
+            usbLogger.i(TAG, "detectDevice: Found USB Accessory - ${host.model} (Host: ${host.hostName})")
+            currentHost = host
+            _uiState.value = LinkState.DeviceDetected(name = host.hostName)
         } else {
-            usbLogger.w(TAG, "detectDevice: No USB accessory detected.")
-            currentAccessory = null
-            _uiState.value = if (_isCablePhysicallyConnected.value) UsbUiState.Idle else UsbUiState.NoDevice
+            usbLogger.w(TAG, "detectDevice: No USB accessory detected.", null)
+            currentHost = null
+            _uiState.value = if (_isCablePhysicallyConnected.value) LinkState.Idle else LinkState.NoDevice
         }
     }
 
     private fun isBusyOrConnected(): Boolean {
         val state = _uiState.value
-        val isBusyState = state is UsbUiState.Connecting || state is UsbUiState.WaitingForHost || state is UsbUiState.Transferring ||
-            state is UsbUiState.Receiving || state is UsbUiState.Success || 
-            state is UsbUiState.RequestingPermission ||
-            (state is UsbUiState.DeviceDetected && (
+        val isBusyState = state is LinkState.Connecting || state is LinkState.WaitingForHost || state is LinkState.Transferring ||
+            state is LinkState.Receiving || state is LinkState.Success ||
+            state is LinkState.RequestingPermission ||
+            (state is LinkState.DeviceDetected && (
                 state.name.contains("Waiting", ignoreCase = true) ||
                 state.name.contains("Checking", ignoreCase = true) ||
                 state.name.contains("Switching", ignoreCase = true) ||
@@ -309,10 +186,9 @@ class UsbTransferViewModel @Inject constructor(
 
     fun detectAndConnect() {
         if (adoptActiveClient("detectAndConnect")) return
-        if (_uiState.value is UsbUiState.RequestingPermission) {
-            val acc = currentAccessory
-            val hasPerm = acc != null && usbManagerWrapper.hasPermission(acc)
-            if (hasPerm) {
+        if (_uiState.value is LinkState.RequestingPermission) {
+            val host = currentHost
+            if (host != null && link.hasPermission(host)) {
                 usbLogger.i(TAG, "detectAndConnect: Received intent/broadcast while in RequestingPermission and permission is now GRANTED! Proceeding immediately...")
             } else {
                 usbLogger.d(TAG, "detectAndConnect: Actively requesting permission (state: ${_uiState.value}). Ignoring redundant check.")
@@ -323,20 +199,19 @@ class UsbTransferViewModel @Inject constructor(
             return
         }
 
-        val wasError = _uiState.value is UsbUiState.Error
+        val wasError = _uiState.value is LinkState.Error
         detectDevice()
-        val accessory = currentAccessory
+        val host = currentHost
 
         if (wasError) {
             usbLogger.d(TAG, "detectAndConnect: In Error state after previous connection attempt. Waiting for user interaction or physical re-plug.")
             return
         }
 
-        if (accessory != null) {
-            val hostName = accessory.description?.takeIf { it.isNotBlank() && it != "Handshake Demo" } ?: accessory.model ?: "Desktop Host"
-            usbLogger.i(TAG, "detectAndConnect: UsbAccessory detected ($hostName). Desktop Host initialized AOA mode. Auto-connecting as Client...")
-            _usbRole.value = UsbRole.Client(connectedHostName = hostName)
-            preferencesManager.usbRole = _usbRole.value
+        if (host != null) {
+            usbLogger.i(TAG, "detectAndConnect: UsbAccessory detected (${host.hostName}). Desktop Host initialized AOA mode. Auto-connecting as Client...")
+            _usbRole.value = UsbRole.Client(connectedHostName = host.hostName)
+            session.usbRole = _usbRole.value
             requestPermissionAndConnect()
         } else {
             usbLogger.d(TAG, "detectAndConnect: No USB accessory found. Waiting for Desktop Host to initiate AOA connection.")
@@ -349,89 +224,69 @@ class UsbTransferViewModel @Inject constructor(
      * accessory under the service and cut the host off mid-session.
      */
     private fun adoptActiveClient(caller: String): Boolean {
-        if (!clientServiceController.isClientActive()) return false
+        if (!link.isClientActive()) return false
         usbLogger.i(TAG, "$caller: the client service is already connected or waiting for the host; showing it instead of reconnecting")
-        val savedRole = preferencesManager.usbRole
+        val savedRole = session.usbRole
         if (savedRole is UsbRole.Client) _usbRole.value = savedRole
-        _uiState.value = clientServiceController.clientUiState.value
+        _uiState.value = link.linkState.value
         return true
     }
 
     fun requestPermissionAndConnect() {
         if (adoptActiveClient("requestPermissionAndConnect")) return
-        if (currentAccessory == null) {
+        if (currentHost == null) {
             detectDevice()
         }
-        val accessory = currentAccessory
-        val hasPerm = accessory != null && usbManagerWrapper.hasPermission(accessory)
-        if (isBusyOrConnected() && !(_uiState.value is UsbUiState.RequestingPermission && hasPerm)) {
+        val host = currentHost
+        val hasPerm = host != null && link.hasPermission(host)
+        if (isBusyOrConnected() && !(_uiState.value is LinkState.RequestingPermission && hasPerm)) {
             usbLogger.d(TAG, "requestPermissionAndConnect: Already actively connecting or checking (state: ${_uiState.value}, connectJob=${connectJob?.isActive}). Ignoring redundant request.")
             return
         }
 
-        if (accessory == null) {
+        if (host == null) {
             usbLogger.d(TAG, "requestPermissionAndConnect: No accessory available. Physical cable connected: ${_isCablePhysicallyConnected.value}")
-            _uiState.value = if (_isCablePhysicallyConnected.value) UsbUiState.Idle else UsbUiState.NoDevice
+            _uiState.value = if (_isCablePhysicallyConnected.value) LinkState.Idle else LinkState.NoDevice
             return
         }
 
-        _uiState.value = UsbUiState.Connecting
+        _uiState.value = LinkState.Connecting
         connectJob = viewModelScope.launch {
             commandJob?.cancel()
             commandJob = null
-            
-            connectionManager.disconnect()
 
-            if (!usbManagerWrapper.hasPermission(accessory)) {
-                usbLogger.d(TAG, "requestPermissionAndConnect: Requesting permission for accessory ${accessory.model}")
-                _uiState.value = UsbUiState.RequestingPermission
-                usbManagerWrapper.requestPermission(accessory)
-                val granted = withTimeoutOrNull(60_000.milliseconds) {
-                    var isGranted = false
-                    while (isActive) {
-                        if (usbManagerWrapper.hasPermission(accessory)) {
-                            isGranted = true
-                            break
-                        }
-                        val event = withTimeoutOrNull(PERMISSION_POLL_TIMEOUT) { UsbPermissionBus.flow.firstOrNull() }
-                        if (event is UsbPermissionEvent.AccessoryGranted && event.accessory.model == accessory.model && event.accessory.manufacturer == accessory.manufacturer) {
-                            isGranted = true
-                            break
-                        } else if (event is UsbPermissionEvent.AccessoryDenied && event.accessory.model == accessory.model && event.accessory.manufacturer == accessory.manufacturer) {
-                            isGranted = false
-                            break
-                        }
-                    }
-                    isGranted
-                }
-                if (granted == true || usbManagerWrapper.hasPermission(accessory)) {
-                    usbLogger.i(TAG, "requestPermissionAndConnect: Permission GRANTED for accessory ${accessory.model}")
-                    proceedWithAccessory(accessory)
+            link.closeLink()
+
+            if (!link.hasPermission(host)) {
+                usbLogger.d(TAG, "requestPermissionAndConnect: Requesting permission for accessory ${host.model}")
+                _uiState.value = LinkState.RequestingPermission
+                if (link.requestPermission(host)) {
+                    usbLogger.i(TAG, "requestPermissionAndConnect: Permission GRANTED for accessory ${host.model}")
+                    proceedWithHost(host)
                 } else {
-                    usbLogger.w(TAG, "requestPermissionAndConnect: Permission denied or timed out for accessory ${accessory.model}")
-                    _uiState.value = UsbUiState.Error("USB permission denied or timed out")
+                    usbLogger.w(TAG, "requestPermissionAndConnect: Permission denied or timed out for accessory ${host.model}", null)
+                    _uiState.value = LinkState.Error(LinkError.PermissionDenied)
                 }
             } else {
-                usbLogger.d(TAG, "requestPermissionAndConnect: Already have permission for accessory ${accessory.model}")
-                proceedWithAccessory(accessory)
+                usbLogger.d(TAG, "requestPermissionAndConnect: Already have permission for accessory ${host.model}")
+                proceedWithHost(host)
             }
         }
     }
 
-    private suspend fun proceedWithAccessory(accessory: UsbAccessory) {
-        val hostName = accessory.description?.takeIf { it.isNotBlank() && it != "Handshake Demo" } ?: accessory.model ?: "Desktop Host"
-        usbLogger.d(TAG, "proceedWithAccessory: Starting client foreground service for accessory: $hostName...")
-        _uiState.value = UsbUiState.Connecting
-        _usbRole.value = UsbRole.Client(connectedHostName = hostName)
-        preferencesManager.usbRole = _usbRole.value
-        clientServiceController.startService(accessory)
+    private fun proceedWithHost(host: HostAccessory) {
+        usbLogger.d(TAG, "proceedWithHost: Starting client foreground service for accessory: ${host.hostName}...")
+        _uiState.value = LinkState.Connecting
+        _usbRole.value = UsbRole.Client(connectedHostName = host.hostName)
+        session.usbRole = _usbRole.value
+        link.startClient(host)
     }
 
     fun cancelTransfer() {
         commandJob?.cancel()
         commandJob = null
-        _progressState.value = _progressState.value.copy(statusMessage = "Transfer Cancelled ❌", isComplete = true)
-        _uiState.value = UsbUiState.Success("Transfer cancelled.")
+        _progressState.value = _progressState.value.copy(status = TransferStatus.Cancelled, isComplete = true)
+        _uiState.value = LinkState.Success(LinkEvent.TransferCancelled)
     }
 
     fun dismissProgress() {
@@ -446,38 +301,23 @@ class UsbTransferViewModel @Inject constructor(
         commandJob = null
 
         viewModelScope.launch(Dispatchers.IO) {
-            // Attempt to send disconnect packet to Desktop Host
-            try {
-                withTimeoutOrNull(PERMISSION_POLL_TIMEOUT) {
-                    channel.sendSecure(byteArrayOf(4.toByte()))
-                    delay(50.milliseconds)
-                }
-            } catch (e: Exception) {
-                usbLogger.d(TAG, "resetConnection: Remote disconnect signal skipped: ${e.message}")
-            }
+            link.sendDisconnectSignal()
 
             withContext(Dispatchers.Main) {
-                // Stop and reset client service controller
-                clientServiceController.reset()
+                // Stop the service and close the accessory and the secure session.
+                link.resetClient()
+                currentHost = null
 
-                // Clean up hardware connections and crypto session
-                connectionManager.disconnect()
-                channel.disconnect()
-
-                currentAccessory = null
-
-                // Clear persisted preferences
-                preferencesManager.clear()
-                preferencesManager.usbRole = null
-
-                // Reset role and progress
+                // Forget the saved session, the role and the last transfer.
+                session.clear()
+                session.usbRole = null
                 _usbRole.value = null
                 dismissProgress()
 
                 // Check physical cable and reset UI state to Idle so client is ready
-                val isCable = usbManagerWrapper.isUsbCablePhysicallyConnected()
+                val isCable = link.isCableConnected()
                 _isCablePhysicallyConnected.value = isCable
-                _uiState.value = if (isCable) UsbUiState.Idle else UsbUiState.NoDevice
+                _uiState.value = if (isCable) LinkState.Idle else LinkState.NoDevice
 
                 usbLogger.i(TAG, "resetConnection: Reset complete. Ready for Desktop Host connection.")
             }
@@ -492,29 +332,17 @@ class UsbTransferViewModel @Inject constructor(
         commandJob = null
 
         viewModelScope.launch(Dispatchers.IO) {
-            if (sendSignal) {
-                try {
-                    withTimeoutOrNull(PERMISSION_POLL_TIMEOUT) {
-                        channel.sendSecure(byteArrayOf(4.toByte()))
-                        delay(50.milliseconds)
-                    }
-                } catch (e: Exception) {
-                    usbLogger.w(TAG, "disconnect: Failed to send disconnect command to remote", e)
-                }
-            }
+            if (sendSignal) link.sendDisconnectSignal()
 
             withContext(Dispatchers.Main) {
-                clientServiceController.reset()
-                connectionManager.disconnect()
-                channel.disconnect()
+                link.resetClient()
+                currentHost = null
 
-                currentAccessory = null
-
-                if (!sendSignal || !_isCablePhysicallyConnected.value || !usbManagerWrapper.isUsbCablePhysicallyConnected()) {
+                if (!sendSignal || !_isCablePhysicallyConnected.value || !link.isCableConnected()) {
                     usbLogger.i(TAG, "disconnect: Cable unplugged or remote disconnect. Clearing role and setting state to NoDevice.")
                     _usbRole.value = null
-                    preferencesManager.usbRole = null
-                    _uiState.value = UsbUiState.NoDevice
+                    session.usbRole = null
+                    _uiState.value = LinkState.NoDevice
                     dismissProgress()
                 } else {
                     detectDevice()

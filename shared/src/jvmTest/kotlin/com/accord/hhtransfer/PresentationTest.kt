@@ -1,5 +1,10 @@
 package com.accord.hhtransfer
 
+import com.accord.hhtransfer.resources.error_not_connected
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.ConnectionState
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.RemoteFile
@@ -111,7 +116,7 @@ class PresentationTest {
         val viewModel = browser(files)
         viewModel.open("/elsewhere")
         assertEquals("/root", viewModel.state.value.currentPath)
-        assertEquals("No device is connected.", viewModel.state.value.message)
+        assertEquals(uiText(Res.string.error_not_connected), viewModel.state.value.message)
     }
 
     @Test
@@ -121,7 +126,7 @@ class PresentationTest {
         files.calls.clear()
         listOf("../evil", "a/b", "..", " ").forEach(viewModel::createFolder)
         assertTrue(files.calls.isEmpty(), "calls: ${files.calls}")
-        assertTrue(viewModel.state.value.message!!.contains("not a valid"))
+        assertEquals(ValidationProblem.NameUnusable(" ").toUiText(), viewModel.state.value.message)
     }
 
     @Test

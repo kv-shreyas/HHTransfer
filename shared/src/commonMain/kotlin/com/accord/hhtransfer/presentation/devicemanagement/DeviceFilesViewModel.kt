@@ -22,6 +22,26 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.uiPlural
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.domain.model.ValidationProblem
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.files_phone_disconnected
+import com.accord.hhtransfer.resources.files_copies_failed
+import com.accord.hhtransfer.resources.files_delete_database_warning
+import com.accord.hhtransfer.resources.files_delete_phone_warning
+import com.accord.hhtransfer.resources.files_deleted
+import com.accord.hhtransfer.resources.files_sending
+import com.accord.hhtransfer.resources.files_copying
+import com.accord.hhtransfer.resources.files_added
+import com.accord.hhtransfer.resources.files_adding_to_phone
+import com.accord.hhtransfer.resources.files_queued
+import com.accord.hhtransfer.resources.files_work_directory
+import com.accord.hhtransfer.resources.count_item
+import com.accord.hhtransfer.resources.count_transfer
+import com.accord.hhtransfer.resources.count_copy
 
 sealed interface FileEditor {
     val name: String
@@ -32,7 +52,7 @@ sealed interface FileEditor {
 
 sealed interface FileConfirmation {
     /** [warning] flags something SmartNav needs, such as its open database. */
-    data class Delete(val entries: List<FileEntry>, val warning: String? = null) : FileConfirmation
+    data class Delete(val entries: List<FileEntry>, val warning: UiText? = null) : FileConfirmation
 
     /** Copying would replace [names] at the destination. */
     data class Replace(val names: List<String>, val destination: String, val action: PendingCopy) : FileConfirmation
@@ -42,7 +62,7 @@ sealed interface FileConfirmation {
 sealed interface PendingCopy {
     data class AddToDesktop(val sourcePath: String, val directory: String) : PendingCopy
     data class AddToPhone(val deviceId: String, val requests: List<TransferRequest>) : PendingCopy
-    data class Transfer(val deviceId: String, val requests: List<TransferRequest>, val label: String) : PendingCopy
+    data class Transfer(val deviceId: String, val requests: List<TransferRequest>, val label: UiText) : PendingCopy
 }
 
 data class DeviceFilesUiState(
@@ -61,8 +81,8 @@ data class DeviceFilesUiState(
     val confirmation: FileConfirmation? = null,
     /** Transfers this screen queued that haven't finished, so the list refreshes when they do. */
     val pending: Set<Long> = emptySet(),
-    val message: String? = null,
-    val error: String? = null,
+    val message: UiText? = null,
+    val error: UiText? = null,
 ) {
     /** The top of what can be browsed: the work directory, or SmartNav's folder on the phone. */
     val root: String get() = if (source == DataSource.Desktop) workDirectory.trimEnd('/') else SmartNavLayout.APP_ROOT
@@ -80,13 +100,13 @@ data class DeviceFilesUiState(
     val relativePath: String get() = currentPath.trimEnd('/').removePrefix(root).trim('/')
 
     /** Labels and paths from the root down to [currentPath]. */
-    val breadcrumb: List<Pair<String, String>>
+    val breadcrumb: List<Pair<UiText, String>>
         get() {
-            val top = (if (source == DataSource.Desktop) "Work directory" else "SmartNavV3") to root
+            val top = (if (source == DataSource.Desktop) uiText(Res.string.files_work_directory) else UiText.Raw(SmartNavLayout.APP_DIR_NAME)) to root
             var path = root
             return listOf(top) + relativePath.split('/').filter { it.isNotEmpty() }.map { part ->
                 path = RemotePath.join(path, part)
-                part to path
+                UiText.Raw(part) to path
             }
         }
 
@@ -136,7 +156,7 @@ class DeviceFilesViewModel(
             source.deviceId in wasConnected && source.deviceId !in ids -> _state.update {
                 it.copy(
                     entries = emptyList(), checked = emptySet(), editor = null, confirmation = null, currentPath = it.root,
-                    message = "${it.phoneLabel} was disconnected, so its files were cleared. They are listed again when it reconnects.",
+                    message = uiText(Res.string.files_phone_disconnected, it.phoneLabel.orEmpty()),
                 )
             }
             source.deviceId !in wasConnected && source.deviceId in ids -> openSource(source)
@@ -152,7 +172,7 @@ class DeviceFilesViewModel(
         val failed = pending.count { id -> byId[id]?.status is com.accord.hhtransfer.presentation.transfer.TransferStatus.Failed }
         _state.update { it.copy(pending = stillRunning) }
         if (stillRunning.isEmpty()) {
-            if (failed > 0) _state.update { it.copy(error = "${plural(failed, "copy", "copies")} failed. The Transfers screen says why.") }
+            if (failed > 0) _state.update { it.copy(error = uiText(Res.string.files_copies_failed, uiPlural(Res.plurals.count_copy, failed))) }
             refresh()
         }
     }
@@ -200,7 +220,7 @@ class DeviceFilesViewModel(
             _state.update { s ->
                 result.fold(
                     { entries -> s.copy(entries = entries, isLoading = false, checked = s.checked.filterTo(mutableSetOf()) { p -> entries.any { it.path == p } }) },
-                    { error -> s.copy(entries = emptyList(), isLoading = false, error = error.message) },
+                    { error -> s.copy(entries = emptyList(), isLoading = false, error = error.toUiText()) },
                 )
             }
         }
@@ -240,14 +260,14 @@ class DeviceFilesViewModel(
 
     fun closeEditor() = _state.update { it.copy(editor = null) }
 
-    fun editorProblem(editor: FileEditor): String? {
+    fun editorProblem(editor: FileEditor): ValidationProblem? {
         val name = editor.name.trim()
         val unchanged = editor is FileEditor.Rename && name == editor.entry.name
         return when {
-            name.isEmpty() -> "Enter a name."
-            !RemotePath.isValidName(name) -> "A name can't contain / or \\, or be . or .."
+            name.isEmpty() -> ValidationProblem.NameBlank
+            !RemotePath.isValidName(name) -> ValidationProblem.FileNameInvalid
             unchanged -> null
-            _state.value.entries.any { it.name.equals(name, ignoreCase = true) } -> "$name is already here."
+            _state.value.entries.any { it.name.equals(name, ignoreCase = true) } -> ValidationProblem.FileAlreadyHere(name)
             else -> null
         }
     }
@@ -274,7 +294,7 @@ class DeviceFilesViewModel(
             }
             result
                 .onSuccess { _state.update { it.copy(editor = null) } }
-                .onFailure { error -> _state.update { it.copy(error = error.message) } }
+                .onFailure { error -> _state.update { it.copy(error = error.toUiText()) } }
         }
     }
 
@@ -286,8 +306,8 @@ class DeviceFilesViewModel(
         val database = RemotePath.join(SmartNavDatabase.REMOTE_DIRECTORY, SmartNavDatabase.FILE_NAME)
         val warning = when {
             phone && entries.any { it.path == database || it.path == SmartNavDatabase.REMOTE_DIRECTORY } ->
-                "This includes SmartNav's database, which SmartNav has open. SmartNav loses its waypoints, routes and zones until a database is put back."
-            phone -> "They are deleted from the phone, not moved to a bin."
+                uiText(Res.string.files_delete_database_warning)
+            phone -> uiText(Res.string.files_delete_phone_warning)
             else -> null
         }
         _state.update { it.copy(confirmation = FileConfirmation.Delete(entries, warning)) }
@@ -304,11 +324,11 @@ class DeviceFilesViewModel(
                 }
                 result.onFailure { error ->
                     failed++
-                    _state.update { it.copy(error = error.message) }
+                    _state.update { it.copy(error = error.toUiText()) }
                 }
             }
             val deleted = entries.size - failed
-            _state.update { it.copy(checked = it.checked - entries.map { e -> e.path }.toSet(), message = if (deleted > 0) "Deleted ${plural(deleted, "item")}." else null) }
+            _state.update { it.copy(checked = it.checked - entries.map { e -> e.path }.toSet(), message = if (deleted > 0) uiText(Res.string.files_deleted, uiPlural(Res.plurals.count_item, deleted)) else null) }
         }
     }
 
@@ -324,7 +344,7 @@ class DeviceFilesViewModel(
                 DataSource.Desktop -> confirmOrRun(listOf(picked.name), directory, PendingCopy.AddToDesktop(picked.path, directory))
                 is DataSource.Phone -> {
                     val requests = if (folder) {
-                        workspace.readFolder(picked.path).getOrElse { error -> return@launch _state.update { it.copy(error = error.message) } }
+                        workspace.readFolder(picked.path).getOrElse { error -> return@launch _state.update { it.copy(error = error.toUiText()) } }
                             .let { UploadItem.Folder(it, directory).requests(emptySet()) }
                     } else {
                         listOf(TransferRequest.SendFile(picked.path, directory, picked.name))
@@ -347,17 +367,17 @@ class DeviceFilesViewModel(
             val requests = mutableListOf<TransferRequest>()
             for (entry in entries) {
                 requests += if (entry.isDirectory) {
-                    workspace.readFolder(entry.path).getOrElse { error -> return@launch _state.update { it.copy(error = error.message) } }
+                    workspace.readFolder(entry.path).getOrElse { error -> return@launch _state.update { it.copy(error = error.toUiText()) } }
                         .let { UploadItem.Folder(it, remoteDirectory).requests(emptySet()) }
                 } else {
                     listOf(TransferRequest.SendFile(entry.path, remoteDirectory, entry.name))
                 }
             }
             val existing = remote.list(deviceId, remoteDirectory).getOrDefault(emptyList()).map { it.name }.toSet()
-            val name = state.devices.firstOrNull { it.id == deviceId }?.label ?: "the phone"
+            val name = state.devices.firstOrNull { it.id == deviceId }?.label ?: deviceId
             confirmOrRun(
                 entries.map { it.name }.filter { it in existing }, remoteDirectory,
-                PendingCopy.Transfer(deviceId, requests, "Sending ${plural(entries.size, "item")} to $name."),
+                PendingCopy.Transfer(deviceId, requests, uiText(Res.string.files_sending, uiPlural(Res.plurals.count_item, entries.size), name)),
                 checkExisting = false,
             )
         }
@@ -380,7 +400,7 @@ class DeviceFilesViewModel(
             val existing = localFiles.list(localDirectory).getOrDefault(emptyList()).map { it.name }.toSet()
             confirmOrRun(
                 entries.map { it.name }.filter { it in existing }, localDirectory,
-                PendingCopy.Transfer(source.deviceId, requests, "Copying ${plural(entries.size, "item")} to this computer."),
+                PendingCopy.Transfer(source.deviceId, requests, uiText(Res.string.files_copying, uiPlural(Res.plurals.count_item, entries.size))),
                 checkExisting = false,
             )
         }
@@ -405,18 +425,18 @@ class DeviceFilesViewModel(
         when (action) {
             is PendingCopy.AddToDesktop -> work {
                 workspace.copyInto(action.sourcePath, action.directory)
-                    .onSuccess { _state.update { it.copy(message = "Added ${action.sourcePath.substringAfterLast('/')}.") } }
-                    .onFailure { error -> _state.update { it.copy(error = error.message) } }
+                    .onSuccess { _state.update { it.copy(message = uiText(Res.string.files_added, action.sourcePath.substringAfterLast('/'))) } }
+                    .onFailure { error -> _state.update { it.copy(error = error.toUiText()) } }
             }
-            is PendingCopy.AddToPhone -> queue(action.deviceId, action.requests, "Adding to the phone.")
+            is PendingCopy.AddToPhone -> queue(action.deviceId, action.requests, uiText(Res.string.files_adding_to_phone))
             is PendingCopy.Transfer -> queue(action.deviceId, action.requests, action.label)
         }
     }
 
-    private fun queue(deviceId: String, requests: List<TransferRequest>, label: String) {
+    private fun queue(deviceId: String, requests: List<TransferRequest>, label: UiText) {
         if (requests.isEmpty()) return
         val ids = requests.map { transfers.enqueue(deviceId, it) }
-        _state.update { it.copy(pending = it.pending + ids, checked = emptySet(), message = "$label ${plural(requests.size, "transfer")} queued.") }
+        _state.update { it.copy(pending = it.pending + ids, checked = emptySet(), message = uiText(Res.string.files_queued, label, uiPlural(Res.plurals.count_transfer, requests.size))) }
     }
 
     fun resolveConfirmation(confirmed: Boolean) {
@@ -444,4 +464,3 @@ class DeviceFilesViewModel(
     }
 }
 
-private fun plural(count: Int, one: String, many: String = one + "s") = if (count == 1) "1 $one" else "$count $many"

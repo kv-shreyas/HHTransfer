@@ -45,6 +45,8 @@ import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.presentation.common.titleRes
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun LogsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, formatter: DisplayFormatter, onOverview: () -> Unit) {
@@ -64,7 +66,7 @@ internal fun LogsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, form
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Tile(if (log == SmartNavLog.Dev) Icons.Outlined.Terminal else Icons.Outlined.SatelliteAlt, HHTheme.colors.logsTile, size = 40.dp)
                         Column(Modifier.weight(1f)) {
-                            Text(log.title, style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(log.titleRes), style = MaterialTheme.typography.titleMedium)
                             val size = single?.folders?.firstOrNull { it.name == log.directoryName }?.let { " · ${formatter.size(it.sizeBytes)}" }.orEmpty()
                             PathText(log.remotePath + size)
                         }

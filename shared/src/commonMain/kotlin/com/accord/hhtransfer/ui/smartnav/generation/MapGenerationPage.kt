@@ -43,6 +43,7 @@ import com.accord.hhtransfer.ui.smartnav.Muted
 import com.accord.hhtransfer.ui.smartnav.Pill
 import com.accord.hhtransfer.ui.smartnav.Tile
 import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.presentation.common.asString
 
 private enum class GenerationTab(val title: String) {
     Vector("Vector map"),
@@ -127,5 +128,5 @@ internal fun MapGenerationPage(
         }
     }
 
-    state.notice?.let { ErrorDialog("Map generation", it, onDismiss = viewModel::dismissNotice) }
+    state.notice?.let { ErrorDialog("Map generation", it.asString(), onDismiss = viewModel::dismissNotice) }
 }

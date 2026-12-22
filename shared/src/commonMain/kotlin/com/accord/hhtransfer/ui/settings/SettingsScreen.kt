@@ -1,5 +1,7 @@
 package com.accord.hhtransfer.ui.settings
 
+import com.accord.hhtransfer.presentation.common.asString
+import com.accord.hhtransfer.presentation.common.labelRes
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel
 import androidx.compose.foundation.background
@@ -8,8 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,20 +24,11 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ExitToApp
-import androidx.compose.material.icons.outlined.Build
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DriveFolderUpload
 import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,31 +37,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.accord.hhtransfer.domain.model.AccentColor
-import com.accord.hhtransfer.domain.model.AppSettings
-import com.accord.hhtransfer.domain.model.ThemeMode
-import com.accord.hhtransfer.presentation.settings.AppInfo
 import com.accord.hhtransfer.presentation.settings.SettingsViewModel
 import com.accord.hhtransfer.presentation.smartnav.SmartNavConfirmation
-import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
-import com.accord.hhtransfer.ui.components.BrandLogo
 import com.accord.hhtransfer.ui.components.ErrorBanner
 import com.accord.hhtransfer.ui.components.ScreenHeader
 import com.accord.hhtransfer.ui.components.TooltipIconButton
-import com.accord.hhtransfer.ui.smartnav.Card
 import com.accord.hhtransfer.ui.smartnav.ConflictDialog
-import com.accord.hhtransfer.ui.smartnav.Eyebrow
 import com.accord.hhtransfer.ui.smartnav.Muted
-import com.accord.hhtransfer.ui.smartnav.Pill
-import com.accord.hhtransfer.ui.smartnav.SecondaryButton
-import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
-import com.accord.hhtransfer.ui.theme.onSwatch
-import com.accord.hhtransfer.ui.theme.swatch
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.outlined.Info
@@ -90,15 +67,9 @@ import com.accord.hhtransfer.ui.smartnav.Tile
 import com.accord.hhtransfer.ui.theme.CardBorderWidth
 import com.accord.hhtransfer.ui.theme.Tone
 import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.common_choose
 import com.accord.hhtransfer.resources.common_dismiss
-import com.accord.hhtransfer.resources.common_open_folder
-import com.accord.hhtransfer.resources.settings_accent
-import com.accord.hhtransfer.resources.settings_accent_colour
-import com.accord.hhtransfer.resources.settings_application
 import com.accord.hhtransfer.resources.settings_base_exists_intro
 import com.accord.hhtransfer.resources.settings_base_exists_title
-import com.accord.hhtransfer.resources.settings_base_ready
 import com.accord.hhtransfer.resources.settings_cat_about
 import com.accord.hhtransfer.resources.settings_cat_about_desc
 import com.accord.hhtransfer.resources.settings_cat_account
@@ -110,20 +81,9 @@ import com.accord.hhtransfer.resources.settings_cat_folders_desc
 import com.accord.hhtransfer.resources.settings_cat_phone_app
 import com.accord.hhtransfer.resources.settings_cat_phone_app_desc
 import com.accord.hhtransfer.resources.settings_choose_category
-import com.accord.hhtransfer.resources.settings_colour_mode
-import com.accord.hhtransfer.resources.settings_exit
-import com.accord.hhtransfer.resources.settings_exit_desc
-import com.accord.hhtransfer.resources.settings_exit_section
-import com.accord.hhtransfer.resources.settings_exit_title
-import com.accord.hhtransfer.resources.settings_generate_base
 import com.accord.hhtransfer.resources.settings_keep_existing
 import com.accord.hhtransfer.resources.settings_keep_existing_hint
-import com.accord.hhtransfer.resources.settings_name
-import com.accord.hhtransfer.resources.settings_no_base
-import com.accord.hhtransfer.resources.settings_smartnav_staging
-import com.accord.hhtransfer.resources.settings_staging_desc
 import com.accord.hhtransfer.resources.settings_staging_folder
-import com.accord.hhtransfer.resources.settings_staging_title
 import com.accord.hhtransfer.resources.settings_summary_appearance
 import com.accord.hhtransfer.resources.settings_summary_no_base
 import com.accord.hhtransfer.resources.settings_summary_not_signed_in
@@ -131,20 +91,12 @@ import com.accord.hhtransfer.resources.settings_summary_phone_app
 import com.accord.hhtransfer.resources.settings_summary_signed_in_as
 import com.accord.hhtransfer.resources.settings_summary_staging_ready
 import com.accord.hhtransfer.resources.settings_summary_version
-import com.accord.hhtransfer.resources.settings_theme
 import com.accord.hhtransfer.resources.settings_title
-import com.accord.hhtransfer.resources.settings_version
-import com.accord.hhtransfer.resources.settings_work_directory
-import com.accord.hhtransfer.resources.settings_work_directory_desc
-import com.accord.hhtransfer.resources.settings_work_directory_move_hint
-import com.accord.hhtransfer.resources.settings_work_directory_title
-import com.accord.hhtransfer.resources.settings_work_directory_used_by
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.StringResource
-import com.accord.hhtransfer.resources.settings_accent_content_description
 
 /** The groups Settings is split into, each listed on the left with a summary of what it holds. */
-private enum class SettingsCategory(val title: StringResource, val description: StringResource) {
+enum class SettingsCategory(val title: StringResource, val description: StringResource) {
     Appearance(Res.string.settings_cat_appearance, Res.string.settings_cat_appearance_desc),
     Folders(Res.string.settings_cat_folders, Res.string.settings_cat_folders_desc),
     PhoneApp(Res.string.settings_cat_phone_app, Res.string.settings_cat_phone_app_desc),
@@ -196,10 +148,10 @@ fun SettingsScreen(
 
     // A one-line summary of each category's current values, shown under its name in the list.
     val summaries = mapOf(
-        SettingsCategory.Appearance to stringResource(Res.string.settings_summary_appearance, state.settings.themeMode.label, state.settings.accent.label),
+        SettingsCategory.Appearance to stringResource(Res.string.settings_summary_appearance, stringResource(state.settings.themeMode.labelRes), stringResource(state.settings.accent.labelRes)),
         SettingsCategory.Folders to if (smartNav.baseStructureReady) stringResource(Res.string.settings_summary_staging_ready) else stringResource(Res.string.settings_summary_no_base),
         SettingsCategory.PhoneApp to stringResource(Res.string.settings_summary_phone_app),
-        SettingsCategory.Account to (signedIn?.session?.role?.let { stringResource(Res.string.settings_summary_signed_in_as, it.label) } ?: stringResource(Res.string.settings_summary_not_signed_in)),
+        SettingsCategory.Account to (signedIn?.session?.role?.let { stringResource(Res.string.settings_summary_signed_in_as, stringResource(it.labelRes)) } ?: stringResource(Res.string.settings_summary_not_signed_in)),
         SettingsCategory.About to stringResource(Res.string.settings_summary_version, state.app.version),
     )
     val warnings = setOfNotNull(SettingsCategory.Folders.takeIf { !smartNav.baseStructureReady })
@@ -210,7 +162,7 @@ fun SettingsScreen(
         val content: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 CategoryHeading(selected)
-                state.error?.let { ErrorBanner(it, onDismiss = viewModel::dismissError) }
+                state.error?.let { ErrorBanner(it.asString(), onDismiss = viewModel::dismissError) }
                 when (selected) {
                     SettingsCategory.Appearance -> AppearanceSection(state.settings, darkTheme, viewModel)
                     SettingsCategory.Folders -> {
@@ -258,7 +210,7 @@ fun SettingsScreen(
     }
 }
 
-private val SettingsCategory.icon: ImageVector
+internal val SettingsCategory.icon: ImageVector
     get() = when (this) {
         SettingsCategory.Appearance -> Icons.Outlined.Palette
         SettingsCategory.Folders -> Icons.Outlined.FolderOpen
@@ -343,193 +295,14 @@ private fun CategoryHeading(category: SettingsCategory) {
     }
 }
 
-@Composable
-private fun AppearanceSection(settings: AppSettings, darkTheme: Boolean, viewModel: SettingsViewModel) {
-    Section(stringResource(Res.string.settings_theme)) {
-        SettingRow(stringResource(Res.string.settings_colour_mode), null) {
-            SingleChoiceSegmentedButtonRow {
-                ThemeMode.entries.forEachIndexed { i, mode ->
-                    SegmentedButton(
-                        selected = settings.themeMode == mode,
-                        onClick = { viewModel.setThemeMode(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(i, ThemeMode.entries.size),
-                        modifier = Modifier.height(36.dp),
-                    ) { Text(mode.label, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
-                }
-            }
-        }
-    }
-    Section(stringResource(Res.string.settings_accent_colour)) {
-        Text(stringResource(Res.string.settings_accent), style = MaterialTheme.typography.titleSmall)
-        AccentPicker(settings.accent, darkTheme, viewModel::setAccent)
-    }
-}
-
-/**
- * This computer's own data: the waypoints and routes database, fetched track logs, and what Device
- * management saves to This Computer. Kept apart from the staging folder, which only holds what Clone sends.
- */
-@Composable
-private fun WorkDirectorySection(path: String, viewModel: SettingsViewModel) {
-    Section(stringResource(Res.string.settings_work_directory)) {
-        SettingRow(stringResource(Res.string.settings_work_directory_title), stringResource(Res.string.settings_work_directory_desc)) {
-            Pill(stringResource(Res.string.settings_work_directory_used_by), HHTheme.colors.info)
-        }
-        Text(
-            path,
-            style = CodeTextStyle,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.small)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        )
-        @OptIn(ExperimentalLayoutApi::class)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton(stringResource(Res.string.common_choose), viewModel::chooseWorkDirectory, icon = Icons.Outlined.DriveFolderUpload)
-            SecondaryButton(stringResource(Res.string.common_open_folder), { viewModel.openFolder(path) }, icon = Icons.Outlined.FolderOpen)
-        }
-        Muted(stringResource(Res.string.settings_work_directory_move_hint))
-    }
-}
-
-/** The only place the staging folder is chosen or generated; SmartNav's pages show it and link here. */
-@Composable
-private fun WorkspaceSection(smartNav: SmartNavUiState, viewModel: SmartNavViewModel, onOpenFolder: () -> Unit) {
-    Section(stringResource(Res.string.settings_smartnav_staging)) {
-        SettingRow(stringResource(Res.string.settings_staging_title), stringResource(Res.string.settings_staging_desc)) {
-            if (smartNav.baseStructureReady) {
-                Pill(stringResource(Res.string.settings_base_ready), HHTheme.colors.success, dot = true)
-            } else {
-                Pill(stringResource(Res.string.settings_no_base), HHTheme.colors.warning, dot = true)
-            }
-        }
-        Text(
-            smartNav.workspacePath,
-            style = CodeTextStyle,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.small)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        )
-        @OptIn(ExperimentalLayoutApi::class)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton(stringResource(Res.string.common_choose), viewModel::chooseWorkspace, icon = Icons.Outlined.DriveFolderUpload)
-            SecondaryButton(
-                stringResource(Res.string.settings_generate_base),
-                viewModel::generateBaseStructure,
-                enabled = !smartNav.isWorking,
-                icon = Icons.Outlined.Build,
-            )
-            SecondaryButton(stringResource(Res.string.common_open_folder), onOpenFolder, icon = Icons.Outlined.FolderOpen)
-        }
-        smartNav.error?.let { ErrorBanner(it, onDismiss = viewModel::dismissMessage) }
-        smartNav.message?.let { SuccessBanner(it, viewModel::dismissMessage) }
-    }
-}
-
-@Composable
-private fun AboutSection(app: AppInfo, onExit: () -> Unit) {
-    BrandLogo(Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp), maxWidth = 220.dp)
-    Section(stringResource(Res.string.settings_application)) {
-        InfoRow(stringResource(Res.string.settings_name), app.name)
-        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
-        InfoRow(stringResource(Res.string.settings_version), app.version)
-    }
-    Section(stringResource(Res.string.settings_exit_section)) {
-        SettingRow(stringResource(Res.string.settings_exit_title), stringResource(Res.string.settings_exit_desc)) {
-            TextButton(onExit, shape = MaterialTheme.shapes.small) {
-                Icon(Icons.AutoMirrored.Outlined.ExitToApp, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-                Text(stringResource(Res.string.settings_exit), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp))
-            }
-        }
-    }
-}
-
-@Composable
-internal fun Section(title: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.padding(start = 4.dp)) { Eyebrow(title) }
-        Card(Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { content() }
-        }
-    }
-}
-
-/** A setting's name and description with its control beside it, or below it when the card is narrow. */
-@Composable
-internal fun SettingRow(title: String, description: String?, control: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val label: @Composable (Modifier) -> Unit = { modifier ->
-            Column(modifier) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                description?.let { Muted(it) }
-            }
-        }
-        if (maxWidth < STACKED_ROW_MAX_WIDTH) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                label(Modifier)
-                control()
-            }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                label(Modifier.weight(1f))
-                control()
-            }
-        }
-    }
-}
-
-/** One swatch per accent, named underneath, so the choice never rests on colour alone. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AccentPicker(selected: AccentColor, darkTheme: Boolean, onSelect: (AccentColor) -> Unit) {
-    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        AccentColor.entries.forEach { accent ->
-            val isSelected = accent == selected
-            val accentDescription = stringResource(Res.string.settings_accent_content_description, accent.label)
-            Column(
-                Modifier.width(68.dp)
-                    .selectable(isSelected, role = Role.RadioButton, onClick = { onSelect(accent) })
-                    .semantics { contentDescription = accentDescription }
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Box(
-                    Modifier.size(36.dp)
-                        .border(2.dp, if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
-                        .padding(4.dp)
-                        .background(accent.swatch(darkTheme), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (isSelected) Icon(Icons.Outlined.Check, contentDescription = null, tint = accent.onSwatch(darkTheme), modifier = Modifier.size(16.dp))
-                }
-                Text(
-                    accent.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun InfoRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Muted(label, Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-// Wide enough for the category list beside a comfortably wide options pane.
 private val SIDE_LIST_MIN_WIDTH = 860.dp
+
 private val SIDE_LIST_WIDTH = 300.dp
+
 private val COMPACT_MAX_WIDTH = 600.dp
 // A card narrower than this stacks each setting's control under its description.
-private val STACKED_ROW_MAX_WIDTH = 460.dp
+
+internal val STACKED_ROW_MAX_WIDTH = 460.dp
 
 @Composable
 internal fun SuccessBanner(text: String, onDismiss: () -> Unit) {

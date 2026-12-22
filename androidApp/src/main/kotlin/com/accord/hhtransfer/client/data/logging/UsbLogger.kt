@@ -18,13 +18,14 @@ import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.accord.hhtransfer.client.domain.repo.ClientLog
 
 @Singleton
 class UsbLogger @Inject constructor(
     @param:ApplicationContext private val context: Context
-) : ILogger {
+) : ILogger, ClientLog {
     private val _logLines = MutableStateFlow<List<String>>(emptyList())
-    val logLines: StateFlow<List<String>> = _logLines.asStateFlow()
+    override val logLines: StateFlow<List<String>> = _logLines.asStateFlow()
 
     private val logFile: File? by lazy {
         try {
@@ -96,11 +97,11 @@ class UsbLogger @Inject constructor(
     override fun w(tag: String, message: String, throwable: Throwable?) = log("WARN", tag, message, throwable)
     override fun e(tag: String, message: String, throwable: Throwable?) = log("ERROR", tag, message, throwable)
 
-    fun getLogFilePath(): String {
+    override fun getLogFilePath(): String {
         return logFile?.absolutePath ?: "Unavailable"
     }
 
-    fun clearLogs() {
+    override fun clearLogs() {
         synchronized(_logLines) {
             _logLines.value = emptyList()
         }

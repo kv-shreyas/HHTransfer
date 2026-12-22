@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ValidationProblem, as presentation.common.toUiText words it -->
+    <string name="validation_name_blank">Enter a name.</string>
+    <string name="validation_name_too_long">Use at most %1$s characters.</string>
+    <string name="validation_name_taken">%1$s is already used.</string>
+    <string name="validation_theme_name_blank">Give the theme a name.</string>
+    <string name="validation_theme_name_too_long">Keep the name under %1$s characters.</string>
+    <string name="validation_theme_name_forbidden">A name can't contain \ / : * ? " &lt; &gt; |</string>
+    <string name="validation_theme_name_dot">A name can't start with a dot.</string>
+    <string name="validation_theme_folder_name">%1$s can't name a theme folder: %2$s</string>
+    <string name="validation_coordinates_missing">Enter a latitude and longitude in decimal degrees.</string>
+    <string name="validation_latitude_range">Latitude must be between -90 and 90.</string>
+    <string name="validation_altitude">Enter the altitude in metres.</string>
+    <string name="validation_altitude_optional">Enter the altitude in metres, or leave it at 0.</string>
+    <string name="validation_longitude_range">Longitude must be between -180 and 180.</string>
+    <string name="validation_route_too_few">A route needs at least %1$s points.</string>
+    <string name="validation_route_too_many">A route can have at most %1$s points.</string>
+    <string name="validation_route_repeats">A waypoint can be in a route only once.</string>
+    <string name="validation_zone_origin_latitude">Latitude of origin must be between -90 and 90.</string>
+    <string name="validation_zone_central_meridian">Central meridian must be between -180 and 180.</string>
+    <string name="validation_zone_standard_parallels">Standard parallels must be between -90 and 90.</string>
+    <string name="validation_zone_scaling_factor">Scaling factor must be more than 0.</string>
+    <string name="validation_zone_bounds_latitude">Bounding latitudes must be between -90 and 90.</string>
+    <string name="validation_zone_bounds_longitude">Bounding longitudes must be between -180 and 180.</string>
+    <string name="validation_zone_latitude_order">Minimum latitude must be less than maximum latitude.</string>
+    <string name="validation_zone_longitude_order">Minimum longitude must be less than maximum longitude.</string>
+    <string name="validation_not_a_number">Enter every value as a number.</string>
+    <string name="validation_combine_too_few">Choose at least two maps to combine.</string>
+    <string name="validation_combine_no_raster">Add at least one raster map: vector maps are drawn where the raster maps have tiles.</string>
+    <string name="validation_combined_map_exists">%1$s is already in the staging folder. Pick another name.</string>
+    <string name="validation_map_name_blank">Give the map a name.</string>
+    <string name="validation_map_no_osm">Add at least one .osm.pbf file.</string>
+    <string name="validation_map_sources_not_osm">Sources must be OpenStreetMap .osm.pbf files.</string>
+    <string name="validation_map_area_inverted">The area's south must be below its north, and its west left of its east.</string>
+    <string name="validation_map_area_range">The area must be within latitude ±85 and longitude ±180.</string>
+    <string name="validation_map_start_zoom_range">The start zoom must be from 0 to 21.</string>
+    <string name="validation_map_start_zoom_whole">The start zoom must be a whole number.</string>
+    <string name="validation_map_degrees">Enter the %1$s as a number of degrees.</string>
+    <string name="validation_map_no_images">Add at least one image.</string>
+    <string name="validation_map_min_zoom_range">The lowest zoom must be from 0 to 22.</string>
+    <string name="validation_map_max_zoom_range">The highest zoom must be from 0 to 22.</string>
+    <string name="validation_map_max_below_min">The highest zoom must not be below the lowest.</string>
+    <string name="validation_map_min_zoom_whole">The lowest zoom must be a whole number.</string>
+    <string name="validation_map_max_zoom_whole">The highest zoom must be a whole number, or empty.</string>
+    <string name="validation_map_quality_range">JPEG quality must be from 1 to 100.</string>
+    <string name="validation_map_quality_whole">JPEG quality must be a whole number.</string>
+    <string name="validation_file_name_invalid">A name can't contain / or \, or be . or ..</string>
+    <string name="validation_file_already_here">%1$s is already here.</string>
+    <!-- Map-making form fields, for validation_map_degrees -->
+    <string name="map_field_south">south</string>
+    <string name="map_field_west">west</string>
+    <string name="map_field_north">north</string>
+    <string name="map_field_east">east</string>
+    <string name="map_field_startlatitude">start latitude</string>
+    <string name="map_field_startlongitude">start longitude</string>
+</resources>

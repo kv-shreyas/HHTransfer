@@ -9,11 +9,11 @@ import android.os.StatFs
 import com.accord.hhtransfer.client.data.logging.UsbLogger
 import com.accord.hhtransfer.client.data.update.UpdateProgressReporter
 import com.accord.hhtransfer.client.data.usb.storage.AndroidFilePathResolver
-import com.accord.hhtransfer.client.domain.command.OsUpdatePhase
-import com.accord.hhtransfer.client.domain.command.OsUpdateResult
-import com.accord.hhtransfer.client.domain.command.OsUpdateStart
-import com.accord.hhtransfer.client.domain.command.OsUpdateStartReply
-import com.accord.hhtransfer.client.domain.command.OsUpdateStatus
+import com.accord.hhtransfer.client.data.usb.protocol.OsUpdatePhase
+import com.accord.hhtransfer.client.data.usb.protocol.OsUpdateResult
+import com.accord.hhtransfer.client.data.usb.protocol.OsUpdateStart
+import com.accord.hhtransfer.client.data.usb.protocol.OsUpdateStartReply
+import com.accord.hhtransfer.client.data.usb.protocol.OsUpdateStatus
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
@@ -25,6 +25,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.accord.hhtransfer.client.R
 
 /**
  * "OS Update on the Go": SmartNav_V3's OsUpdateManager, run by this app for the host.
@@ -83,7 +84,7 @@ class OsUpdateJob @Inject constructor(
         }
 
         current = OsUpdateStatus(OsUpdatePhase.RUNNING, step = "Starting", osVersion = Build.DISPLAY.orEmpty())
-        progress.started("Updating the OS", "Starting the OS update from the desktop…", 0)
+        progress.started(progress.text(R.string.update_os_title), progress.text(R.string.update_os_starting), 0)
         engine.apply(payload.absolutePath, headers)?.let { reason ->
             finish(OsUpdateResult.FAILED, reason, errorCode = -1)
             return reject(reason)
@@ -123,21 +124,21 @@ class OsUpdateJob @Inject constructor(
             step = if (result == OsUpdateResult.APPLIED) OsUpdateEngineClient.statusText(6) else "Failed",
             message = message,
         )
-        if (result == OsUpdateResult.APPLIED) progress.finished("OS update applied", message) else progress.failed("OS update failed", message)
+        if (result == OsUpdateResult.APPLIED) progress.finished(progress.text(R.string.update_os_applied), message) else progress.failed(progress.text(R.string.update_os_failed), message)
     }
 
     /** Answers the host first, then restarts the phone into the new OS. */
     fun reboot(): String? {
         val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return "The phone can't be restarted from here."
         logger.i(TAG, "Restarting the phone at the host's request")
-        progress.started("Restarting", "The phone restarts in a moment to finish the OS update.")
+        progress.started(progress.text(R.string.update_os_restarting), progress.text(R.string.update_os_restarting_detail))
         scope.launch {
             delay(REBOOT_DELAY_MS)
             try {
                 power.reboot(null)
             } catch (error: Exception) {
                 logger.e(TAG, "Restart failed", error)
-                progress.failed("Couldn't restart", error.message ?: "Restart the phone by hand.")
+                progress.failed(progress.text(R.string.update_os_restart_failed), error.message ?: progress.text(R.string.update_os_restart_by_hand))
             }
         }
         return null

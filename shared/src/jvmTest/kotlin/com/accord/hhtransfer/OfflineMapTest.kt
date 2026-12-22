@@ -40,6 +40,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import com.accord.hhtransfer.presentation.common.UiText
 
 private const val TILE = 256f
 
@@ -213,7 +214,7 @@ class OfflineMapTest {
         val vm = MapViewerViewModel(maps, OnePick(null))
         vm.open(india)
         maps.finish(india, Result.failure(HostError.InvalidInput("India_latest.map isn't a Mapsforge map, or it is incomplete.")))
-        assertEquals("India_latest.map isn't a Mapsforge map, or it is incomplete.", vm.state.value.error)
+        assertEquals(UiText.Raw("India_latest.map isn't a Mapsforge map, or it is incomplete."), vm.state.value.error)
         assertFalse(vm.state.value.isOpening)
 
         maps.pending.clear()

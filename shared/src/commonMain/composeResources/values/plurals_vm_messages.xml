@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="tracks_not_deleted">
+        <item quantity="one">%1$s track wasn't deleted. %2$s</item>
+        <item quantity="other">%1$s tracks weren't deleted. %2$s</item>
+    </plurals>
+</resources>

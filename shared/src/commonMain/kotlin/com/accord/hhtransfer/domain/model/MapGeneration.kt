@@ -2,24 +2,32 @@ package com.accord.hhtransfer.domain.model
 
 /**
  * A program that map generation runs. The app doesn't include them: each is downloaded once and found
- * on this computer. [title] names it in messages; what each is for and how to get it is the screen's.
+ * on this computer. What each is called, is for and how to get it is the screen's.
  */
-enum class MapTool(val title: String) {
-    Java("Java 17 or later"),
-    Osmosis("Osmosis"),
-    MapWriter("Mapsforge map-writer plug-in"),
-    PoiWriter("Mapsforge POI-writer plug-in"),
-    Osmium("osmium-tool"),
-    Gdal("GDAL"),
-    GraphHopper("GraphHopper"),
-}
+enum class MapTool { Java, Osmosis, MapWriter, PoiWriter, Osmium, Gdal, GraphHopper }
 
 /**
  * Whether [tool] is ready: where it was found or set ([path]), its [version] when it can be told, and
  * what is wrong ([problem]) if it can't be used yet.
  */
-data class ToolStatus(val tool: MapTool, val path: String? = null, val version: String? = null, val problem: String? = null) {
+data class ToolStatus(val tool: MapTool, val path: String? = null, val version: String? = null, val problem: ToolProblem? = null) {
     val isReady: Boolean get() = path != null && problem == null
+}
+
+/** Why a [MapTool] can't be used yet. The UI words each. */
+sealed interface ToolProblem {
+    data object NotFound : ToolProblem
+    data object DidNotStart : ToolProblem
+    data class JavaTooOld(val version: String) : ToolProblem
+    data class FileGone(val name: String) : ToolProblem
+    data object WindowsLauncher : ToolProblem
+    data class NotExecutable(val path: String) : ToolProblem
+    data object NotUnzippedOsmosis : ToolProblem
+    data class PluginNotInstalled(val folder: String) : ToolProblem
+    data class PluginDuplicates(val names: List<String>) : ToolProblem
+    data object PluginPlainJar : ToolProblem
+    data class GdalCompanionsMissing(val programs: List<String>) : ToolProblem
+    data object ChooseGraphHopperJar : ToolProblem
 }
 
 /**
@@ -63,22 +71,22 @@ data class VectorMapRequest(
         }
 
     /** Why it can't be built, or null when it can. */
-    fun problem(): String? = when {
-        name.isBlank() -> "Give the map a name."
+    fun problem(): ValidationProblem? = when {
+        name.isBlank() -> ValidationProblem.MapNameBlank
         ThemeNames.problem(name) != null -> ThemeNames.problem(name)
-        sources.isEmpty() -> "Add at least one .osm.pbf file."
+        sources.isEmpty() -> ValidationProblem.MapNoOsmSources
         sources.any { !it.endsWith(".osm.pbf", ignoreCase = true) && !it.endsWith(".pbf", ignoreCase = true) } ->
-            "Sources must be OpenStreetMap .osm.pbf files."
-        area != null && (area.south >= area.north || area.west >= area.east) -> "The area's south must be below its north, and its west left of its east."
-        area != null && (area.south < -85.06 || area.north > 85.06 || area.west < -180 || area.east > 180) -> "The area must be within latitude ±85 and longitude ±180."
-        startZoom != null && startZoom !in 0..21 -> "The start zoom must be from 0 to 21."
+            ValidationProblem.MapSourcesNotOsm
+        area != null && (area.south >= area.north || area.west >= area.east) -> ValidationProblem.MapAreaInverted
+        area != null && (area.south < -85.06 || area.north > 85.06 || area.west < -180 || area.east > 180) -> ValidationProblem.MapAreaOutOfRange
+        startZoom != null && startZoom !in 0..21 -> ValidationProblem.MapStartZoomOutOfRange
         else -> null
     }
 }
 
-enum class RasterTileFormat(val title: String, val gdalName: String) {
-    Png("PNG: maps, text and lines; keeps see-through parts", "PNG"),
-    Jpeg("JPEG: photos and imagery; much smaller files", "JPEG"),
+enum class RasterTileFormat(val gdalName: String) {
+    Png("PNG"),
+    Jpeg("JPEG"),
 }
 
 /**
@@ -97,22 +105,40 @@ data class RasterMapRequest(
 ) {
     val requiredTools: Set<MapTool> get() = setOf(MapTool.Gdal)
 
-    fun problem(): String? = when {
-        name.isBlank() -> "Give the map a name."
+    fun problem(): ValidationProblem? = when {
+        name.isBlank() -> ValidationProblem.MapNameBlank
         ThemeNames.problem(name) != null -> ThemeNames.problem(name)
-        sources.isEmpty() -> "Add at least one image."
-        minZoom !in 0..22 -> "The lowest zoom must be from 0 to 22."
-        maxZoom != null && maxZoom !in 0..22 -> "The highest zoom must be from 0 to 22."
-        maxZoom != null && maxZoom < minZoom -> "The highest zoom must not be below the lowest."
-        quality !in 1..100 -> "JPEG quality must be from 1 to 100."
+        sources.isEmpty() -> ValidationProblem.MapNoImages
+        minZoom !in 0..22 -> ValidationProblem.MapMinZoomOutOfRange
+        maxZoom != null && maxZoom !in 0..22 -> ValidationProblem.MapMaxZoomOutOfRange
+        maxZoom != null && maxZoom < minZoom -> ValidationProblem.MapMaxZoomBelowMin
+        quality !in 1..100 -> ValidationProblem.MapQualityOutOfRange
         else -> null
     }
 }
 
 enum class StepState { Waiting, Running, Done, Failed }
 
-/** One stage of a job, like "Write the map"; [percent] when the tool says how far it has got. */
-data class GenerationStep(val title: String, val state: StepState = StepState.Waiting, val percent: Int? = null)
+/** A stage of making a map. The UI words each. */
+sealed interface MapStep {
+    data object Join : MapStep
+    data object Tiles : MapStep
+    data object LowerLevels : MapStep
+    data object WriteJson : MapStep
+    data object Merge : MapStep
+    data object Cut : MapStep
+    data object LeaveOut : MapStep
+    data object Roads : MapStep
+    data object WriteMap : MapStep
+    data object WriteSearch : MapStep
+    data object BuildRouting : MapStep
+    data object AddTheme : MapStep
+    /** Resampling the images to the detail of [zoom]. */
+    data class Resample(val zoom: Int) : MapStep
+}
+
+/** One stage of a job, like [MapStep.WriteMap]; [percent] when the tool says how far it has got. */
+data class GenerationStep(val name: MapStep, val state: StepState = StepState.Waiting, val percent: Int? = null)
 
 /** What a running job reports, in order. A failure ends the flow with a [HostError] instead. */
 sealed interface GenerationEvent {
@@ -124,7 +150,7 @@ sealed interface GenerationEvent {
      * this computer (null where it can't be told).
      */
     data class Planned(
-        val steps: List<String>,
+        val steps: List<MapStep>,
         val estimates: List<Long?> = steps.map { null },
         /** The steps (by place) that run side by side; the job takes as long as the slowest of them. */
         val together: List<Int> = emptyList(),

@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.data
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.data.map.FileOfflineMapRepository
 import com.accord.hhtransfer.data.map.MapsforgeMap
 import com.accord.hhtransfer.data.map.SidecarInfo
@@ -115,7 +116,7 @@ class OfflineMapRepositoryTest {
     fun filesThatAreNotMapsAreRefusedWithAReason() = runBlocking<Unit> {
         val empty = repository.open(raster(mbtiles("empty.mbtiles", emptyMap()))).exceptionOrNull()
         assertIs<HostError.InvalidInput>(empty)
-        assertEquals("empty.mbtiles has no tiles.", empty.message)
+        assertEquals(ValidationProblem.MbTilesNoTiles("empty.mbtiles"), (empty as HostError.Invalid).problem)
 
         val text = File(root, "notes.mbtiles").apply { writeText("not a database") }
         assertIs<HostError.InvalidInput>(repository.open(raster(text)).exceptionOrNull())
@@ -123,7 +124,7 @@ class OfflineMapRepositoryTest {
         val half = File(root, "copying.map").apply { writeBytes(ByteArray(64)) }
         val vector = repository.open(OfflineMapFile(half.name, half.path, OfflineMapKind.Vector)).exceptionOrNull()
         assertIs<HostError.InvalidInput>(vector)
-        assertEquals("copying.map isn't a Mapsforge map, or it is incomplete.", vector.message)
+        assertEquals(ValidationProblem.NotMapsforgeMap("copying.map"), (vector as HostError.Invalid).problem)
 
         val gone = repository.open(OfflineMapFile("gone.map", File(root, "gone.map").path, OfflineMapKind.Vector)).exceptionOrNull()
         assertIs<HostError.InvalidInput>(gone)

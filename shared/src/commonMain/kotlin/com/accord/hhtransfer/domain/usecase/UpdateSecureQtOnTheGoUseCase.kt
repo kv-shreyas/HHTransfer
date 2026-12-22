@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.domain.usecase
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.logging.AppLogger
 import com.accord.hhtransfer.domain.logging.NoOpLogger
 import com.accord.hhtransfer.domain.logging.UploadProgressLog
@@ -116,20 +117,14 @@ class UpdateSecureQtOnTheGoUseCase(
         logger.i(TAG, "[$deviceId] [4/4] Waiting up to ${timing.reconnectWaitMs / 1000} s for the updated app to reconnect")
         val after = reconnect(deviceId) ?: return fail(
             "reconnect",
-            HostError.InvalidInput(
-                "The update was sent and HHTransfer was told to install it, but it hasn't reconnected. " +
-                    "Open HHTransfer on the phone, or plug the cable in again, then check the version.",
-            ),
+            HostError.Invalid(ValidationProblem.SelfUpdateNoReconnect),
         )
         val installed = if (target != null) after.versionCode == target.versionCode else after.versionCode != before.versionCode || after.versionName != before.versionName
         if (!installed) {
             val expected = target?.let { " instead of ${it.versionName} (${it.versionCode})" }.orEmpty()
             return fail(
                 "verify",
-                HostError.InvalidInput(
-                    "HHTransfer came back as ${after.versionName} (${after.versionCode})$expected, so the update wasn't installed. " +
-                        "The phone's own log (usb_transfer_debug.log in Downloads) says why.",
-                ),
+                HostError.Invalid(ValidationProblem.SelfUpdateNotInstalled(after.versionName, after.versionCode, target?.versionName, target?.versionCode)),
             )
         }
         logger.i(TAG, "[$deviceId] === HHTransfer update END in ${started.elapsedNow()}: ${before.versionName} -> ${after.versionName} (${after.versionCode})")

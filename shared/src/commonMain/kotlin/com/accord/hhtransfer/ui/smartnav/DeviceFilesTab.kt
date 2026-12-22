@@ -64,6 +64,8 @@ import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.components.dialog.InputDialog
+import com.accord.hhtransfer.presentation.common.asString
+import com.accord.hhtransfer.presentation.common.toUiText
 
 @Composable
 internal fun FilesTab(state: DeviceFilesUiState, viewModel: DeviceFilesViewModel, formatter: DisplayFormatter) {
@@ -108,7 +110,7 @@ private fun Toolbar(state: DeviceFilesUiState, viewModel: DeviceFilesViewModel) 
                 if (index > 0) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                 val last = index == state.breadcrumb.lastIndex
                 Text(
-                    label,
+                    label.asString(),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = if (last) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (last) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
@@ -205,7 +207,7 @@ private fun FileRow(entry: FileEntry, checked: Boolean, busy: Boolean, formatter
 /** Rename an item or name a new folder, with the name checked as it is typed. Built on [InputDialog]. */
 @Composable
 private fun FileEditorDialog(editor: FileEditor, viewModel: DeviceFilesViewModel) {
-    val problem = viewModel.editorProblem(editor)
+    val problem = viewModel.editorProblem(editor)?.toUiText()?.asString()
     val rename = editor is FileEditor.Rename
     InputDialog(
         title = if (editor is FileEditor.Rename) "Rename ${editor.entry.name}" else "New folder",
@@ -226,7 +228,7 @@ private fun FileConfirmationDialog(confirmation: FileConfirmation, viewModel: De
         is FileConfirmation.Delete -> ConfirmDialog(
             title = "Delete ${plural(confirmation.entries.size, "item")}?",
             body = listOfNotNull(
-                confirmation.warning,
+                confirmation.warning?.asString(),
                 if (confirmation.entries.any { it.isDirectory }) "Folders are deleted with everything in them." else null,
                 "This can't be undone.",
             ).joinToString(" "),

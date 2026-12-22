@@ -112,6 +112,7 @@ import com.accord.hhtransfer.resources.login_tagline
 import com.accord.hhtransfer.resources.login_welcome
 import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.resources.login_headline
+import com.accord.hhtransfer.presentation.common.asString
 
 // Accord's teal, taken from the circuit "A" in the logo. The brand panel keeps it whatever accent is chosen.
 private val BrandTeal = Color(0xFF22B5B8)
@@ -373,7 +374,7 @@ private fun SignInCard(
                 modifier = Modifier.fillMaxWidth().focusRequester(passwordFocus).onEnter(onSubmit),
             )
 
-            ErrorBanner(state.error, locked = state.isLocked)
+            ErrorBanner(state.error?.asString(), locked = state.isLocked)
 
             Spacer(Modifier.height(24.dp))
             Button(

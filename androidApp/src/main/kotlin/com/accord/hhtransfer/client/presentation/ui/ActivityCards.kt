@@ -63,6 +63,8 @@ import com.accord.hhtransfer.client.presentation.ui.components.Tile
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.accord.hhtransfer.client.R
+import com.accord.hhtransfer.client.domain.model.TransferStatus
+import com.accord.hhtransfer.client.domain.model.TransferDirection
 
 // ---- Transfer ------------------------------------------------------------------------------------
 
@@ -72,10 +74,15 @@ import com.accord.hhtransfer.client.R
  */
 @Composable
 internal fun TransferCard(progress: TransferProgress, onDismiss: () -> Unit) {
-    val status = progress.statusMessage
-    val cancelled = status.contains("Cancel", ignoreCase = true)
-    val receiving = listOf("Fetch", "Download", "Receiv").any { status.contains(it, ignoreCase = true) }
-    val sending = listOf("Upload", "Send").any { status.contains(it, ignoreCase = true) }
+    val status = progress.status
+    val cancelled = status is TransferStatus.Cancelled
+    val direction = when (status) {
+        is TransferStatus.InProgress -> status.direction
+        is TransferStatus.Completed -> status.direction
+        else -> null
+    }
+    val receiving = direction == TransferDirection.Receiving
+    val sending = direction == TransferDirection.Sending
     val c = HHTheme.colors
 
     val tone = when {
@@ -138,10 +145,9 @@ internal fun TransferCard(progress: TransferProgress, onDismiss: () -> Unit) {
             Stat(stringResource(R.string.transfer_remaining), if (progress.isComplete) stringResource(R.string.value_none) else progress.eta, Modifier.weight(1f))
         }
 
-        // Status lines that only repeat the file name add nothing.
-        val name = progress.filename
-        if (status.isNotEmpty() && status != name && listOf("Receiving", "Sending", "Fetching").none { status.startsWith("$it $name") }) {
-            Muted(status)
+        // The title and file name already say what is happening; only a failure needs its own line.
+        if (status is TransferStatus.Failed) {
+            Muted(stringResource(R.string.transfer_failed_detail, status.detail))
         }
 
         if (multi && progress.queue.isNotEmpty()) TransferQueue(progress)

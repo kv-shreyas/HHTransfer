@@ -1,5 +1,7 @@
 package com.accord.hhtransfer.mapgen
 
+import com.accord.hhtransfer.domain.model.MapStep
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.MapTool
 import com.accord.hhtransfer.domain.model.VectorMapRequest
@@ -33,19 +35,19 @@ internal class VectorPipeline(private val tools: ToolPaths, private val machine:
          * quarter for the roads).
          */
         fun steps(sourceBytes: Long, input: Long, mapInput: Long? = null, roadsInput: Long? = null): List<PlannedStep> = buildList {
-            if (request.sources.size > 1) add(PlannedStep(MERGE, Timing("merge", sourceBytes)))
-            if (request.area != null) add(PlannedStep(CUT, Timing("cut", sourceBytes)))
-            if (mapKeys != null) add(PlannedStep(LEAVE_OUT, Timing("filter", input)))
-            if (roadsOnly) add(PlannedStep(ROADS, Timing("filter", input)))
+            if (request.sources.size > 1) add(PlannedStep(MapStep.Merge, Timing("merge", sourceBytes)))
+            if (request.area != null) add(PlannedStep(MapStep.Cut, Timing("cut", sourceBytes)))
+            if (mapKeys != null) add(PlannedStep(MapStep.LeaveOut, Timing("filter", input)))
+            if (roadsOnly) add(PlannedStep(MapStep.Roads, Timing("filter", input)))
             val forMap = if (mapKeys != null) mapInput ?: (input * 6 / 10) else input
-            add(PlannedStep(WRITE_MAP, Timing(if (request.onDisk) "map-hd" else "map-ram", forMap)))
-            if (request.withSearch) add(PlannedStep(WRITE_SEARCH, Timing("search", input)))
-            if (request.withRouting) add(PlannedStep(BUILD_ROUTING, Timing("routing", if (roadsOnly) roadsInput ?: (input / 4) else input)))
-            if (request.theme != null) add(PlannedStep(ADD_THEME, null))
+            add(PlannedStep(MapStep.WriteMap, Timing(if (request.onDisk) "map-hd" else "map-ram", forMap)))
+            if (request.withSearch) add(PlannedStep(MapStep.WriteSearch, Timing("search", input)))
+            if (request.withRouting) add(PlannedStep(MapStep.BuildRouting, Timing("routing", if (roadsOnly) roadsInput ?: (input / 4) else input)))
+            if (request.theme != null) add(PlannedStep(MapStep.AddTheme, null))
         }
 
         fun together(steps: List<PlannedStep>): List<Int> =
-            if (!sideBySide) emptyList() else steps.indices.filter { steps[it].title in setOf(WRITE_MAP, WRITE_SEARCH, BUILD_ROUTING) }
+            if (!sideBySide) emptyList() else steps.indices.filter { steps[it].title in setOf(MapStep.WriteMap, MapStep.WriteSearch, MapStep.BuildRouting) }
     }
 
     private fun sourceBytes(request: VectorMapRequest) = request.sources.sumOf { File(it).length() }
@@ -59,9 +61,9 @@ internal class VectorPipeline(private val tools: ToolPaths, private val machine:
     }
 
     suspend fun build(job: RunningJob, request: VectorMapRequest): List<File> = with(job) {
-        request.problem()?.let { throw HostError.InvalidInput(it) }
+        request.problem()?.let { throw HostError.Invalid(it) }
         tools.require(request.requiredTools)
-        request.sources.firstOrNull { !File(it).isFile }?.let { throw HostError.InvalidInput("${File(it).name} isn't there any more.") }
+        request.sources.firstOrNull { !File(it).isFile }?.let { throw HostError.Invalid(ValidationProblem.FileGone(File(it).name)) }
         val osmosis = tools.pathOf(MapTool.Osmosis)!!
         val name = request.name.trim()
         val shape = Shape(request)
@@ -85,12 +87,12 @@ internal class VectorPipeline(private val tools: ToolPaths, private val machine:
         var input = request.sources.first()
         if (request.sources.size > 1) {
             val merged = File(scratch, "merged.osm.pbf").path
-            step(MERGE, VectorCommands.merge(shape.osmium!!, request.sources, merged))
+            step(MapStep.Merge, VectorCommands.merge(shape.osmium!!, request.sources, merged))
             input = merged
         }
         request.area?.let { area ->
             val cut = File(scratch, "area.osm.pbf")
-            step(CUT, VectorCommands.cut(shape.osmium!!, input, area, cut.path))
+            step(MapStep.Cut, VectorCommands.cut(shape.osmium!!, input, area, cut.path))
             input = cut.path
             // What's left after the cut decides how long the rest takes.
             log.info("The area is ${cut.length() / (1 shl 20)} MB of data.")
@@ -102,14 +104,14 @@ internal class VectorPipeline(private val tools: ToolPaths, private val machine:
         var mapInput = input
         shape.mapKeys?.let { keys ->
             val kept = File(scratch, "for-map.osm.pbf")
-            step(LEAVE_OUT, VectorCommands.filter(shape.osmium!!, input, keys.sorted().map { "nwr/$it" }, kept.path))
+            step(MapStep.LeaveOut, VectorCommands.filter(shape.osmium!!, input, keys.sorted().map { "nwr/$it" }, kept.path))
             mapInput = kept.path
             log.info("For the map: ${kept.length() / (1 shl 20)} MB of ${inputBytes / (1 shl 20)} MB.")
         }
         var routingInput = input
         if (shape.roadsOnly) {
             val roads = File(scratch, "roads.osm.pbf")
-            step(ROADS, VectorCommands.filter(shape.osmium!!, input, VectorCommands.ROADS, roads.path))
+            step(MapStep.Roads, VectorCommands.filter(shape.osmium!!, input, VectorCommands.ROADS, roads.path))
             routingInput = roads.path
             log.info("For routing: ${roads.length() / (1 shl 20)} MB of ${inputBytes / (1 shl 20)} MB.")
         }
@@ -121,16 +123,16 @@ internal class VectorPipeline(private val tools: ToolPaths, private val machine:
         val search = File(out, "$name.sqlite").takeIf { request.withSearch }
         val graph = File(out, "$name-gh").takeIf { request.withRouting }
         val writeMap: suspend () -> Unit = {
-            step(WRITE_MAP, VectorCommands.writeMap(osmosis, mapInput, map.path, request, machine.threads()), osmosisEnvironment(shape.heapEach), progress = { null })
+            step(MapStep.WriteMap, VectorCommands.writeMap(osmosis, mapInput, map.path, request, machine.threads()), osmosisEnvironment(shape.heapEach), progress = { null })
         }
         // Search keeps every place, so it reads all the data, not just what the map shows.
         val writeSearch: suspend () -> Unit = {
-            step(WRITE_SEARCH, VectorCommands.writeSearch(osmosis, input, search!!.path), osmosisEnvironment(shape.heapEach), progress = { null })
+            step(MapStep.WriteSearch, VectorCommands.writeSearch(osmosis, input, search!!.path), osmosisEnvironment(shape.heapEach), progress = { null })
         }
         val buildRouting: suspend () -> Unit = {
             val config = tools.graphHopperConfig() ?: File(scratch, "graphhopper.yml").apply { writeText(GraphHopperConfig.DEFAULT) }.path
             step(
-                BUILD_ROUTING,
+                MapStep.BuildRouting,
                 VectorCommands.routing(tools.pathOf(MapTool.Java)!!, tools.pathOf(MapTool.GraphHopper)!!, config, routingInput, graph!!.path, shape.heapEach),
                 progress = { null },
             )
@@ -154,8 +156,8 @@ internal class VectorPipeline(private val tools: ToolPaths, private val machine:
      */
     private suspend fun RunningJob.addTheme(theme: File, name: String): List<File> {
         val copied = mutableListOf<File>()
-        quickStep(ADD_THEME) {
-            if (!theme.isFile) throw HostError.InvalidInput("${theme.name} isn't there any more.")
+        quickStep(MapStep.AddTheme) {
+            if (!theme.isFile) throw HostError.Invalid(ValidationProblem.FileGone(theme.name))
             val xml = File(out, "$name.xml")
             Files.copy(theme.toPath(), xml.toPath(), StandardCopyOption.REPLACE_EXISTING)
             copied += xml
@@ -187,14 +189,6 @@ internal class VectorPipeline(private val tools: ToolPaths, private val machine:
     private companion object {
         /** Below this, a map-writer or GraphHopper for a region struggles; better to run in turn. */
         const val MIN_SHARED_HEAP_MB = 2_048L
-        const val MERGE = "Merge the OpenStreetMap files"
-        const val CUT = "Cut out the area"
-        const val LEAVE_OUT = "Leave out what the map doesn't show"
-        const val ROADS = "Keep the roads for routing"
-        const val WRITE_MAP = "Write the map"
-        const val WRITE_SEARCH = "Write the search data"
-        const val BUILD_ROUTING = "Build the routing data"
-        const val ADD_THEME = "Add the theme"
     }
 }
 

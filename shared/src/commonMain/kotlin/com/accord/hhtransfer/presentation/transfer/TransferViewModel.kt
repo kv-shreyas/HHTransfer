@@ -1,5 +1,9 @@
 package com.accord.hhtransfer.presentation.transfer
 
+import com.accord.hhtransfer.resources.transfer_failed_fallback
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.UiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.accord.hhtransfer.domain.model.HostError
@@ -24,7 +28,7 @@ sealed interface TransferStatus {
     data object Queued : TransferStatus
     data class Running(val progress: TransferProgress, val elapsedMs: Long) : TransferStatus
     data class Completed(val elapsedMs: Long) : TransferStatus
-    data class Failed(val reason: String) : TransferStatus
+    data class Failed(val reason: UiText) : TransferStatus
     data object Cancelled : TransferStatus
 
     val isFinished: Boolean get() = this is Completed || this is Failed || this is Cancelled
@@ -155,7 +159,7 @@ class TransferViewModel(
                 val status = if (error is HostError.TransferCancelled) {
                     TransferStatus.Cancelled
                 } else {
-                    TransferStatus.Failed(error.message ?: "Transfer failed.")
+                    TransferStatus.Failed(error.toUiText(Res.string.transfer_failed_fallback))
                 }
                 setStatus(item.id, status)
             }

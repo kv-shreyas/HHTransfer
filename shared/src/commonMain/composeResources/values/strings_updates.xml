@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SmartNav Updates on the Go (AppUpdateViewModel) -->
+    <string name="update_kind_app">SmartNav APK</string>
+    <string name="update_kind_firmware">Receiver firmware</string>
+    <string name="update_kind_os">OS update (payload.bin)</string>
+    <string name="update_choose_file">Choose %1$s</string>
+    <string name="update_wrong_file_type">%1$s isn't a .%2$s file. Choose a %3$s (.%2$s).</string>
+    <string name="update_os_folder_missing">%1$s needs %2$s. Choose the folder of an A/B OTA (payload.bin and payload_properties.txt).</string>
+    <string name="update_couldnt_ask">Couldn't ask the phone.</string>
+    <string name="update_failed">The update failed.</string>
+    <string name="update_firmware_failed">The firmware update failed.</string>
+    <string name="update_os_failed">The OS update failed.</string>
+    <string name="update_os_new_restarting">the new OS (restarting)</string>
+    <string name="update_os_new_restart_to_finish">the new OS (restart to finish)</string>
+    <string name="update_updated">Updated</string>
+    <string name="update_updated_to">Updated to %1$s</string>
+
+    <!-- Phone app self-update (SecureQtUpdateViewModel) -->
+    <string name="stage_check">Check</string>
+    <string name="stage_send">Send</string>
+    <string name="stage_install">Install</string>
+    <string name="stage_reconnect">Reconnect</string>
+    <string name="phone_app_picker_title">Choose the HHTransfer APK</string>
+    <string name="phone_app_not_apk">%1$s isn't an .apk file. Choose the HHTransfer APK.</string>
+</resources>

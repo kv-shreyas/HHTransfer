@@ -23,9 +23,28 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.accord.hhtransfer.domain.model.FileExtensions
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.toUiText
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.stage_check
+import com.accord.hhtransfer.resources.stage_send
+import com.accord.hhtransfer.resources.stage_install
+import com.accord.hhtransfer.resources.stage_reconnect
+import com.accord.hhtransfer.resources.update_couldnt_ask
+import com.accord.hhtransfer.resources.phone_app_picker_title
+import com.accord.hhtransfer.resources.phone_app_not_apk
+import com.accord.hhtransfer.resources.update_failed
 
 /** The four steps of a HHTransfer self-update on a phone, in order. */
-enum class SelfUpdateStage(val label: String) { Check("Check"), Send("Send"), Install("Install"), Reconnect("Reconnect") }
+enum class SelfUpdateStage(val label: StringResource) {
+    Check(Res.string.stage_check),
+    Send(Res.string.stage_send),
+    Install(Res.string.stage_install),
+    Reconnect(Res.string.stage_reconnect),
+}
 
 /** Where a HHTransfer update is on one phone. */
 sealed interface SelfUpdateStatus {
@@ -47,7 +66,7 @@ sealed interface SelfUpdateStatus {
     data class Updated(val from: String, val to: String, val changed: Boolean) : SelfUpdateStatus
 
     /** [at] is null when it wasn't part of an update (a version check). */
-    data class Failed(val reason: String, val at: SelfUpdateStage? = null) : SelfUpdateStatus
+    data class Failed(val reason: UiText, val at: SelfUpdateStage? = null) : SelfUpdateStatus
 
     val isBusy: Boolean get() = this is ReadingVersion || this is Checking || this is Sending || this is Installing || this is Reconnecting
 
@@ -73,7 +92,7 @@ data class SecureQtUpdateUiState(
     val versions: Map<String, InstalledApp> = emptyMap(),
     val progress: Map<String, SelfUpdateStatus> = emptyMap(),
     val apk: LocalFile? = null,
-    val pickError: String? = null,
+    val pickError: UiText? = null,
     /** Phones waiting for the "are you sure" answer. */
     val confirm: List<SelfUpdatePhone>? = null,
     /** Phones (by label) that kept the update from starting because they are transferring data; it only explains. */
@@ -147,7 +166,7 @@ class SecureQtUpdateViewModel(
                     async {
                         installs.installedApp(id, AppUpdateTarget.SECUREQT_PACKAGE).fold(
                             onSuccess = { app -> _state.update { it.copy(versions = it.versions + (id to app), progress = it.progress + (id to SelfUpdateStatus.Idle)) } },
-                            onFailure = { error -> set(listOf(id), SelfUpdateStatus.Failed(error.message ?: "Couldn't ask the phone.")) },
+                            onFailure = { error -> set(listOf(id), SelfUpdateStatus.Failed(error.toUiText(Res.string.update_couldnt_ask))) },
                         )
                     }
                 }.awaitAll()
@@ -158,9 +177,9 @@ class SecureQtUpdateViewModel(
     fun chooseApk() {
         if (_state.value.isBusy) return
         viewModelScope.launch {
-            val picked = picker.pickFile("Choose the HHTransfer APK", setOf(FileExtensions.APK)) ?: return@launch
+            val picked = picker.pickFile(getString(Res.string.phone_app_picker_title), setOf(FileExtensions.APK)) ?: return@launch
             if (!picked.name.endsWith(FileExtensions.APK_SUFFIX, ignoreCase = true)) {
-                _state.update { it.copy(pickError = "${picked.name} isn't an .apk file. Choose the HHTransfer APK.") }
+                _state.update { it.copy(pickError = uiText(Res.string.phone_app_not_apk, picked.name)) }
                 return@launch
             }
             logger.i(TAG, "HHTransfer APK chosen: ${picked.path} (${picked.sizeBytes} bytes)")
@@ -206,7 +225,7 @@ class SecureQtUpdateViewModel(
             }
             .onFailure { error ->
                 val at = _state.value.statusOf(id).stage ?: SelfUpdateStage.Check
-                set(listOf(id), SelfUpdateStatus.Failed(error.message ?: "The update failed.", at))
+                set(listOf(id), SelfUpdateStatus.Failed(error.toUiText(Res.string.update_failed), at))
             }
     }
 

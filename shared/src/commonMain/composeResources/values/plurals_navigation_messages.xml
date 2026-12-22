@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="merge_waypoints_added">
+        <item quantity="one">%1$s waypoint added</item>
+        <item quantity="other">%1$s waypoints added</item>
+    </plurals>
+    <plurals name="merge_waypoints_updated">
+        <item quantity="one">%1$s waypoint updated</item>
+        <item quantity="other">%1$s waypoints updated</item>
+    </plurals>
+    <plurals name="merge_routes_added">
+        <item quantity="one">%1$s route added</item>
+        <item quantity="other">%1$s routes added</item>
+    </plurals>
+    <plurals name="merge_routes_updated">
+        <item quantity="one">%1$s route updated</item>
+        <item quantity="other">%1$s routes updated</item>
+    </plurals>
+</resources>

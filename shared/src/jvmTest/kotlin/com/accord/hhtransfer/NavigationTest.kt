@@ -45,6 +45,16 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.uiPlural
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.nav_device_line
+import com.accord.hhtransfer.resources.nav_deleted_local
+import com.accord.hhtransfer.resources.common_x_and_y
+import com.accord.hhtransfer.resources.count_waypoint
+import com.accord.hhtransfer.resources.count_route
 
 private const val DIR = SmartNavDatabase.REMOTE_DIRECTORY
 
@@ -89,7 +99,7 @@ private class FakeQueue(items: List<TransferItem> = emptyList()) : TransferSched
 /** Keeps the data in memory and records what the view model asked for. */
 private class FakeDatabase(var data: NavigationData? = NavigationData(emptyList(), emptyList())) : NavigationDataRepository {
     val calls = mutableListOf<String>()
-    override suspend fun load(dbPath: String) = data?.let { Result.success(it) } ?: Result.failure(HostError.InvalidInput("There is no SmartNav database at $dbPath."))
+    override suspend fun load(dbPath: String) = data?.let { Result.success(it) } ?: Result.failure(HostError.NoDatabase(dbPath))
     override suspend fun createEmpty(dbPath: String): Result<Unit> {
         calls += "create $dbPath"
         data = NavigationData(emptyList(), emptyList())
@@ -258,7 +268,7 @@ class NavigationTest {
         assertTrue(database.calls.single().endsWith("waypoints=[3] routes=[11]"))
         assertEquals(DeviceSync.Pushed(1_000L), vm.state.value.sync["a"])
         assertEquals(0, vm.state.value.checkedCount, "ticks clear once every phone has them")
-        assertEquals("Phone: 1 waypoint added, 1 route added.", vm.state.value.message)
+        assertEquals(UiText.Joined(listOf(uiText(Res.string.nav_device_line, "Phone", MergeSummary(waypointsAdded = 1, routesAdded = 1).toUiText()))), vm.state.value.message)
     }
 
     @Test
@@ -359,7 +369,7 @@ class NavigationTest {
         vm.confirm(true)
         assertEquals(listOf("deleteRoutes [10]", "deleteWaypoints [2]"), database.calls)
         assertTrue(vm.state.value.checkedWaypoints.isEmpty() && vm.state.value.checkedRoutes.isEmpty())
-        assertTrue(vm.state.value.message!!.startsWith("Deleted 1 waypoint and 1 route from this computer"))
+        assertEquals(uiText(Res.string.nav_deleted_local, uiText(Res.string.common_x_and_y, uiPlural(Res.plurals.count_waypoint, 1), uiPlural(Res.plurals.count_route, 1))), vm.state.value.message)
     }
 
     @Test

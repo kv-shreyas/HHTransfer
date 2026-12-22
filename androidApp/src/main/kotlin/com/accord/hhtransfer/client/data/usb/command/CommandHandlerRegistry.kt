@@ -1,7 +1,7 @@
 package com.accord.hhtransfer.client.data.usb.command
 
 import com.accord.hhtransfer.client.data.logging.UsbLogger
-import com.accord.hhtransfer.client.domain.command.AppCommandRegistry
+import com.accord.hhtransfer.client.data.usb.protocol.AppCommandRegistry
 import javax.inject.Inject
 import javax.inject.Singleton
 

@@ -1,4 +1,4 @@
-package com.accord.hhtransfer.client.domain.command
+package com.accord.hhtransfer.client.data.usb.protocol
 
 /**
  * Maps application command byte IDs to human-readable names for logging and debugging.

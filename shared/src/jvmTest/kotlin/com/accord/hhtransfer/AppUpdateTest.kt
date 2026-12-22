@@ -1,5 +1,11 @@
 package com.accord.hhtransfer
 
+import com.accord.hhtransfer.resources.flash_step_transferring_data
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.presentation.common.asUiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.domain.model.FlashStage
 import com.accord.hhtransfer.domain.model.AppUpdateTarget
 import com.accord.hhtransfer.domain.model.FirmwareOutcome
 import com.accord.hhtransfer.domain.model.FirmwareProgress
@@ -48,6 +54,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import com.accord.hhtransfer.presentation.common.UiText
 
 private const val SMARTNAV = AppUpdateTarget.SMARTNAV_PACKAGE
 
@@ -259,7 +266,7 @@ class AppUpdateTest {
 
         vm.confirm(accept = true)
         assertEquals(PhoneUpdate.Updated("2.1.0"), vm.state.value.firmwareProgressOf("a"))
-        assertEquals(PhoneUpdate.Failed("Battery is at 6%.", UpdateStage.Install), vm.state.value.firmwareProgressOf("b"))
+        assertEquals(PhoneUpdate.Failed(UiText.Raw("Battery is at 6%."), UpdateStage.Install), vm.state.value.firmwareProgressOf("b"))
         assertEquals(PhoneUpdate.Idle, vm.state.value.progressOf("a"), "the app update status is separate")
     }
 
@@ -295,7 +302,7 @@ class AppUpdateTest {
         vm.chooseFile(UpdateKind.Firmware)
         assertEquals(setOf("bin"), picker.asked)
         assertNull(vm.state.value.chosenFiles[UpdateKind.Firmware])
-        assertTrue(vm.state.value.pickErrors.getValue(UpdateKind.Firmware).contains(".bin"))
+        assertTrue((vm.state.value.pickErrors.getValue(UpdateKind.Firmware) as UiText.Resource).args.contains("bin"))
 
         picker.next = LocalPath("/home/me/rx_2.1.bin", "rx_2.1.bin")
         vm.chooseFile(UpdateKind.Firmware)
@@ -317,21 +324,21 @@ class AppUpdateTest {
         val phones = FakePhones(mutableMapOf("a" to InstalledApp(SMARTNAV, true, 321, "3.2.1")))
         val steps = mutableListOf<UpdateStep>()
         UpdateFirmwareOnTheGoUseCase(phones, phones, phones, phones)("a", "/f.bin") { steps += it }.getOrThrow()
-        assertEquals(UpdateStep.Flashing(60, "Writing the firmware"), steps.last())
+        assertEquals(UpdateStep.Flashing(60, FlashStage.Firmware("TRANSFERRING_DATA")), steps.last())
 
         val vm = viewModel(phones)
         var midFlash: PhoneUpdate? = null
         phones.flashProgressSeen = { midFlash = vm.state.value.firmwareProgressOf("a") }
         vm.askFirmwareUpdate(listOf(phone("a")), "/f.bin")
         vm.confirm(accept = true)
-        assertEquals(PhoneUpdate.Installing(60, "Writing the firmware"), midFlash)
+        assertEquals(PhoneUpdate.Installing(60, uiText(Res.string.flash_step_transferring_data)), midFlash)
         assertEquals(UpdateStage.Install, midFlash?.stage)
     }
 
     @Test
     fun unknownPhoneStepsStillGetAReadableLabel() {
-        assertEquals("Writing the firmware", FirmwareProgress("TRANSFERRING_DATA", 1).label)
-        assertEquals("Some new step", FirmwareProgress("SOME_NEW_STEP", 1).label)
+        assertEquals(uiText(Res.string.flash_step_transferring_data), FlashStage.Firmware("TRANSFERRING_DATA").toUiText())
+        assertEquals("Some new step".asUiText(), FlashStage.Firmware("SOME_NEW_STEP").toUiText())
     }
 
     @Test

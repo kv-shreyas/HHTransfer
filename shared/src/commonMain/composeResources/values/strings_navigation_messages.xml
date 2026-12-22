@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- NavigationDataViewModel -->
+    <string name="nav_waypoint_saved">%1$s saved. Push to devices to send it to the phones.</string>
+    <string name="nav_created_empty">Created an empty SmartNav database in the work directory.</string>
+    <string name="nav_imported">%1$s is now this computer's database.</string>
+    <string name="nav_item_deleted">%1$s deleted.</string>
+    <string name="nav_queued_pushes">Queued: pushes to %1$s once the current transfer finishes.</string>
+    <string name="nav_deleted_local">Deleted %1$s from this computer. Push to devices to remove them from the phones too.</string>
+    <string name="nav_pulled">Copied the database from %1$s. The previous copy is in database/backups.</string>
+    <string name="nav_pull_failed">Couldn't copy the database from %1$s: %2$s</string>
+    <string name="nav_pushed">Waypoints and routes are on %1$s. SmartNav reloads them within a few seconds.</string>
+    <string name="nav_push_failed">Push failed.</string>
+    <string name="nav_device_line">%1$s: %2$s.</string>
+    <string name="merge_nothing_changed">nothing changed</string>
+</resources>

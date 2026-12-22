@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- CombineViewModel -->
+    <string name="combine_saved_title">Combined map saved in %1$s</string>
+    <string name="combine_saved_message">%1$s and its .json are in the staging folder next to the other raster maps. Saving took %2$s. Clone the maps to send it to the handhelds.</string>
+    <string name="combine_failed_title">Couldn't save the combined map</string>
+    <string name="combine_failed_message">%1$s (after %2$s)</string>
+    <string name="combine_failed_fallback">The maps couldn't be combined.</string>
+    <string name="combine_gap_warning">%1$s isn't drawn at levels %2$s, where the raster maps have tiles.</string>
+    <string name="combine_layer_line">%1$s: %2$s</string>
+    <string name="combine_vector">vector</string>
+    <string name="combine_raster">raster</string>
+    <string name="combine_labels_only">labels only</string>
+    <string name="combine_in_full">in full</string>
+    <string name="combine_opacity">%1$s% opacity</string>
+    <string name="combine_levels">levels %1$s–%2$s</string>
+    <string name="combine_no_levels">no levels left</string>
+    <string name="combine_fill_raster_area">fills levels without raster tiles over the raster maps' area</string>
+    <string name="combine_fill_vector_area">fills levels without raster tiles over its own area</string>
+
+    <!-- Time taken (timeTaken) -->
+    <string name="time_seconds">%1$s s</string>
+    <string name="time_min_sec">%1$s min %2$s s</string>
+    <string name="time_h_min">%1$s h %2$s min</string>
+</resources>

@@ -156,4 +156,79 @@
     <string name="update_not_found">Update file not found (expected %1$s at %2$s/)</string>
     <string name="update_grant_install_permission">Please grant permission to install unknown apps, then retry update.</string>
     <string name="update_failed">Update failed: %1$s</string>
+    <!-- Link events and errors -->
+    <string name="link_received">Received %1$s.</string>
+    <string name="link_host_cancelled">The host cancelled the transfer.</string>
+    <string name="link_transfer_cancelled">Transfer cancelled.</string>
+    <string name="link_error_open_failed">Failed to open USB Accessory connection.</string>
+    <string name="link_error_permission_denied">USB permission denied or timed out</string>
+    <string name="link_error_unknown">Client error</string>
+    <string name="transfer_failed_detail">Error: %1$s</string>
+
+    <!-- Client service notification -->
+    <string name="notif_channel_name">USB Client Service</string>
+    <string name="notif_channel_description">Runs background USB data transfer when Android acts as Client/Accessory</string>
+    <string name="notif_client_active">USB Client Active</string>
+    <string name="notif_client_connected">USB Client Connected</string>
+    <string name="notif_client_mode">USB Client Mode</string>
+    <string name="notif_listening">Listening for USB Host connections…</string>
+    <string name="notif_waiting_cable">Waiting for USB Host cable connection…</string>
+    <string name="notif_usb_host">USB Host</string>
+    <string name="notif_host_listening">Host: %1$s - Listening…</string>
+    <string name="notif_connecting">Connecting to Host (%1$s)…</string>
+    <string name="notif_connection_failed">Connection Failed</string>
+    <string name="notif_waiting_host">Standby: Waiting for Host…</string>
+    <string name="notif_listening_commands">Connected as Client: Listening for commands</string>
+    <string name="notif_receiving">Receiving file: %1$s</string>
+    <string name="notif_receiving_size">Receiving file: %1$s (%2$s)</string>
+    <string name="notif_received">Connected as Client: Ready (%1$s received)</string>
+    <string name="notif_ready">Connected as Client: Ready</string>
+    <string name="notif_standby">Standby: Ready for instant connection…</string>
+    <string name="notif_connected_to">Connected to Host: %1$s</string>
+    <string name="notif_error">Error: %1$s</string>
+    <!-- Updates on the go (notification and snackbar) -->
+    <string name="update_channel_name">App &amp; firmware updates</string>
+    <string name="update_channel_description">Progress of updates the desktop installs on this phone. Silent; never pops up over other apps.</string>
+    <string name="update_the_app">the app</string>
+    <string name="update_version">Version %1$s.</string>
+    <string name="update_now_version">Now version %1$s.</string>
+    <string name="update_now_version_reconnecting">Now version %1$s. Reconnecting to the desktop…</string>
+    <string name="update_firmware_title">Updating receiver firmware</string>
+    <string name="update_firmware_done">Receiver firmware updated</string>
+    <string name="update_firmware_failed">Receiver firmware wasn\'t updated</string>
+    <string name="update_self_done">HHTransfer updated</string>
+    <string name="update_self_installing">Installing %1$s. HHTransfer restarts to finish, then reconnects by itself.</string>
+    <string name="update_app_title">Updating %1$s</string>
+    <string name="update_app_installing">Installing the update from the desktop…</string>
+    <string name="update_app_done">%1$s updated</string>
+    <string name="update_app_failed">%1$s wasn\'t updated</string>
+    <string name="update_os_title">Updating the OS</string>
+    <string name="update_os_starting">Starting the OS update from the desktop…</string>
+    <string name="update_os_applied">OS update applied</string>
+    <string name="update_os_failed">OS update failed</string>
+    <string name="update_os_restarting">Restarting</string>
+    <string name="update_os_restarting_detail">The phone restarts in a moment to finish the OS update.</string>
+    <string name="update_os_restart_failed">Couldn\'t restart</string>
+    <string name="update_os_restart_by_hand">Restart the phone by hand.</string>
+    <string name="update_receiving">Receiving an update</string>
+    <string name="update_receiving_detail">%1$s from the desktop</string>
+    <string name="update_received">Update received</string>
+    <string name="update_received_detail">%1$s is on the phone; installing it next.</string>
+    <string name="update_not_received">Update not received</string>
+
+    <!-- Receiver firmware update steps -->
+    <string name="fw_step_starting">Starting</string>
+    <string name="fw_step_preparing">Closing SmartNav and preparing the receiver</string>
+    <string name="fw_step_validating">Checking the firmware file</string>
+    <string name="fw_step_initializing">Preparing the receiver</string>
+    <string name="fw_step_factory_connecting">Connecting to the receiver</string>
+    <string name="fw_step_factory_loading">Loading the receiver\'s updater</string>
+    <string name="fw_step_requesting_upgrade">Requesting the update</string>
+    <string name="fw_step_entering_swug">Entering update mode</string>
+    <string name="fw_step_requesting_crc">Reading the receiver\'s checksums</string>
+    <string name="fw_step_sending_crc">Sending the configuration</string>
+    <string name="fw_step_transferring">Writing the firmware</string>
+    <string name="fw_step_completing">Verifying after the receiver restarts</string>
+    <string name="fw_step_success">Done</string>
+    <string name="fw_step_failed">Failed</string>
 </resources>

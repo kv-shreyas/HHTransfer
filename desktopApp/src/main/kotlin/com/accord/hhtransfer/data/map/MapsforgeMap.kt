@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.data.map
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.GeoBounds
 import com.accord.hhtransfer.domain.model.GeoPoint
 import com.accord.hhtransfer.domain.model.HostError
@@ -128,14 +129,14 @@ internal class MapsforgeMap private constructor(
          */
         fun open(file: OfflineMapFile, style: MapStyle? = null, labelsOnly: Boolean = false, tileSize: Int = TILE_SIZE): MapsforgeMap {
             val source = File(file.path)
-            if (!source.isFile) throw HostError.InvalidInput("${file.name} no longer exists.")
+            if (!source.isFile) throw HostError.Invalid(ValidationProblem.FileGone(file.name))
             // A file still being copied, or one that isn't a Mapsforge map, fails this before anything is read.
-            if (!hasMagic(source)) throw HostError.InvalidInput("${file.name} isn't a Mapsforge map, or it is incomplete.")
+            if (!hasMagic(source)) throw HostError.Invalid(ValidationProblem.NotMapsforgeMap(file.name))
 
             val mapFile = try {
                 MapFile(source)
             } catch (error: Exception) {
-                throw HostError.InvalidInput("${file.name} couldn't be read: ${error.message}")
+                throw HostError.Invalid(ValidationProblem.Unreadable(file.name, error.message.orEmpty()))
             }
             try {
                 // The theme is read with this model, so its widths, text and icons are scaled with the tile.
@@ -194,7 +195,7 @@ internal class MapsforgeMap private constructor(
         private fun loadStyle(style: MapStyle, map: File, displayModel: DisplayModel): Pair<RenderThemeFuture, String> = try {
             parse(StreamRenderTheme(map.absoluteFile.parent, ByteArrayInputStream(style.xml)), displayModel) to style.name
         } catch (error: Exception) {
-            throw HostError.InvalidInput("The theme ${style.name} couldn't be read: ${error.cause?.message ?: error.message}")
+            throw HostError.Invalid(ValidationProblem.ThemeStyleUnreadable(style.name, (error.cause?.message ?: error.message).orEmpty()))
         }
 
         private fun parse(theme: XmlRenderTheme, displayModel: DisplayModel): RenderThemeFuture =

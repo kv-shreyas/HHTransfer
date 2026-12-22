@@ -171,13 +171,13 @@ object ThemeNames {
     private const val FORBIDDEN = "\\/:*?\"<>|"
 
     /** Why [name] can't name a saved theme, or null when it can. */
-    fun problem(name: String): String? {
+    fun problem(name: String): ValidationProblem? {
         val trimmed = name.trim()
         return when {
-            trimmed.isEmpty() -> "Give the theme a name."
-            trimmed.length > MAX_LENGTH -> "Keep the name under $MAX_LENGTH characters."
-            trimmed.any { it in FORBIDDEN } -> "A name can't contain \\ / : * ? \" < > |"
-            trimmed.startsWith(".") -> "A name can't start with a dot."
+            trimmed.isEmpty() -> ValidationProblem.ThemeNameBlank
+            trimmed.length > MAX_LENGTH -> ValidationProblem.ThemeNameTooLong(MAX_LENGTH)
+            trimmed.any { it in FORBIDDEN } -> ValidationProblem.ThemeNameForbiddenCharacters
+            trimmed.startsWith(".") -> ValidationProblem.ThemeNameStartsWithDot
             else -> null
         }
     }

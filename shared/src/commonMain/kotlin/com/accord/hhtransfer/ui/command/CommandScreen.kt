@@ -34,6 +34,7 @@ import com.accord.hhtransfer.ui.components.EmptyState
 import com.accord.hhtransfer.ui.components.ScreenHeader
 import com.accord.hhtransfer.ui.components.SectionCard
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
+import com.accord.hhtransfer.presentation.common.asString
 
 @Composable
 fun CommandScreen(viewModel: CommandViewModel, device: UsbDevice?) {
@@ -95,7 +96,7 @@ fun CommandScreen(viewModel: CommandViewModel, device: UsbDevice?) {
         }
 
         if (state.isBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        state.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        state.message?.let { Text(it.asString(), style = MaterialTheme.typography.bodyMedium) }
         state.responseHex?.let { hex ->
             CommandCard("Response", null) {
                 SelectionContainer {

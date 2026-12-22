@@ -59,29 +59,29 @@ data class SmartNavExtras(
 object ZoneRules {
     const val MAX_NAME_LENGTH = 30
 
-    fun nameProblem(name: String, takenNames: Collection<String>): String? {
+    fun nameProblem(name: String, takenNames: Collection<String>): ValidationProblem? {
         val trimmed = name.trim()
         return when {
-            trimmed.isEmpty() -> "Enter a name."
-            trimmed.length > MAX_NAME_LENGTH -> "Use at most $MAX_NAME_LENGTH characters."
-            takenNames.any { it.equals(trimmed, ignoreCase = true) } -> "$trimmed is already used."
+            trimmed.isEmpty() -> ValidationProblem.NameBlank
+            trimmed.length > MAX_NAME_LENGTH -> ValidationProblem.NameTooLong(MAX_NAME_LENGTH)
+            takenNames.any { it.equals(trimmed, ignoreCase = true) } -> ValidationProblem.NameTaken(trimmed)
             else -> null
         }
     }
 
-    fun parametersProblem(p: ZoneParameters): String? = when {
-        p.latitudeOrigin !in -90.0..90.0 -> "Latitude of origin must be between -90 and 90."
-        p.centralMeridian !in -180.0..180.0 -> "Central meridian must be between -180 and 180."
-        p.standardParallel1 !in -90.0..90.0 || p.standardParallel2 !in -90.0..90.0 -> "Standard parallels must be between -90 and 90."
-        p.scalingFactor <= 0.0 -> "Scaling factor must be more than 0."
+    fun parametersProblem(p: ZoneParameters): ValidationProblem? = when {
+        p.latitudeOrigin !in -90.0..90.0 -> ValidationProblem.ZoneOriginLatitude
+        p.centralMeridian !in -180.0..180.0 -> ValidationProblem.ZoneCentralMeridian
+        p.standardParallel1 !in -90.0..90.0 || p.standardParallel2 !in -90.0..90.0 -> ValidationProblem.ZoneStandardParallels
+        p.scalingFactor <= 0.0 -> ValidationProblem.ZoneScalingFactor
         else -> null
     }
 
-    fun boundsProblem(b: BoundingBox): String? = when {
-        b.latitudeMin !in -90.0..90.0 || b.latitudeMax !in -90.0..90.0 -> "Bounding latitudes must be between -90 and 90."
-        b.longitudeMin !in -180.0..180.0 || b.longitudeMax !in -180.0..180.0 -> "Bounding longitudes must be between -180 and 180."
-        b.latitudeMin >= b.latitudeMax -> "Minimum latitude must be less than maximum latitude."
-        b.longitudeMin >= b.longitudeMax -> "Minimum longitude must be less than maximum longitude."
+    fun boundsProblem(b: BoundingBox): ValidationProblem? = when {
+        b.latitudeMin !in -90.0..90.0 || b.latitudeMax !in -90.0..90.0 -> ValidationProblem.ZoneBoundsLatitude
+        b.longitudeMin !in -180.0..180.0 || b.longitudeMax !in -180.0..180.0 -> ValidationProblem.ZoneBoundsLongitude
+        b.latitudeMin >= b.latitudeMax -> ValidationProblem.ZoneLatitudeOrder
+        b.longitudeMin >= b.longitudeMax -> ValidationProblem.ZoneLongitudeOrder
         else -> null
     }
 }

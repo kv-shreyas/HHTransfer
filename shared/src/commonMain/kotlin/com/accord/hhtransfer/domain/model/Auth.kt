@@ -5,9 +5,9 @@ package com.accord.hhtransfer.domain.model
  * sign-in alone decides which one it is. What each role may use is decided by an
  * [com.accord.hhtransfer.domain.auth.AccessPolicy].
  */
-enum class UserRole(val label: String) {
-    User("User"),
-    Developer("Developer"),
+enum class UserRole {
+    User,
+    Developer,
 }
 
 /** A signed-in account. */

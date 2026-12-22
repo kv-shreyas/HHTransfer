@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.data.map
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.MapStyle
 import com.accord.hhtransfer.domain.model.OfflineMap
@@ -20,7 +21,7 @@ class FileOfflineMapRepository : OfflineMapRepository {
     }
 
     override suspend fun openStyled(file: OfflineMapFile, style: MapStyle): Result<OfflineMap> = opening {
-        if (file.kind != OfflineMapKind.Vector) throw HostError.InvalidInput("${file.name} is a raster map; only vector maps have a theme.")
+        if (file.kind != OfflineMapKind.Vector) throw HostError.Invalid(ValidationProblem.RasterHasNoTheme(file.name))
         MapsforgeMap.open(file, style)
     }
 

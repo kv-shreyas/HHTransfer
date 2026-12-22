@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.transfer
 
+import com.accord.hhtransfer.presentation.common.asString
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,6 +65,8 @@ import com.accord.hhtransfer.ui.smartnav.TextAction
 import com.accord.hhtransfer.ui.smartnav.Tile
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
 
 /** Which transfers the screen lists. */
 private enum class TransferFilter(val label: String) { All("All"), Active("Active"), Finished("Finished") }
@@ -285,10 +288,11 @@ private fun StatusBadge(status: TransferStatus) {
 }
 
 /** Only what matters for the status: size and speed while running, time taken when done, the reason on failure. */
+@Composable
 private fun TransferStatus.detail(formatter: DisplayFormatter): String = when (this) {
     TransferStatus.Queued -> "Waiting"
     TransferStatus.Cancelled -> ""
-    is TransferStatus.Failed -> reason
+    is TransferStatus.Failed -> reason.asString()
     is TransferStatus.Completed -> formatter.duration(elapsedMs)
     is TransferStatus.Running -> {
         val done = formatter.size(progress.transferredBytes)

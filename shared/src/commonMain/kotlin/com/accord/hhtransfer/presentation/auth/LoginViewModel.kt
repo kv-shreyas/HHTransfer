@@ -8,12 +8,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.auth_wrong_password
 
 data class LoginUiState(
     val password: String = "",
     val passwordVisible: Boolean = false,
     val isSigningIn: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     /** Seconds left before another attempt is allowed, after too many wrong ones; 0 when not locked. */
     val lockedSeconds: Int = 0,
 ) {
@@ -50,7 +54,7 @@ class LoginViewModel(
                 _state.value = LoginUiState()
                 return@launch
             }
-            _state.update { it.copy(isSigningIn = false, password = "", error = WRONG_PASSWORD) }
+            _state.update { it.copy(isSigningIn = false, password = "", error = uiText(Res.string.auth_wrong_password)) }
             if (limiter.recordFailure()) {
                 limiter.waitOut { left ->
                     _state.update { it.copy(lockedSeconds = left, error = if (left > 0) lockedMessage(left) else null) }
@@ -60,6 +64,5 @@ class LoginViewModel(
     }
 
     companion object {
-        const val WRONG_PASSWORD = "Incorrect password."
     }
 }

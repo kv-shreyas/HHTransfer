@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.mapgen
 
+import com.accord.hhtransfer.domain.model.MapStep
 import java.io.File
 import java.util.Properties
 
@@ -60,4 +61,4 @@ internal fun StepTimings.total(steps: List<PlannedStep>, together: List<Int>): L
 internal data class Timing(val key: String, val bytes: Long)
 
 /** A step a job will take, and what its time is estimated from (null for one the app does at once). */
-internal data class PlannedStep(val title: String, val timing: Timing?)
+internal data class PlannedStep(val title: MapStep, val timing: Timing?)

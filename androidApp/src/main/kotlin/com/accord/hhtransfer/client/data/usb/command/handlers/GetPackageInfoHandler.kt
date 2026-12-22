@@ -6,8 +6,8 @@ import com.accord.hhtransfer.client.data.logging.UsbLogger
 import com.accord.hhtransfer.client.data.usb.command.CommandContext
 import com.accord.hhtransfer.client.data.usb.command.ICommandHandler
 import com.accord.hhtransfer.client.data.usb.install.SilentPackageInstaller
-import com.accord.hhtransfer.client.domain.command.AppCommandIds
-import com.accord.hhtransfer.client.domain.command.PackageCommandCodec
+import com.accord.hhtransfer.client.data.usb.protocol.AppCommandIds
+import com.accord.hhtransfer.client.data.usb.protocol.PackageCommandCodec
 import java.nio.ByteBuffer
 import javax.inject.Inject
 import javax.inject.Singleton

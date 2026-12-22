@@ -54,6 +54,8 @@ import com.accord.hhtransfer.resources.account_your_role_password
 import com.accord.hhtransfer.resources.login_hide_password
 import com.accord.hhtransfer.resources.login_show_password
 import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.presentation.common.asString
+import com.accord.hhtransfer.presentation.common.labelRes
 
 /** Who is signed in, and changing a password: one's own, or (for a Developer) the User's too. */
 @Composable
@@ -65,7 +67,7 @@ internal fun AccountSection(viewModel: ChangePasswordViewModel) {
 
     Section(stringResource(Res.string.account_signed_in)) {
         Column {
-            Text(me.label, style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(me.labelRes), style = MaterialTheme.typography.titleSmall)
             Muted(stringResource(Res.string.account_password_decides_role))
         }
     }
@@ -80,7 +82,7 @@ internal fun AccountSection(viewModel: ChangePasswordViewModel) {
                             onClick = { viewModel.selectTarget(role) },
                             enabled = !state.isSaving,
                             shape = SegmentedButtonDefaults.itemShape(index, state.targets.size),
-                        ) { Text(if (role == me) stringResource(Res.string.account_role_you, role.label) else role.label) }
+                        ) { Text(if (role == me) stringResource(Res.string.account_role_you, stringResource(role.labelRes)) else stringResource(role.labelRes)) }
                     }
                 }
             }
@@ -88,13 +90,13 @@ internal fun AccountSection(viewModel: ChangePasswordViewModel) {
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PasswordField(
-                label = if (forMe) stringResource(Res.string.account_current_password) else stringResource(Res.string.account_your_role_password, me.label),
+                label = if (forMe) stringResource(Res.string.account_current_password) else stringResource(Res.string.account_your_role_password, stringResource(me.labelRes)),
                 value = state.current,
                 onValueChange = viewModel::setCurrent,
                 enabled = !state.isSaving && !state.isLocked,
             )
             PasswordField(
-                label = if (forMe) stringResource(Res.string.account_new_password) else stringResource(Res.string.account_new_role_password, target.label),
+                label = if (forMe) stringResource(Res.string.account_new_password) else stringResource(Res.string.account_new_role_password, stringResource(target.labelRes)),
                 value = state.new,
                 onValueChange = viewModel::setNew,
                 enabled = !state.isSaving && !state.isLocked,
@@ -108,12 +110,12 @@ internal fun AccountSection(viewModel: ChangePasswordViewModel) {
                 onDone = viewModel::save,
             )
         }
-        state.error?.let { ErrorBanner(it) }
-        state.message?.let { SuccessBanner(it, viewModel::dismissMessage) }
+        state.error?.let { ErrorBanner(it.asString()) }
+        state.message?.let { SuccessBanner(it.asString(), viewModel::dismissMessage) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             PrimaryButton(stringResource(Res.string.account_change_password), viewModel::save, enabled = state.canSubmit, icon = Icons.Outlined.Key, busy = state.isSaving)
         }
-        if (!forMe) Muted(stringResource(Res.string.account_other_needs_new_password, target.label))
+        if (!forMe) Muted(stringResource(Res.string.account_other_needs_new_password, stringResource(target.labelRes)))
     }
 }
 

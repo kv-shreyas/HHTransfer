@@ -1,4 +1,4 @@
-package com.accord.hhtransfer.client.domain.command
+package com.accord.hhtransfer.client.data.usb.protocol
 
 import com.example.secureqt.sdk.protocol.StandardCommandIds
 
@@ -14,7 +14,7 @@ import com.example.secureqt.sdk.protocol.StandardCommandIds
  * 2. Add its name in [AppCommandRegistry].
  * 3. Android (client): implement [com.accord.hhtransfer.client.data.usb.command.ICommandHandler]
  *    and register in [com.accord.hhtransfer.client.di.CommandHandlerModule].
- * 4. Desktop (host): call `repo.executeCustomCommand(CMD_GET_APP_VERSION, payload)` on [com.accord.hhtransfer.client.domain.repo.UsbRepository].
+ * 4. Desktop (host): call `repo.executeCustomCommand(CMD_GET_APP_VERSION, payload)` on the desktop's DeviceCommandRepository.
  */
 object AppCommandIds {
 

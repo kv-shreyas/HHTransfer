@@ -17,19 +17,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import com.accord.hhtransfer.client.domain.constants.Constants
-
-/** What an "on the Go" update from the host is doing on this phone right now, or just did. */
-data class UpdateActivity(
-    val title: String,
-    val detail: String,
-    /** 0..100, or null while the step can't be measured (Android installing an app). */
-    val percent: Int? = null,
-    val state: State = State.Running,
-) {
-    enum class State { Running, Done, Failed }
-
-    val isFinished: Boolean get() = state != State.Running
-}
+import com.accord.hhtransfer.client.domain.model.UpdateActivity
+import com.accord.hhtransfer.client.domain.repo.UpdateActivitySource
+import androidx.annotation.StringRes
+import com.accord.hhtransfer.client.R
 
 /**
  * Shows the host's app and firmware updates on the phone without getting in anyone's way: a silent,
@@ -43,9 +34,9 @@ data class UpdateActivity(
 class UpdateProgressReporter @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val logger: UsbLogger,
-) {
+) : UpdateActivitySource {
     private val _current = MutableStateFlow<UpdateActivity?>(null)
-    val current: StateFlow<UpdateActivity?> = _current.asStateFlow()
+    override val current: StateFlow<UpdateActivity?> = _current.asStateFlow()
 
     /** Progress notifications are throttled: Android drops updates posted faster than a few a second. */
     private var lastPostedAt = 0L
@@ -68,8 +59,23 @@ class UpdateProgressReporter @Inject constructor(
 
     fun failed(title: String, detail: String) = show(UpdateActivity(title, detail, null, UpdateActivity.State.Failed), force = true)
 
+    /** Text for an update's title or detail, in the phone's language. */
+    fun text(@StringRes id: Int, vararg args: Any): String = context.getString(id, *args)
+
+    /** What a firmware update step is called on the phone; an unknown step is shown by its own name. */
+    fun firmwareStep(step: String): String =
+        FIRMWARE_STEPS[step]?.let { context.getString(it) } ?: step.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
+
+    /** The name to show for [packageName]: SmartNav, this app, or the package name itself. */
+    fun appName(packageName: String): String = when (packageName) {
+        Constants.SmartNav.PACKAGE -> Constants.SmartNav.DISPLAY_NAME
+        context.packageName -> Constants.App.NAME
+        "" -> context.getString(R.string.update_the_app)
+        else -> packageName
+    }
+
     /** Takes it off the screen and out of the notification shade. */
-    fun dismiss() {
+    override fun dismiss() {
         _current.value = null
         runCatching { NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID) }
     }
@@ -120,7 +126,7 @@ class UpdateProgressReporter @Inject constructor(
             val percent = activity.percent
             builder.setProgress(100, percent ?: 0, percent == null)
         } else {
-            builder.setTimeoutAfter(FINISHED_VISIBLE_MS)
+            builder.setTimeoutAfter(UpdateActivity.FINISHED_VISIBLE_MS)
         }
         try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build())
@@ -132,8 +138,8 @@ class UpdateProgressReporter @Inject constructor(
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val channel = NotificationChannel(CHANNEL_ID, "App & firmware updates", NotificationManager.IMPORTANCE_LOW).apply {
-            description = "Progress of updates the desktop installs on this phone. Silent; never pops up over other apps."
+        val channel = NotificationChannel(CHANNEL_ID, context.getString(R.string.update_channel_name), NotificationManager.IMPORTANCE_LOW).apply {
+            description = context.getString(R.string.update_channel_description)
             setShowBadge(false)
             enableVibration(false)
             setSound(null, null)
@@ -148,8 +154,36 @@ class UpdateProgressReporter @Inject constructor(
         private const val REQUEST_OPEN = 2027
         private const val MIN_POST_INTERVAL_MS = 500L
 
-        /** How long a finished update stays in the notification shade and on the screen. */
-        const val FINISHED_VISIBLE_MS = 8_000L
+        /** The firmware runner's step names, as the phone shows them. */
+        private val FIRMWARE_            "IDLE" to R.string.fw_step_starting,
+            "PREPARING" to R.string.fw_step_preparing,
+            "VALIDATING_FILE" to R.string.fw_step_validating,
+            "INITIALIZING" to R.string.fw_step_initializing,
+            "FACTORY_CONNECTING" to R.string.fw_step_factory_connecting,
+            "FACTORY_LOADING" to R.string.fw_step_factory_loading,
+            "REQUESTING_UPGRADE" to R.string.fw_step_requesting_upgrade,
+            "ENTERING_SWUG_MODE" to R.string.fw_step_entering_swug,
+            "REQUESTING_CRC" to R.string.fw_step_requesting_crc,
+            "SENDING_CRC" to R.string.fw_step_sending_crc,
+            "TRANSFERRING_DATA" to R.string.fw_step_transferring,
+            "COMPLETING" to R.string.fw_step_completing,
+            "SUCCESS" to R.string.fw_step_success,
+            "FAILED" to R.string.fw_step_failed, = mapOf(
+            "IDLE" to R.string.fw_step_starting,
+            "PREPARING" to R.string.fw_step_preparing,
+            "VALIDATING_FILE" to R.string.fw_step_validating,
+            "INITIALIZING" to R.string.fw_step_initializing,
+            "FACTORY_CONNECTING" to R.string.fw_step_factory_connecting,
+            "FACTORY_LOADING" to R.string.fw_step_factory_loading,
+            "REQUESTING_UPGRADE" to R.string.fw_step_requesting_upgrade,
+            "ENTERING_SWUG_MODE" to R.string.fw_step_entering_swug,
+            "REQUESTING_CRC" to R.string.fw_step_requesting_crc,
+            "SENDING_CRC" to R.string.fw_step_sending_crc,
+            "TRANSFERRING_DATA" to R.string.fw_step_transferring,
+            "COMPLETING" to R.string.fw_step_completing,
+            "SUCCESS" to R.string.fw_step_success,
+            "FAILED" to R.string.fw_step_failed,
+        )
     }
 }
 
@@ -158,32 +192,6 @@ object UpdateWording {
     /** Where the host stages update files on the phone: this app's own HHTransfer folder. */
     private const val UPDATE_INBOX = "/files/HHTransfer/"
 
-    fun appName(packageName: String, selfPackage: String): String = when (packageName) {
-        Constants.SmartNav.PACKAGE -> Constants.SmartNav.DISPLAY_NAME
-        selfPackage -> "HHTransfer"
-        "" -> "the app"
-        else -> packageName
-    }
-
     /** Whether a file the host is sending is an update (an APK or firmware) rather than ordinary data. */
     fun isUpdateFile(path: String): Boolean = path.contains(UPDATE_INBOX)
-
-    fun firmwareStep(step: String): String = FIRMWARE_STEPS[step] ?: step.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
-
-    private val FIRMWARE_STEPS = mapOf(
-        "IDLE" to "Starting",
-        "PREPARING" to "Closing SmartNav and preparing the receiver",
-        "VALIDATING_FILE" to "Checking the firmware file",
-        "INITIALIZING" to "Preparing the receiver",
-        "FACTORY_CONNECTING" to "Connecting to the receiver",
-        "FACTORY_LOADING" to "Loading the receiver's updater",
-        "REQUESTING_UPGRADE" to "Requesting the update",
-        "ENTERING_SWUG_MODE" to "Entering update mode",
-        "REQUESTING_CRC" to "Reading the receiver's checksums",
-        "SENDING_CRC" to "Sending the configuration",
-        "TRANSFERRING_DATA" to "Writing the firmware",
-        "COMPLETING" to "Verifying after the receiver restarts",
-        "SUCCESS" to "Done",
-        "FAILED" to "Failed",
-    )
 }

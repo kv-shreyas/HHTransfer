@@ -56,6 +56,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import com.accord.hhtransfer.resources.credentials_all_default
 import com.accord.hhtransfer.resources.credentials_some_default
 import com.accord.hhtransfer.resources.count_phone
+import com.accord.hhtransfer.presentation.common.labelRes
 
 /** Credentials, opened from the Overview. */
 @Composable
@@ -153,7 +154,7 @@ private fun CredentialField(credential: SmartNavCredential, value: String, onVal
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            label = { Text(credential.label) },
+            label = { Text(stringResource(credential.labelRes)) },
             singleLine = true,
             textStyle = CodeTextStyle,
             shape = MaterialTheme.shapes.small,
@@ -161,7 +162,7 @@ private fun CredentialField(credential: SmartNavCredential, value: String, onVal
             trailingIcon = {
                 TooltipIconButton(
                     if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                    if (visible) stringResource(Res.string.credentials_hide, credential.label) else stringResource(Res.string.credentials_show, credential.label),
+                    if (visible) stringResource(Res.string.credentials_hide, stringResource(credential.labelRes)) else stringResource(Res.string.credentials_show, stringResource(credential.labelRes)),
                     { visible = !visible },
                 )
             },

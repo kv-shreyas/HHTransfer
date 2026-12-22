@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.domain.usecase
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.RemoteFile
 import com.accord.hhtransfer.domain.model.RemotePath
@@ -27,4 +28,4 @@ class RenameRemoteFileUseCase(private val repository: RemoteFileRepository) {
 }
 
 private fun invalidName(name: String): Result<Unit> =
-    Result.failure(HostError.InvalidInput("\"$name\" is not a valid file or folder name."))
+    Result.failure(HostError.Invalid(ValidationProblem.NameUnusable(name)))

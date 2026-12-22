@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.data.map
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.OfflineMapKind
@@ -25,7 +26,7 @@ class FileMapThemeRepository : MapThemeRepository {
 
     override suspend fun read(path: String): Result<ThemeSource> = io {
         val file = File(path)
-        if (!file.isFile) throw HostError.InvalidInput("${file.name} no longer exists.")
+        if (!file.isFile) throw HostError.Invalid(ValidationProblem.FileGone(file.name))
         val xml = file.readBytes()
         ThemeSource(xml, ThemeXml.read(xml))
     }
@@ -48,8 +49,8 @@ class FileMapThemeRepository : MapThemeRepository {
     }
 
     override suspend fun save(workDirectory: String, mapName: String, name: String, xml: ByteArray): Result<SavedTheme> = io {
-        ThemeNames.problem(name)?.let { throw HostError.InvalidInput(it) }
-        ThemeNames.problem(mapName)?.let { throw HostError.InvalidInput("$mapName can't name a theme folder: $it") }
+        ThemeNames.problem(name)?.let { throw HostError.Invalid(it) }
+        ThemeNames.problem(mapName)?.let { throw HostError.Invalid(ValidationProblem.ThemeFolderName(mapName, it)) }
         val file = File(File(libraryRoot(workDirectory), mapName), "${name.trim()}.xml")
         writeAtomically(file, xml)
         SavedTheme(file.nameWithoutExtension, mapName, file.path)
@@ -57,7 +58,7 @@ class FileMapThemeRepository : MapThemeRepository {
 
     override suspend fun delete(theme: SavedTheme): Result<Unit> = io {
         val file = File(theme.path)
-        if (file.exists() && !file.delete()) throw HostError.InvalidInput("${file.name} couldn't be deleted.")
+        if (file.exists() && !file.delete()) throw HostError.Invalid(ValidationProblem.CouldNotDelete(file.name))
         // An empty map folder would only clutter the work directory.
         file.parentFile?.takeIf { it.listFiles().isNullOrEmpty() }?.delete()
         Unit
@@ -65,8 +66,8 @@ class FileMapThemeRepository : MapThemeRepository {
 
     override suspend fun useOnHandhelds(workDirectory: String, theme: SavedTheme, map: OfflineMapFile): Result<Unit> = io {
         val source = File(theme.path)
-        if (!source.isFile) throw HostError.InvalidInput("${source.name} no longer exists.")
-        if (!File(map.path).isFile) throw HostError.InvalidInput("${map.name} is no longer in the staging folder.")
+        if (!source.isFile) throw HostError.Invalid(ValidationProblem.FileGone(source.name))
+        if (!File(map.path).isFile) throw HostError.Invalid(ValidationProblem.MapNotStaged(map.name))
         val target = stagedThemeFile(map)
         val xml = source.readBytes()
 
@@ -84,7 +85,7 @@ class FileMapThemeRepository : MapThemeRepository {
     }
 
     private fun libraryRoot(workDirectory: String): File {
-        if (workDirectory.isBlank()) throw HostError.InvalidInput("Choose a work directory in Settings first.")
+        if (workDirectory.isBlank()) throw HostError.Invalid(ValidationProblem.WorkDirectoryNotSet)
         return File(workDirectory, LIBRARY_DIR)
     }
 
@@ -100,7 +101,7 @@ class FileMapThemeRepository : MapThemeRepository {
     /** Written beside the target first, so a failed write never leaves half a theme behind. */
     private fun writeAtomically(file: File, bytes: ByteArray) {
         val parent = file.absoluteFile.parentFile
-        if (!parent.isDirectory && !parent.mkdirs()) throw HostError.InvalidInput("${parent.path} couldn't be created.")
+        if (!parent.isDirectory && !parent.mkdirs()) throw HostError.Invalid(ValidationProblem.CouldNotCreate(parent.path))
         val temp = File.createTempFile(".${file.nameWithoutExtension}", ".tmp", parent)
         try {
             temp.writeBytes(bytes)

@@ -13,15 +13,31 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.port.ToolUnavailable
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.flash_already_open
+import com.accord.hhtransfer.resources.flash_couldnt_start
+import com.accord.hhtransfer.resources.flash_exit_code
+import com.accord.hhtransfer.resources.flash_unsupported_system
+import com.accord.hhtransfer.resources.flash_not_installed
+
+/** Why the Flash Station can't start, in words. */
+fun ToolUnavailable.toUiText(): UiText = when (this) {
+    ToolUnavailable.UnsupportedSystem -> uiText(Res.string.flash_unsupported_system)
+    is ToolUnavailable.NotInstalled -> uiText(Res.string.flash_not_installed, executable)
+}
 
 /**
  * [unavailableReason] is null when the Flash Station can be started on this computer. [message] is a
  * one-off note for the sidebar (it stopped with an error, or it is already open), cleared after a while.
  */
 data class FlashStationUiState(
-    val unavailableReason: String? = null,
+    val unavailableReason: ToolUnavailable? = null,
     val isRunning: Boolean = false,
-    val message: String? = null,
+    val message: UiText? = null,
     val isError: Boolean = false,
 ) {
     val isAvailable: Boolean get() = unavailableReason == null
@@ -48,13 +64,13 @@ class FlashStationViewModel(
         val running = process?.takeIf { it.isAlive }
         if (running != null) {
             viewModelScope.launch {
-                if (!running.bringToFront()) show("OS Flash Station is already open.", isError = false)
+                if (!running.bringToFront()) show(uiText(Res.string.flash_already_open), isError = false)
             }
             return
         }
         launcher.unavailableReason()?.let { reason ->
             _state.update { it.copy(unavailableReason = reason) }
-            show(reason, isError = true)
+            show(reason.toUiText(), isError = true)
             return
         }
         launcher.launch()
@@ -66,7 +82,7 @@ class FlashStationViewModel(
             }
             .onFailure { error ->
                 logger.e(TAG, "Couldn't start the OS Flash Station", error)
-                show("Couldn't start the OS Flash Station: ${error.message ?: "unknown error"}", isError = true)
+                show(uiText(Res.string.flash_couldnt_start, error.toUiText()), isError = true)
             }
     }
 
@@ -82,11 +98,11 @@ class FlashStationViewModel(
             _state.update { it.copy(isRunning = false) }
             val code = started.exitCode
             logger.i(TAG, "OS Flash Station closed (exit code $code)")
-            if (code != null && code != 0) show("OS Flash Station stopped with exit code $code.", isError = true)
+            if (code != null && code != 0) show(uiText(Res.string.flash_exit_code, code), isError = true)
         }
     }
 
-    private fun show(message: String, isError: Boolean) {
+    private fun show(message: UiText, isError: Boolean) {
         messageJob?.cancel()
         _state.update { it.copy(message = message, isError = isError) }
         messageJob = viewModelScope.launch {

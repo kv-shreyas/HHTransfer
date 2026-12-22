@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.mapgen
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.HostError
 import java.io.File
 import java.io.IOException
@@ -27,7 +28,7 @@ internal class ProcessCommandRunner : CommandRunner {
                 .also { it.environment().putAll(environment) }
                 .start()
         } catch (error: IOException) {
-            throw HostError.InvalidInput("${File(command.first()).name} couldn't be started: ${error.message}")
+            throw HostError.Invalid(ValidationProblem.ToolNotStarted(File(command.first()).name, error.message.orEmpty()))
         }
         return coroutineScope {
             // Reading blocks until the tool prints or ends, so stopping is done by ending the tool:

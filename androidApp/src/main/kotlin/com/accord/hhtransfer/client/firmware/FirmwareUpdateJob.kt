@@ -1,15 +1,14 @@
 package com.accord.hhtransfer.client.firmware
 
-import com.accord.hhtransfer.client.data.update.UpdateWording
 import com.accord.hhtransfer.client.data.update.UpdateProgressReporter
 import com.accord.hhtransfer.client.data.logging.UsbLogger
 import com.accord.hhtransfer.client.data.usb.command.CommandContext
 import com.accord.hhtransfer.client.data.usb.storage.AndroidFilePathResolver
-import com.accord.hhtransfer.client.domain.command.FirmwarePhase
-import com.accord.hhtransfer.client.domain.command.FirmwareResult
-import com.accord.hhtransfer.client.domain.command.FirmwareStart
-import com.accord.hhtransfer.client.domain.command.FirmwareStartReply
-import com.accord.hhtransfer.client.domain.command.FirmwareStatus
+import com.accord.hhtransfer.client.data.usb.protocol.FirmwarePhase
+import com.accord.hhtransfer.client.data.usb.protocol.FirmwareResult
+import com.accord.hhtransfer.client.data.usb.protocol.FirmwareStart
+import com.accord.hhtransfer.client.data.usb.protocol.FirmwareStartReply
+import com.accord.hhtransfer.client.data.usb.protocol.FirmwareStatus
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -18,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.accord.hhtransfer.client.R
 
 private const val TAG = "FirmwareUpdateJob"
 
@@ -53,13 +53,13 @@ class FirmwareUpdateJob @Inject constructor(
 
         status = FirmwareStatus(FirmwarePhase.RUNNING, step = "PREPARING", percent = 0)
         scope.launch {
-            progress.started("Updating receiver firmware", UpdateWording.firmwareStep("PREPARING"), 0)
+            progress.started(progress.text(R.string.update_firmware_title), progress.firmwareStep("PREPARING"), 0)
             val started = System.currentTimeMillis()
             val result = try {
                 runner.run(file.path) { step, percent ->
                     val clamped = percent.coerceIn(0, 100)
                     status = status.copy(step = step.name, percent = clamped)
-                    progress.progress(clamped, UpdateWording.firmwareStep(step.name))
+                    progress.progress(clamped, progress.firmwareStep(step.name))
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -82,9 +82,9 @@ class FirmwareUpdateJob @Inject constructor(
             )
             usbLogger.i(TAG, "Firmware update finished in ${(System.currentTimeMillis() - started) / 1000.0} s: $code ${result.message}")
             if (code == FirmwareResult.UPDATED) {
-                progress.finished("Receiver firmware updated", "Version ${result.firmwareVersion.ifEmpty { "?" }}.")
+                progress.finished(progress.text(R.string.update_firmware_done), progress.text(R.string.update_version, result.firmwareVersion.ifEmpty { "?" }))
             } else {
-                progress.failed("Receiver firmware wasn't updated", result.message)
+                progress.failed(progress.text(R.string.update_firmware_failed), result.message)
             }
         }
         return FirmwareStartReply(FirmwareStart.STARTED, "Receiver firmware update started.")

@@ -39,10 +39,10 @@ data class CombineLayer(
  * only where its raster maps do; a filling vector map adds its own, so it can show alone at, say,
  * levels 0 to 10, with a raster map taking over from 11.
  */
-enum class VectorFill(val title: String, val description: String) {
-    None("Leave empty", "Only drawn into the raster maps' tiles"),
-    RasterArea("Raster maps' area", "fills levels without raster tiles over the raster maps' area"),
-    VectorArea("Its own area", "fills levels without raster tiles over its own area"),
+enum class VectorFill {
+    None,
+    RasterArea,
+    VectorArea,
     ;
 
     companion object {
@@ -74,9 +74,9 @@ val OfflineMapInfo.hasLevels: Boolean get() = minZoom <= maxZoom
  * so it stays sharp. Raster tiles have no more detail to give, so only a combination with a vector
  * map is saved at [High]; see [tileSizeFor].
  */
-enum class TileResolution(val pixels: Int, val title: String) {
-    Standard(256, "Standard (256 px)"),
-    High(512, "High (512 px)"),
+enum class TileResolution(val pixels: Int) {
+    Standard(256),
+    High(512),
     ;
 
     /** The tile size [layers] are saved at with this resolution. */
@@ -106,9 +106,9 @@ data class CombineEstimate(
 
 object CombineRules {
     /** Why [layers] can't be combined, or null when they can. Vector maps go where raster maps are. */
-    fun problem(layers: List<CombineLayer>): String? = when {
-        layers.size < 2 -> "Choose at least two maps to combine."
-        layers.none { !it.isVector } -> "Add at least one raster map: vector maps are drawn where the raster maps have tiles."
+    fun problem(layers: List<CombineLayer>): ValidationProblem? = when {
+        layers.size < 2 -> ValidationProblem.CombineTooFewMaps
+        layers.none { !it.isVector } -> ValidationProblem.CombineNoRaster
         else -> null
     }
 }
@@ -134,10 +134,10 @@ object CombinedMapNames {
         sources.joinToString("_") { it.name.substringBeforeLast('.') }.take(48).trimEnd('_', '-', '.', ' ').ifEmpty { "Combined" }
 
     /** Why [name] can't name a new map in [existing], or null when it can. */
-    fun problem(name: String, existing: List<OfflineMapFile>): String? {
+    fun problem(name: String, existing: List<OfflineMapFile>): ValidationProblem? {
         ThemeNames.problem(name)?.let { return it }
         val file = "${name.trim()}${FileExtensions.RASTER_MAP_SUFFIX}"
-        return if (existing.any { it.name.equals(file, ignoreCase = true) }) "$file is already in the staging folder. Pick another name." else null
+        return if (existing.any { it.name.equals(file, ignoreCase = true) }) ValidationProblem.CombinedMapExists(file) else null
     }
 }
 
@@ -230,7 +230,13 @@ fun CombineLayer.settingsText(levels: IntRange?): String = listOfNotNull(
     if (isVector) (if (labelsOnly) "labels only" else "in full") else null,
     if (isSeeThrough) "${kotlin.math.round(opacity * 100).toInt()}% opacity" else null,
     levels?.takeIf { !it.isEmpty() }?.let { "levels ${it.first}–${it.last}" } ?: "no levels left",
-    if (fills) fill.description else null,
+    if (fills) {
+        when (fill) {
+            VectorFill.None -> "Only drawn into the raster maps' tiles"
+            VectorFill.RasterArea -> "fills levels without raster tiles over the raster maps' area"
+            VectorFill.VectorArea -> "fills levels without raster tiles over its own area"
+        }
+    } else null,
 ).joinToString(", ")
 
 /** How many tiles cover [area] at each of [levels]: what filling it means. */

@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav.generation
 
+import com.accord.hhtransfer.presentation.common.toUiText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +55,7 @@ import com.accord.hhtransfer.ui.smartnav.plural
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import kotlinx.coroutines.delay
+import com.accord.hhtransfer.presentation.common.asString
 
 /** The map being made: its steps, the tools' output, and once made, where it is and staging it. */
 @Composable
@@ -87,7 +89,7 @@ internal fun JobCard(
             when {
                 job.running -> "Running for ${clock(elapsed)}" + (left?.let { " · ${duration(it)} left" } ?: "") + ". You can leave this page; it keeps going."
                 result != null -> result.folder
-                else -> job.error
+                else -> job.error?.asString()
             },
         ) {
             if (job.running) SecondaryButton("Stop", viewModel::stop, icon = Icons.Outlined.Stop)
@@ -112,7 +114,7 @@ internal fun JobCard(
                         },
                     )
                 }
-                Text(step.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Text(step.name.toUiText().asString(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 if (index in job.together) Text("side by side", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 step.percent?.let { Text("$it%", style = CodeTextStyle.copy(fontSize = 12.sp)) }
                 // What each step that hasn't run yet should take.

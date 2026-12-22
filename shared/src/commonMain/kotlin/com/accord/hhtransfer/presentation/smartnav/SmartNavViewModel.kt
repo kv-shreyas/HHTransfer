@@ -3,24 +3,16 @@ package com.accord.hhtransfer.presentation.smartnav
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.accord.hhtransfer.domain.model.HostError
-import com.accord.hhtransfer.domain.model.LocalFile
-import com.accord.hhtransfer.domain.model.LocalFolder
 import com.accord.hhtransfer.domain.model.MapEntry
-import com.accord.hhtransfer.domain.model.MapSet
 import com.accord.hhtransfer.domain.model.MapType
-import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.PlannedFile
 import com.accord.hhtransfer.domain.model.SmartNavCredential
-import com.accord.hhtransfer.domain.model.SmartNavDatabase
 import com.accord.hhtransfer.domain.model.SmartNavLayout
 import com.accord.hhtransfer.domain.model.SmartNavLog
 import com.accord.hhtransfer.domain.model.SmartNavPackage
-import com.accord.hhtransfer.domain.model.StorageReport
 import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UploadItem
 import com.accord.hhtransfer.domain.model.UsbDevice
-import com.accord.hhtransfer.domain.model.groupMapEntries
-import com.accord.hhtransfer.domain.model.offlineMaps
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
@@ -37,133 +29,41 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-/** A question the screen must answer before anything is overwritten. */
-sealed interface SmartNavConfirmation {
-    /** The workspace already has some base files. */
-    data class ReplaceLocalFiles(val existing: List<String>) : SmartNavConfirmation
-
-    /** Some files in an upload already exist on the target devices: device name, then remote folder, then files. */
-    data class ReplaceDeviceFiles(
-        val summary: String,
-        val conflicts: Map<String, Map<String, List<String>>>,
-    ) : SmartNavConfirmation {
-        val count: Int get() = conflicts.values.sumOf { folders -> folders.values.sumOf { it.size } }
-    }
-
-    /**
-     * An upload ([action]: "map upload", "clone") was asked for, but [busy] target phones (by label)
-     * are already transferring. Adding it to the queue checks and queues it once their link is free.
-     */
-    data class TransferInProgress(val busy: List<String>, val action: String) : SmartNavConfirmation
-}
-
-enum class ConflictChoice { Replace, Skip, Cancel }
-
-/** One device's storage, or why it could not be read. */
-data class DeviceStorage(val deviceName: String, val report: StorageReport?, val error: String?)
-
-/** The setup tasks the overview tracks. Progress is for this session, from the transfers each one queued. */
-enum class SmartNavTask { Clone, Maps, Updates, Credentials, Logs }
-
-sealed interface TaskState {
-    data object NotRun : TaskState
-    data class Running(val finished: Int, val total: Int) : TaskState
-    /** [finishedAtEpochMs] is null when there was nothing to send, because everything was already there. */
-    data class Done(val finishedAtEpochMs: Long?) : TaskState
-    data class Failed(val failed: Int, val total: Int) : TaskState
-}
-
-enum class MapPresence { OnDevice, Partly, Missing }
-
-/** What is in the maps folders of the device that was checked, with each entry's size. */
-data class DeviceMaps(val deviceName: String, val entries: Map<MapType, Map<MapEntry, Long>>) {
-
-    /** The device's map sets, grouped like the workspace's: each set's key, then its size. */
-    val sets: Map<String, Long>
-        get() = MapType.entries.flatMap { type ->
-            val sizes = entries[type].orEmpty()
-            groupMapEntries(type, sizes.keys).map { (name, parts) -> "${type.folderName}/$name" to parts.sumOf { sizes.getValue(it) } }
-        }.toMap()
-
-    /** Whether everything in a workspace set is on the device: a map without its theme is only partly there. */
-    fun presence(set: MapSet): MapPresence {
-        val onDevice = entries[set.type].orEmpty()
-        val found = set.entries.count { it in onDevice }
-        return when {
-            found == 0 -> MapPresence.Missing
-            found == set.entries.size -> MapPresence.OnDevice
-            else -> MapPresence.Partly
-        }
-    }
-}
-
-data class SmartNavUiState(
-    val workspacePath: String,
-    /** Connected devices. Uploads and downloads go to every one in [targetDeviceIds]. */
-    val devices: List<UsbDevice> = emptyList(),
-    val targetDeviceIds: Set<String> = emptySet(),
-    val folders: List<LocalFolder> = emptyList(),
-    val selectedFolders: Set<String> = emptySet(),
-    /** Every base file is in the workspace. */
-    val baseStructureReady: Boolean = false,
-    val credentials: Map<SmartNavCredential, String> = SmartNavCredential.entries.associateWith { it.defaultValue },
-    val selectedPackages: Set<SmartNavPackage> = SmartNavPackage.entries.toSet(),
-    val selectedMapSets: Set<String> = emptySet(),
-    /** Null until the maps on a device have been checked. */
-    val deviceMaps: DeviceMaps? = null,
-    val isCheckingMaps: Boolean = false,
-    val storage: Map<String, DeviceStorage> = emptyMap(),
-    val tasks: Map<SmartNavTask, TaskState> = emptyMap(),
-    /** The newest transfers of any kind, newest first. */
-    val recentActivity: List<TransferItem> = emptyList(),
-    val isWorking: Boolean = false,
-    val isCalculatingStorage: Boolean = false,
-    val confirmation: SmartNavConfirmation? = null,
-    /** A confirmation that something happened. */
-    val message: String? = null,
-    val error: String? = null,
-) {
-    /**
-     * The folders File transfer can clone. smartnav.db is left out: SmartNav has it open, so it is only
-     * ever swapped in whole, from Waypoints & routes, never written over in place.
-     */
-    val cloneableFolders: List<LocalFolder> get() = folders.filterNot { it.name in SmartNavLayout.workDirectoryFolders }
-
-    val foldersToClone: List<LocalFolder> get() = cloneableFolders.filter { it.name in selectedFolders }
-    val targets: List<UsbDevice> get() = devices.filter { it.id in targetDeviceIds }
-
-    /** Map sets staged in the workspace's maps/vector and maps/raster folders: maps first, then other folders. */
-    val mapSets: List<MapSet>
-        get() {
-            val maps = folders.firstOrNull { it.name == SmartNavLayout.MAPS_DIR } ?: return emptyList()
-            return MapType.entries.flatMap { type ->
-                val byEntry = maps.files.mapNotNull { file -> mapEntryOf(type, file)?.let { it to file } }.groupBy({ it.first }, { it.second })
-                groupMapEntries(type, byEntry.keys).map { (name, entries) -> MapSet(name, type, entries, entries.flatMap(byEntry::getValue)) }
-            }.sortedWith(compareBy({ it.type }, { it.mapFile == null }, { it.name.lowercase() }))
-        }
-
-    /** The file or folder directly in maps/<type> that [file] is, or is inside. */
-    private fun mapEntryOf(type: MapType, file: LocalFile): MapEntry? {
-        val directory = file.relativeDirectory
-        return when {
-            directory == type.folderName -> MapEntry(file.name, isFolder = false)
-            directory.startsWith("${type.folderName}/") -> MapEntry(directory.removePrefix("${type.folderName}/").substringBefore('/'), isFolder = true)
-            else -> null
-        }
-    }
-
-    /** The map files in the workspace's maps folder, for the preview. */
-    val offlineMaps: List<OfflineMapFile>
-        get() = folders.firstOrNull { it.name == SmartNavLayout.MAPS_DIR }?.offlineMaps().orEmpty()
-
-    fun stagedFiles(pkg: SmartNavPackage): Int = folders.firstOrNull { it.name == pkg.folderName }?.contentFiles?.size ?: 0
-
-    fun task(task: SmartNavTask): TaskState = tasks[task] ?: TaskState.NotRun
-
-    val credentialsAreDefaults: Boolean
-        get() = SmartNavCredential.entries.all { credentials[it] == it.defaultValue }
-}
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.uiPlural
+import com.accord.hhtransfer.presentation.common.plus
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.toUiTextOrNull
+import com.accord.hhtransfer.presentation.common.labelRes
+import com.accord.hhtransfer.presentation.common.titleRes
+import org.jetbrains.compose.resources.StringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.smartnav_action_clone
+import com.accord.hhtransfer.resources.smartnav_action_map_upload
+import com.accord.hhtransfer.resources.smartnav_summary_cloning
+import com.accord.hhtransfer.resources.smartnav_summary_uploading
+import com.accord.hhtransfer.resources.smartnav_summary_pushing
+import com.accord.hhtransfer.resources.smartnav_summary_writing
+import com.accord.hhtransfer.resources.smartnav_couldnt_check_maps
+import com.accord.hhtransfer.resources.smartnav_couldnt_check_device
+import com.accord.hhtransfer.resources.smartnav_nothing_staged
+import com.accord.hhtransfer.resources.smartnav_enter_value
+import com.accord.hhtransfer.resources.smartnav_logs_queued
+import com.accord.hhtransfer.resources.smartnav_base_ready
+import com.accord.hhtransfer.resources.smartnav_staged
+import com.accord.hhtransfer.resources.smartnav_queued_note
+import com.accord.hhtransfer.resources.smartnav_dry_run_none
+import com.accord.hhtransfer.resources.smartnav_dry_run_found
+import com.accord.hhtransfer.resources.smartnav_sending_to
+import com.accord.hhtransfer.resources.smartnav_nothing_to_upload
+import com.accord.hhtransfer.resources.smartnav_uploads_queued_across
+import com.accord.hhtransfer.resources.smartnav_uploads_queued
+import com.accord.hhtransfer.resources.count_folder
+import com.accord.hhtransfer.resources.count_map_set
+import com.accord.hhtransfer.resources.count_package
+import com.accord.hhtransfer.resources.count_password
+import com.accord.hhtransfer.resources.count_device
 
 class SmartNavViewModel(
     initialWorkspace: String,
@@ -255,7 +155,7 @@ class SmartNavViewModel(
                         updated.copy(selectedMapSets = current.selectedMapSets intersect setKeys)
                     }
                 }
-                .onFailure { error -> _state.update { it.copy(folders = emptyList(), baseStructureReady = false, error = error.message) } }
+                .onFailure { error -> _state.update { it.copy(folders = emptyList(), baseStructureReady = false, error = error.toUiText()) } }
         }
     }
 
@@ -280,17 +180,15 @@ class SmartNavViewModel(
 
     fun clearFolderSelection() = _state.update { it.copy(selectedFolders = emptySet()) }
 
-    fun cloneSelected() = upload(SmartNavTask.Clone, cloneSummary(), cloneItems(), askIfBusy = "clone")
+    fun cloneSelected() = upload(SmartNavTask.Clone, cloneSummary(), cloneItems(), askIfBusy = Res.string.smartnav_action_clone)
 
     /** Checks the target devices for files that cloning would replace, without copying anything. */
     fun checkCloneConflicts() = upload(SmartNavTask.Clone, cloneSummary(), cloneItems(), dryRun = true)
 
     private fun cloneItems() = _state.value.foldersToClone.map { UploadItem.Folder(it, SmartNavLayout.remoteParentFor(it.name)) }
 
-    private fun cloneSummary(): String {
-        val count = _state.value.foldersToClone.size
-        return "Cloning ${if (count == 1) "1 folder" else "$count folders"}."
-    }
+    private fun cloneSummary(): UiText =
+        uiText(Res.string.smartnav_summary_cloning, uiPlural(Res.plurals.count_folder, _state.value.foldersToClone.size))
 
     // Maps
 
@@ -322,7 +220,7 @@ class SmartNavViewModel(
                     .onFailure { error ->
                         // A maps folder that isn't on the device yet just has no sets.
                         if (error is HostError.NotConnected || error is HostError.ConnectionLost) {
-                            _state.update { it.copy(isCheckingMaps = false, error = "Couldn't check maps on ${device.label}: ${error.message}") }
+                            _state.update { it.copy(isCheckingMaps = false, error = uiText(Res.string.smartnav_couldnt_check_maps, device.label, error.toUiText())) }
                             return@launch
                         }
                     }
@@ -339,7 +237,7 @@ class SmartNavViewModel(
         val items = chosen.flatMap { set ->
             set.files.map { file -> UploadItem.Single(PlannedFile(file.path, "$mapsOnDevice/${file.relativeDirectory}", file.name)) }
         }
-        upload(SmartNavTask.Maps, "Uploading ${if (chosen.size == 1) "1 map set" else "${chosen.size} map sets"}.", items, askIfBusy = "map upload")
+        upload(SmartNavTask.Maps, uiText(Res.string.smartnav_summary_uploading, uiPlural(Res.plurals.count_map_set, chosen.size)), items, askIfBusy = Res.string.smartnav_action_map_upload)
     }
 
     // Updates
@@ -359,10 +257,10 @@ class SmartNavViewModel(
             .mapNotNull { pkg -> state.folders.firstOrNull { it.name == pkg.folderName } }
             .map { UploadItem.Folder(it, SmartNavLayout.remoteParentFor(it.name)) }
         if (items.isEmpty()) {
-            _state.update { it.copy(error = "None of the ticked packages has files staged. Add a package file first.") }
+            _state.update { it.copy(error = uiText(Res.string.smartnav_nothing_staged)) }
             return
         }
-        upload(SmartNavTask.Updates, "Pushing ${if (items.size == 1) "1 package" else "${items.size} packages"}.", items)
+        upload(SmartNavTask.Updates, uiText(Res.string.smartnav_summary_pushing, uiPlural(Res.plurals.count_package, items.size)), items)
     }
 
     // Credentials
@@ -376,19 +274,19 @@ class SmartNavViewModel(
         val values = _state.value.credentials
         val blank = credentials.filter { values.getValue(it).isEmpty() }
         if (blank.isNotEmpty()) {
-            _state.update { it.copy(error = "Enter a value for ${blank.joinToString { c -> c.label }} before uploading.") }
+            _state.update { it.copy(error = uiText(Res.string.smartnav_enter_value, UiText.Joined(blank.map { c -> uiText(c.labelRes) }, ", "))) }
             return
         }
         viewModelScope.launch {
             val items = credentials.map { credential ->
                 val path = workspace.writeTemporary(credential.fileName, values.getValue(credential)).getOrElse { error ->
-                    _state.update { it.copy(error = error.message) }
+                    _state.update { it.copy(error = error.toUiText()) }
                     return@launch
                 }
                 UploadItem.Single(PlannedFile(path, SmartNavCredential.REMOTE_DIRECTORY, credential.fileName))
             }
-            val label = credentials.singleOrNull()?.label ?: "${credentials.size} passwords"
-            upload(SmartNavTask.Credentials, "Writing $label.", items)
+            val label = credentials.singleOrNull()?.let { uiText(it.labelRes) } ?: uiPlural(Res.plurals.count_password, credentials.size)
+            upload(SmartNavTask.Credentials, uiText(Res.string.smartnav_summary_writing, label), items)
         }
     }
 
@@ -405,7 +303,7 @@ class SmartNavViewModel(
                 transfers.enqueue(device.id, TransferRequest.FetchDirectory(log.remotePath, folder, log.directoryName))
             }
             recordRun(SmartNavTask.Logs, ids)
-            _state.update { it.copy(message = "${log.title} from ${devicesLabel(targets.size)} added to Transfers.") }
+            _state.update { it.copy(message = uiText(Res.string.smartnav_logs_queued, uiText(log.titleRes), devicesLabel(targets.size))) }
         }
     }
 
@@ -419,7 +317,7 @@ class SmartNavViewModel(
                 targets.map { device ->
                     async {
                         val result = calculateStorage(device.id, SmartNavLayout.APP_ROOT)
-                        device.id to DeviceStorage(device.label, result.getOrNull(), result.exceptionOrNull()?.message)
+                        device.id to DeviceStorage(device.label, result.getOrNull(), result.exceptionOrNull().toUiTextOrNull())
                     }
                 }.awaitAll()
             }
@@ -462,7 +360,7 @@ class SmartNavViewModel(
     private suspend fun writeBaseStructure(overwrite: Boolean) {
         _state.update { it.copy(isWorking = true, message = null, error = null) }
         val result = workspace.write(_state.value.workspacePath, SmartNavLayout.baseFiles, overwrite)
-        _state.update { it.copy(isWorking = false, message = result.fold({ "Base structure is ready." }, { null }), error = result.exceptionOrNull()?.message) }
+        _state.update { it.copy(isWorking = false, message = result.fold({ uiText(Res.string.smartnav_base_ready) }, { null }), error = result.exceptionOrNull().toUiTextOrNull()) }
         reloadWorkspace(selectAll = true)
     }
 
@@ -470,8 +368,8 @@ class SmartNavViewModel(
         viewModelScope.launch {
             val picked = (if (pickFolder) pathPicker.pickDirectory() else pathPicker.pickFile()) ?: return@launch
             workspace.copyInto(picked.path, directory)
-                .onSuccess { _state.update { it.copy(message = "${picked.name} staged in the workspace.", error = null) } }
-                .onFailure { error -> _state.update { it.copy(error = error.message) } }
+                .onSuccess { _state.update { it.copy(message = uiText(Res.string.smartnav_staged, picked.name), error = null) } }
+                .onFailure { error -> _state.update { it.copy(error = error.toUiText()) } }
             reloadWorkspace()
         }
     }
@@ -487,10 +385,10 @@ class SmartNavViewModel(
      */
     private fun upload(
         task: SmartNavTask,
-        summary: String,
+        summary: UiText,
         items: List<UploadItem>,
         dryRun: Boolean = false,
-        askIfBusy: String? = null,
+        askIfBusy: StringResource? = null,
     ) {
         val targets = _state.value.targets
         if (_state.value.isWorking || targets.isEmpty() || items.isEmpty()) return
@@ -498,7 +396,7 @@ class SmartNavViewModel(
             val busy = targets.filter { device -> transfers.items.value.any { it.deviceId == device.id && !it.status.isFinished } }
             if (busy.isNotEmpty()) {
                 val labels = busy.map { it.label }
-                queuedUpload = { startUpload(task, summary, items, dryRun = false, note = "Queued: the $askIfBusy starts on ${labels.joinToString()} once the current transfer finishes.") }
+                queuedUpload = { startUpload(task, summary, items, dryRun = false, note = uiText(Res.string.smartnav_queued_note, uiText(askIfBusy), labels.joinToString())) }
                 _state.update { it.copy(confirmation = SmartNavConfirmation.TransferInProgress(labels, askIfBusy)) }
                 return
             }
@@ -506,7 +404,7 @@ class SmartNavViewModel(
         startUpload(task, summary, items, dryRun, note = null)
     }
 
-    private fun startUpload(task: SmartNavTask, summary: String, items: List<UploadItem>, dryRun: Boolean, note: String?) {
+    private fun startUpload(task: SmartNavTask, summary: UiText, items: List<UploadItem>, dryRun: Boolean, note: UiText?) {
         val targets = _state.value.targets
         if (_state.value.isWorking || targets.isEmpty() || items.isEmpty()) return
         val files = items.flatMap { it.files }
@@ -519,16 +417,16 @@ class SmartNavViewModel(
             _state.update { it.copy(isWorking = false) }
 
             results.firstOrNull { (_, result) -> result.isFailure }?.let { (device, result) ->
-                _state.update { it.copy(error = "Couldn't check ${device.label}: ${result.exceptionOrNull()?.message}") }
+                _state.update { it.copy(error = uiText(Res.string.smartnav_couldnt_check_device, device.label, result.exceptionOrNull()?.toUiText() ?: "")) }
                 return@launch
             }
             val conflicts = results.associate { (device, result) -> device.id to result.getOrThrow().toSet() }
             val conflictCount = conflicts.values.sumOf { it.size }
             if (dryRun) {
-                val found = when (conflictCount) {
-                    0 -> "Nothing on ${devicesLabel(targets.size)} would be replaced."
-                    1 -> "1 file already exists on ${devicesLabel(targets.size)}. You'll be asked before it is replaced."
-                    else -> "$conflictCount files already exist on ${devicesLabel(targets.size)}. You'll be asked before they are replaced."
+                val found = if (conflictCount == 0) {
+                    uiText(Res.string.smartnav_dry_run_none, devicesLabel(targets.size))
+                } else {
+                    uiPlural(Res.plurals.smartnav_dry_run_found, conflictCount, conflictCount, devicesLabel(targets.size))
                 }
                 _state.update { it.copy(message = found) }
                 return@launch
@@ -541,7 +439,7 @@ class SmartNavViewModel(
             val grouped = results
                 .filter { (_, result) -> result.getOrThrow().isNotEmpty() }
                 .associate { (device, result) -> device.label to result.getOrThrow().groupBy({ it.remoteDirectory }, { it.fileName }) }
-            val fullSummary = if (targets.size == 1) "$summary Sending to ${targets.single().label}." else "$summary Sending to ${devicesLabel(targets.size)}."
+            val fullSummary = summary + uiText(Res.string.smartnav_sending_to, if (targets.size == 1) targets.single().label else devicesLabel(targets.size))
             _state.update { it.copy(confirmation = SmartNavConfirmation.ReplaceDeviceFiles(fullSummary, grouped)) }
         }
     }
@@ -552,11 +450,10 @@ class SmartNavViewModel(
             items.flatMap { it.requests(skipped) }.map { request -> transfers.enqueue(deviceId, request) }
         }
         recordRun(task, ids)
-        val devices = if (skip.size > 1) " across ${devicesLabel(skip.size)}" else ""
-        val message = when (ids.size) {
-            0 -> "Nothing to upload. Every file is already there."
-            1 -> "1 upload added to Transfers."
-            else -> "${ids.size} uploads added to Transfers$devices."
+        val message = when {
+            ids.isEmpty() -> uiText(Res.string.smartnav_nothing_to_upload)
+            skip.size > 1 -> uiPlural(Res.plurals.smartnav_uploads_queued_across, ids.size, ids.size, devicesLabel(skip.size))
+            else -> uiPlural(Res.plurals.smartnav_uploads_queued, ids.size)
         }
         _state.update { it.copy(message = message) }
     }
@@ -580,7 +477,7 @@ class SmartNavViewModel(
         return if (failed > 0) TaskState.Failed(failed, items.size) else TaskState.Done(items.mapNotNull { it.finishedAtEpochMs }.maxOrNull())
     }
 
-    private fun devicesLabel(count: Int) = if (count == 1) "1 device" else "$count devices"
+    private fun devicesLabel(count: Int): UiText = uiPlural(Res.plurals.count_device, count)
 
     private fun safeFolderName(name: String) = name.replace(Regex("[^A-Za-z0-9._-]+"), "_").trim('_').ifEmpty { "device" }
 

@@ -1,27 +1,23 @@
 package com.accord.hhtransfer.domain.model
 
 /** Whether the app follows the system's light or dark mode, or always uses one. */
-enum class ThemeMode(val label: String) {
-    System("System"),
-    Light("Light"),
-    Dark("Dark"),
-}
+enum class ThemeMode { System, Light, Dark }
 
 /** The app's accent colour: buttons, links, selection and focus. */
-enum class AccentColor(val label: String) {
-    Cobalt("Cobalt"),
-    Teal("Teal"),
-    Violet("Violet"),
-    Magenta("Magenta"),
-    Orange("Orange"),
-    Slate("Slate"),
+enum class AccentColor {
+    Cobalt,
+    Teal,
+    Violet,
+    Magenta,
+    Orange,
+    Slate,
     // Premium matte accents.
-    Indigo("Indigo"),
-    Sage("Sage"),
-    Bronze("Bronze"),
-    Wine("Wine"),
-    Copper("Copper"),
-    Graphite("Graphite"),
+    Indigo,
+    Sage,
+    Bronze,
+    Wine,
+    Copper,
+    Graphite,
 }
 
 /**

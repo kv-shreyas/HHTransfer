@@ -31,6 +31,28 @@ import kotlinx.coroutines.launch
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import com.accord.hhtransfer.domain.model.FileExtensions
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.asUiText
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.domain.model.ValidationProblem
+import com.accord.hhtransfer.domain.model.MapCoordinateField
+import com.accord.hhtransfer.domain.model.HostError
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.gen_tool_not_set
+import com.accord.hhtransfer.resources.gen_pick_osm
+import com.accord.hhtransfer.resources.gen_pick_tag_mapping
+import com.accord.hhtransfer.resources.gen_pick_theme
+import com.accord.hhtransfer.resources.gen_pick_images
+import com.accord.hhtransfer.resources.gen_already_running
+import com.accord.hhtransfer.resources.gen_stopped
+import com.accord.hhtransfer.resources.gen_failed_fallback
+import com.accord.hhtransfer.resources.gen_choose_staging
+import com.accord.hhtransfer.resources.gen_stage_failed
+import com.accord.hhtransfer.resources.gen_something_wrong
+import com.accord.hhtransfer.presentation.common.labelRes
 
 /** The vector map form, as typed: numbers stay text until the map is made, so half-typed ones are fine. */
 data class VectorForm(
@@ -56,15 +78,15 @@ data class VectorForm(
     /** The map to make, or why the form can't make one. */
     fun toRequest(): Result<VectorMapRequest> = runCatching {
         val area = if (!limitArea) null else GeoBounds(
-            south = number(south, "south"), west = number(west, "west"), north = number(north, "north"), east = number(east, "east"),
+            south = number(south, MapCoordinateField.South), west = number(west, MapCoordinateField.West), north = number(north, MapCoordinateField.North), east = number(east, MapCoordinateField.East),
         )
-        val start = if (startLatitude.isBlank() && startLongitude.isBlank()) null else GeoPoint(number(startLatitude, "start latitude"), number(startLongitude, "start longitude"))
-        val zoom = startZoom.trim().takeIf { it.isNotEmpty() }?.let { it.toIntOrNull() ?: throw IllegalArgumentException("The start zoom must be a whole number.") }
+        val start = if (startLatitude.isBlank() && startLongitude.isBlank()) null else GeoPoint(number(startLatitude, MapCoordinateField.StartLatitude), number(startLongitude, MapCoordinateField.StartLongitude))
+        val zoom = startZoom.trim().takeIf { it.isNotEmpty() }?.let { it.toIntOrNull() ?: throw HostError.Invalid(ValidationProblem.MapStartZoomNotWhole) }
         VectorMapRequest(
             name = name.trim(), sources = sources.map { it.path }, area = area, languages = languages.trim(),
             startPoint = start, startZoom = zoom, comment = comment.trim(), tagMapping = tagMapping?.path, theme = theme?.path,
             onDisk = onDisk, withSearch = withSearch, withRouting = withRouting, leaveOutUnused = leaveOutUnused,
-        ).also { request -> request.problem()?.let { throw IllegalArgumentException(it) } }
+        ).also { request -> request.problem()?.let { throw HostError.Invalid(it) } }
     }
 }
 
@@ -79,16 +101,16 @@ data class RasterForm(
     val quality: String = "85",
 ) {
     fun toRequest(): Result<RasterMapRequest> = runCatching {
-        val min = minZoom.trim().toIntOrNull() ?: throw IllegalArgumentException("The lowest zoom must be a whole number.")
-        val max = maxZoom.trim().takeIf { it.isNotEmpty() }?.let { it.toIntOrNull() ?: throw IllegalArgumentException("The highest zoom must be a whole number, or empty.") }
-        val jpegQuality = quality.trim().toIntOrNull() ?: throw IllegalArgumentException("JPEG quality must be a whole number.")
+        val min = minZoom.trim().toIntOrNull() ?: throw HostError.Invalid(ValidationProblem.MapMinZoomNotWhole)
+        val max = maxZoom.trim().takeIf { it.isNotEmpty() }?.let { it.toIntOrNull() ?: throw HostError.Invalid(ValidationProblem.MapMaxZoomNotWhole) }
+        val jpegQuality = quality.trim().toIntOrNull() ?: throw HostError.Invalid(ValidationProblem.MapQualityNotWhole)
         RasterMapRequest(name.trim(), sources.map { it.path }, min, max, format, jpegQuality)
-            .also { request -> request.problem()?.let { throw IllegalArgumentException(it) } }
+            .also { request -> request.problem()?.let { throw HostError.Invalid(it) } }
     }
 }
 
-private fun number(text: String, what: String): Double =
-    text.trim().replace(',', '.').toDoubleOrNull() ?: throw IllegalArgumentException("Enter the $what as a number of degrees.")
+private fun number(text: String, field: MapCoordinateField): Double =
+    text.trim().replace(',', '.').toDoubleOrNull() ?: throw HostError.Invalid(ValidationProblem.MapDegreesNotNumber(field))
 
 /** One map being made, or made: its steps, what the tools printed, and how it ended. */
 data class GenerationJob(
@@ -107,7 +129,7 @@ data class GenerationJob(
     /** The tools' output, the last [MAX_LOG] lines. */
     val log: List<String> = emptyList(),
     val running: Boolean = true,
-    val error: String? = null,
+    val error: UiText? = null,
     val result: GeneratedMap? = null,
     val isStaging: Boolean = false,
     val staged: Boolean = false,
@@ -151,7 +173,7 @@ data class MapGenerationUiState(
     val vectorEstimate: Long? = null,
     val rasterEstimate: Long? = null,
     /** Something to say after an action: a form that can't be made, a tool that couldn't be set. */
-    val notice: String? = null,
+    val notice: UiText? = null,
 ) {
     fun statusOf(tool: MapTool): ToolStatus? = tools.firstOrNull { it.tool == tool }
 
@@ -195,8 +217,8 @@ class MapGenerationViewModel(
                 MapTool.GraphHopper -> setOf("jar", "yml", "yaml")
                 else -> emptySet()
             }
-            val picked = (if (extensions.isEmpty()) picker.pickFile() else picker.pickFile(tool.title, extensions)) ?: return@launch
-            toolsRepository.choose(tool, picked.path).onFailure { error -> _state.update { it.copy(notice = error.message ?: "${tool.title} couldn't be set.") } }
+            val picked = (if (extensions.isEmpty()) picker.pickFile() else picker.pickFile(getString(tool.labelRes), extensions)) ?: return@launch
+            toolsRepository.choose(tool, picked.path).onFailure { error -> _state.update { it.copy(notice = error.toUiText(uiText(Res.string.gen_tool_not_set, uiText(tool.labelRes)))) } }
             refreshTools()
         }
     }
@@ -214,7 +236,7 @@ class MapGenerationViewModel(
 
     fun editRaster(change: (RasterForm) -> RasterForm) = _state.update { it.copy(raster = change(it.raster)) }
 
-    fun addVectorSource() = pick("OpenStreetMap data", setOf("pbf")) { file ->
+    fun addVectorSource() = pick(Res.string.gen_pick_osm, setOf("pbf")) { file ->
         editVector { form ->
             if (form.sources.any { it.path == file.path }) form
             else form.copy(sources = form.sources + file, name = form.name.ifBlank { suggestedName(file.name) })
@@ -223,13 +245,13 @@ class MapGenerationViewModel(
 
     fun removeVectorSource(index: Int) = editVector { it.copy(sources = it.sources.filterIndexed { i, _ -> i != index }) }
 
-    fun chooseTagMapping() = pick("Tag mapping", setOf(FileExtensions.XML)) { file -> editVector { it.copy(tagMapping = file) } }
+    fun chooseTagMapping() = pick(Res.string.gen_pick_tag_mapping, setOf(FileExtensions.XML)) { file -> editVector { it.copy(tagMapping = file) } }
 
-    fun chooseTheme() = pick("Theme", setOf(FileExtensions.XML)) { file -> editVector { it.copy(theme = file) } }
+    fun chooseTheme() = pick(Res.string.gen_pick_theme, setOf(FileExtensions.XML)) { file -> editVector { it.copy(theme = file) } }
 
     fun addRasterSource() {
         viewModelScope.launch {
-            val files = picker.pickFiles("Images", RASTER_EXTENSIONS)
+            val files = picker.pickFiles(getString(Res.string.gen_pick_images), RASTER_EXTENSIONS)
             if (files.isEmpty()) return@launch
             editRaster { form ->
                 val added = files.distinctBy { it.path }.filter { file -> form.sources.none { it.path == file.path } }
@@ -247,33 +269,33 @@ class MapGenerationViewModel(
         if (to == index) form else form.copy(sources = form.sources.toMutableList().apply { add(to, removeAt(index)) })
     }
 
-    private fun pick(title: String, extensions: Set<String>, then: (LocalPath) -> Unit) {
-        viewModelScope.launch { picker.pickFile(title, extensions)?.let(then) }
+    private fun pick(title: StringResource, extensions: Set<String>, then: (LocalPath) -> Unit) {
+        viewModelScope.launch { picker.pickFile(getString(title), extensions)?.let(then) }
     }
 
     // ---- Jobs -------------------------------------------------------------------------------------
 
     fun generateVector(workDirectory: String) {
-        val request = _state.value.vector.toRequest().getOrElse { error -> return notify(error.message) }
+        val request = _state.value.vector.toRequest().getOrElse { error -> return notify(error.toUiText()) }
         start(OfflineMapKind.Vector, request.name) { generator.generateVector(request, workDirectory) }
     }
 
     fun generateRaster(workDirectory: String) {
-        val request = _state.value.raster.toRequest().getOrElse { error -> return notify(error.message) }
+        val request = _state.value.raster.toRequest().getOrElse { error -> return notify(error.toUiText()) }
         start(OfflineMapKind.Raster, request.name) { generator.generateRaster(request, workDirectory) }
     }
 
     private fun start(kind: OfflineMapKind, name: String, flow: () -> kotlinx.coroutines.flow.Flow<GenerationEvent>) {
-        if (_state.value.job?.running == true) return notify("A map is already being made. Wait for it, or stop it.")
+        if (_state.value.job?.running == true) return notify(uiText(Res.string.gen_already_running))
         _state.update { it.copy(job = GenerationJob(kind, name), notice = null) }
         running = viewModelScope.launch {
             try {
                 flow().collect(::onEvent)
             } catch (cancelled: CancellationException) {
-                updateJob { it.copy(running = false, error = "Stopped. Nothing was kept.", steps = it.steps.endRunning()) }
+                updateJob { it.copy(running = false, error = uiText(Res.string.gen_stopped), steps = it.steps.endRunning()) }
                 throw cancelled
             } catch (error: Exception) {
-                updateJob { it.copy(running = false, error = error.message ?: "The map couldn't be made.", steps = it.steps.endRunning()) }
+                updateJob { it.copy(running = false, error = error.toUiText(Res.string.gen_failed_fallback), steps = it.steps.endRunning()) }
             }
         }
     }
@@ -308,13 +330,13 @@ class MapGenerationViewModel(
     fun stage(workspacePath: String, onStaged: () -> Unit) {
         val job = _state.value.job ?: return
         val result = job.result ?: return
-        if (workspacePath.isBlank()) return notify("Choose the staging folder in Settings first.")
+        if (workspacePath.isBlank()) return notify(uiText(Res.string.gen_choose_staging))
         val folder = "${workspacePath.trimEnd('/', '\\')}/${SmartNavLayout.MAPS_DIR}/${if (result.kind == OfflineMapKind.Vector) "vector" else "raster"}"
         updateJob { it.copy(isStaging = true) }
         viewModelScope.launch {
             val failed = result.files.firstNotNullOfOrNull { file -> workspace.copyInto(file, folder).exceptionOrNull() }
             updateJob { it.copy(isStaging = false, staged = failed == null) }
-            if (failed != null) notify("Couldn't stage the map: ${failed.message}") else onStaged()
+            if (failed != null) notify(uiText(Res.string.gen_stage_failed, failed.toUiText())) else onStaged()
         }
     }
 
@@ -340,12 +362,12 @@ class MapGenerationViewModel(
     /** Shows the folder of the job's log, to read it or send it on. */
     fun openLogFolder() {
         val log = _state.value.job?.logFile ?: return
-        viewModelScope.launch { folders.open(log.substringBeforeLast('/').substringBeforeLast('\\')).onFailure { notify(it.message) } }
+        viewModelScope.launch { folders.open(log.substringBeforeLast('/').substringBeforeLast('\\')).onFailure { notify(it.toUiText()) } }
     }
 
     fun openFolder() {
         val folder = _state.value.job?.result?.folder ?: return
-        viewModelScope.launch { folders.open(folder).onFailure { notify(it.message) } }
+        viewModelScope.launch { folders.open(folder).onFailure { notify(it.toUiText()) } }
     }
 
     /** Puts the finished or failed job away. */
@@ -356,7 +378,7 @@ class MapGenerationViewModel(
 
     fun dismissNotice() = _state.update { it.copy(notice = null) }
 
-    private fun notify(message: String?) = _state.update { it.copy(notice = message ?: "Something went wrong.") }
+    private fun notify(message: UiText) = _state.update { it.copy(notice = message) }
 
     private fun updateJob(change: (GenerationJob) -> GenerationJob) = _state.update { state -> state.copy(job = state.job?.let(change)) }
 

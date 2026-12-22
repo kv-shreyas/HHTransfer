@@ -22,6 +22,28 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.theme_none_title
+import com.accord.hhtransfer.resources.theme_none_message
+import com.accord.hhtransfer.resources.theme_open_failed_title
+import com.accord.hhtransfer.resources.theme_open_failed_fallback
+import com.accord.hhtransfer.resources.theme_change_failed_title
+import com.accord.hhtransfer.resources.theme_change_failed_fallback
+import com.accord.hhtransfer.resources.theme_saved_title
+import com.accord.hhtransfer.resources.theme_saved_message
+import com.accord.hhtransfer.resources.theme_save_failed_title
+import com.accord.hhtransfer.resources.theme_save_failed_fallback
+import com.accord.hhtransfer.resources.theme_map_not_staged_title
+import com.accord.hhtransfer.resources.theme_map_not_staged_preview
+import com.accord.hhtransfer.resources.theme_map_not_staged_send
+import com.accord.hhtransfer.resources.theme_staged_title
+import com.accord.hhtransfer.resources.theme_staged_message
+import com.accord.hhtransfer.resources.theme_stage_failed_title
+import com.accord.hhtransfer.resources.theme_delete_failed_title
+import com.accord.hhtransfer.resources.theme_name_taken
 
 /**
  * Editing one vector map's theme. [base] is where editing started (the map's own theme file or a
@@ -51,8 +73,8 @@ data class ThemeSession(
 
 /** Something to tell the person after an action, with what they might do next. */
 data class ThemeNotice(
-    val title: String,
-    val message: String,
+    val title: UiText,
+    val message: UiText,
     val isError: Boolean = false,
     /** A theme that was just saved, offered for the handhelds. */
     val offerHandhelds: SavedTheme? = null,
@@ -114,7 +136,7 @@ class ThemeEditorViewModel(
         val path = from?.path ?: themePath
         if (path == null) {
             _state.update {
-                it.copy(notice = ThemeNotice("No theme to edit", "${map.name} has no theme file next to it, so SmartNav draws it with its built-in style. Add ${map.themeMapName}.xml to the staging folder to edit it here.", isError = true))
+                it.copy(notice = ThemeNotice(uiText(Res.string.theme_none_title), uiText(Res.string.theme_none_message, map.name, map.themeMapName), isError = true))
             }
             return
         }
@@ -132,7 +154,7 @@ class ThemeEditorViewModel(
                     }
                 },
                 onFailure = { error ->
-                    _state.update { it.copy(isOpening = false, notice = ThemeNotice("Couldn't open the theme", error.message ?: "The theme file couldn't be read.", isError = true)) }
+                    _state.update { it.copy(isOpening = false, notice = ThemeNotice(uiText(Res.string.theme_open_failed_title), error.toUiText(Res.string.theme_open_failed_fallback), isError = true)) }
                 },
             )
         }
@@ -182,7 +204,7 @@ class ThemeEditorViewModel(
                     _state.update { state ->
                         state.copy(
                             session = state.session?.copy(isApplying = false),
-                            notice = ThemeNotice("That change couldn't be made", error.message ?: "The theme couldn't be changed.", isError = true),
+                            notice = ThemeNotice(uiText(Res.string.theme_change_failed_title), error.toUiText(Res.string.theme_change_failed_fallback), isError = true),
                         )
                     }
                 },
@@ -208,8 +230,8 @@ class ThemeEditorViewModel(
                             isSaving = false,
                             session = state.session?.copy(savedAs = saved, savedXml = session.current.xml, savedEdits = edits, baseName = saved.name),
                             notice = ThemeNotice(
-                                "Theme saved",
-                                "${saved.name} is in the theme library for ${session.map.name}. The handhelds keep drawing the map as before until you use it on them.",
+                                uiText(Res.string.theme_saved_title),
+                                uiText(Res.string.theme_saved_message, saved.name, session.map.name),
                                 offerHandhelds = saved.takeIf { state.stagedMapFor(it) != null },
                             ),
                         )
@@ -218,7 +240,7 @@ class ThemeEditorViewModel(
                     refresh(workDirectory, _state.value.stagedMaps)
                 },
                 onFailure = { error ->
-                    _state.update { it.copy(isSaving = false, notice = ThemeNotice("Couldn't save the theme", error.message ?: "The theme couldn't be saved.", isError = true)) }
+                    _state.update { it.copy(isSaving = false, notice = ThemeNotice(uiText(Res.string.theme_save_failed_title), error.toUiText(Res.string.theme_save_failed_fallback), isError = true)) }
                 },
             )
         }
@@ -241,7 +263,7 @@ class ThemeEditorViewModel(
         viewModelScope.launch {
             repository.read(theme.path).fold(
                 onSuccess = { viewer.open(map, MapStyle(theme.name, it.xml)) },
-                onFailure = { error -> _state.update { it.copy(notice = ThemeNotice("Couldn't open the theme", error.message ?: "", isError = true)) } },
+                onFailure = { error -> _state.update { it.copy(notice = ThemeNotice(uiText(Res.string.theme_open_failed_title), error.toUiText(Res.string.theme_open_failed_fallback), isError = true)) } },
             )
         }
     }
@@ -257,7 +279,7 @@ class ThemeEditorViewModel(
     private fun mapFor(theme: SavedTheme, openMap: OfflineMapFile?): OfflineMapFile? {
         val map = openMap?.takeIf { it.themeMapName == theme.mapName } ?: _state.value.stagedMapFor(theme)
         if (map == null) {
-            _state.update { it.copy(notice = ThemeNotice("Map not staged", "${theme.name} is for ${theme.mapName}.map, which isn't in the staging folder. Stage the map to preview it.", isError = true)) }
+            _state.update { it.copy(notice = ThemeNotice(uiText(Res.string.theme_map_not_staged_title), uiText(Res.string.theme_map_not_staged_preview, theme.name, theme.mapName), isError = true)) }
         }
         return map
     }
@@ -266,7 +288,7 @@ class ThemeEditorViewModel(
     fun useOnHandhelds(theme: SavedTheme) {
         val map = _state.value.stagedMapFor(theme)
         if (map == null) {
-            _state.update { it.copy(notice = ThemeNotice("Map not staged", "${theme.mapName}.map isn't in the staging folder, so there's nothing to send the theme with.", isError = true)) }
+            _state.update { it.copy(notice = ThemeNotice(uiText(Res.string.theme_map_not_staged_title), uiText(Res.string.theme_map_not_staged_send, theme.mapName), isError = true)) }
             return
         }
         _state.update { it.copy(isSaving = true, notice = null) }
@@ -277,15 +299,15 @@ class ThemeEditorViewModel(
                         it.copy(
                             isSaving = false,
                             notice = ThemeNotice(
-                                "Theme staged for the handhelds",
-                                "${theme.name} is now ${map.themeMapName}.xml in the staging folder. Clone the maps to the handhelds to send it. The theme that was there before is kept in the library as \"Original\".",
+                                uiText(Res.string.theme_staged_title),
+                                uiText(Res.string.theme_staged_message, theme.name, map.themeMapName),
                             ),
                         )
                     }
                     refresh(workDirectory, _state.value.stagedMaps)
                 },
                 onFailure = { error ->
-                    _state.update { it.copy(isSaving = false, notice = ThemeNotice("Couldn't stage the theme", error.message ?: "", isError = true)) }
+                    _state.update { it.copy(isSaving = false, notice = ThemeNotice(uiText(Res.string.theme_stage_failed_title), error.toUiText(), isError = true)) }
                 },
             )
         }
@@ -298,7 +320,7 @@ class ThemeEditorViewModel(
                     _state.update { state -> state.copy(session = state.session?.let { if (it.savedAs?.path == theme.path) it.copy(savedAs = null) else it }) }
                     refresh(workDirectory, _state.value.stagedMaps)
                 },
-                onFailure = { error -> _state.update { it.copy(notice = ThemeNotice("Couldn't delete the theme", error.message ?: "", isError = true)) } },
+                onFailure = { error -> _state.update { it.copy(notice = ThemeNotice(uiText(Res.string.theme_delete_failed_title), error.toUiText(), isError = true)) } },
             )
         }
     }

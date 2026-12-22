@@ -8,12 +8,13 @@ import android.hardware.usb.UsbManager
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.accord.hhtransfer.client.MainActivity
-import com.accord.hhtransfer.client.data.UsbRole
+import com.accord.hhtransfer.client.domain.model.UsbRole
 import com.accord.hhtransfer.client.data.preferences.UsbPreferencesManager
 import com.accord.hhtransfer.client.data.usb.service.ClientServiceController
 import com.accord.hhtransfer.client.data.usb.service.UsbClientForegroundService
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import com.accord.hhtransfer.client.R
 
 /**
  * Reconnects to the desktop after this app has been updated, as "Update on the Go" from HHTransfer does.
@@ -44,10 +45,10 @@ class AppUpdatedReceiver : BroadcastReceiver() {
         val accessory = usbManager?.accessoryList?.firstOrNull()
         if (accessory == null) {
             Log.i(TAG, "App updated; no USB host attached, so nothing to reconnect")
-            updateProgress.finished("HHTransfer updated", "Now version ${version.ifEmpty { "?" }}.")
+            updateProgress.finished(updateProgress.text(R.string.update_self_done), updateProgress.text(R.string.update_now_version, version.ifEmpty { "?" }))
             return
         }
-        updateProgress.finished("HHTransfer updated", "Now version ${version.ifEmpty { "?" }}. Reconnecting to the desktop…")
+        updateProgress.finished(updateProgress.text(R.string.update_self_done), updateProgress.text(R.string.update_now_version_reconnecting, version.ifEmpty { "?" }))
         Log.i(TAG, "App updated while attached to ${accessory.model}; restarting the USB client")
         preferencesManager.usbRole = UsbRole.Client(connectedHostName = accessory.model ?: "USB Host")
         val serviceIntent = Intent(context, UsbClientForegroundService::class.java).apply {

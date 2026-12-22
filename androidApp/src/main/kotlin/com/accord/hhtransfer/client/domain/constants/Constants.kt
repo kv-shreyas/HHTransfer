@@ -6,6 +6,15 @@ object Constants {
         const val PACKAGE_VERSION = "4.0.0"
     }
 
+    /** The desktop host, as it names itself over USB. */
+    object Host {
+        /** Used when the host gives no name of its own. */
+        const val DEFAULT_NAME = "Desktop Host"
+
+        /** What an old test build of the host put in its accessory description; not a real name. */
+        const val LEGACY_DEMO_DESCRIPTION = "Handshake Demo"
+    }
+
     /** Paths on the phone's shared storage, as the desktop host sends them. */
     object Storage {
         /** The legacy alias for shared storage that the desktop uses in remote paths. */

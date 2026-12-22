@@ -1,6 +1,5 @@
 package com.accord.hhtransfer.client.data.usb.command.handlers
 
-import com.accord.hhtransfer.client.data.update.UpdateWording
 import com.accord.hhtransfer.client.data.update.UpdateProgressReporter
 import com.example.secureqt.sdk.channel.SecureChannel
 import com.example.secureqt.sdk.protocol.CommandPayloadParser
@@ -8,10 +7,10 @@ import com.accord.hhtransfer.client.data.logging.UsbLogger
 import com.accord.hhtransfer.client.data.usb.command.CommandContext
 import com.accord.hhtransfer.client.data.usb.command.ICommandHandler
 import com.accord.hhtransfer.client.data.usb.storage.AndroidFilePathResolver
-import com.accord.hhtransfer.client.domain.command.AppCommandIds
-import com.accord.hhtransfer.client.domain.command.FirmwareCommandCodec
-import com.accord.hhtransfer.client.domain.command.FirmwareReply
-import com.accord.hhtransfer.client.domain.command.FirmwareResult
+import com.accord.hhtransfer.client.data.usb.protocol.AppCommandIds
+import com.accord.hhtransfer.client.data.usb.protocol.FirmwareCommandCodec
+import com.accord.hhtransfer.client.data.usb.protocol.FirmwareReply
+import com.accord.hhtransfer.client.data.usb.protocol.FirmwareResult
 import com.accord.hhtransfer.client.firmware.FirmwareRunResult
 import com.accord.hhtransfer.client.firmware.FirmwareUpdateRunner
 import java.nio.ByteBuffer
@@ -19,6 +18,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.accord.hhtransfer.client.R
 
 private const val TAG = "UpdateFirmwareHandler"
 
@@ -41,7 +41,7 @@ class UpdateFirmwareHandler @Inject constructor(
         val file = AndroidFilePathResolver.resolve(path)
         val started = System.currentTimeMillis()
         usbLogger.i(TAG, ">>> CMD_UPDATE_FIRMWARE: $path -> ${file.path} (exists=${file.exists()}, ${file.length()} bytes)")
-        progress.started("Updating receiver firmware", UpdateWording.firmwareStep("PREPARING"), 0)
+        progress.started(progress.text(R.string.update_firmware_title), progress.firmwareStep("PREPARING"), 0)
 
         val result = if (!file.isFile) {
             FirmwareRunResult(FirmwareRunResult.Outcome.REJECTED, "The firmware file isn't on the phone ($path).")
@@ -49,7 +49,7 @@ class UpdateFirmwareHandler @Inject constructor(
             try {
                 runner.run(file.path) { step, percent ->
                     // Shown on the phone; the host gets the outcome when it is done.
-                    progress.progress(percent.coerceIn(0, 100), UpdateWording.firmwareStep(step.name))
+                    progress.progress(percent.coerceIn(0, 100), progress.firmwareStep(step.name))
                 }
             } catch (error: kotlinx.coroutines.CancellationException) {
                 usbLogger.w(TAG, "Firmware update cancelled (USB session closing?)", error)
@@ -62,9 +62,9 @@ class UpdateFirmwareHandler @Inject constructor(
         usbLogger.i(TAG, "Firmware update finished: ${result.outcome} ${result.message}")
 
         if (result.outcome == FirmwareRunResult.Outcome.UPDATED) {
-            progress.finished("Receiver firmware updated", "Version ${result.firmwareVersion.ifEmpty { "?" }}.")
+            progress.finished(progress.text(R.string.update_firmware_done), progress.text(R.string.update_version, result.firmwareVersion.ifEmpty { "?" }))
         } else {
-            progress.failed("Receiver firmware wasn't updated", result.message)
+            progress.failed(progress.text(R.string.update_firmware_failed), result.message)
         }
         val code = when (result.outcome) {
             FirmwareRunResult.Outcome.UPDATED -> FirmwareResult.UPDATED

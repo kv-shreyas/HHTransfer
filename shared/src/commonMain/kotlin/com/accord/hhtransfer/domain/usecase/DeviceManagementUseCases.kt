@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.domain.usecase
 
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.DeviceDataLayout
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.RemotePath
@@ -26,7 +27,7 @@ class FetchDeviceDatabaseUseCase(
         val remotePath = RemotePath.join(SmartNavDatabase.REMOTE_DIRECTORY, SmartNavDatabase.FILE_NAME)
         transfers.execute(deviceId, TransferRequest.FetchFile(remotePath, copy, SmartNavDatabase.FILE_NAME)) {}
             .getOrElse { error ->
-                return Result.failure(HostError.InvalidInput("Couldn't fetch smartnav.db from the phone: ${error.message}"))
+                return Result.failure(HostError.Invalid(ValidationProblem.PhoneDatabaseFetchFailed(error.message.orEmpty())))
             }
         return Result.success(copy)
     }

@@ -19,4 +19,5 @@
     <string name="common_status">Status</string>
     <string name="common_time">Time</string>
     <string name="common_selected_count">%1$s of %2$s selected</string>
+    <string name="common_x_and_y">%1$s and %2$s</string>
 </resources>

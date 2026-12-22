@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="role_user">User</string>
+    <string name="role_developer">Developer</string>
+    <string name="app_sign_out_role">Sign out (%1$s)</string>
+    <string name="auth_locked">Too many attempts. Try again in %1$s s.</string>
+    <string name="auth_wrong_password">Incorrect password.</string>
+    <string name="password_changed_yours">Your password has been changed.</string>
+    <string name="password_changed_role">The %1$s password has been changed.</string>
+    <string name="password_not_signed_in">Sign in again to change a password.</string>
+    <string name="password_not_allowed">You can't change that account's password.</string>
+    <string name="password_wrong_current">Your current password is incorrect.</string>
+    <string name="password_in_use">Choose a different password.</string>
+    <string name="password_too_short">Use at least %1$s characters.</string>
+    <string name="password_mismatch">The new passwords don't match.</string>
+    <string name="password_same_as_current">The new password is the same as the current one.</string>
+    <string name="password_save_failed">The password couldn't be saved.</string>
+</resources>

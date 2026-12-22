@@ -13,6 +13,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.asUiText
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.map_couldnt_open
+import com.accord.hhtransfer.resources.map_not_a_map
 
 /**
  * [file] is the map chosen; [map] is set once it has opened. [style] names the theme a vector map is
@@ -23,7 +30,7 @@ data class MapViewerUiState(
     val style: String? = null,
     val map: OfflineMap? = null,
     val isOpening: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
 )
 
 /** Opens one offline map at a time for the Maps screen's preview. */
@@ -82,7 +89,7 @@ class MapViewerViewModel(
             _state.update { state ->
                 result.fold(
                     onSuccess = { state.copy(map = it, isOpening = false) },
-                    onFailure = { state.copy(map = null, isOpening = false, error = it.message ?: "Couldn't open ${file.name}.") },
+                    onFailure = { state.copy(map = null, isOpening = false, error = it.toUiText(uiText(Res.string.map_couldnt_open, file.name))) },
                 )
             }
         }
@@ -94,7 +101,7 @@ class MapViewerViewModel(
             val picked = pathPicker.pickFile() ?: return@launch
             val kind = OfflineMapKind.of(picked.name)
             if (kind == null) {
-                _state.update { it.copy(error = "${picked.name} isn't a map. Choose a Mapsforge .map file or an MBTiles .mbtiles file.") }
+                _state.update { it.copy(error = uiText(Res.string.map_not_a_map, picked.name)) }
                 return@launch
             }
             open(OfflineMapFile(picked.name, picked.path, kind, location = picked.path.substringBeforeLast('/', "")))

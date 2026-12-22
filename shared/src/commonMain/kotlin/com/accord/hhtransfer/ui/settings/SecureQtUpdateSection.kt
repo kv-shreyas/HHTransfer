@@ -102,6 +102,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import com.accord.hhtransfer.resources.phone_app_update_phones
 import com.accord.hhtransfer.resources.phone_app_updating_phones
 import com.accord.hhtransfer.resources.phone_app_finished
+import com.accord.hhtransfer.presentation.common.asString
 
 /**
  * Update on the Go for the HHTransfer app itself: pick its APK, tick the phones, and each
@@ -199,7 +200,7 @@ private fun ApkPicker(state: SecureQtUpdateUiState, formatter: DisplayFormatter,
             }
             SecondaryButton(if (state.apk == null) stringResource(Res.string.phone_app_choose_apk) else stringResource(Res.string.common_change), viewModel::chooseApk, enabled = !state.isBusy, icon = Icons.Outlined.FolderOpen)
         }
-        state.pickError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = HHTheme.colors.danger.content) }
+        state.pickError?.let { Text(it.asString(), style = MaterialTheme.typography.bodySmall, color = HHTheme.colors.danger.content) }
     }
 }
 
@@ -299,12 +300,12 @@ private fun PhoneRow(phone: SelfUpdatePhone, state: SecureQtUpdateUiState, forma
                         Hint(stringResource(Res.string.phone_app_reconnecting_hint))
                     }
                     is SelfUpdateStatus.Updated -> if (!status.changed) Hint(stringResource(Res.string.phone_app_same_version_hint))
-                    is SelfUpdateStatus.Failed -> Text(status.reason, style = MaterialTheme.typography.bodySmall, color = HHTheme.colors.danger.content)
+                    is SelfUpdateStatus.Failed -> Text(status.reason.asString(), style = MaterialTheme.typography.bodySmall, color = HHTheme.colors.danger.content)
                     else -> Unit
                 }
             }
         } else if (status is SelfUpdateStatus.Failed) {
-            Text(status.reason, style = MaterialTheme.typography.bodySmall, color = HHTheme.colors.danger.content, modifier = Modifier.padding(start = 48.dp))
+            Text(status.reason.asString(), style = MaterialTheme.typography.bodySmall, color = HHTheme.colors.danger.content, modifier = Modifier.padding(start = 48.dp))
         }
     }
 }
@@ -322,7 +323,7 @@ private fun StatusPill(status: SelfUpdateStatus) {
             if (status.changed) stringResource(Res.string.phone_app_updated_from_to, status.from.ifEmpty { "?" }, status.to) else stringResource(Res.string.phone_app_reinstalled, status.to),
             HHTheme.colors.success, icon = Icons.Outlined.CheckCircle,
         )
-        is SelfUpdateStatus.Failed -> Pill(status.at?.let { stringResource(Res.string.phone_app_failed_at, it.label.lowercase()) } ?: stringResource(Res.string.common_failed), HHTheme.colors.danger)
+        is SelfUpdateStatus.Failed -> Pill(status.at?.let { stringResource(Res.string.phone_app_failed_at, stringResource(it.label).lowercase()) } ?: stringResource(Res.string.common_failed), HHTheme.colors.danger)
     }
 }
 
@@ -360,7 +361,7 @@ private fun StepTracker(status: SelfUpdateStatus) {
                     }
                 }
                 Text(
-                    stage.label,
+                    stringResource(stage.label),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                     color = when {

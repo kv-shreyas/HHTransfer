@@ -15,6 +15,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.common.asUiText
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.settings_couldnt_open
 
 /** What the About section shows. */
 data class AppInfo(val name: String, val version: String)
@@ -24,7 +30,7 @@ data class SettingsUiState(
     val app: AppInfo,
     /** Where the work directory is when none has been chosen. */
     val defaultWorkDirectory: String = "",
-    val error: String? = null,
+    val error: UiText? = null,
 ) {
     /** The folder for this computer's own data: the chosen one, or the default. */
     val workDirectory: String get() = settings.workDirectory ?: defaultWorkDirectory
@@ -73,7 +79,7 @@ class SettingsViewModel(
     fun openFolder(path: String) {
         viewModelScope.launch {
             folderOpener.open(path).onFailure { error ->
-                _state.update { it.copy(error = error.message ?: "Couldn't open $path.") }
+                _state.update { it.copy(error = error.toUiText(uiText(Res.string.settings_couldnt_open, path))) }
             }
         }
     }

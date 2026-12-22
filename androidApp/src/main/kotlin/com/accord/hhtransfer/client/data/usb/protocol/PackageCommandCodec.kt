@@ -1,4 +1,4 @@
-package com.accord.hhtransfer.client.domain.command
+package com.accord.hhtransfer.client.data.usb.protocol
 
 import java.nio.ByteBuffer
 
