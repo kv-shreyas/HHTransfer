@@ -18,7 +18,7 @@ object AppUpdateTarget {
     const val SMARTNAV_PACKAGE = "com.example.smartnav_v3"
 
     /** The HHTransfer app's own folder, which it can always read; the APK waits here to be installed. */
-    const val INBOX = "/sdcard/Android/data/com.accord.hhtransfer.client/files/HHTransfer"
+    const val INBOX = "${SmartNavLayout.SDCARD_ROOT}/Android/data/com.accord.hhtransfer.client/files/HHTransfer"
 
     const val APK_NAME = "smartnav_update.apk"
 
@@ -83,7 +83,7 @@ data class SelfUpdateOutcome(val before: InstalledApp, val after: InstalledApp) 
 
 /** Where "OS Update on the Go" puts the A/B OTA files on the phone, as SmartNav's OsUpdateManager expects them. */
 object OsUpdateTarget {
-    const val DIRECTORY = "/sdcard/updateOs"
+    const val DIRECTORY = "${SmartNavLayout.SDCARD_ROOT}/${SmartNavLayout.OS_UPDATE_DIR}"
     const val PAYLOAD = "payload.bin"
     const val PROPERTIES = "payload_properties.txt"
 }

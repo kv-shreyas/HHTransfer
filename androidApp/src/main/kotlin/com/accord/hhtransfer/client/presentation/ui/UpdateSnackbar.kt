@@ -38,6 +38,8 @@ import com.accord.hhtransfer.client.presentation.theme.cardBorder
 import com.accord.hhtransfer.client.presentation.ui.components.Tile
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.compose.ui.res.stringResource
+import com.accord.hhtransfer.client.R
 
 /**
  * A snackbar-style card for an update the desktop is running on this phone. It sits at the bottom of
@@ -88,7 +90,7 @@ private fun UpdateCard(activity: UpdateActivity, onDismiss: () -> Unit) {
                     Text("$it%", style = MaterialTheme.typography.titleSmall, color = tone.content, modifier = Modifier.padding(end = 10.dp))
                 }
                 if (activity.isFinished) {
-                    IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, contentDescription = "Dismiss", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_dismiss), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
             if (activity.state == UpdateActivity.State.Running) {

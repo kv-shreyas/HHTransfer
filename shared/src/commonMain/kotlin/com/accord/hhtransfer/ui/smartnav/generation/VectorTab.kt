@@ -31,6 +31,7 @@ import com.accord.hhtransfer.ui.smartnav.SecondaryButton
 import com.accord.hhtransfer.ui.smartnav.plural
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.domain.model.FileExtensions
 
 @Composable
 internal fun VectorTab(state: MapGenerationUiState, viewModel: MapGenerationViewModel, workDirectory: String, onOpenTools: () -> Unit) {
@@ -64,7 +65,7 @@ internal fun VectorTab(state: MapGenerationUiState, viewModel: MapGenerationView
     Card(Modifier.fillMaxWidth()) {
         CardHeader("3 · Map", "What the .map is called and how it is written.")
         OutlinedTextField(
-            form.name, { v -> edit { it.copy(name = v) } }, label = { Text("Name") }, suffix = { Text(".map", style = CodeTextStyle) },
+            form.name, { v -> edit { it.copy(name = v) } }, label = { Text("Name") }, suffix = { Text(FileExtensions.VECTOR_MAP_SUFFIX, style = CodeTextStyle) },
             singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth(),
             supportingText = { Text("Saved as this name in the work directory's map-generation folder. SmartNav finds the theme, search data and routing named the same.") },
         )
@@ -116,7 +117,7 @@ internal fun VectorTab(state: MapGenerationUiState, viewModel: MapGenerationView
     // Worked out again whenever the form changes: more data, more steps, a longer job.
     LaunchedEffect(form, workDirectory) { viewModel.estimateVector(workDirectory) }
     GenerateFooter(
-        what = "${form.name.trim().ifEmpty { "Your map" }}.map",
+        what = "${form.name.trim().ifEmpty { "Your map" }}${FileExtensions.VECTOR_MAP_SUFFIX}",
         detail = listOfNotNull(
             plural(form.sources.size, "source file"),
             "merged".takeIf { form.sources.size > 1 },

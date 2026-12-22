@@ -35,6 +35,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.mapsforge.map.reader.MapFile
 import org.sqlite.SQLiteConfig
+import com.accord.hhtransfer.domain.model.FileExtensions
 
 /**
  * Joins MBTiles maps, and Mapsforge vector maps drawn into them. The preview reads every map's tiles
@@ -185,7 +186,7 @@ class MbTilesCombiner internal constructor(private val layerMaps: LayerMaps) : M
                 val folder = File(rasters.first().path).absoluteFile.parentFile
                 val existing = folder.listFiles().orEmpty().map { OfflineMapFile(it.name, it.path, OfflineMapKind.Raster) }
                 CombinedMapNames.problem(name, existing)?.let { throw HostError.InvalidInput(it) }
-                val target = File(folder, "${name.trim()}.mbtiles")
+                val target = File(folder, "${name.trim()}${FileExtensions.RASTER_MAP_SUFFIX}")
                 // Each raster map's levels as chosen for it: the saved map's levels, area and .json come from these.
                 // Within the area to save, when one is chosen: the saved map's area and .json are that part.
                 val usedInfos = rasterLayers.associateWith { rasterInfo(it, crop) }

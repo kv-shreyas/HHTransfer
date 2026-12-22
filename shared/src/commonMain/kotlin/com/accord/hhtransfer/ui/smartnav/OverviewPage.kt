@@ -82,6 +82,61 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.common_done
+import com.accord.hhtransfer.resources.common_failed
+import com.accord.hhtransfer.resources.common_failed_count
+import com.accord.hhtransfer.resources.common_item
+import com.accord.hhtransfer.resources.common_status
+import com.accord.hhtransfer.resources.common_time
+import com.accord.hhtransfer.resources.common_x_of_y
+import com.accord.hhtransfer.resources.connection_fetching
+import com.accord.hhtransfer.resources.overview_changed_count
+import com.accord.hhtransfer.resources.overview_cloned
+import com.accord.hhtransfer.resources.overview_connected
+import com.accord.hhtransfer.resources.overview_defaults
+import com.accord.hhtransfer.resources.overview_device_diagnostics
+import com.accord.hhtransfer.resources.overview_downloaded
+import com.accord.hhtransfer.resources.overview_files_and_database
+import com.accord.hhtransfer.resources.overview_hero_title
+import com.accord.hhtransfer.resources.overview_navigation_data
+import com.accord.hhtransfer.resources.overview_no_database
+import com.accord.hhtransfer.resources.overview_no_tracks
+import com.accord.hhtransfer.resources.overview_not_started
+import com.accord.hhtransfer.resources.overview_not_written
+import com.accord.hhtransfer.resources.overview_nothing_yet
+import com.accord.hhtransfer.resources.overview_pushed
+import com.accord.hhtransfer.resources.overview_pushing
+import com.accord.hhtransfer.resources.overview_ready_count
+import com.accord.hhtransfer.resources.overview_recent_activity
+import com.accord.hhtransfer.resources.overview_replaying
+import com.accord.hhtransfer.resources.overview_set_up_phones
+import com.accord.hhtransfer.resources.overview_staged_count
+import com.accord.hhtransfer.resources.overview_storage_total
+import com.accord.hhtransfer.resources.overview_storage_used
+import com.accord.hhtransfer.resources.overview_targeted
+import com.accord.hhtransfer.resources.overview_tracks
+import com.accord.hhtransfer.resources.overview_updates
+import com.accord.hhtransfer.resources.overview_uploaded
+import com.accord.hhtransfer.resources.overview_view_all_transfers
+import com.accord.hhtransfer.resources.overview_written
+import com.accord.hhtransfer.resources.settings_no_base
+import com.accord.hhtransfer.resources.smartnav_page_clone
+import com.accord.hhtransfer.resources.smartnav_page_credentials
+import com.accord.hhtransfer.resources.smartnav_page_device_management
+import com.accord.hhtransfer.resources.smartnav_page_logs
+import com.accord.hhtransfer.resources.smartnav_page_maps
+import com.accord.hhtransfer.resources.smartnav_page_navigation
+import com.accord.hhtransfer.resources.transfer_status_cancelled
+import com.accord.hhtransfer.resources.transfer_status_in_progress
+import com.accord.hhtransfer.resources.transfer_status_queued
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.count_file
+import com.accord.hhtransfer.resources.count_folder
+import com.accord.hhtransfer.resources.count_map_set
+import com.accord.hhtransfer.resources.count_route
+import com.accord.hhtransfer.resources.count_track
+import com.accord.hhtransfer.resources.count_waypoint
 
 /**
  * The SmartNav landing page and the one hub every page opens from: a hero with the headline, the
@@ -101,11 +156,11 @@ internal fun OverviewPage(
 ) {
     Hero(state, onOpenSettings)
 
-    CardGroup("Set up phones", cards = setupCards(state, formatter, open))
+    CardGroup(stringResource(Res.string.overview_set_up_phones), cards = setupCards(state, formatter, open))
 
     PairedGroups(
-        left = { CardGroup("Navigation data", cards = navigationCards(navigation, tracks, open)) },
-        right = { CardGroup("Device & diagnostics", cards = deviceCards(state, formatter, open)) },
+        left = { CardGroup(stringResource(Res.string.overview_navigation_data), cards = navigationCards(navigation, tracks, open)) },
+        right = { CardGroup(stringResource(Res.string.overview_device_diagnostics), cards = deviceCards(state, formatter, open)) },
     )
 
     // While any job's uploads run, a banner for it just above Recent activity; each opens Transfers.
@@ -134,9 +189,9 @@ private fun Hero(state: SmartNavUiState, onOpenSettings: () -> Unit) {
             val wide = maxWidth >= HERO_SIDE_BY_SIDE_WIDTH
             val headline = @Composable {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Eyebrow("SmartNav")
+                    Eyebrow(SMARTNAV_BRAND)
                     Text(
-                        "Get your handhelds ready",
+                        stringResource(Res.string.overview_hero_title),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.semantics { heading() },
@@ -146,9 +201,9 @@ private fun Hero(state: SmartNavUiState, onOpenSettings: () -> Unit) {
             }
             val stats = @Composable {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    HeroStat(Icons.Outlined.PhoneAndroid, "$devices", "Connected", HHTheme.colors.info)
+                    HeroStat(Icons.Outlined.PhoneAndroid, "$devices", stringResource(Res.string.overview_connected), HHTheme.colors.info)
                     HeroStat(
-                        Icons.Outlined.Check, "$targets", "Targeted",
+                        Icons.Outlined.Check, "$targets", stringResource(Res.string.overview_targeted),
                         if (devices > 0 && targets == 0) HHTheme.colors.warning else HHTheme.colors.success,
                     )
 //                    HeroStat(Icons.Outlined.Folder, "${state.cloneableFolders.size}", "Staged folders", HHTheme.colors.transferTile)
@@ -211,36 +266,36 @@ private fun setupCards(state: SmartNavUiState, formatter: DisplayFormatter, open
     val clone = state.task(SmartNavTask.Clone)
     return listOf(
         DashCardData(
-            Icons.AutoMirrored.Outlined.DriveFileMove, c.transferTile, "Clone to device",
-            "${plural(folders.size, "folder")} · ${plural(folders.sumOf { it.contentFiles.size }, "file")}",
+            Icons.AutoMirrored.Outlined.DriveFileMove, c.transferTile, stringResource(Res.string.smartnav_page_clone),
+            "${countOf(Res.plurals.count_folder, folders.size)} · ${countOf(Res.plurals.count_file, folders.sumOf { it.contentFiles.size })}",
             {
                 if (!state.baseStructureReady && clone == TaskState.NotRun) {
-                    Pill("No base structure", c.warning, icon = Icons.Outlined.WarningAmber)
+                    Pill(stringResource(Res.string.settings_no_base), c.warning, icon = Icons.Outlined.WarningAmber)
                 } else {
-                    TaskPill(clone, "Cloned", idle = "Not started" to c.neutral)
+                    TaskPill(clone, stringResource(Res.string.overview_cloned), idle = stringResource(Res.string.overview_not_started) to c.neutral)
                 }
             },
         ) { open(SmartNavPage.Clone) },
         DashCardData(
-            Icons.Outlined.Map, c.mapsTile, "Maps",
-            "${plural(sets.size, "map set")} · ${formatter.size(sets.sumOf { it.sizeBytes })}",
-            { TaskPill(state.task(SmartNavTask.Maps), "Uploaded", idle = "Not started" to c.neutral) },
+            Icons.Outlined.Map, c.mapsTile, stringResource(Res.string.smartnav_page_maps),
+            "${countOf(Res.plurals.count_map_set, sets.size)} · ${formatter.size(sets.sumOf { it.sizeBytes })}",
+            { TaskPill(state.task(SmartNavTask.Maps), stringResource(Res.string.overview_uploaded), idle = stringResource(Res.string.overview_not_started) to c.neutral) },
         ) { open(SmartNavPage.Maps) },
         DashCardData(
-            Icons.Outlined.Key, c.credentialsTile, "Credentials",
-            "${credentials.size - defaults} of ${credentials.size} changed",
+            Icons.Outlined.Key, c.credentialsTile, stringResource(Res.string.smartnav_page_credentials),
+            stringResource(Res.string.overview_changed_count, credentials.size - defaults, credentials.size),
             {
-                if (state.credentialsAreDefaults) Pill("Defaults", c.warning, dot = true)
-                else TaskPill(state.task(SmartNavTask.Credentials), "Written", idle = "Not written" to c.neutral)
+                if (state.credentialsAreDefaults) Pill(stringResource(Res.string.overview_defaults), c.warning, dot = true)
+                else TaskPill(state.task(SmartNavTask.Credentials), stringResource(Res.string.overview_written), idle = stringResource(Res.string.overview_not_written) to c.neutral)
             },
         ) { open(SmartNavPage.Credentials) },
         DashCardData(
-            Icons.Outlined.Inventory2, c.updatesTile, "Updates",
-            "${ready.size} of ${SmartNavPackage.entries.size} staged",
+            Icons.Outlined.Inventory2, c.updatesTile, stringResource(Res.string.overview_updates),
+            stringResource(Res.string.overview_staged_count, ready.size, SmartNavPackage.entries.size),
             {
                 TaskPill(
-                    state.task(SmartNavTask.Updates), "Pushed",
-                    idle = if (ready.isEmpty()) "Not started" to c.neutral else "${ready.size} ready" to c.info,
+                    state.task(SmartNavTask.Updates), stringResource(Res.string.overview_pushed),
+                    idle = if (ready.isEmpty()) stringResource(Res.string.overview_not_started) to c.neutral else stringResource(Res.string.overview_ready_count, ready.size) to c.info,
                 )
             },
         ) { open(SmartNavPage.Updates) },
@@ -253,17 +308,17 @@ private fun navigationCards(navigation: NavigationUiState, tracks: TracksUiState
     val trackCount = tracks.workspaceTracks.size
     return listOf(
         DashCardData(
-            Icons.Outlined.AddLocationAlt, HHTheme.colors.credentialsTile, "Waypoints & routes",
-            if (navigation.hasDatabase) "${plural(navigation.waypoints.size, "waypoint")} · ${plural(navigation.routes.size, "route")}" else "No database yet",
-            { if (navigation.isPushing) Pill("Pushing", HHTheme.colors.info, dot = true) },
+            Icons.Outlined.AddLocationAlt, HHTheme.colors.credentialsTile, stringResource(Res.string.smartnav_page_navigation),
+            if (navigation.hasDatabase) "${countOf(Res.plurals.count_waypoint, navigation.waypoints.size)} · ${countOf(Res.plurals.count_route, navigation.routes.size)}" else stringResource(Res.string.overview_no_database),
+            { if (navigation.isPushing) Pill(stringResource(Res.string.overview_pushing), HHTheme.colors.info, dot = true) },
         ) { open(SmartNavPage.Navigation) },
         DashCardData(
-            Icons.Outlined.Route, HHTheme.colors.mapsTile, "Tracks",
-            if (trackCount == 0) "No tracks yet" else plural(trackCount, "track"),
+            Icons.Outlined.Route, HHTheme.colors.mapsTile, stringResource(Res.string.overview_tracks),
+            if (trackCount == 0) stringResource(Res.string.overview_no_tracks) else countOf(Res.plurals.count_track, trackCount),
             {
                 when {
-                    tracks.fetch is TrackFetchState.Running -> Pill("Fetching", HHTheme.colors.info, dot = true)
-                    tracks.replay?.playing == true -> Pill("Replaying", HHTheme.colors.info, dot = true)
+                    tracks.fetch is TrackFetchState.Running -> Pill(stringResource(Res.string.connection_fetching), HHTheme.colors.info, dot = true)
+                    tracks.replay?.playing == true -> Pill(stringResource(Res.string.overview_replaying), HHTheme.colors.info, dot = true)
                 }
             },
         ) { open(SmartNavPage.Tracks) },
@@ -276,13 +331,13 @@ private fun deviceCards(state: SmartNavUiState, formatter: DisplayFormatter, ope
     val used = state.storage.values.firstNotNullOfOrNull { it.report }?.totalBytes
     return listOf(
         DashCardData(
-            Icons.Outlined.PhonelinkSetup, HHTheme.colors.info, "Device management",
-            "Files and database",
+            Icons.Outlined.PhonelinkSetup, HHTheme.colors.info, stringResource(Res.string.smartnav_page_device_management),
+            stringResource(Res.string.overview_files_and_database),
         ) { open(SmartNavPage.DeviceManagement) },
         DashCardData(
-            Icons.AutoMirrored.Outlined.Article, HHTheme.colors.logsTile, "Logs & storage",
-            used?.let { "${formatter.size(it)} / 128 GB used" } ?: "128 GB storage",
-            { TaskPill(state.task(SmartNavTask.Logs), "Downloaded", idle = "Not started" to HHTheme.colors.neutral) },
+            Icons.AutoMirrored.Outlined.Article, HHTheme.colors.logsTile, stringResource(Res.string.smartnav_page_logs),
+            used?.let { stringResource(Res.string.overview_storage_used, formatter.size(it)) } ?: stringResource(Res.string.overview_storage_total),
+            { TaskPill(state.task(SmartNavTask.Logs), stringResource(Res.string.overview_downloaded), idle = stringResource(Res.string.overview_not_started) to HHTheme.colors.neutral) },
         ) { open(SmartNavPage.Logs) },
     )
 }
@@ -406,13 +461,13 @@ internal fun DashCard(card: DashCardData, modifier: Modifier) {
 @Composable
 private fun NoActivity() {
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Recent activity", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+        Text(stringResource(Res.string.overview_recent_activity), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         Card(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(32.dp).background(HHTheme.colors.neutral.container, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.History, contentDescription = null, tint = HHTheme.colors.neutral.content, modifier = Modifier.size(18.dp))
                 }
-                Muted("Nothing yet")
+                Muted(stringResource(Res.string.overview_nothing_yet))
             }
         }
     }
@@ -554,8 +609,8 @@ internal fun ToolCard(icon: ImageVector, tone: Tone, title: String, status: Stri
 internal fun TaskPill(status: TaskState, doneLabel: String, idle: Pair<String, Tone>? = null) {
     when (status) {
         is TaskState.Done -> Pill(doneLabel, HHTheme.colors.success, icon = Icons.Outlined.Check)
-        is TaskState.Running -> Pill("${status.finished} of ${status.total}", HHTheme.colors.info, dot = true)
-        is TaskState.Failed -> Pill("${status.failed} failed", HHTheme.colors.danger)
+        is TaskState.Running -> Pill(stringResource(Res.string.common_x_of_y, status.finished, status.total), HHTheme.colors.info, dot = true)
+        is TaskState.Failed -> Pill(stringResource(Res.string.common_failed_count, status.failed), HHTheme.colors.danger)
         TaskState.NotRun -> idle?.let { Pill(it.first, it.second) }
     }
 }
@@ -565,14 +620,14 @@ internal fun TaskPill(status: TaskState, doneLabel: String, idle: Pair<String, T
 /** Shown once something has been sent or fetched this session, as a table with aligned columns. */
 @Composable
 private fun RecentActivity(items: List<TransferItem>, formatter: DisplayFormatter, onOpenTransfers: () -> Unit) {
-    Section("Recent activity", null, actions = { TextAction("View all in Transfers", onOpenTransfers) }) {
+    Section(stringResource(Res.string.overview_recent_activity), null, actions = { TextAction(stringResource(Res.string.overview_view_all_transfers), onOpenTransfers) }) {
         Card(Modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
             Column {
                 TableHeader {
                     Box(Modifier.width(10.dp))
-                    HeaderCell("Item", Modifier.weight(1f))
-                    HeaderCell("Status", Modifier.width(ACTIVITY_STATUS_COLUMN))
-                    HeaderCell("Time", Modifier.width(ACTIVITY_TIME_COLUMN))
+                    HeaderCell(stringResource(Res.string.common_item), Modifier.weight(1f))
+                    HeaderCell(stringResource(Res.string.common_status), Modifier.width(ACTIVITY_STATUS_COLUMN))
+                    HeaderCell(stringResource(Res.string.common_time), Modifier.width(ACTIVITY_TIME_COLUMN))
                 }
                 items.forEachIndexed { index, item ->
                     HorizontalDivider(color = if (index == 0) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.surfaceContainer)
@@ -611,12 +666,13 @@ private fun StatusDot(status: TransferStatus) {
     Box(Modifier.size(10.dp).background(color, CircleShape))
 }
 
+@Composable
 private fun statusText(status: TransferStatus): String = when (status) {
-    TransferStatus.Queued -> "Queued"
-    is TransferStatus.Running -> "In progress"
-    is TransferStatus.Completed -> "Done"
-    is TransferStatus.Failed -> "Failed"
-    TransferStatus.Cancelled -> "Cancelled"
+    TransferStatus.Queued -> stringResource(Res.string.transfer_status_queued)
+    is TransferStatus.Running -> stringResource(Res.string.transfer_status_in_progress)
+    is TransferStatus.Completed -> stringResource(Res.string.common_done)
+    is TransferStatus.Failed -> stringResource(Res.string.common_failed)
+    TransferStatus.Cancelled -> stringResource(Res.string.transfer_status_cancelled)
 }
 
 /**

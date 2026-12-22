@@ -136,7 +136,7 @@ object CombinedMapNames {
     /** Why [name] can't name a new map in [existing], or null when it can. */
     fun problem(name: String, existing: List<OfflineMapFile>): String? {
         ThemeNames.problem(name)?.let { return it }
-        val file = "${name.trim()}.mbtiles"
+        val file = "${name.trim()}${FileExtensions.RASTER_MAP_SUFFIX}"
         return if (existing.any { it.name.equals(file, ignoreCase = true) }) "$file is already in the staging folder. Pick another name." else null
     }
 }

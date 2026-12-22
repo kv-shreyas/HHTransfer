@@ -39,6 +39,26 @@ import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.Tone
+import com.accord.hhtransfer.domain.model.FileExtensions
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.common_status
+import com.accord.hhtransfer.resources.phone_app_no_taps
+import com.accord.hhtransfer.resources.smartnav_page_updates
+import com.accord.hhtransfer.resources.updates_add_file
+import com.accord.hhtransfer.resources.updates_folder_on_phone
+import com.accord.hhtransfer.resources.updates_install_on_the_go
+import com.accord.hhtransfer.resources.updates_nothing_staged
+import com.accord.hhtransfer.resources.updates_package
+import com.accord.hhtransfer.resources.updates_push_packages
+import com.accord.hhtransfer.resources.updates_push_to_phones
+import com.accord.hhtransfer.resources.updates_ready_to_push
+import com.accord.hhtransfer.resources.updates_selection_summary
+import com.accord.hhtransfer.resources.updates_staged
+import com.accord.hhtransfer.resources.updates_tick_target
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.count_file
+import com.accord.hhtransfer.resources.count_package
+import com.accord.hhtransfer.resources.count_phone
 
 /**
  * Updates for the handheld, in two parts: pushing staged packages to their folders on the phone
@@ -53,7 +73,7 @@ internal fun UpdatesPage(
     onOverview: () -> Unit,
 ) {
     PageHeading(
-        Icons.Outlined.Inventory2, HHTheme.colors.updatesTile, "App & firmware updates",
+        Icons.Outlined.Inventory2, HHTheme.colors.updatesTile, stringResource(Res.string.smartnav_page_updates),
         null,
         onOverview,
     )
@@ -62,18 +82,18 @@ internal fun UpdatesPage(
     // The staged SmartNav APK (the usual name first) and receiver firmware (.bin).
     fun staged(pkg: SmartNavPackage, extension: String) =
         state.folders.firstOrNull { it.name == pkg.folderName }?.contentFiles.orEmpty().filter { it.name.endsWith(extension, ignoreCase = true) }
-    val apks = staged(SmartNavPackage.App, ".apk")
+    val apks = staged(SmartNavPackage.App, FileExtensions.APK_SUFFIX)
     Section(
-        "Install on the Go",
+        stringResource(Res.string.updates_install_on_the_go),
         null,
-        actions = { Pill("No taps on the phone", HHTheme.colors.info) },
+        actions = { Pill(stringResource(Res.string.phone_app_no_taps), HHTheme.colors.info) },
     ) {
         UpdateOnTheGoCards(
             apk = apks.firstOrNull { it.name == AppUpdateTarget.APK_NAME } ?: apks.firstOrNull(),
-            firmware = staged(SmartNavPackage.Firmware, ".bin").firstOrNull(),
+            firmware = staged(SmartNavPackage.Firmware, FileExtensions.BIN_SUFFIX).firstOrNull(),
             // An OS update needs both files; the payload stands for the pair.
-            osPayload = staged(SmartNavPackage.Os, ".txt").takeIf { it.any { f -> f.name == OsUpdateTarget.PROPERTIES } }
-                ?.let { staged(SmartNavPackage.Os, ".bin").firstOrNull { it.name == OsUpdateTarget.PAYLOAD } },
+            osPayload = staged(SmartNavPackage.Os, FileExtensions.TXT_SUFFIX).takeIf { it.any { f -> f.name == OsUpdateTarget.PROPERTIES } }
+                ?.let { staged(SmartNavPackage.Os, FileExtensions.BIN_SUFFIX).firstOrNull { it.name == OsUpdateTarget.PAYLOAD } },
             targets = state.targets,
             viewModel = appUpdates,
             formatter = formatter,
@@ -81,7 +101,7 @@ internal fun UpdatesPage(
     }
 
     Section(
-        "Push packages",
+        stringResource(Res.string.updates_push_packages),
         null,
     ) {
         PackageTable(state, viewModel)
@@ -123,10 +143,10 @@ private fun PackageTable(state: SmartNavUiState, viewModel: SmartNavViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.width(CHECK_COLUMN))
-                        HeaderCell("Package", Modifier.weight(1.3f))
-                        HeaderCell("Folder on the phone", Modifier.weight(1f))
-                        HeaderCell("Staged", Modifier.width(STAGED_COLUMN))
-                        HeaderCell("Status", Modifier.width(STATUS_COLUMN))
+                        HeaderCell(stringResource(Res.string.updates_package), Modifier.weight(1.3f))
+                        HeaderCell(stringResource(Res.string.updates_folder_on_phone), Modifier.weight(1f))
+                        HeaderCell(stringResource(Res.string.updates_staged), Modifier.width(STAGED_COLUMN))
+                        HeaderCell(stringResource(Res.string.common_status), Modifier.width(STATUS_COLUMN))
                         Box(Modifier.width(ACTION_COLUMN))
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -146,11 +166,11 @@ private fun PackageTable(state: SmartNavUiState, viewModel: SmartNavViewModel) {
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         ActionFooter(
-            "${plural(chosen.size, "package")} selected · ${plural(files, "file")}",
-            if (state.targets.isEmpty()) "Tick a target phone on the overview first." else null,
+            stringResource(Res.string.updates_selection_summary, countOf(Res.plurals.count_package, chosen.size), countOf(Res.plurals.count_file, files)),
+            if (state.targets.isEmpty()) stringResource(Res.string.updates_tick_target) else null,
         ) {
             PrimaryButton(
-                "Push to ${plural(state.targets.size, "phone")}",
+                stringResource(Res.string.updates_push_to_phones, countOf(Res.plurals.count_phone, state.targets.size)),
                 viewModel::pushSelectedPackages,
                 enabled = chosen.isNotEmpty() && state.targets.isNotEmpty(),
                 icon = Icons.Outlined.Upload,
@@ -168,7 +188,7 @@ private fun HeaderCell(text: String, modifier: Modifier) {
 @Composable
 private fun PackageRow(pkg: SmartNavPackage, files: Int, checked: Boolean, wide: Boolean, onToggle: () -> Unit, onAdd: () -> Unit) {
     val status: @Composable () -> Unit = {
-        if (files > 0) Pill("Ready to push", HHTheme.colors.info, dot = true) else Pill("Nothing staged", HHTheme.colors.neutral)
+        if (files > 0) Pill(stringResource(Res.string.updates_ready_to_push), HHTheme.colors.info, dot = true) else Pill(stringResource(Res.string.updates_nothing_staged), HHTheme.colors.neutral)
     }
     val rowModifier = Modifier.fillMaxWidth()
         .toggleable(checked, role = Role.Checkbox) { onToggle() }
@@ -180,9 +200,9 @@ private fun PackageRow(pkg: SmartNavPackage, files: Int, checked: Boolean, wide:
             Box(Modifier.width(CHECK_COLUMN)) { Checkbox(checked, onCheckedChange = null) }
             PackageName(pkg, Modifier.weight(1.3f))
             PathText(pkg.remoteDirectory, Modifier.weight(1f))
-            Text(plural(files, "file"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(STAGED_COLUMN))
+            Text(countOf(Res.plurals.count_file, files), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(STAGED_COLUMN))
             Box(Modifier.width(STATUS_COLUMN)) { status() }
-            Box(Modifier.width(ACTION_COLUMN), contentAlignment = Alignment.CenterEnd) { SecondaryButton("Add file…", onAdd, icon = Icons.Outlined.Add) }
+            Box(Modifier.width(ACTION_COLUMN), contentAlignment = Alignment.CenterEnd) { SecondaryButton(stringResource(Res.string.updates_add_file), onAdd, icon = Icons.Outlined.Add) }
         }
     } else {
         Row(rowModifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
@@ -192,8 +212,8 @@ private fun PackageRow(pkg: SmartNavPackage, files: Int, checked: Boolean, wide:
                 PathText("→ ${pkg.remoteDirectory}")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     status()
-                    Muted(plural(files, "file"), Modifier.weight(1f))
-                    SecondaryButton("Add file…", onAdd, icon = Icons.Outlined.Add)
+                    Muted(countOf(Res.plurals.count_file, files), Modifier.weight(1f))
+                    SecondaryButton(stringResource(Res.string.updates_add_file), onAdd, icon = Icons.Outlined.Add)
                 }
             }
         }

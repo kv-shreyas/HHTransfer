@@ -22,6 +22,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/** How often the backup loop polls the cable state, in milliseconds. */
+private const val CABLE_POLL_INTERVAL_MS = 500L
+
 class UsbManagerWrapper @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val usbLogger: com.accord.hhtransfer.client.data.logging.UsbLogger
@@ -122,7 +125,7 @@ class UsbManagerWrapper @Inject constructor(
                 } catch (e: Exception) {
                     // Suppress excessive backup loop errors unless critical
                 }
-                kotlinx.coroutines.delay(500)
+                kotlinx.coroutines.delay(CABLE_POLL_INTERVAL_MS)
             }
         }
 

@@ -89,21 +89,62 @@ import com.accord.hhtransfer.ui.components.dialog.AppDialog
 import com.accord.hhtransfer.ui.components.dialog.AppDialogHost
 import com.accord.hhtransfer.ui.components.dialog.DialogAction
 import com.accord.hhtransfer.presentation.smartnav.TaskState
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.common_clear
+import com.accord.hhtransfer.resources.common_dismiss
+import com.accord.hhtransfer.resources.common_select_all
+import com.accord.hhtransfer.resources.common_x_of_y
+import com.accord.hhtransfer.resources.settings_base_exists_title
+import com.accord.hhtransfer.resources.settings_keep_existing
+import com.accord.hhtransfer.resources.settings_keep_existing_hint
+import com.accord.hhtransfer.resources.smartnav_files_already_on_device
+import com.accord.hhtransfer.resources.smartnav_no_devices
+import com.accord.hhtransfer.resources.smartnav_no_phones_connected
+import com.accord.hhtransfer.resources.smartnav_none_selected
+import com.accord.hhtransfer.resources.smartnav_page_clone
+import com.accord.hhtransfer.resources.smartnav_page_credentials
+import com.accord.hhtransfer.resources.smartnav_page_device_management
+import com.accord.hhtransfer.resources.smartnav_page_logs
+import com.accord.hhtransfer.resources.smartnav_page_map_generation
+import com.accord.hhtransfer.resources.smartnav_page_map_preview
+import com.accord.hhtransfer.resources.smartnav_page_map_transfer
+import com.accord.hhtransfer.resources.smartnav_page_maps
+import com.accord.hhtransfer.resources.smartnav_page_navigation
+import com.accord.hhtransfer.resources.smartnav_page_overview
+import com.accord.hhtransfer.resources.smartnav_page_tracks
+import com.accord.hhtransfer.resources.smartnav_page_updates
+import com.accord.hhtransfer.resources.smartnav_same_name_intro
+import com.accord.hhtransfer.resources.smartnav_send_to
+import com.accord.hhtransfer.resources.smartnav_skip_existing
+import com.accord.hhtransfer.resources.smartnav_skip_existing_hint
+import com.accord.hhtransfer.resources.smartnav_targeted_count
+import com.accord.hhtransfer.resources.smartnav_transfers
+import com.accord.hhtransfer.resources.smartnav_transfers_finished
+import com.accord.hhtransfer.resources.smartnav_transfers_not_finished
+import com.accord.hhtransfer.resources.smartnav_view_in_transfers
+import com.accord.hhtransfer.resources.smartnav_workspace
+import com.accord.hhtransfer.resources.smartnav_workspace_has_files
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getPluralString
+import com.accord.hhtransfer.resources.count_transfer
+import com.accord.hhtransfer.resources.count_file
 
 /** Hub and spoke: the overview is the hub, and every task screen has a breadcrumb and a way back to it. */
-internal enum class SmartNavPage(val title: String) {
-    Overview("Overview"),
-    Clone("Clone to device"),
-    Maps("Maps"),
-    MapTransfer("Map file transfer"),
-    Credentials("Credentials"),
-    Updates("App & firmware updates"),
-    Logs("Logs & storage"),
-    MapPreview("Map preview"),
-    MapGeneration("Map generation"),
-    Navigation("Waypoints & routes"),
-    Tracks("Track replay"),
-    DeviceManagement("Device management");
+internal enum class SmartNavPage(val title: StringResource) {
+    Overview(Res.string.smartnav_page_overview),
+    Clone(Res.string.smartnav_page_clone),
+    Maps(Res.string.smartnav_page_maps),
+    MapTransfer(Res.string.smartnav_page_map_transfer),
+    Credentials(Res.string.smartnav_page_credentials),
+    Updates(Res.string.smartnav_page_updates),
+    Logs(Res.string.smartnav_page_logs),
+    MapPreview(Res.string.smartnav_page_map_preview),
+    MapGeneration(Res.string.smartnav_page_map_generation),
+    Navigation(Res.string.smartnav_page_navigation),
+    Tracks(Res.string.smartnav_page_tracks),
+    DeviceManagement(Res.string.smartnav_page_device_management);
 
     /**
      * The page one level up. Every page opens from the Overview, except Map file transfer, Map preview
@@ -226,7 +267,7 @@ fun SmartNavScreen(
                 state.error?.let { ErrorBanner(it, onDismiss = viewModel::dismissMessage) }
                 state.message?.let { Message(it, viewModel::dismissMessage) }
                 if (state.isWorking) LinearProgressIndicator(Modifier.fillMaxWidth())
-                val backLabel = page.parent?.takeIf { it != SmartNavPage.Overview }?.title ?: "Overview"
+                val backLabel = stringResource(page.parent?.takeIf { it != SmartNavPage.Overview }?.title ?: SmartNavPage.Overview.title)
                 CompositionLocalProvider(LocalBackLabel provides backLabel) {
                 when (page) {
                     SmartNavPage.Overview -> OverviewPage(state, formatter, open, onOpenTransfers, navigationState, tracksState, onOpenSettings)
@@ -281,7 +322,7 @@ private fun TopBar(
                     val total = state.devices.size
                     StatusChip(
                         Icons.Outlined.PhoneAndroid,
-                        if (total == 0) "No devices" else "${state.targets.size} of $total targeted",
+                        if (total == 0) stringResource(Res.string.smartnav_no_devices) else stringResource(Res.string.smartnav_targeted_count, state.targets.size, total),
                         tone = if (total > 0 && state.targets.isEmpty()) HHTheme.colors.warning else HHTheme.colors.neutral,
                     )
                 }
@@ -311,16 +352,16 @@ private fun Breadcrumb(page: SmartNavPage, onOpen: (SmartNavPage) -> Unit, modif
             Icon(Icons.Outlined.Explore, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
         }
         if (page == SmartNavPage.Overview) {
-            CurrentPage("SmartNav")
+            CurrentPage(SMARTNAV_BRAND)
             return@Row
         }
         trail.forEach { level ->
             TextButton({ onOpen(level) }, shape = MaterialTheme.shapes.extraSmall, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                Text(if (level == SmartNavPage.Overview) "SmartNav" else level.title, style = MaterialTheme.typography.titleSmall, color = muted, maxLines = 1)
+                Text(if (level == SmartNavPage.Overview) SMARTNAV_BRAND else stringResource(level.title), style = MaterialTheme.typography.titleSmall, color = muted, maxLines = 1)
             }
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
         }
-        CurrentPage(page.title)
+        CurrentPage(stringResource(page.title))
     }
 }
 
@@ -370,7 +411,7 @@ private fun TransfersButton(active: Int, onClick: () -> Unit) {
     ) {
         Icon(Icons.Outlined.SwapVert, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.size(8.dp))
-        Text("Transfers", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(Res.string.smartnav_transfers), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         if (busy) {
             Spacer(Modifier.size(8.dp))
             Text(
@@ -406,13 +447,13 @@ private fun TargetStrip(state: SmartNavUiState, onToggle: (String) -> Unit, onTi
         verticalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Send to", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.smartnav_send_to), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
         StatusChip(
             if (none) Icons.Outlined.WarningAmber else Icons.Outlined.PhoneAndroid,
             when {
-                devices.isEmpty() -> "No phones connected"
-                none -> "None selected"
-                else -> "$count of ${devices.size}"
+                devices.isEmpty() -> stringResource(Res.string.smartnav_no_phones_connected)
+                none -> stringResource(Res.string.smartnav_none_selected)
+                else -> stringResource(Res.string.common_x_of_y, count, devices.size)
             },
             tone = when {
                 none -> HHTheme.colors.warning
@@ -431,7 +472,7 @@ private fun TargetStrip(state: SmartNavUiState, onToggle: (String) -> Unit, onTi
             TextButton(if (all) onUntickAll else onTickAll, shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 10.dp)) {
                 Icon(if (all) Icons.Outlined.Close else Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.size(6.dp))
-                Text(if (all) "Clear" else "Select all", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Text(if (all) stringResource(Res.string.common_clear) else stringResource(Res.string.common_select_all), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -479,17 +520,17 @@ private fun TaskResultDialogs(state: SmartNavUiState, onOpenTransfers: () -> Uni
     var dialog by remember { mutableStateOf<AppDialog?>(null) }
     var previous by remember { mutableStateOf(state.tasks) }
     LaunchedEffect(state.tasks) {
-        val viewTransfers = DialogAction("View in Transfers") {
+        val viewTransfers = DialogAction(getString(Res.string.smartnav_view_in_transfers)) {
             dialog = null
             onOpenTransfers()
         }
         state.tasks.forEach { (task, now) ->
             val before = previous[task] as? TaskState.Running ?: return@forEach
             when (now) {
-                is TaskState.Done -> dialog = AppDialog.Completed(task.doneTitle, "${plural(before.total, "transfer")} finished.", action = viewTransfers)
+                is TaskState.Done -> dialog = AppDialog.Completed(getString(task.doneTitle), getString(Res.string.smartnav_transfers_finished, getPluralString(Res.plurals.count_transfer, before.total, before.total)), action = viewTransfers)
                 is TaskState.Failed -> dialog = AppDialog.Failure(
-                    task.failedTitle,
-                    "${now.failed} of ${plural(now.total, "transfer")} didn't finish.",
+                    getString(task.failedTitle),
+                    getString(Res.string.smartnav_transfers_not_finished, now.failed, getPluralString(Res.plurals.count_transfer, now.total, now.total)),
                     action = viewTransfers,
                 )
                 else -> Unit
@@ -507,7 +548,7 @@ private fun Message(text: String, onDismiss: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, style = MaterialTheme.typography.bodyMedium, color = HHTheme.colors.success.content, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
-        TooltipIconButton(Icons.Outlined.Close, "Dismiss", onDismiss, tint = HHTheme.colors.success.content)
+        TooltipIconButton(Icons.Outlined.Close, stringResource(Res.string.common_dismiss), onDismiss, tint = HHTheme.colors.success.content)
     }
 }
 
@@ -515,13 +556,13 @@ private fun Message(text: String, onDismiss: () -> Unit) {
 private fun Confirmation(confirmation: SmartNavConfirmation, viewModel: SmartNavViewModel) {
     when (confirmation) {
         is SmartNavConfirmation.ReplaceDeviceFiles -> ConflictDialog(
-            title = "${plural(confirmation.count, "file")} already on the device",
-            intro = "${confirmation.summary} These files have the same name in the destination folder.",
+            title = stringResource(Res.string.smartnav_files_already_on_device, countOf(Res.plurals.count_file, confirmation.count)),
+            intro = stringResource(Res.string.smartnav_same_name_intro, confirmation.summary),
             sections = confirmation.conflicts.mapValues { (_, folders) -> folders.mapKeys { displayPath(it.key) } }
                 .let { if (it.size == 1) mapOf("" to it.values.single()) else it },
             count = confirmation.count,
-            skipLabel = "Skip existing",
-            skipHint = "Skip existing keeps what is on each device and copies only new files.",
+            skipLabel = stringResource(Res.string.smartnav_skip_existing),
+            skipHint = stringResource(Res.string.smartnav_skip_existing_hint),
             onChoice = viewModel::resolveDeviceConflict,
         )
         is SmartNavConfirmation.TransferInProgress -> TransferInProgressDialog(
@@ -531,12 +572,12 @@ private fun Confirmation(confirmation: SmartNavConfirmation, viewModel: SmartNav
             onAddToQueue = { viewModel.resolveTransferInProgress(addToQueue = true) },
         )
         is SmartNavConfirmation.ReplaceLocalFiles -> ConflictDialog(
-            title = "Base files already exist",
-            intro = "The workspace already has these files.",
-            sections = mapOf("" to mapOf("Workspace" to confirmation.existing)),
+            title = stringResource(Res.string.settings_base_exists_title),
+            intro = stringResource(Res.string.smartnav_workspace_has_files),
+            sections = mapOf("" to mapOf(stringResource(Res.string.smartnav_workspace) to confirmation.existing)),
             count = confirmation.existing.size,
-            skipLabel = "Keep existing",
-            skipHint = "Keep existing only adds the files that are missing.",
+            skipLabel = stringResource(Res.string.settings_keep_existing),
+            skipHint = stringResource(Res.string.settings_keep_existing_hint),
             onChoice = viewModel::resolveLocalConflict,
         )
     }

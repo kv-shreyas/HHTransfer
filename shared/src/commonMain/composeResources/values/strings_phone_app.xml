@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_app_update_action">HHTransfer update</string>
+    <string name="phone_app_update">Update</string>
+    <string name="phone_app_file_detail">File: %1$s (%2$s)</string>
+    <string name="phone_app_section">HHTransfer on the phones</string>
+    <string name="phone_app_update_on_the_go">Update on the Go</string>
+    <string name="phone_app_restarts_hint">The app restarts as it updates, then reconnects.</string>
+    <string name="phone_app_no_taps">No taps on the phone</string>
+    <string name="phone_app_phones">Phones</string>
+    <string name="phone_app_no_phones">No phones connected. Connect them from the sidebar.</string>
+    <string name="phone_app_check_versions">Check versions</string>
+    <string name="phone_app_choose_apk_hint">Choose the HHTransfer APK to install. It must be signed like the installed app and not older than it.</string>
+    <string name="phone_app_choose_apk">Choose APK…</string>
+    <string name="phone_app_updated_count">%1$s updated</string>
+    <string name="phone_app_in_progress_count">%1$s in progress</string>
+    <string name="phone_app_failed_count">%1$s failed</string>
+    <string name="phone_app_restarting">Restarting HHTransfer…</string>
+    <string name="phone_app_version_unread">HHTransfer version not read yet</string>
+    <string name="phone_app_not_found">HHTransfer not found</string>
+    <string name="phone_app_version">HHTransfer %1$s (%2$s)</string>
+    <string name="phone_app_sent_of_total">%1$s of %2$s</string>
+    <string name="phone_app_starting_transfer">Starting the transfer</string>
+    <string name="phone_app_installing_hint">Android is installing the update. HHTransfer stops while it is replaced; that is expected.</string>
+    <string name="phone_app_reconnecting_hint">HHTransfer is restarting on the phone and opens again by itself; reconnecting (up to 3 minutes).</string>
+    <string name="phone_app_same_version_hint">The phone came back with the same version: the APK was probably that version too.</string>
+    <string name="phone_app_reading_version">Reading version…</string>
+    <string name="phone_app_checking">Checking…</string>
+    <string name="phone_app_sending_percent">Sending %1$s%</string>
+    <string name="phone_app_sending">Sending…</string>
+    <string name="phone_app_installing">Installing…</string>
+    <string name="phone_app_reconnecting">Reconnecting…</string>
+    <string name="phone_app_updated_from_to">Updated %1$s → %2$s</string>
+    <string name="phone_app_reinstalled">Reinstalled %1$s</string>
+    <string name="phone_app_failed_at">Failed at %1$s</string>
+    <string name="phone_app_confirm_body">Each phone installs %1$s with no taps. HHTransfer then restarts, so the phone disconnects for a moment and any transfer to it stops. It reconnects by itself; if it doesn't, open HHTransfer on the phone or plug the cable in again.</string>
+    <string name="phone_app_finished">Finished</string>
+</resources>

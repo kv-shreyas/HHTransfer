@@ -16,6 +16,10 @@ import kotlin.time.Duration.Companion.milliseconds
 
 private const val TAG = "AndroidClientCommandReceiver"
 
+/** PINGs sent on start so the desktop knows the client is ready, and the gap between them. */
+private const val READY_PING_COUNT = 4
+private val READY_PING_INTERVAL = 150.milliseconds
+
 /**
  * Android Client Command Receiver: Listens on the secure USB channel when the Android
  * device acts as the USB Client (receiver), parsing incoming command packets and
@@ -72,10 +76,10 @@ class AndroidClientCommandReceiver @Inject constructor(
 
         // Send a brief burst of PING packets so the Desktop knows the client is ready
         val ackJob = launch {
-            repeat(4) {
+            repeat(READY_PING_COUNT) {
                 try { channel.sendRawPacket(SecureQtSdk.Packets.TYPE_PING, ByteArray(0)) }
                 catch (_: Exception) { return@launch }
-                delay(150.milliseconds)
+                delay(READY_PING_INTERVAL)
             }
         }
 

@@ -9,8 +9,8 @@ enum class OfflineMapKind(val title: String) {
     companion object {
         /** `.map` covers SmartNav's `.shp.map` and `.enc.map` files too, which are Mapsforge files as well. */
         fun of(fileName: String): OfflineMapKind? = when {
-            fileName.endsWith(".map", ignoreCase = true) -> Vector
-            fileName.endsWith(".mbtiles", ignoreCase = true) -> Raster
+            fileName.endsWith(FileExtensions.VECTOR_MAP_SUFFIX, ignoreCase = true) -> Vector
+            fileName.endsWith(FileExtensions.RASTER_MAP_SUFFIX, ignoreCase = true) -> Raster
             else -> null
         }
     }

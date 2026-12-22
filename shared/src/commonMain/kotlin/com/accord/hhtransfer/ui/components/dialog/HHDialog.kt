@@ -72,6 +72,13 @@ import com.accord.hhtransfer.ui.navigation.LocalPageActive
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.Tone
 import com.accord.hhtransfer.ui.theme.cardBorder
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.common_cancel
+import com.accord.hhtransfer.resources.common_close
+import com.accord.hhtransfer.resources.common_done
+import com.accord.hhtransfer.resources.common_ok
+import com.accord.hhtransfer.resources.common_try_again
+import org.jetbrains.compose.resources.stringResource
 
 // ---- The base -----------------------------------------------------------------------------------
 
@@ -289,7 +296,7 @@ fun ConfirmationDialog(
     details: List<String> = emptyList(),
     destructive: Boolean = false,
     icon: ImageVector? = null,
-    cancelLabel: String = "Cancel",
+    cancelLabel: String = stringResource(Res.string.common_cancel),
 ) {
     val kind = if (destructive) DialogKind.Destructive else DialogKind.Confirmation
     HHDialog(
@@ -311,7 +318,7 @@ fun SuccessDialog(
     message: String?,
     onDismiss: () -> Unit,
     details: List<String> = emptyList(),
-    doneLabel: String = "Done",
+    doneLabel: String = stringResource(Res.string.common_done),
     action: DialogAction? = null,
     /** Closed only by its buttons: not by a click outside it, nor Escape. */
     buttonsOnly: Boolean = false,
@@ -329,7 +336,7 @@ fun CompletedDialog(
     message: String?,
     onDismiss: () -> Unit,
     details: List<String> = emptyList(),
-    doneLabel: String = "Done",
+    doneLabel: String = stringResource(Res.string.common_done),
     action: DialogAction? = null,
 ) {
     HHDialog(
@@ -353,9 +360,9 @@ fun FailureDialog(
 ) {
     HHDialog(
         kind = DialogKind.Failure, title = title, message = message, details = details, onDismissRequest = onDismiss,
-        primary = onRetry?.let { DialogAction("Try again", icon = Icons.Outlined.Refresh, onClick = it) } ?: action ?: DialogAction("Close", onClick = onDismiss),
+        primary = onRetry?.let { DialogAction(stringResource(Res.string.common_try_again), icon = Icons.Outlined.Refresh, onClick = it) } ?: action ?: DialogAction(stringResource(Res.string.common_close), onClick = onDismiss),
         secondary = if (onRetry != null) action else null,
-        dismiss = if (onRetry != null || action != null) DialogAction("Close", onClick = onDismiss) else null,
+        dismiss = if (onRetry != null || action != null) DialogAction(stringResource(Res.string.common_close), onClick = onDismiss) else null,
     )
 }
 
@@ -372,8 +379,8 @@ fun ErrorDialog(
 ) {
     HHDialog(
         kind = DialogKind.Error, title = title, message = message, details = details, onDismissRequest = onDismiss, buttonsOnly = buttonsOnly,
-        primary = onRetry?.let { DialogAction("Try again", icon = Icons.Outlined.Refresh, onClick = it) } ?: DialogAction("OK", onClick = onDismiss),
-        dismiss = if (onRetry != null) DialogAction("Close", onClick = onDismiss) else null,
+        primary = onRetry?.let { DialogAction(stringResource(Res.string.common_try_again), icon = Icons.Outlined.Refresh, onClick = it) } ?: DialogAction(stringResource(Res.string.common_ok), onClick = onDismiss),
+        dismiss = if (onRetry != null) DialogAction(stringResource(Res.string.common_close), onClick = onDismiss) else null,
     )
 }
 
@@ -388,8 +395,8 @@ fun WarningDialog(
 ) {
     HHDialog(
         kind = DialogKind.Warning, title = title, message = message, details = details, onDismissRequest = onDismiss,
-        primary = action ?: DialogAction("OK", onClick = onDismiss),
-        dismiss = if (action != null) DialogAction("Cancel", onClick = onDismiss) else null,
+        primary = action ?: DialogAction(stringResource(Res.string.common_ok), onClick = onDismiss),
+        dismiss = if (action != null) DialogAction(stringResource(Res.string.common_cancel), onClick = onDismiss) else null,
     )
 }
 
@@ -398,7 +405,7 @@ fun WarningDialog(
 fun InfoDialog(title: String, message: String?, onDismiss: () -> Unit, details: List<String> = emptyList()) {
     HHDialog(
         kind = DialogKind.Info, title = title, message = message, details = details, onDismissRequest = onDismiss,
-        primary = DialogAction("OK", onClick = onDismiss),
+        primary = DialogAction(stringResource(Res.string.common_ok), onClick = onDismiss),
     )
 }
 
@@ -431,7 +438,7 @@ fun InputDialog(
         onDismissRequest = onDismiss,
         dismissOnClickOutside = false,
         primary = DialogAction(confirmLabel, enabled = canConfirm, onClick = onConfirm),
-        dismiss = DialogAction("Cancel", onClick = onDismiss),
+        dismiss = DialogAction(stringResource(Res.string.common_cancel), onClick = onDismiss),
     ) {
         OutlinedTextField(
             value = field,

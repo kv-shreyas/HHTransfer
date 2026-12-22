@@ -38,6 +38,7 @@ import org.mapsforge.map.rendertheme.StreamRenderTheme
 import org.mapsforge.map.rendertheme.internal.MapsforgeThemes
 import org.mapsforge.map.rendertheme.XmlRenderTheme
 import org.mapsforge.map.rendertheme.rule.RenderThemeFuture
+import com.accord.hhtransfer.domain.model.FileExtensions
 
 /**
  * A Mapsforge vector map, drawn tile by tile with the render theme SmartNav keeps next to it
@@ -167,7 +168,7 @@ internal class MapsforgeMap private constructor(
          * `base_config.xml`.
          */
         fun themeFileFor(map: File): File? {
-            File(map.parentFile, map.name.removeSuffix(".map") + ".xml").takeIf { it.isFile }?.let { return it }
+            File(map.parentFile, map.name.removeSuffix(FileExtensions.VECTOR_MAP_SUFFIX) + FileExtensions.XML_SUFFIX).takeIf { it.isFile }?.let { return it }
             return if (map.name == BASE_MAP) File(map.parentFile, BASE_THEME).takeIf { it.isFile } else null
         }
 

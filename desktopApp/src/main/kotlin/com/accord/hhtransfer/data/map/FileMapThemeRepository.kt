@@ -15,6 +15,7 @@ import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.accord.hhtransfer.domain.model.FileExtensions
 
 /**
  * The theme library lives in the work directory, which never goes to the phones:
@@ -88,7 +89,7 @@ class FileMapThemeRepository : MapThemeRepository {
     }
 
     private fun themeFiles(folder: File): List<File> =
-        folder.listFiles { file -> file.isFile && file.extension.equals("xml", ignoreCase = true) }.orEmpty().sortedBy { it.name.lowercase() }
+        folder.listFiles { file -> file.isFile && file.extension.equals(FileExtensions.XML, ignoreCase = true) }.orEmpty().sortedBy { it.name.lowercase() }
 
     /** Where SmartNav looks for [map]'s theme: the theme it has now, or `<map>.xml` beside it. */
     private fun stagedThemeFile(map: OfflineMapFile): File {

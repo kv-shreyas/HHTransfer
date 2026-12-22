@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A count with its noun: "1 file", "3 files". Used through countOf() in SmartNavKit. -->
+<resources>
+    <plurals name="count_change">
+        <item quantity="one">%1$s change</item>
+        <item quantity="other">%1$s changes</item>
+    </plurals>
+    <plurals name="count_copy">
+        <item quantity="one">%1$s copy</item>
+        <item quantity="other">%1$s copies</item>
+    </plurals>
+    <plurals name="count_device">
+        <item quantity="one">%1$s device</item>
+        <item quantity="other">%1$s devices</item>
+    </plurals>
+    <plurals name="count_file">
+        <item quantity="one">%1$s file</item>
+        <item quantity="other">%1$s files</item>
+    </plurals>
+    <plurals name="count_folder">
+        <item quantity="one">%1$s folder</item>
+        <item quantity="other">%1$s folders</item>
+    </plurals>
+    <plurals name="count_image">
+        <item quantity="one">%1$s image</item>
+        <item quantity="other">%1$s images</item>
+    </plurals>
+    <plurals name="count_item">
+        <item quantity="one">%1$s item</item>
+        <item quantity="other">%1$s items</item>
+    </plurals>
+    <plurals name="count_map">
+        <item quantity="one">%1$s map</item>
+        <item quantity="other">%1$s maps</item>
+    </plurals>
+    <plurals name="count_map_set">
+        <item quantity="one">%1$s map set</item>
+        <item quantity="other">%1$s map sets</item>
+    </plurals>
+    <plurals name="count_package">
+        <item quantity="one">%1$s package</item>
+        <item quantity="other">%1$s packages</item>
+    </plurals>
+    <plurals name="count_password">
+        <item quantity="one">%1$s password</item>
+        <item quantity="other">%1$s passwords</item>
+    </plurals>
+    <plurals name="count_phone">
+        <item quantity="one">%1$s phone</item>
+        <item quantity="other">%1$s phones</item>
+    </plurals>
+    <plurals name="count_point">
+        <item quantity="one">%1$s point</item>
+        <item quantity="other">%1$s points</item>
+    </plurals>
+    <plurals name="count_route">
+        <item quantity="one">%1$s route</item>
+        <item quantity="other">%1$s routes</item>
+    </plurals>
+    <plurals name="count_set">
+        <item quantity="one">%1$s set</item>
+        <item quantity="other">%1$s sets</item>
+    </plurals>
+    <plurals name="count_source_file">
+        <item quantity="one">%1$s source file</item>
+        <item quantity="other">%1$s source files</item>
+    </plurals>
+    <plurals name="count_style">
+        <item quantity="one">%1$s style</item>
+        <item quantity="other">%1$s styles</item>
+    </plurals>
+    <plurals name="count_tile">
+        <item quantity="one">%1$s tile</item>
+        <item quantity="other">%1$s tiles</item>
+    </plurals>
+    <plurals name="count_time">
+        <item quantity="one">%1$s time</item>
+        <item quantity="other">%1$s times</item>
+    </plurals>
+    <plurals name="count_track">
+        <item quantity="one">%1$s track</item>
+        <item quantity="other">%1$s tracks</item>
+    </plurals>
+    <plurals name="count_transfer">
+        <item quantity="one">%1$s transfer</item>
+        <item quantity="other">%1$s transfers</item>
+    </plurals>
+    <plurals name="count_waypoint">
+        <item quantity="one">%1$s waypoint</item>
+        <item quantity="other">%1$s waypoints</item>
+    </plurals>
+</resources>

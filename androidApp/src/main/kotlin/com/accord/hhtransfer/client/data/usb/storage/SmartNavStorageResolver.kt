@@ -8,9 +8,10 @@ import android.util.Log
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import com.accord.hhtransfer.client.domain.constants.Constants
 
 private const val TAG = "SmartNavStorageResolver"
-private const val SMARTNAV_AUTHORITY = "com.example.smartnav_v3.storageprovider"
+private const val SMARTNAV_AUTHORITY = Constants.SmartNav.STORAGE_AUTHORITY
 private const val SMARTNAV_CONTENT_URI_BASE = "content://$SMARTNAV_AUTHORITY"
 
 /**
@@ -21,27 +22,30 @@ private const val SMARTNAV_CONTENT_URI_BASE = "content://$SMARTNAV_AUTHORITY"
 object SmartNavStorageResolver {
 
     fun isSmartNavPath(path: String): Boolean {
-        val clean = path.trim().removePrefix("/sdcard/").removePrefix("/storage/emulated/0/").trimStart('/')
-        return clean == "SmartNavV3" ||
-               clean.startsWith("SmartNavV3/") ||
-               clean.startsWith("Android/data/com.example.smartnav_v3") ||
-               clean.startsWith("content://$SMARTNAV_AUTHORITY") ||
-               clean.startsWith("smartnav://") ||
-               clean == "updateApp" ||
-               clean.startsWith("updateApp/")
+        val clean = path.trim()
+            .removePrefix(Constants.Storage.SDCARD_PREFIX)
+            .removePrefix(Constants.Storage.EXTERNAL_ROOT_PREFIX)
+            .trimStart('/')
+        return clean == Constants.SmartNav.ROOT_DIR ||
+               clean.startsWith("${Constants.SmartNav.ROOT_DIR}/") ||
+               clean.startsWith(Constants.SmartNav.APP_DATA_RELATIVE) ||
+               clean.startsWith(SMARTNAV_CONTENT_URI_BASE) ||
+               clean.startsWith(Constants.SmartNav.URI_SCHEME_PREFIX) ||
+               clean == Constants.SmartNav.UPDATE_APP_DIR ||
+               clean.startsWith("${Constants.SmartNav.UPDATE_APP_DIR}/")
     }
 
     fun getUriForPath(path: String): Uri {
-        if (path.startsWith("content://$SMARTNAV_AUTHORITY")) {
+        if (path.startsWith(SMARTNAV_CONTENT_URI_BASE)) {
             return Uri.parse(path)
         }
         if (path.startsWith("/")) {
             return Uri.parse("$SMARTNAV_CONTENT_URI_BASE/?path=" + Uri.encode(path))
         }
         val clean = path.trim()
-            .removePrefix("smartnav://")
-            .removePrefix("/sdcard/")
-            .removePrefix("/storage/emulated/0/")
+            .removePrefix(Constants.SmartNav.URI_SCHEME_PREFIX)
+            .removePrefix(Constants.Storage.SDCARD_PREFIX)
+            .removePrefix(Constants.Storage.EXTERNAL_ROOT_PREFIX)
             .trimStart('/')
         return Uri.parse("$SMARTNAV_CONTENT_URI_BASE/$clean")
     }

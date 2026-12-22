@@ -51,6 +51,9 @@ import kotlinx.coroutines.delay
  * A map file's information, in sections. Values can be selected and copied one by one, or all at
  * once as plain text with Copy all.
  */
+/** How long "Copied" shows after Copy all. */
+private const val COPIED_CONFIRMATION_MS = 1_500L
+
 @Composable
 internal fun MapInfoDialog(state: MapInfoUiState, onClose: () -> Unit) {
     val file = state.file ?: return
@@ -58,7 +61,7 @@ internal fun MapInfoDialog(state: MapInfoUiState, onClose: () -> Unit) {
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) {
         if (copied) {
-            delay(1500)
+            delay(COPIED_CONFIRMATION_MS)
             copied = false
         }
     }

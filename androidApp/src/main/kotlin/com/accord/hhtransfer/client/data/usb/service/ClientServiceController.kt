@@ -38,6 +38,12 @@ class ClientServiceController @Inject constructor(
         private const val TAG = "ClientServiceController"
         const val ACTION_START_CLIENT = "com.accord.hhtransfer.client.action.START_CLIENT"
         const val ACTION_STOP_CLIENT = "com.accord.hhtransfer.client.action.STOP_CLIENT"
+
+        /** How often the client loop re-checks for an accessory while none is attached. */
+        private val ACCESSORY_POLL_INTERVAL = 500.milliseconds
+
+        /** How often the client loop retries while waiting for the host's handshake. */
+        private val HANDSHAKE_RETRY_INTERVAL = 200.milliseconds
     }
 
     val isServiceRunning = MutableStateFlow(false)
@@ -152,7 +158,7 @@ class ClientServiceController @Inject constructor(
                             }
                         }
                     }
-                    kotlinx.coroutines.delay(500.milliseconds)
+                    kotlinx.coroutines.delay(ACCESSORY_POLL_INTERVAL)
                 }
 
                 if (!connected) {
@@ -274,7 +280,7 @@ class ClientServiceController @Inject constructor(
                         usbLogger.w(TAG, "runClientLoop: Waiting for Host handshake Step 1...")
                         clientUiState.value = UsbUiState.WaitingForHost
                         onStatusUpdate("Standby: Ready for instant connection...")
-                        kotlinx.coroutines.delay(200)
+                        kotlinx.coroutines.delay(HANDSHAKE_RETRY_INTERVAL)
                     }
                 }
             } catch (e: Exception) {

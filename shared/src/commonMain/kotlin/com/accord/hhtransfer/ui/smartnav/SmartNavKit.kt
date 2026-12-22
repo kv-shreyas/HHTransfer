@@ -86,6 +86,48 @@ import com.accord.hhtransfer.ui.components.dialog.HHDialog
 import com.accord.hhtransfer.ui.components.dialog.DialogKind
 import com.accord.hhtransfer.ui.components.dialog.DialogAction
 import com.accord.hhtransfer.ui.components.dialog.ConfirmationDialog
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.common_cancel
+import com.accord.hhtransfer.resources.settings_no_base
+import com.accord.hhtransfer.resources.settings_staging_folder
+import com.accord.hhtransfer.resources.smartnav_change
+import com.accord.hhtransfer.resources.smartnav_choose_in_settings
+import com.accord.hhtransfer.resources.smartnav_not_chosen
+import com.accord.hhtransfer.resources.smartnav_ready
+import com.accord.hhtransfer.resources.smartnav_replace_files
+import com.accord.hhtransfer.resources.smartnav_rescan
+import com.accord.hhtransfer.resources.smartnav_task_done_clone
+import com.accord.hhtransfer.resources.smartnav_task_done_credentials
+import com.accord.hhtransfer.resources.smartnav_task_done_logs
+import com.accord.hhtransfer.resources.smartnav_task_done_maps
+import com.accord.hhtransfer.resources.smartnav_task_done_updates
+import com.accord.hhtransfer.resources.smartnav_task_failed_clone
+import com.accord.hhtransfer.resources.smartnav_task_failed_credentials
+import com.accord.hhtransfer.resources.smartnav_task_failed_logs
+import com.accord.hhtransfer.resources.smartnav_task_failed_maps
+import com.accord.hhtransfer.resources.smartnav_task_failed_updates
+import com.accord.hhtransfer.resources.smartnav_task_running_clone
+import com.accord.hhtransfer.resources.smartnav_task_running_credentials
+import com.accord.hhtransfer.resources.smartnav_task_running_logs
+import com.accord.hhtransfer.resources.smartnav_task_running_maps
+import com.accord.hhtransfer.resources.smartnav_task_running_updates
+import com.accord.hhtransfer.resources.smartnav_transfers_done
+import com.accord.hhtransfer.resources.smartnav_view_in_transfers
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.StringResource
+import com.accord.hhtransfer.resources.busy_one_queue
+import com.accord.hhtransfer.resources.busy_one_wait
+import com.accord.hhtransfer.resources.busy_many_queue
+import com.accord.hhtransfer.resources.busy_many_wait
+import com.accord.hhtransfer.resources.busy_title
+import com.accord.hhtransfer.resources.busy_add_to_queue
+import com.accord.hhtransfer.resources.common_close
+import com.accord.hhtransfer.resources.smartnav_banner_description
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.PluralStringResource
+import com.accord.hhtransfer.resources.count_file
+import com.accord.hhtransfer.resources.count_folder
+import com.accord.hhtransfer.resources.count_transfer
 
 // Building blocks shared by the SmartNav screens, following the canvas's design system.
 
@@ -277,6 +319,13 @@ internal fun displayPath(path: String): String =
 
 internal fun plural(count: Int, one: String, many: String = one + "s") = if (count == 1) "1 $one" else "$count $many"
 
+/** "1 file", "3 files": [count] with its noun, from a `count_*` plurals resource. */
+@Composable
+internal fun countOf(noun: PluralStringResource, count: Int): String = pluralStringResource(noun, count, count)
+
+/** SmartNav's product name, shown as-is in every language. */
+internal const val SMARTNAV_BRAND = "SmartNav"
+
 /**
  * Asks before anything is overwritten, listing the files that clash. Skip is the safe default, so it
  * is the primary button; Replace is beside it and Cancel stops. Built on [HHDialog].
@@ -299,8 +348,8 @@ internal fun ConflictDialog(
         onDismissRequest = { onChoice(ConflictChoice.Cancel) },
         dismissOnClickOutside = false,
         primary = DialogAction(skipLabel) { onChoice(ConflictChoice.Skip) },
-        secondary = DialogAction("Replace ${plural(count, "file")}") { onChoice(ConflictChoice.Replace) },
-        dismiss = DialogAction("Cancel") { onChoice(ConflictChoice.Cancel) },
+        secondary = DialogAction(stringResource(Res.string.smartnav_replace_files, countOf(Res.plurals.count_file, count))) { onChoice(ConflictChoice.Replace) },
+        dismiss = DialogAction(stringResource(Res.string.common_cancel)) { onChoice(ConflictChoice.Cancel) },
     ) {
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -360,19 +409,21 @@ internal fun TransferInProgressDialog(
     onClose: () -> Unit,
     onAddToQueue: (() -> Unit)? = null,
 ) {
-    val who = if (busy.size == 1) "${busy.single()} is" else "These phones are"
+    // Whole sentences for each case, so translations don't have to be stitched from fragments.
+    val message = when {
+        busy.size == 1 && onAddToQueue != null -> stringResource(Res.string.busy_one_queue, busy.single(), action)
+        busy.size == 1 -> stringResource(Res.string.busy_one_wait, busy.single(), action)
+        onAddToQueue != null -> stringResource(Res.string.busy_many_queue, action)
+        else -> stringResource(Res.string.busy_many_wait, action)
+    }
     HHDialog(
         kind = DialogKind.Warning,
-        title = "Data Transfer in Progress",
-        message = if (onAddToQueue != null) {
-            "$who already transferring data. Add this $action to the queue to start it once that transfer finishes, or close and try later."
-        } else {
-            "$who already transferring data. Wait for the transfer to finish (see Transfers), then start the $action."
-        },
+        title = stringResource(Res.string.busy_title),
+        message = message,
         details = if (busy.size > 1) busy else emptyList(),
-        primary = onAddToQueue?.let { DialogAction("Add to queue", icon = Icons.Outlined.AddToQueue, onClick = it) }
-            ?: DialogAction("Close", onClick = onClose),
-        dismiss = if (onAddToQueue != null) DialogAction("Close", onClick = onClose) else null,
+        primary = onAddToQueue?.let { DialogAction(stringResource(Res.string.busy_add_to_queue), icon = Icons.Outlined.AddToQueue, onClick = it) }
+            ?: DialogAction(stringResource(Res.string.common_close), onClick = onClose),
+        dismiss = if (onAddToQueue != null) DialogAction(stringResource(Res.string.common_close), onClick = onClose) else null,
         onDismissRequest = onClose,
         dismissOnClickOutside = false,
     )
@@ -391,21 +442,21 @@ internal fun StagingInfo(state: SmartNavUiState, onOpenSettings: () -> Unit, onR
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val path = state.workspacePath.trimEnd('/')
     val folders = state.cloneableFolders
-    val status = if (state.baseStructureReady) "Ready" to HHTheme.colors.success else "No base structure" to HHTheme.colors.warning
+    val status = if (state.baseStructureReady) stringResource(Res.string.smartnav_ready) to HHTheme.colors.success else stringResource(Res.string.settings_no_base) to HHTheme.colors.warning
     Row(
         Modifier.padding(top = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Folder, contentDescription = null, tint = muted, modifier = Modifier.size(16.dp))
-        Text("Staging folder", style = MaterialTheme.typography.bodySmall, color = muted)
+        Text(stringResource(Res.string.settings_staging_folder), style = MaterialTheme.typography.bodySmall, color = muted)
         TooltipBox(
             positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-            tooltip = { PlainTooltip { Text(path.ifEmpty { "Choose one in Settings" }) } },
+            tooltip = { PlainTooltip { Text(path.ifEmpty { stringResource(Res.string.smartnav_choose_in_settings) }) } },
             state = rememberTooltipState(),
         ) {
             Text(
-                path.substringAfterLast('/').ifEmpty { path.ifEmpty { "Not chosen" } },
+                path.substringAfterLast('/').ifEmpty { path.ifEmpty { stringResource(Res.string.smartnav_not_chosen) } },
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -415,48 +466,48 @@ internal fun StagingInfo(state: SmartNavUiState, onOpenSettings: () -> Unit, onR
         }
         Text("·", style = MaterialTheme.typography.bodySmall, color = muted)
         Text(
-            "${plural(folders.size, "folder")}, ${plural(folders.sumOf { it.contentFiles.size }, "file")}",
+            "${countOf(Res.plurals.count_folder, folders.size)}, ${countOf(Res.plurals.count_file, folders.sumOf { it.contentFiles.size })}",
             style = MaterialTheme.typography.bodySmall,
             color = muted,
         )
         Text("·", style = MaterialTheme.typography.bodySmall, color = muted)
         // A pill, not bare tinted text: amber on the canvas falls short of 4.5:1, on its container it passes.
         Pill(status.first, status.second, dot = true)
-        onRescan?.let { TextAction("Rescan", it) }
-        TextAction("Change", onOpenSettings)
+        onRescan?.let { TextAction(stringResource(Res.string.smartnav_rescan), it) }
+        TextAction(stringResource(Res.string.smartnav_change), onOpenSettings)
     }
 }
 
 // ---- Task progress banner
 
 /** What a page's banner says while that task's uploads run. */
-internal val SmartNavTask.runningLabel: String
+internal val SmartNavTask.runningLabel: StringResource
     get() = when (this) {
-        SmartNavTask.Clone -> "Cloning to device"
-        SmartNavTask.Maps -> "Uploading maps"
-        SmartNavTask.Credentials -> "Writing passwords"
-        SmartNavTask.Updates -> "Pushing packages"
-        SmartNavTask.Logs -> "Downloading logs"
+        SmartNavTask.Clone -> Res.string.smartnav_task_running_clone
+        SmartNavTask.Maps -> Res.string.smartnav_task_running_maps
+        SmartNavTask.Credentials -> Res.string.smartnav_task_running_credentials
+        SmartNavTask.Updates -> Res.string.smartnav_task_running_updates
+        SmartNavTask.Logs -> Res.string.smartnav_task_running_logs
     }
 
 /** A finished job's dialog title. */
-internal val SmartNavTask.doneTitle: String
+internal val SmartNavTask.doneTitle: StringResource
     get() = when (this) {
-        SmartNavTask.Clone -> "Clone finished"
-        SmartNavTask.Maps -> "Maps uploaded"
-        SmartNavTask.Credentials -> "Password Transferred successfully"
-        SmartNavTask.Updates -> "Packages pushed"
-        SmartNavTask.Logs -> "Logs downloaded"
+        SmartNavTask.Clone -> Res.string.smartnav_task_done_clone
+        SmartNavTask.Maps -> Res.string.smartnav_task_done_maps
+        SmartNavTask.Credentials -> Res.string.smartnav_task_done_credentials
+        SmartNavTask.Updates -> Res.string.smartnav_task_done_updates
+        SmartNavTask.Logs -> Res.string.smartnav_task_done_logs
     }
 
 /** A job's dialog title when some of its transfers failed. */
-internal val SmartNavTask.failedTitle: String
+internal val SmartNavTask.failedTitle: StringResource
     get() = when (this) {
-        SmartNavTask.Clone -> "Clone didn't fully finish"
-        SmartNavTask.Maps -> "Some maps didn't upload"
-        SmartNavTask.Credentials -> "Some passwords weren't written"
-        SmartNavTask.Updates -> "Some packages weren't pushed"
-        SmartNavTask.Logs -> "Some logs didn't download"
+        SmartNavTask.Clone -> Res.string.smartnav_task_failed_clone
+        SmartNavTask.Maps -> Res.string.smartnav_task_failed_maps
+        SmartNavTask.Credentials -> Res.string.smartnav_task_failed_credentials
+        SmartNavTask.Updates -> Res.string.smartnav_task_failed_updates
+        SmartNavTask.Logs -> Res.string.smartnav_task_failed_logs
     }
 
 /**
@@ -475,7 +526,7 @@ internal fun TaskBanner(state: SmartNavUiState, task: SmartNavTask, onOpenTransf
     // Emit nothing at all once hidden, so an idle banner adds no gap to the page's spacing.
     if (visible.currentState || visible.targetState) {
         AnimatedVisibility(visible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-            last?.let { TaskBannerContent(task.runningLabel, it, onOpenTransfers) }
+            last?.let { TaskBannerContent(stringResource(task.runningLabel), it, onOpenTransfers) }
         }
     }
 }
@@ -485,13 +536,14 @@ private fun TaskBannerContent(label: String, progress: TaskState.Running, onOpen
     val tone = HHTheme.colors.info
     val fraction = if (progress.total == 0) 0f else progress.finished.toFloat() / progress.total
     val animated by animateFloatAsState(fraction, label = "taskProgress")
+    val bannerDescription = stringResource(Res.string.smartnav_banner_description, label, progress.finished, progress.total)
     Surface(
         onClick = onOpenTransfers,
         shape = MaterialTheme.shapes.medium,
         color = tone.container,
         border = BorderStroke(1.dp, tone.content.copy(alpha = 0.3f)),
         modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
-            contentDescription = "$label, ${progress.finished} of ${progress.total} done. Opens Transfers."
+            contentDescription = bannerDescription
             liveRegion = LiveRegionMode.Polite
         },
     ) {
@@ -506,7 +558,7 @@ private fun TaskBannerContent(label: String, progress: TaskState.Running, onOpen
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = tone.content)
                     Text(
-                        "${progress.finished} of ${plural(progress.total, "transfer")} done",
+                        stringResource(Res.string.smartnav_transfers_done, progress.finished, countOf(Res.plurals.count_transfer, progress.total)),
                         style = MaterialTheme.typography.bodySmall,
                         color = tone.content.copy(alpha = 0.85f),
                         maxLines = 1,
@@ -523,7 +575,7 @@ private fun TaskBannerContent(label: String, progress: TaskState.Running, onOpen
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("View in Transfers", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = tone.content)
+                Text(stringResource(Res.string.smartnav_view_in_transfers), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = tone.content)
                 Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = tone.content, modifier = Modifier.size(18.dp))
             }
         }

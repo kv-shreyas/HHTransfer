@@ -55,6 +55,53 @@ import com.accord.hhtransfer.ui.smartnav.SecondaryButton
 import com.accord.hhtransfer.ui.smartnav.TextAction
 import com.accord.hhtransfer.ui.smartnav.TransferInProgressDialog
 import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.common_change
+import com.accord.hhtransfer.resources.common_clear
+import com.accord.hhtransfer.resources.common_done
+import com.accord.hhtransfer.resources.common_failed
+import com.accord.hhtransfer.resources.common_remove
+import com.accord.hhtransfer.resources.common_select_all
+import com.accord.hhtransfer.resources.phone_app_check_versions
+import com.accord.hhtransfer.resources.phone_app_checking
+import com.accord.hhtransfer.resources.phone_app_choose_apk
+import com.accord.hhtransfer.resources.phone_app_choose_apk_hint
+import com.accord.hhtransfer.resources.phone_app_failed_at
+import com.accord.hhtransfer.resources.phone_app_failed_count
+import com.accord.hhtransfer.resources.phone_app_file_detail
+import com.accord.hhtransfer.resources.phone_app_in_progress_count
+import com.accord.hhtransfer.resources.phone_app_installing
+import com.accord.hhtransfer.resources.phone_app_installing_hint
+import com.accord.hhtransfer.resources.phone_app_no_phones
+import com.accord.hhtransfer.resources.phone_app_no_taps
+import com.accord.hhtransfer.resources.phone_app_not_found
+import com.accord.hhtransfer.resources.phone_app_phones
+import com.accord.hhtransfer.resources.phone_app_reading_version
+import com.accord.hhtransfer.resources.phone_app_reconnecting
+import com.accord.hhtransfer.resources.phone_app_reconnecting_hint
+import com.accord.hhtransfer.resources.phone_app_reinstalled
+import com.accord.hhtransfer.resources.phone_app_restarting
+import com.accord.hhtransfer.resources.phone_app_restarts_hint
+import com.accord.hhtransfer.resources.phone_app_same_version_hint
+import com.accord.hhtransfer.resources.phone_app_section
+import com.accord.hhtransfer.resources.phone_app_sending
+import com.accord.hhtransfer.resources.phone_app_sending_percent
+import com.accord.hhtransfer.resources.phone_app_sent_of_total
+import com.accord.hhtransfer.resources.phone_app_starting_transfer
+import com.accord.hhtransfer.resources.phone_app_update
+import com.accord.hhtransfer.resources.phone_app_update_action
+import com.accord.hhtransfer.resources.phone_app_update_on_the_go
+import com.accord.hhtransfer.resources.phone_app_updated_count
+import com.accord.hhtransfer.resources.phone_app_updated_from_to
+import com.accord.hhtransfer.resources.phone_app_version
+import com.accord.hhtransfer.resources.phone_app_version_unread
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.phone_app_confirm_title
+import com.accord.hhtransfer.resources.phone_app_confirm_body
+import org.jetbrains.compose.resources.pluralStringResource
+import com.accord.hhtransfer.resources.phone_app_update_phones
+import com.accord.hhtransfer.resources.phone_app_updating_phones
+import com.accord.hhtransfer.resources.phone_app_finished
 
 /**
  * Update on the Go for the HHTransfer app itself: pick its APK, tick the phones, and each
@@ -65,38 +112,37 @@ internal fun SecureQtUpdateSection(viewModel: SecureQtUpdateViewModel, formatter
     val state by viewModel.state.collectAsState()
 
     state.blockedByTransfer?.let { busy ->
-        TransferInProgressDialog(busy = busy, action = "HHTransfer update", onClose = viewModel::dismissBlockedByTransfer)
+        TransferInProgressDialog(busy = busy, action = stringResource(Res.string.phone_app_update_action), onClose = viewModel::dismissBlockedByTransfer)
     }
 
     state.confirm?.let { phones ->
         ConfirmDialog(
-            title = "Update HHTransfer on ${if (phones.size == 1) "this phone" else "${phones.size} phones"}?",
-            body = "Each phone installs ${state.apk?.name} with no taps. HHTransfer then restarts, so the phone disconnects for a moment " +
-                "and any transfer to it stops. It reconnects by itself; if it doesn't, open HHTransfer on the phone or plug the cable in again.",
-            confirmLabel = "Update",
+            title = pluralStringResource(Res.plurals.phone_app_confirm_title, phones.size, phones.size),
+            body = stringResource(Res.string.phone_app_confirm_body, state.apk?.name.orEmpty()),
+            confirmLabel = stringResource(Res.string.phone_app_update),
             onResult = viewModel::confirm,
-            details = listOfNotNull(state.apk?.let { "File: ${it.name} (${formatter.size(it.sizeBytes)})" }) + phones.map { it.label },
+            details = listOfNotNull(state.apk?.let { stringResource(Res.string.phone_app_file_detail, it.name, formatter.size(it.sizeBytes)) }) + phones.map { it.label },
         )
     }
 
-    Section("HHTransfer on the phones") {
+    Section(stringResource(Res.string.phone_app_section)) {
         SettingRow(
-            "Update on the Go",
-            "The app restarts as it updates, then reconnects.",
-        ) { Pill("No taps on the phone", HHTheme.colors.info) }
+            stringResource(Res.string.phone_app_update_on_the_go),
+            stringResource(Res.string.phone_app_restarts_hint),
+        ) { Pill(stringResource(Res.string.phone_app_no_taps), HHTheme.colors.info) }
 
         ApkPicker(state, formatter, viewModel)
         RunSummary(state)
 
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Phones", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(stringResource(Res.string.phone_app_phones), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 if (state.connected.size > 1) {
                     val all = state.selected.size == state.connected.size
-                    TextAction(if (all) "Clear" else "Select all", if (all) viewModel::clearSelection else viewModel::selectAll, enabled = !state.isBusy)
+                    TextAction(if (all) stringResource(Res.string.common_clear) else stringResource(Res.string.common_select_all), if (all) viewModel::clearSelection else viewModel::selectAll, enabled = !state.isBusy)
                 }
             }
-            if (state.phones.isEmpty()) Muted("No phones connected. Connect them from the sidebar.", Modifier.padding(top = 6.dp))
+            if (state.phones.isEmpty()) Muted(stringResource(Res.string.phone_app_no_phones), Modifier.padding(top = 6.dp))
             state.phones.forEachIndexed { index, phone ->
                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
                 PhoneRow(phone, state, formatter, viewModel)
@@ -110,12 +156,11 @@ internal fun SecureQtUpdateSection(viewModel: SecureQtUpdateViewModel, formatter
             verticalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            SecondaryButton("Check versions", viewModel::checkVersions, enabled = state.connected.isNotEmpty() && !state.isBusy, icon = Icons.Outlined.Refresh)
+            SecondaryButton(stringResource(Res.string.phone_app_check_versions), viewModel::checkVersions, enabled = state.connected.isNotEmpty() && !state.isBusy, icon = Icons.Outlined.Refresh)
             PrimaryButton(
                 when (val n = state.targets.size) {
-                    0 -> "Update"
-                    1 -> "Update 1 phone"
-                    else -> "Update $n phones"
+                    0 -> stringResource(Res.string.phone_app_update)
+                    else -> pluralStringResource(Res.plurals.phone_app_update_phones, n, n)
                 },
                 viewModel::askUpdate,
                 enabled = state.apk != null && state.targets.isNotEmpty() && !state.isBusy,
@@ -145,14 +190,14 @@ private fun ApkPicker(state: SecureQtUpdateUiState, formatter: DisplayFormatter,
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (!state.isBusy) TextAction("Remove", viewModel::clearApk)
+                if (!state.isBusy) TextAction(stringResource(Res.string.common_remove), viewModel::clearApk)
             } else {
                 Text(
-                    "Choose the HHTransfer APK to install. It must be signed like the installed app and not older than it.",
+                    stringResource(Res.string.phone_app_choose_apk_hint),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
                 )
             }
-            SecondaryButton(if (state.apk == null) "Choose APK…" else "Change…", viewModel::chooseApk, enabled = !state.isBusy, icon = Icons.Outlined.FolderOpen)
+            SecondaryButton(if (state.apk == null) stringResource(Res.string.phone_app_choose_apk) else stringResource(Res.string.common_change), viewModel::chooseApk, enabled = !state.isBusy, icon = Icons.Outlined.FolderOpen)
         }
         state.pickError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = HHTheme.colors.danger.content) }
     }
@@ -173,11 +218,15 @@ private fun RunSummary(state: SecureQtUpdateUiState) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                if (running > 0) "Updating HHTransfer on ${statuses.size} phone${if (statuses.size == 1) "" else "s"}" else "Finished",
+                if (running > 0) {
+                    pluralStringResource(Res.plurals.phone_app_updating_phones, statuses.size, statuses.size)
+                } else {
+                    stringResource(Res.string.phone_app_finished)
+                },
                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f),
             )
             Text(
-                listOfNotNull("$updated updated".takeIf { updated > 0 }, "$running in progress".takeIf { running > 0 }, "$failed failed".takeIf { failed > 0 }).joinToString(" · "),
+                listOfNotNull(stringResource(Res.string.phone_app_updated_count, updated).takeIf { updated > 0 }, stringResource(Res.string.phone_app_in_progress_count, running).takeIf { running > 0 }, stringResource(Res.string.phone_app_failed_count, failed).takeIf { failed > 0 }).joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -221,10 +270,10 @@ private fun PhoneRow(phone: SelfUpdatePhone, state: SecureQtUpdateUiState, forma
                 Text(phone.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     when {
-                        !phone.connected && status.isBusy -> "Restarting HHTransfer…"
-                        version == null -> "HHTransfer version not read yet"
-                        !version.installed -> "HHTransfer not found"
-                        else -> "HHTransfer ${version.versionName.ifEmpty { "?" }} (${version.versionCode})"
+                        !phone.connected && status.isBusy -> stringResource(Res.string.phone_app_restarting)
+                        version == null -> stringResource(Res.string.phone_app_version_unread)
+                        !version.installed -> stringResource(Res.string.phone_app_not_found)
+                        else -> stringResource(Res.string.phone_app_version, version.versionName.ifEmpty { "?" }, version.versionCode)
                     },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -239,17 +288,17 @@ private fun PhoneRow(phone: SelfUpdatePhone, state: SecureQtUpdateUiState, forma
                         val f = status.fraction
                         if (f != null) LinearProgressIndicator(progress = { f }, modifier = Modifier.fillMaxWidth().height(4.dp), drawStopIndicator = {})
                         else LinearProgressIndicator(Modifier.fillMaxWidth().height(4.dp))
-                        Hint(if (status.totalBytes > 0) "${formatter.size(status.sentBytes)} of ${formatter.size(status.totalBytes)}" else "Starting the transfer")
+                        Hint(if (status.totalBytes > 0) stringResource(Res.string.phone_app_sent_of_total, formatter.size(status.sentBytes), formatter.size(status.totalBytes)) else stringResource(Res.string.phone_app_starting_transfer))
                     }
                     SelfUpdateStatus.Installing -> {
                         LinearProgressIndicator(Modifier.fillMaxWidth().height(4.dp))
-                        Hint("Android is installing the update. HHTransfer stops while it is replaced; that is expected.")
+                        Hint(stringResource(Res.string.phone_app_installing_hint))
                     }
                     SelfUpdateStatus.Reconnecting -> {
                         LinearProgressIndicator(Modifier.fillMaxWidth().height(4.dp))
-                        Hint("HHTransfer is restarting on the phone and opens again by itself; reconnecting (up to 3 minutes).")
+                        Hint(stringResource(Res.string.phone_app_reconnecting_hint))
                     }
-                    is SelfUpdateStatus.Updated -> if (!status.changed) Hint("The phone came back with the same version: the APK was probably that version too.")
+                    is SelfUpdateStatus.Updated -> if (!status.changed) Hint(stringResource(Res.string.phone_app_same_version_hint))
                     is SelfUpdateStatus.Failed -> Text(status.reason, style = MaterialTheme.typography.bodySmall, color = HHTheme.colors.danger.content)
                     else -> Unit
                 }
@@ -264,16 +313,16 @@ private fun PhoneRow(phone: SelfUpdatePhone, state: SecureQtUpdateUiState, forma
 private fun StatusPill(status: SelfUpdateStatus) {
     when (status) {
         SelfUpdateStatus.Idle -> Unit
-        SelfUpdateStatus.ReadingVersion -> Pill("Reading version…", HHTheme.colors.neutral, dot = true)
-        SelfUpdateStatus.Checking -> Pill("Checking…", HHTheme.colors.neutral, dot = true)
-        is SelfUpdateStatus.Sending -> Pill(status.fraction?.let { "Sending ${(it * 100).toInt()}%" } ?: "Sending…", HHTheme.colors.info, dot = true)
-        SelfUpdateStatus.Installing -> Pill("Installing…", HHTheme.colors.info, dot = true)
-        SelfUpdateStatus.Reconnecting -> Pill("Reconnecting…", HHTheme.colors.warning, dot = true)
+        SelfUpdateStatus.ReadingVersion -> Pill(stringResource(Res.string.phone_app_reading_version), HHTheme.colors.neutral, dot = true)
+        SelfUpdateStatus.Checking -> Pill(stringResource(Res.string.phone_app_checking), HHTheme.colors.neutral, dot = true)
+        is SelfUpdateStatus.Sending -> Pill(status.fraction?.let { stringResource(Res.string.phone_app_sending_percent, (it * 100).toInt()) } ?: stringResource(Res.string.phone_app_sending), HHTheme.colors.info, dot = true)
+        SelfUpdateStatus.Installing -> Pill(stringResource(Res.string.phone_app_installing), HHTheme.colors.info, dot = true)
+        SelfUpdateStatus.Reconnecting -> Pill(stringResource(Res.string.phone_app_reconnecting), HHTheme.colors.warning, dot = true)
         is SelfUpdateStatus.Updated -> Pill(
-            if (status.changed) "Updated ${status.from.ifEmpty { "?" }} → ${status.to}" else "Reinstalled ${status.to}",
+            if (status.changed) stringResource(Res.string.phone_app_updated_from_to, status.from.ifEmpty { "?" }, status.to) else stringResource(Res.string.phone_app_reinstalled, status.to),
             HHTheme.colors.success, icon = Icons.Outlined.CheckCircle,
         )
-        is SelfUpdateStatus.Failed -> Pill(status.at?.let { "Failed at ${it.label.lowercase()}" } ?: "Failed", HHTheme.colors.danger)
+        is SelfUpdateStatus.Failed -> Pill(status.at?.let { stringResource(Res.string.phone_app_failed_at, it.label.lowercase()) } ?: stringResource(Res.string.common_failed), HHTheme.colors.danger)
     }
 }
 
@@ -300,10 +349,10 @@ private fun StepTracker(status: SelfUpdateStatus) {
                 val mark = Modifier.size(18.dp)
                 when {
                     done -> Box(mark.background(HHTheme.colors.success.container, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.Check, contentDescription = "Done", tint = HHTheme.colors.success.content, modifier = Modifier.size(12.dp))
+                        Icon(Icons.Outlined.Check, contentDescription = stringResource(Res.string.common_done), tint = HHTheme.colors.success.content, modifier = Modifier.size(12.dp))
                     }
                     failed -> Box(mark.background(HHTheme.colors.danger.container, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Failed", tint = HHTheme.colors.danger.content, modifier = Modifier.size(12.dp))
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(Res.string.common_failed), tint = HHTheme.colors.danger.content, modifier = Modifier.size(12.dp))
                     }
                     active -> CircularProgressIndicator(mark.padding(2.dp), strokeWidth = 2.dp)
                     else -> Box(mark.border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape), contentAlignment = Alignment.Center) {

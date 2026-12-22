@@ -81,7 +81,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.accord.hhtransfer.presentation.auth.LoginUiState
@@ -91,6 +90,28 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.SidebarColors
 import com.accord.hhtransfer.ui.theme.cardBorder
 import kotlin.random.Random
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.login_app_version
+import com.accord.hhtransfer.resources.login_copyright
+import com.accord.hhtransfer.resources.login_feature_maps_body
+import com.accord.hhtransfer.resources.login_feature_maps_title
+import com.accord.hhtransfer.resources.login_feature_updates_body
+import com.accord.hhtransfer.resources.login_feature_updates_title
+import com.accord.hhtransfer.resources.login_feature_usb_body
+import com.accord.hhtransfer.resources.login_feature_usb_title
+import com.accord.hhtransfer.resources.login_headline_emphasis
+import com.accord.hhtransfer.resources.login_hide_password
+import com.accord.hhtransfer.resources.login_local_accounts
+import com.accord.hhtransfer.resources.login_password
+import com.accord.hhtransfer.resources.login_password_placeholder
+import com.accord.hhtransfer.resources.login_show_password
+import com.accord.hhtransfer.resources.login_sign_in
+import com.accord.hhtransfer.resources.login_signing_in
+import com.accord.hhtransfer.resources.login_subtitle
+import com.accord.hhtransfer.resources.login_tagline
+import com.accord.hhtransfer.resources.login_welcome
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.login_headline
 
 // Accord's teal, taken from the circuit "A" in the logo. The brand panel keeps it whatever accent is chosen.
 private val BrandTeal = Color(0xFF22B5B8)
@@ -200,33 +221,38 @@ private fun BrandPanel(appVersion: String, modifier: Modifier = Modifier) {
                 color = BrandTeal,
             )
             Spacer(Modifier.height(14.dp))
+            // One sentence for translators; the emphasised words are coloured wherever they fall.
+            val emphasis = stringResource(Res.string.login_headline_emphasis)
+            val headlineText = stringResource(Res.string.login_headline, emphasis)
+            val headline = buildAnnotatedString {
+                append(headlineText)
+                val start = headlineText.lastIndexOf(emphasis)
+                if (start >= 0) addStyle(SpanStyle(color = BrandTeal), start, start + emphasis.length)
+            }
             Text(
-                buildAnnotatedString {
-                    append("Move data to every\nhandheld, ")
-                    withStyle(SpanStyle(color = BrandTeal)) { append("securely.") }
-                },
+                headline,
                 style = TextStyle(fontSize = 34.sp, lineHeight = 42.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.6).sp),
                 color = SidebarColors.textStrong,
             )
             Spacer(Modifier.height(14.dp))
             Text(
-                "One console for files, maps and updates across all your connected Android devices.",
+                stringResource(Res.string.login_tagline),
                 style = MaterialTheme.typography.bodyLarge,
                 color = SidebarColors.textSubtle,
                 modifier = Modifier.widthIn(max = 380.dp),
             )
             Spacer(Modifier.height(32.dp))
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                BrandFeature(Icons.Outlined.Usb, "Encrypted USB link", "A secure session with each phone, many at once.")
-                BrandFeature(Icons.Outlined.Map, "SmartNav maps & tracks", "Generate, preview and deploy offline maps.")
-                BrandFeature(Icons.Outlined.SystemUpdateAlt, "Updates on the go", "App, firmware and OS updates from this computer.")
+                BrandFeature(Icons.Outlined.Usb, stringResource(Res.string.login_feature_usb_title), stringResource(Res.string.login_feature_usb_body))
+                BrandFeature(Icons.Outlined.Map, stringResource(Res.string.login_feature_maps_title), stringResource(Res.string.login_feature_maps_body))
+                BrandFeature(Icons.Outlined.SystemUpdateAlt, stringResource(Res.string.login_feature_updates_title), stringResource(Res.string.login_feature_updates_body))
             }
 
             Spacer(Modifier.weight(1.3f))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("© Accord", style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted)
+                Text(stringResource(Res.string.login_copyright), style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted)
                 Box(Modifier.size(3.dp).background(SidebarColors.textMuted, CircleShape))
-                Text("HHTransfer v$appVersion", style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted)
+                Text(stringResource(Res.string.login_app_version, appVersion), style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted)
             }
         }
     }
@@ -313,29 +339,29 @@ private fun SignInCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(horizontal = 32.dp, vertical = 32.dp)) {
-            Text("Welcome back", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(stringResource(Res.string.login_welcome), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Enter your password to continue to HHTransfer.",
+                stringResource(Res.string.login_subtitle),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(Modifier.height(28.dp))
-            FieldLabel("Password")
+            FieldLabel(stringResource(Res.string.login_password))
             OutlinedTextField(
                 value = state.password,
                 onValueChange = onPassword,
                 singleLine = true,
                 enabled = !state.isSigningIn,
                 isError = state.error != null && !state.isLocked,
-                placeholder = { Text("Enter your password") },
+                placeholder = { Text(stringResource(Res.string.login_password_placeholder)) },
                 leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(20.dp)) },
                 trailingIcon = {
                     IconButton(onClick = onTogglePassword) {
                         Icon(
                             if (state.passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                            contentDescription = if (state.passwordVisible) "Hide password" else "Show password",
+                            contentDescription = if (state.passwordVisible) stringResource(Res.string.login_hide_password) else stringResource(Res.string.login_show_password),
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -364,9 +390,9 @@ private fun SignInCard(
                         color = MaterialTheme.colorScheme.onPrimary,
                     )
                     Spacer(Modifier.width(10.dp))
-                    Text("Signing in…", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.login_signing_in), style = MaterialTheme.typography.titleSmall)
                 } else {
-                    Text("Sign in", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(Res.string.login_sign_in), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.width(8.dp))
                     Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
@@ -426,14 +452,14 @@ private fun OfflineNote(appVersion: String?) {
         ) {
             Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
             Text(
-                "Accounts stay on this computer. Nothing is sent over the network.",
+                stringResource(Res.string.login_local_accounts),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         // In a narrow window the brand panel, which carries the version, is hidden.
         appVersion?.let {
-            Text("HHTransfer v$it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f))
+            Text(stringResource(Res.string.login_app_version, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f))
         }
     }
 }

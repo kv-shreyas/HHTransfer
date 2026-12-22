@@ -84,8 +84,8 @@ enum class SmartNavPackage(val title: String, val description: String, val folde
 
 /** [extension] is the map file SmartNav opens: Mapsforge `.map` files or MBTiles `.mbtiles` files. */
 enum class MapType(val title: String, val folderName: String, val extension: String) {
-    Vector("Vector", "vector", ".map"),
-    Raster("Raster", "raster", ".mbtiles"),
+    Vector("Vector", "vector", FileExtensions.VECTOR_MAP_SUFFIX),
+    Raster("Raster", "raster", FileExtensions.RASTER_MAP_SUFFIX),
     ;
 
     val remoteDirectory: String get() = "${SmartNavLayout.APP_ROOT}/${SmartNavLayout.MAPS_DIR}/$folderName"

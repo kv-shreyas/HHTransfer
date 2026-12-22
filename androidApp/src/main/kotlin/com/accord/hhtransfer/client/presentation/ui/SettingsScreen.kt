@@ -63,6 +63,8 @@ import com.accord.hhtransfer.client.presentation.ui.components.InkIconButton
 import com.accord.hhtransfer.client.presentation.ui.components.LinkStatus
 import com.accord.hhtransfer.client.presentation.ui.components.Muted
 import com.accord.hhtransfer.client.presentation.ui.components.SecondaryButton
+import androidx.compose.ui.res.stringResource
+import com.accord.hhtransfer.client.R
 
 /** Appearance, the connection reset, and app details: the desktop's Settings, sized for a phone. */
 @Composable
@@ -78,17 +80,17 @@ fun SettingsScreen(
 
     when (confirm) {
         CONFIRM_RESET -> ConfirmDialog(
-            title = "Reset the connection?",
-            body = "Clears saved state and stops the background service, so the next connection to the desktop host starts fresh.",
-            confirmLabel = "Reset",
+            title = stringResource(R.string.reset_dialog_title),
+            body = stringResource(R.string.settings_reset_dialog_body),
+            confirmLabel = stringResource(R.string.action_reset),
             destructive = true,
             icon = Icons.Outlined.Refresh,
             onResult = { ok -> confirm = null; if (ok) onReset() },
         )
         CONFIRM_UPDATE -> ConfirmDialog(
-            title = "Install the update?",
-            body = "Installs the update package the desktop host copied to this device. The app restarts when it's done.",
-            confirmLabel = "Install",
+            title = stringResource(R.string.settings_update_dialog_title),
+            body = stringResource(R.string.settings_update_dialog_body),
+            confirmLabel = stringResource(R.string.action_install),
             icon = Icons.Outlined.SystemUpdate,
             onResult = { ok -> confirm = null; if (ok) onInstallUpdate() },
         )
@@ -98,9 +100,9 @@ fun SettingsScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             InkHeader(
-                title = "Settings",
-                subtitle = "Appearance, connection and app details",
-                navigation = { InkIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back", onBack) },
+                title = stringResource(R.string.settings_title),
+                subtitle = stringResource(R.string.settings_subtitle),
+                navigation = { InkIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack) },
                 status = link,
             )
         },
@@ -111,8 +113,8 @@ fun SettingsScreen(
                     .padding(16.dp).navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Section("Appearance") {
-                    SettingRow("Theme", "Follow the system, or always use light or dark.")
+                Section(stringResource(R.string.settings_section_appearance)) {
+                    SettingRow(stringResource(R.string.settings_theme), stringResource(R.string.settings_theme_description))
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                         ThemeMode.entries.forEachIndexed { i, mode ->
                             SegmentedButton(
@@ -120,22 +122,22 @@ fun SettingsScreen(
                                 onClick = { ThemeManager.updateThemeMode(mode) },
                                 shape = SegmentedButtonDefaults.itemShape(i, ThemeMode.entries.size),
                                 modifier = Modifier.height(40.dp),
-                            ) { Text(mode.label, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+                            ) { Text(stringResource(mode.labelRes), style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                         }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    SettingRow("Accent colour", "Used for buttons, highlights and selection. Matches the desktop's choices.")
+                    SettingRow(stringResource(R.string.settings_accent), stringResource(R.string.settings_accent_description))
                     AccentPicker(ThemeManager.accent, ThemeManager.isDark(), ThemeManager::updateAccent)
                 }
 
-                Section("Connection") {
+                Section(stringResource(R.string.settings_section_connection)) {
                     SettingRow(
-                        "Reset connection",
-                        if (canReset) "Clears saved state and stops the background service, ready for a fresh connection."
-                        else "Unplug the USB cable first, so nothing the host is doing gets cut off.",
+                        stringResource(R.string.settings_reset),
+                        if (canReset) stringResource(R.string.settings_reset_description)
+                        else stringResource(R.string.settings_reset_unplug_first),
                     )
                     SecondaryButton(
-                        "Reset & start fresh",
+                        stringResource(R.string.settings_reset_button),
                         { confirm = CONFIRM_RESET },
                         Modifier.fillMaxWidth(),
                         enabled = canReset,
@@ -144,27 +146,27 @@ fun SettingsScreen(
                     )
                 }
 
-                Section("About") {
-                    InfoRow("Application", Constants.App.NAME)
-                    InfoRow("Version", Constants.App.PACKAGE_VERSION)
+                Section(stringResource(R.string.settings_section_about)) {
+                    InfoRow(stringResource(R.string.settings_application), Constants.App.NAME)
+                    InfoRow(stringResource(R.string.settings_version), Constants.App.PACKAGE_VERSION)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    SettingRow("Install update", "Installs an update package the desktop host has copied to this device.")
-                    SecondaryButton("Install update", { confirm = CONFIRM_UPDATE }, Modifier.fillMaxWidth(), icon = Icons.Outlined.SystemUpdate)
+                    SettingRow(stringResource(R.string.settings_install_update), stringResource(R.string.settings_install_update_description))
+                    SecondaryButton(stringResource(R.string.settings_install_update), { confirm = CONFIRM_UPDATE }, Modifier.fillMaxWidth(), icon = Icons.Outlined.SystemUpdate)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
-                            Text("Exit ${Constants.App.NAME}", style = MaterialTheme.typography.titleSmall)
-                            Muted("Closes the app's screen.")
+                            Text(stringResource(R.string.settings_exit_app, Constants.App.NAME), style = MaterialTheme.typography.titleSmall)
+                            Muted(stringResource(R.string.settings_exit_description))
                         }
                         TextButton(onExitApp, shape = MaterialTheme.shapes.small) {
                             Icon(Icons.AutoMirrored.Outlined.ExitToApp, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-                            Text("Exit", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp))
+                            Text(stringResource(R.string.action_exit), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                 }
 
                 Text(
-                    "© 2026 Accord Software · ${Constants.App.NAME}",
+                    stringResource(R.string.settings_copyright, Constants.App.NAME),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp),
@@ -204,10 +206,12 @@ private fun AccentPicker(selected: AccentColor, darkTheme: Boolean, onSelect: (A
     FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
         AccentColor.entries.forEach { accent ->
             val isSelected = accent == selected
+            val label = stringResource(accent.labelRes)
+            val accentDescription = stringResource(R.string.settings_accent_content_description, label)
             Column(
                 Modifier.width(52.dp)
                     .selectable(isSelected, role = Role.RadioButton, onClick = { onSelect(accent) })
-                    .semantics { contentDescription = "${accent.label} accent" }
+                    .semantics { contentDescription = accentDescription }
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -222,7 +226,7 @@ private fun AccentPicker(selected: AccentColor, darkTheme: Boolean, onSelect: (A
                     if (isSelected) Icon(Icons.Outlined.Check, contentDescription = null, tint = accent.onSwatch(darkTheme), modifier = Modifier.size(18.dp))
                 }
                 Text(
-                    accent.label,
+                    label,
                     style = MaterialTheme.typography.labelMedium,
                     color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

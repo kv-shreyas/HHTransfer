@@ -15,8 +15,15 @@ import java.io.File
 import java.nio.ByteBuffer
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.accord.hhtransfer.client.domain.constants.Constants
 
 private const val TAG = "ListDirHandler"
+
+// Android 11+ hides these scoped-storage folders from listings; see the patch in listDirectFilesystem.
+private const val ANDROID_PATH = "${Constants.Storage.EXTERNAL_ROOT}/${Constants.Storage.ANDROID_DIR}"
+private const val ANDROID_DATA_PATH = "$ANDROID_PATH/${Constants.Storage.DATA_DIR}"
+private const val SMARTNAV_DATA_PATH = "${Constants.Storage.EXTERNAL_ROOT}/${Constants.SmartNav.APP_DATA_RELATIVE}"
+private const val SMARTNAV_FILES_PATH = "$SMARTNAV_DATA_PATH/${Constants.Storage.FILES_DIR}"
 
 /**
  * Handles [AppCommandIds.CMD_LIST_DIR]: enumerates directory contents on the Android
@@ -89,15 +96,16 @@ class ListDirHandler @Inject constructor(
         // Android 11+ Scoped Storage Navigation Patch
         val pathStr = dir.absolutePath.trimEnd('/')
         val namesList = names.toList()
-        when {
-            pathStr == "/storage/emulated/0/Android" && "data" !in namesList ->
-                items.add(Triple(true, 0L, "data".toByteArray(Charsets.UTF_8)))
-            pathStr == "/storage/emulated/0/Android/data" && "com.example.smartnav_v3" !in namesList ->
-                items.add(Triple(true, 0L, "com.example.smartnav_v3".toByteArray(Charsets.UTF_8)))
-            pathStr == "/storage/emulated/0/Android/data/com.example.smartnav_v3" && "files" !in namesList ->
-                items.add(Triple(true, 0L, "files".toByteArray(Charsets.UTF_8)))
-            pathStr == "/storage/emulated/0/Android/data/com.example.smartnav_v3/files" && "SmartNavV3" !in namesList ->
-                items.add(Triple(true, 0L, "SmartNavV3".toByteArray(Charsets.UTF_8)))
+        // Each scoped folder Android hides from listings, and the child that leads to SmartNav's files.
+        val hiddenChild = when (pathStr) {
+            ANDROID_PATH -> Constants.Storage.DATA_DIR
+            ANDROID_DATA_PATH -> Constants.SmartNav.PACKAGE
+            SMARTNAV_DATA_PATH -> Constants.Storage.FILES_DIR
+            SMARTNAV_FILES_PATH -> Constants.SmartNav.ROOT_DIR
+            else -> null
+        }
+        if (hiddenChild != null && hiddenChild !in namesList) {
+            items.add(Triple(true, 0L, hiddenChild.toByteArray(Charsets.UTF_8)))
         }
 
         items.sortWith(compareBy<Triple<Boolean, Long, ByteArray>> { !it.first }

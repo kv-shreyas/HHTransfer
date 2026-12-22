@@ -184,7 +184,7 @@ object ThemeNames {
 }
 
 /** `India_latest` for `India_latest.map`: the name saved themes are kept under. */
-val OfflineMapFile.themeMapName: String get() = name.removeSuffix(".map").removeSuffix(".MAP")
+val OfflineMapFile.themeMapName: String get() = name.removeSuffix(FileExtensions.VECTOR_MAP_SUFFIX).removeSuffix(FileExtensions.VECTOR_MAP_SUFFIX.uppercase())
 
 object ThemeNumbers {
     /** As a theme writes it: 1.5 stays 1.5, 2.0 becomes 2, 1.23456 becomes 1.23. */

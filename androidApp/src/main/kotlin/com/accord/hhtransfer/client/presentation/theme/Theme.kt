@@ -20,6 +20,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.annotation.StringRes
+import com.accord.hhtransfer.client.R
 
 // The desktop host's "Field Console" design system (shared/.../ui/theme/Theme.kt), ported here because
 // :shared is JVM only. Keep the two in step: same canvas, cards, accents and type scale.
@@ -196,10 +198,21 @@ fun cardBorder(): BorderStroke = BorderStroke(CardBorderWidth, MaterialTheme.col
 val CodeTextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp)
 
 /** How the app picks light or dark, as on the desktop's Settings screen. */
-enum class ThemeMode(val label: String) { System("System"), Light("Light"), Dark("Dark") }
+enum class ThemeMode(@StringRes val labelRes: Int) {
+    System(R.string.theme_mode_system),
+    Light(R.string.theme_mode_light),
+    Dark(R.string.theme_mode_dark),
+}
 
 /** The app's accent colour: buttons, links, selection and focus. Same choices as the desktop. */
-enum class AccentColor(val label: String) { Cobalt("Cobalt"), Teal("Teal"), Violet("Violet"), Magenta("Magenta"), Orange("Orange"), Slate("Slate") }
+enum class AccentColor(@StringRes val labelRes: Int) {
+    Cobalt(R.string.accent_cobalt),
+    Teal(R.string.accent_teal),
+    Violet(R.string.accent_violet),
+    Magenta(R.string.accent_magenta),
+    Orange(R.string.accent_orange),
+    Slate(R.string.accent_slate),
+}
 
 @Immutable
 private data class AccentTones(val primary: Color, val onPrimary: Color, val container: Color, val onContainer: Color)

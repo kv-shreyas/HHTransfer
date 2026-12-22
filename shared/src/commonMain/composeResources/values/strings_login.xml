@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="login_headline">Move data to every\nhandheld, %1$s</string>
+    <string name="login_headline_emphasis">securely.</string>
+    <string name="login_tagline">One console for files, maps and updates across all your connected Android devices.</string>
+    <string name="login_feature_usb_title">Encrypted USB link</string>
+    <string name="login_feature_usb_body">A secure session with each phone, many at once.</string>
+    <string name="login_feature_maps_title">SmartNav maps &amp; tracks</string>
+    <string name="login_feature_maps_body">Generate, preview and deploy offline maps.</string>
+    <string name="login_feature_updates_title">Updates on the go</string>
+    <string name="login_feature_updates_body">App, firmware and OS updates from this computer.</string>
+    <string name="login_copyright">© Accord</string>
+    <string name="login_app_version">HHTransfer v%1$s</string>
+    <string name="login_welcome">Welcome back</string>
+    <string name="login_subtitle">Enter your password to continue to HHTransfer.</string>
+    <string name="login_password">Password</string>
+    <string name="login_password_placeholder">Enter your password</string>
+    <string name="login_hide_password">Hide password</string>
+    <string name="login_show_password">Show password</string>
+    <string name="login_signing_in">Signing in…</string>
+    <string name="login_sign_in">Sign in</string>
+    <string name="login_local_accounts">Accounts stay on this computer. Nothing is sent over the network.</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="credentials_some_default">
+        <item quantity="one">%1$s password is still the default.</item>
+        <item quantity="other">%1$s passwords are still the default.</item>
+    </plurals>
+</resources>

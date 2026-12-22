@@ -23,6 +23,7 @@ import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.accord.hhtransfer.client.domain.constants.Constants
 
 private const val TAG = "ReceiveDirHandler"
 
@@ -44,7 +45,7 @@ class ReceiveDirHandler @Inject constructor(
 
     override suspend fun handle(payload: ByteBuffer, cmdCtx: CommandContext): Boolean {
         val (fileName, fileSize) = CommandPayloadParser.readFileStart(payload)
-        val folderName = fileName.removeSuffix(".zip")
+        val folderName = fileName.removeSuffix(Constants.FileExtensions.ZIP_SUFFIX)
 
         usbLogger.d(TAG, "Receiving directory '$folderName' (zipSize=$fileSize bytes)")
         withContext(Dispatchers.Main) { cmdCtx.onReceiveStarted(folderName, fileSize) }

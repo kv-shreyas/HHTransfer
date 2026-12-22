@@ -60,6 +60,9 @@ import com.accord.hhtransfer.client.presentation.ui.components.Pill
 import com.accord.hhtransfer.client.presentation.ui.components.PrimaryButton
 import com.accord.hhtransfer.client.presentation.ui.components.SecondaryButton
 import com.accord.hhtransfer.client.presentation.ui.components.Tile
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.accord.hhtransfer.client.R
 
 // ---- Transfer ------------------------------------------------------------------------------------
 
@@ -87,9 +90,9 @@ internal fun TransferCard(progress: TransferProgress, onDismiss: () -> Unit) {
         else -> Icons.Outlined.Download
     }
     val title = when {
-        cancelled -> "Transfer cancelled"
-        progress.isComplete -> if (receiving) "Received" else if (sending) "Sent" else "Transfer complete"
-        else -> if (receiving) "Receiving from host" else if (sending) "Sending to host" else "Transferring"
+        cancelled -> stringResource(R.string.transfer_cancelled)
+        progress.isComplete -> stringResource(if (receiving) R.string.transfer_received else if (sending) R.string.transfer_sent else R.string.transfer_complete)
+        else -> stringResource(if (receiving) R.string.transfer_receiving else if (sending) R.string.transfer_sending else R.string.transfer_in_progress)
     }
     val multi = progress.totalFiles > 1
 
@@ -99,14 +102,14 @@ internal fun TransferCard(progress: TransferProgress, onDismiss: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    progress.filename.ifEmpty { "Preparing…" },
+                    progress.filename.ifEmpty { stringResource(R.string.transfer_preparing) },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text("${progress.percentage}%", style = MaterialTheme.typography.titleLarge, color = tone.content)
+            Text(stringResource(R.string.percent, progress.percentage), style = MaterialTheme.typography.titleLarge, color = tone.content)
         }
 
         LinearProgressIndicator(
@@ -119,14 +122,20 @@ internal fun TransferCard(progress: TransferProgress, onDismiss: () -> Unit) {
         )
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("${progress.transferred} of ${progress.total}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (multi) Pill(if (progress.isComplete) "${progress.totalFiles} files" else "File ${progress.currentFileIndex} of ${progress.totalFiles}", c.neutral)
+            Text(stringResource(R.string.transfer_amount, progress.transferred, progress.total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (multi) {
+                Pill(
+                    if (progress.isComplete) pluralStringResource(R.plurals.transfer_file_count, progress.totalFiles, progress.totalFiles)
+                    else stringResource(R.string.transfer_file_index, progress.currentFileIndex, progress.totalFiles),
+                    c.neutral,
+                )
+            }
         }
 
         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp)).padding(vertical = 10.dp)) {
-            Stat("Speed", progress.speed, Modifier.weight(1f))
-            Stat("Elapsed", if (multi) progress.batchElapsed.ifEmpty { progress.elapsed } else progress.elapsed, Modifier.weight(1f))
-            Stat("Remaining", if (progress.isComplete) "—" else progress.eta, Modifier.weight(1f))
+            Stat(stringResource(R.string.transfer_speed), progress.speed, Modifier.weight(1f))
+            Stat(stringResource(R.string.transfer_elapsed), if (multi) progress.batchElapsed.ifEmpty { progress.elapsed } else progress.elapsed, Modifier.weight(1f))
+            Stat(stringResource(R.string.transfer_remaining), if (progress.isComplete) stringResource(R.string.value_none) else progress.eta, Modifier.weight(1f))
         }
 
         // Status lines that only repeat the file name add nothing.
@@ -138,9 +147,9 @@ internal fun TransferCard(progress: TransferProgress, onDismiss: () -> Unit) {
         if (multi && progress.queue.isNotEmpty()) TransferQueue(progress)
 
         if (progress.isComplete) {
-            PrimaryButton("Done", onDismiss, Modifier.fillMaxWidth(), icon = Icons.Outlined.Check)
+            PrimaryButton(stringResource(R.string.action_done), onDismiss, Modifier.fillMaxWidth(), icon = Icons.Outlined.Check)
         } else {
-            InfoCallout("Keep the USB cable connected until this finishes.", tone = c.warning, icon = Icons.Outlined.UsbOff)
+            InfoCallout(stringResource(R.string.transfer_keep_connected), tone = c.warning, icon = Icons.Outlined.UsbOff)
         }
     }
 }
@@ -149,7 +158,7 @@ internal fun TransferCard(progress: TransferProgress, onDismiss: () -> Unit) {
 private fun Stat(label: String, value: String, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value.ifEmpty { "—" }, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+        Text(value.ifEmpty { stringResource(R.string.value_none) }, style = MaterialTheme.typography.titleSmall, maxLines = 1)
     }
 }
 
@@ -163,8 +172,8 @@ private fun TransferQueue(progress: TransferProgress) {
             Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Files in this batch", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = if (expanded) "Hide files" else "Show files")
+            Text(stringResource(R.string.transfer_batch_files), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = stringResource(if (expanded) R.string.transfer_hide_files else R.string.transfer_show_files))
         }
         AnimatedVisibility(expanded) {
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 180.dp)) {
@@ -179,11 +188,13 @@ private fun TransferQueue(progress: TransferProgress) {
                                 current -> Icons.Outlined.Download
                                 else -> Icons.Outlined.RadioButtonUnchecked
                             },
-                            contentDescription = when {
-                                done -> "Done"
-                                current -> "In progress"
-                                else -> "Waiting"
-                            },
+                            contentDescription = stringResource(
+                                when {
+                                    done -> R.string.transfer_item_done
+                                    current -> R.string.transfer_item_in_progress
+                                    else -> R.string.transfer_item_waiting
+                                },
+                            ),
                             tint = when {
                                 done -> c.success.content
                                 current -> MaterialTheme.colorScheme.primary
@@ -212,20 +223,24 @@ private fun TransferQueue(progress: TransferProgress) {
 internal fun DiagnosticsCard(logLines: List<String>, logFilePath: String, onClear: () -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val errors = logLines.count { it.isErrorLine() }
+    val toggleDescription = stringResource(if (expanded) R.string.log_hide else R.string.log_show)
 
     Card(Modifier.fillMaxWidth().animateContentSize(), padding = PaddingValues(0.dp)) {
         Row(
             Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 18.dp, vertical = 14.dp)
-                .semantics { contentDescription = if (expanded) "Hide connection log" else "Show connection log" },
+                .semantics { contentDescription = toggleDescription },
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Tile(Icons.Outlined.Terminal, HHTheme.colors.logsTile, size = 40.dp)
             Column(Modifier.weight(1f)) {
-                Text("Connection log", style = MaterialTheme.typography.titleMedium)
-                Muted(if (logLines.isEmpty()) "Nothing logged yet" else "${logLines.size} lines")
+                Text(stringResource(R.string.log_title), style = MaterialTheme.typography.titleMedium)
+                Muted(
+                    if (logLines.isEmpty()) stringResource(R.string.log_empty_summary)
+                    else pluralStringResource(R.plurals.log_line_count, logLines.size, logLines.size),
+                )
             }
-            if (errors > 0) Pill(if (errors == 1) "1 error" else "$errors errors", HHTheme.colors.danger, dot = true)
+            if (errors > 0) Pill(pluralStringResource(R.plurals.log_error_count, errors, errors), HHTheme.colors.danger, dot = true)
             Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
@@ -237,7 +252,7 @@ internal fun DiagnosticsCard(logLines: List<String>, logFilePath: String, onClea
                 }
                 Box(Modifier.fillMaxWidth().height(240.dp).background(ConsoleColors.background, RoundedCornerShape(10.dp)).padding(10.dp)) {
                     if (logLines.isEmpty()) {
-                        Text("No log messages yet…", style = CodeTextStyle, color = ConsoleColors.muted)
+                        Text(stringResource(R.string.log_empty), style = CodeTextStyle, color = ConsoleColors.muted)
                     } else {
                         SelectionContainer {
                             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
@@ -258,11 +273,11 @@ internal fun DiagnosticsCard(logLines: List<String>, logFilePath: String, onClea
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Saved to", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.log_saved_to), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     InsetBox { Text(logFilePath, style = CodeTextStyle, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 }
                 SecondaryButton(
-                    "Clear log",
+                    stringResource(R.string.log_clear),
                     onClear,
                     enabled = logLines.isNotEmpty(),
                     icon = Icons.Outlined.DeleteOutline,

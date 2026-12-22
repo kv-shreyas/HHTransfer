@@ -16,6 +16,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.accord.hhtransfer.client.domain.constants.Constants
 
 /** What an "on the Go" update from the host is doing on this phone right now, or just did. */
 data class UpdateActivity(
@@ -154,13 +155,11 @@ class UpdateProgressReporter @Inject constructor(
 
 /** Wording for the update notification and snackbar. */
 object UpdateWording {
-    private const val SMARTNAV_PACKAGE = "com.example.smartnav_v3"
-
     /** Where the host stages update files on the phone: this app's own HHTransfer folder. */
     private const val UPDATE_INBOX = "/files/HHTransfer/"
 
     fun appName(packageName: String, selfPackage: String): String = when (packageName) {
-        SMARTNAV_PACKAGE -> "SmartNav"
+        Constants.SmartNav.PACKAGE -> Constants.SmartNav.DISPLAY_NAME
         selfPackage -> "HHTransfer"
         "" -> "the app"
         else -> packageName

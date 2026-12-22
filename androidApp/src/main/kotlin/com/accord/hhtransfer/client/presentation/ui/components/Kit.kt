@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.sp
 import com.accord.hhtransfer.client.presentation.theme.HHTheme
 import com.accord.hhtransfer.client.presentation.theme.Tone
 import com.accord.hhtransfer.client.presentation.theme.cardBorder
+import androidx.compose.ui.res.stringResource
+import com.accord.hhtransfer.client.R
 
 // Building blocks for the client's screens, following the desktop host's SmartNavKit.
 
@@ -219,7 +221,7 @@ fun ConfirmDialog(
                 }
                 DialogFooter {
                     TextButton({ onResult(false) }, shape = MaterialTheme.shapes.small) {
-                        Text("Cancel", color = MaterialTheme.colorScheme.secondary)
+                        Text(stringResource(R.string.action_cancel), color = MaterialTheme.colorScheme.secondary)
                     }
                     Button(
                         { onResult(true) },

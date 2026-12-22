@@ -1,3 +1,159 @@
 <resources>
     <string name="app_name">HHTransfer</string>
+
+    <!-- Common -->
+    <string name="action_cancel">Cancel</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_try_again">Try again</string>
+    <string name="action_done">Done</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_back">Back</string>
+    <string name="action_install">Install</string>
+    <string name="action_exit">Exit</string>
+    <string name="value_none">—</string>
+    <string name="percent">%1$d%%</string>
+    <string name="default_host_name">desktop host</string>
+    <string name="default_host_name_title">Desktop host</string>
+
+    <!-- Home screen -->
+    <string name="home_subtitle">Handheld client · v%1$s</string>
+    <string name="home_settings">Settings</string>
+    <string name="section_connection">Connection</string>
+    <string name="section_activity">Activity</string>
+    <string name="section_session">Session</string>
+    <string name="section_diagnostics">Diagnostics</string>
+    <string name="reset_dialog_title">Reset the connection?</string>
+    <string name="reset_dialog_body_home">Ends the session with the desktop host, stops the background service and clears saved state, so the next connection starts fresh.</string>
+    <string name="progress_label">Progress</string>
+
+    <!-- Link states -->
+    <string name="link_waiting_computer_title">Waiting for the computer</string>
+    <string name="link_waiting_computer_detail">Cable detected. Open HHTransfer on the computer and this handheld connects by itself.</string>
+    <string name="link_waiting_computer_header">Cable connected · waiting for host</string>
+    <string name="link_no_cable_title">Plug in the USB cable</string>
+    <string name="link_no_cable_detail">Connect this handheld to the computer running HHTransfer. It connects by itself.</string>
+    <string name="link_no_cable_header">Not connected</string>
+    <string name="link_host_found_title">Host found</string>
+    <string name="link_host_found_header">Host found · connecting</string>
+    <string name="link_permission_title">Allow USB access</string>
+    <string name="link_permission_detail">Accept the prompt on screen so the host can talk to this device.</string>
+    <string name="link_permission_header">Waiting for USB permission</string>
+    <string name="link_opening_title">Opening the link</string>
+    <string name="link_opening_detail">Connecting to %1$s over USB…</string>
+    <string name="link_connecting_header">Connecting to %1$s</string>
+    <string name="link_waiting_host_title">Waiting for %1$s</string>
+    <string name="link_waiting_host_detail">The USB link is open. The encrypted session starts when HHTransfer on the computer connects.</string>
+    <string name="link_waiting_host_header">Link open · waiting for host</string>
+    <string name="link_working_title">Working</string>
+    <string name="link_working_detail">Handling a request from %1$s…</string>
+    <string name="link_connected_to">Connected to %1$s</string>
+    <string name="link_receiving_title">Receiving a file</string>
+    <string name="link_ready_detail">Ready for requests from the host.</string>
+    <string name="link_failed">Connection failed</string>
+
+    <!-- Step tracker -->
+    <string name="step_usb_cable">USB cable</string>
+    <string name="step_desktop_host">Desktop host</string>
+    <string name="step_encrypted">Encrypted</string>
+    <string name="steps_all_complete">All steps complete</string>
+    <string name="steps_progress">Step %1$d of %2$d: %3$s</string>
+
+    <!-- Session card -->
+    <string name="session_title">Active session</string>
+    <string name="session_subtitle">The host drives everything from the computer.</string>
+    <string name="session_live">Live</string>
+    <string name="session_host">Host</string>
+    <string name="session_role">Role</string>
+    <string name="session_role_client">Client</string>
+    <string name="session_transport">Transport</string>
+    <string name="session_transport_usb">USB accessory</string>
+    <string name="session_encryption">Encryption</string>
+    <string name="session_encryption_value">ECDH · AES-256</string>
+    <string name="session_background_hint">You can switch to another app: the host keeps working with this device in the background.</string>
+    <string name="encryption_footer">End-to-end encrypted via ECDH &amp; AES-256</string>
+
+    <!-- Transfer card -->
+    <string name="transfer_cancelled">Transfer cancelled</string>
+    <string name="transfer_received">Received</string>
+    <string name="transfer_sent">Sent</string>
+    <string name="transfer_complete">Transfer complete</string>
+    <string name="transfer_receiving">Receiving from host</string>
+    <string name="transfer_sending">Sending to host</string>
+    <string name="transfer_in_progress">Transferring</string>
+    <string name="transfer_preparing">Preparing…</string>
+    <string name="transfer_amount">%1$s of %2$s</string>
+    <plurals name="transfer_file_count">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <string name="transfer_file_index">File %1$d of %2$d</string>
+    <string name="transfer_speed">Speed</string>
+    <string name="transfer_elapsed">Elapsed</string>
+    <string name="transfer_remaining">Remaining</string>
+    <string name="transfer_keep_connected">Keep the USB cable connected until this finishes.</string>
+    <string name="transfer_batch_files">Files in this batch</string>
+    <string name="transfer_hide_files">Hide files</string>
+    <string name="transfer_show_files">Show files</string>
+    <string name="transfer_item_done">Done</string>
+    <string name="transfer_item_in_progress">In progress</string>
+    <string name="transfer_item_waiting">Waiting</string>
+
+    <!-- Diagnostics -->
+    <string name="log_hide">Hide connection log</string>
+    <string name="log_show">Show connection log</string>
+    <string name="log_title">Connection log</string>
+    <string name="log_empty_summary">Nothing logged yet</string>
+    <plurals name="log_line_count">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
+    <plurals name="log_error_count">
+        <item quantity="one">%1$d error</item>
+        <item quantity="other">%1$d errors</item>
+    </plurals>
+    <string name="log_empty">No log messages yet…</string>
+    <string name="log_saved_to">Saved to</string>
+    <string name="log_clear">Clear log</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_subtitle">Appearance, connection and app details</string>
+    <string name="settings_reset_dialog_body">Clears saved state and stops the background service, so the next connection to the desktop host starts fresh.</string>
+    <string name="settings_update_dialog_title">Install the update?</string>
+    <string name="settings_update_dialog_body">Installs the update package the desktop host copied to this device. The app restarts when it\'s done.</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_description">Follow the system, or always use light or dark.</string>
+    <string name="settings_accent">Accent colour</string>
+    <string name="settings_accent_description">Used for buttons, highlights and selection. Matches the desktop\'s choices.</string>
+    <string name="settings_accent_content_description">%1$s accent</string>
+    <string name="settings_section_connection">Connection</string>
+    <string name="settings_reset">Reset connection</string>
+    <string name="settings_reset_description">Clears saved state and stops the background service, ready for a fresh connection.</string>
+    <string name="settings_reset_unplug_first">Unplug the USB cable first, so nothing the host is doing gets cut off.</string>
+    <string name="settings_reset_button">Reset &amp; start fresh</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_application">Application</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_install_update">Install update</string>
+    <string name="settings_install_update_description">Installs an update package the desktop host has copied to this device.</string>
+    <string name="settings_exit_app">Exit %1$s</string>
+    <string name="settings_exit_description">Closes the app\'s screen.</string>
+    <string name="settings_copyright">© 2026 Accord Software · %1$s</string>
+
+    <!-- Theme options -->
+    <string name="theme_mode_system">System</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
+    <string name="accent_cobalt">Cobalt</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_magenta">Magenta</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_slate">Slate</string>
+
+    <!-- Self-update toasts -->
+    <string name="update_not_found">Update file not found (expected %1$s at %2$s/)</string>
+    <string name="update_grant_install_permission">Please grant permission to install unknown apps, then retry update.</string>
+    <string name="update_failed">Update failed: %1$s</string>
 </resources>

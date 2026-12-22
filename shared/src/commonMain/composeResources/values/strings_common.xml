@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_done">Done</string>
+    <string name="common_try_again">Try again</string>
+    <string name="common_close">Close</string>
+    <string name="common_ok">OK</string>
+    <string name="common_clear">Clear</string>
+    <string name="common_select_all">Select all</string>
+    <string name="common_remove">Remove</string>
+    <string name="common_change">Change…</string>
+    <string name="common_failed">Failed</string>
+    <string name="common_choose">Choose…</string>
+    <string name="common_open_folder">Open folder</string>
+    <string name="common_dismiss">Dismiss</string>
+    <string name="common_x_of_y">%1$s of %2$s</string>
+    <string name="common_failed_count">%1$s failed</string>
+    <string name="common_item">Item</string>
+    <string name="common_status">Status</string>
+    <string name="common_time">Time</string>
+    <string name="common_selected_count">%1$s of %2$s selected</string>
+</resources>

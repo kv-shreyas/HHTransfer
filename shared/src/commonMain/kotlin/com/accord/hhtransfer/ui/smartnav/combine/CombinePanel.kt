@@ -105,6 +105,7 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.cardBorder
 import kotlin.math.round
 import kotlin.math.roundToInt
+import com.accord.hhtransfer.domain.model.FileExtensions
 
 /**
  * Combining raster maps, in place of the map list. Tick maps to add them; the list order decides
@@ -184,7 +185,7 @@ internal fun CombinePanel(
                     value = state.name,
                     onValueChange = viewModel::rename,
                     label = { Text("Name of the new map") },
-                    suffix = { Text(".mbtiles", style = CodeTextStyle) },
+                    suffix = { Text(FileExtensions.RASTER_MAP_SUFFIX, style = CodeTextStyle) },
                     singleLine = true,
                     enabled = !state.isSaving,
                     isError = state.nameProblem != null,
@@ -234,7 +235,7 @@ internal fun CombinePanel(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (state.selected.size >= 2) "${state.name.trim()}.mbtiles" else "Choose at least two maps",
+                            if (state.selected.size >= 2) "${state.name.trim()}${FileExtensions.RASTER_MAP_SUFFIX}" else "Choose at least two maps",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,

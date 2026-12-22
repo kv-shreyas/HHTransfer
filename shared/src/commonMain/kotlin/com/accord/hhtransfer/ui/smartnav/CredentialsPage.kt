@@ -38,11 +38,29 @@ import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.credentials_changed
+import com.accord.hhtransfer.resources.credentials_default
+import com.accord.hhtransfer.resources.credentials_device_passwords
+import com.accord.hhtransfer.resources.credentials_hide
+import com.accord.hhtransfer.resources.credentials_reset_defaults
+import com.accord.hhtransfer.resources.credentials_show
+import com.accord.hhtransfer.resources.credentials_tick_target
+import com.accord.hhtransfer.resources.credentials_write
+import com.accord.hhtransfer.resources.credentials_write_all
+import com.accord.hhtransfer.resources.credentials_write_to_phones
+import com.accord.hhtransfer.resources.overview_changed_count
+import com.accord.hhtransfer.resources.smartnav_page_credentials
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import com.accord.hhtransfer.resources.credentials_all_default
+import com.accord.hhtransfer.resources.credentials_some_default
+import com.accord.hhtransfer.resources.count_phone
 
 /** Credentials, opened from the Overview. */
 @Composable
 internal fun CredentialsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, onBack: () -> Unit, onOpenTransfers: () -> Unit) {
-    PageHeading(Icons.Outlined.Key, HHTheme.colors.credentialsTile, "Credentials", null, onBack)
+    PageHeading(Icons.Outlined.Key, HHTheme.colors.credentialsTile, stringResource(Res.string.smartnav_page_credentials), null, onBack)
     TaskBanner(state, SmartNavTask.Credentials, onOpenTransfers)
     CredentialsEditor(state, viewModel)
 }
@@ -60,7 +78,8 @@ internal fun CredentialsEditor(state: SmartNavUiState, viewModel: SmartNavViewMo
 
     if (defaults > 0) {
         InfoCallout(
-            if (defaults == all.size) "All four passwords are still the SmartNav defaults." else "${plural(defaults, "password")} still ${if (defaults == 1) "is" else "are"} the default.",
+            if (defaults == all.size) stringResource(Res.string.credentials_all_default)
+            else pluralStringResource(Res.plurals.credentials_some_default, defaults, defaults),
             tone = HHTheme.colors.warning,
             icon = Icons.Outlined.WarningAmber,
         )
@@ -73,14 +92,14 @@ internal fun CredentialsEditor(state: SmartNavUiState, viewModel: SmartNavViewMo
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Device passwords", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(Res.string.credentials_device_passwords), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Pill(
-                    "${all.size - defaults} of ${all.size} changed",
+                    stringResource(Res.string.overview_changed_count, all.size - defaults, all.size),
                     if (defaults == 0) HHTheme.colors.success else HHTheme.colors.neutral,
                     dot = true,
                 )
                 Spacer(Modifier.weight(1f))
-                TextAction("Reset to defaults", viewModel::resetCredentials, enabled = defaults < all.size)
+                TextAction(stringResource(Res.string.credentials_reset_defaults), viewModel::resetCredentials, enabled = defaults < all.size)
             }
 
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
@@ -106,12 +125,12 @@ internal fun CredentialsEditor(state: SmartNavUiState, viewModel: SmartNavViewMo
             }
 
             ActionFooter(
-                "Write all ${all.size} passwords",
+                stringResource(Res.string.credentials_write_all, all.size),
                 // Only when it explains why the button is off; existing files are asked about at the time.
-                if (targets == 0) "Tick a target device first." else null,
+                if (targets == 0) stringResource(Res.string.credentials_tick_target) else null,
             ) {
                 PrimaryButton(
-                    "Write to ${plural(targets, "phone")}",
+                    stringResource(Res.string.credentials_write_to_phones, countOf(Res.plurals.count_phone, targets)),
                     { viewModel.uploadCredentials() },
                     enabled = enabled,
                     icon = Icons.Outlined.Edit,
@@ -142,7 +161,7 @@ private fun CredentialField(credential: SmartNavCredential, value: String, onVal
             trailingIcon = {
                 TooltipIconButton(
                     if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                    if (visible) "Hide ${credential.label}" else "Show ${credential.label}",
+                    if (visible) stringResource(Res.string.credentials_hide, credential.label) else stringResource(Res.string.credentials_show, credential.label),
                     { visible = !visible },
                 )
             },
@@ -157,7 +176,7 @@ private fun CredentialField(credential: SmartNavCredential, value: String, onVal
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        if (isDefault) "Default" else "Changed",
+                        if (isDefault) stringResource(Res.string.credentials_default) else stringResource(Res.string.credentials_changed),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isDefault) HHTheme.colors.warning.content else HHTheme.colors.success.content,
@@ -167,6 +186,6 @@ private fun CredentialField(credential: SmartNavCredential, value: String, onVal
             modifier = Modifier.weight(1f),
         )
         // The field's box is 56 dp tall and the button 40 dp, so 8 dp sets it level with the field.
-        SecondaryButton("Write", onWrite, enabled = enabled && value.isNotEmpty(), icon = Icons.Outlined.Edit, modifier = Modifier.padding(top = 8.dp))
+        SecondaryButton(stringResource(Res.string.credentials_write), onWrite, enabled = enabled && value.isNotEmpty(), icon = Icons.Outlined.Edit, modifier = Modifier.padding(top = 8.dp))
     }
 }

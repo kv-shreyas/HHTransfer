@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.accord.hhtransfer.domain.model.FileExtensions
 
 /** The three steps every "on the Go" update goes through on a phone, in order. */
 enum class UpdateStage { Check, Send, Install }
@@ -70,7 +71,7 @@ sealed interface PhoneUpdate {
 
 /** What each update installs, and the one file type it takes ([extension] has no dot). */
 enum class UpdateKind(val fileLabel: String, val extension: String) {
-    App("SmartNav APK", "apk"),
+    App("SmartNav APK", FileExtensions.APK),
     Firmware("Receiver firmware", "bin"),
     /** An A/B OTA: payload.bin, with payload_properties.txt next to it; chosen as the folder holding both. */
     Os("OS update (payload.bin)", "bin"),

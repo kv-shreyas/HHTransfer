@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.accord.hhtransfer.client.data.UsbRole
 import com.accord.hhtransfer.client.data.UsbUiState
+import com.accord.hhtransfer.client.R
 import com.accord.hhtransfer.client.domain.constants.Constants
 import com.accord.hhtransfer.client.presentation.theme.HHTheme
 import com.accord.hhtransfer.client.presentation.theme.Tone
@@ -98,6 +99,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 
 // Layout rhythm for the home screen: one gutter, one gap between sections, one gap under a section label.
 private val ScreenGutter = 16.dp
@@ -127,9 +129,9 @@ fun TransferScreen(viewModel: UsbTransferViewModel = hiltViewModel()) {
 
     if (confirmReset) {
         ConfirmDialog(
-            title = "Reset the connection?",
-            body = "Ends the session with the desktop host, stops the background service and clears saved state, so the next connection starts fresh.",
-            confirmLabel = "Reset",
+            title = stringResource(R.string.reset_dialog_title),
+            body = stringResource(R.string.reset_dialog_body_home),
+            confirmLabel = stringResource(R.string.action_reset),
             destructive = true,
             icon = Icons.Outlined.RestartAlt,
             onResult = { ok ->
@@ -161,10 +163,10 @@ fun TransferScreen(viewModel: UsbTransferViewModel = hiltViewModel()) {
         topBar = {
             InkHeader(
                 title = Constants.App.NAME,
-                subtitle = "Handheld client · v${Constants.App.PACKAGE_VERSION}",
+                subtitle = stringResource(R.string.home_subtitle, Constants.App.PACKAGE_VERSION),
                 status = link.header,
             ) {
-                InkIconButton(Icons.Outlined.Settings, "Settings") { showSettings = true }
+                InkIconButton(Icons.Outlined.Settings, stringResource(R.string.home_settings)) { showSettings = true }
             }
         },
         // Updates from the desktop show here, at the bottom, without blocking the screen.
@@ -177,7 +179,7 @@ fun TransferScreen(viewModel: UsbTransferViewModel = hiltViewModel()) {
                     .padding(horizontal = ScreenGutter, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(SectionGap),
             ) {
-                Section("Connection") {
+                Section(stringResource(R.string.section_connection)) {
                     ConnectionCard(
                         state = state,
                         link = link,
@@ -188,14 +190,14 @@ fun TransferScreen(viewModel: UsbTransferViewModel = hiltViewModel()) {
                 }
 
                 AnimatedVisibility(progress.isVisible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                    Section("Activity") { TransferCard(progress, onDismiss = viewModel::dismissProgress) }
+                    Section(stringResource(R.string.section_activity)) { TransferCard(progress, onDismiss = viewModel::dismissProgress) }
                 }
 
                 AnimatedVisibility(link.step == LinkStep.Secured, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                    Section("Session") { SessionCard(hostName ?: "Desktop host") }
+                    Section(stringResource(R.string.section_session)) { SessionCard(hostName ?: stringResource(R.string.default_host_name_title)) }
                 }
 
-                Section("Diagnostics") {
+                Section(stringResource(R.string.section_diagnostics)) {
                     DiagnosticsCard(logLines = logLines, logFilePath = viewModel.getLogFilePath(), onClear = viewModel::clearLogs)
                 }
 
@@ -234,38 +236,38 @@ internal data class LinkView(
 @Composable
 private fun describeLink(state: UsbUiState, cable: Boolean, hostName: String?): LinkView {
     val c = HHTheme.colors
-    val host = hostName ?: "desktop host"
+    val host = hostName ?: stringResource(R.string.default_host_name)
     return when (state) {
         UsbUiState.Idle, UsbUiState.NoDevice -> if (cable) {
-            LinkView(Icons.Outlined.Usb, c.info, "Waiting for the computer", "Cable detected. Open HHTransfer on the computer and this handheld connects by itself.", LinkStep.Cable, header = LinkStatus.Pending to "Cable connected · waiting for host")
+            LinkView(Icons.Outlined.Usb, c.info, stringResource(R.string.link_waiting_computer_title), stringResource(R.string.link_waiting_computer_detail), LinkStep.Cable, header = LinkStatus.Pending to stringResource(R.string.link_waiting_computer_header))
         } else {
-            LinkView(Icons.Outlined.UsbOff, c.neutral, "Plug in the USB cable", "Connect this handheld to the computer running HHTransfer. It connects by itself.", LinkStep.NoCable, header = LinkStatus.Offline to "Not connected")
+            LinkView(Icons.Outlined.UsbOff, c.neutral, stringResource(R.string.link_no_cable_title), stringResource(R.string.link_no_cable_detail), LinkStep.NoCable, header = LinkStatus.Offline to stringResource(R.string.link_no_cable_header))
         }
-        is UsbUiState.DeviceDetected -> LinkView(Icons.Outlined.Computer, c.info, "Host found", state.name, LinkStep.Cable, busy = true, header = LinkStatus.Pending to "Host found · connecting")
-        UsbUiState.RequestingPermission -> LinkView(Icons.Outlined.Usb, c.warning, "Allow USB access", "Accept the prompt on screen so the host can talk to this device.", LinkStep.Cable, busy = true, header = LinkStatus.Pending to "Waiting for USB permission")
+        is UsbUiState.DeviceDetected -> LinkView(Icons.Outlined.Computer, c.info, stringResource(R.string.link_host_found_title), state.name, LinkStep.Cable, busy = true, header = LinkStatus.Pending to stringResource(R.string.link_host_found_header))
+        UsbUiState.RequestingPermission -> LinkView(Icons.Outlined.Usb, c.warning, stringResource(R.string.link_permission_title), stringResource(R.string.link_permission_detail), LinkStep.Cable, busy = true, header = LinkStatus.Pending to stringResource(R.string.link_permission_header))
         // Opening the accessory: the host is on the other end, but there is no link yet.
-        UsbUiState.Connecting -> LinkView(Icons.Outlined.Usb, c.info, "Opening the link", "Connecting to $host over USB…", LinkStep.Cable, busy = true, header = LinkStatus.Pending to "Connecting to $host")
+        UsbUiState.Connecting -> LinkView(Icons.Outlined.Usb, c.info, stringResource(R.string.link_opening_title), stringResource(R.string.link_opening_detail, host), LinkStep.Cable, busy = true, header = LinkStatus.Pending to stringResource(R.string.link_connecting_header, host))
         // The link is open; the keys are exchanged once the host starts a session (or starts a new one).
         UsbUiState.WaitingForHost -> LinkView(
-            Icons.Outlined.Lock, c.info, "Waiting for $host",
-            "The USB link is open. The encrypted session starts when HHTransfer on the computer connects.", LinkStep.Handshake, busy = true,
-            header = LinkStatus.Pending to "Link open · waiting for host",
+            Icons.Outlined.Lock, c.info, stringResource(R.string.link_waiting_host_title, host),
+            stringResource(R.string.link_waiting_host_detail), LinkStep.Handshake, busy = true,
+            header = LinkStatus.Pending to stringResource(R.string.link_waiting_host_header),
         )
-        UsbUiState.Transferring -> LinkView(Icons.Outlined.Sync, c.info, "Working", "Handling a request from $host…", LinkStep.Secured, busy = true, header = LinkStatus.Online to "Connected to $host")
+        UsbUiState.Transferring -> LinkView(Icons.Outlined.Sync, c.info, stringResource(R.string.link_working_title), stringResource(R.string.link_working_detail, host), LinkStep.Secured, busy = true, header = LinkStatus.Online to stringResource(R.string.link_connected_to, host))
         is UsbUiState.Receiving -> LinkView(
-            Icons.Outlined.CloudDownload, c.info, "Receiving a file",
+            Icons.Outlined.CloudDownload, c.info, stringResource(R.string.link_receiving_title),
             state.fileName, LinkStep.Secured,
-            header = LinkStatus.Online to "Connected to $host",
+            header = LinkStatus.Online to stringResource(R.string.link_connected_to, host),
         )
         is UsbUiState.Success -> LinkView(
-            Icons.Outlined.CheckCircle, c.success, "Connected to $host",
-            state.message.ifBlank { "Ready for requests from the host." }, LinkStep.Secured,
-            header = LinkStatus.Online to "Connected to $host",
+            Icons.Outlined.CheckCircle, c.success, stringResource(R.string.link_connected_to, host),
+            state.message.ifBlank { stringResource(R.string.link_ready_detail) }, LinkStep.Secured,
+            header = LinkStatus.Online to stringResource(R.string.link_connected_to, host),
         )
         is UsbUiState.Error -> LinkView(
-            Icons.Outlined.ErrorOutline, c.danger, "Connection failed", state.error,
+            Icons.Outlined.ErrorOutline, c.danger, stringResource(R.string.link_failed), state.error,
             if (cable) LinkStep.Cable else LinkStep.NoCable, failed = true,
-            header = LinkStatus.Error to "Connection failed",
+            header = LinkStatus.Error to stringResource(R.string.link_failed),
         )
     }
 }
@@ -335,8 +337,8 @@ private fun ConnectionCard(state: UsbUiState, link: LinkView, isCableConnected: 
             // Only a failure waits for the user, so that is the only time actions are shown.
             if (link.failed) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SecondaryButton("Reset", onReset, Modifier.weight(1f).height(48.dp), icon = Icons.Outlined.RestartAlt)
-                    PrimaryButton("Try again", onRetry, Modifier.weight(1f), icon = Icons.Outlined.Refresh)
+                    SecondaryButton(stringResource(R.string.action_reset), onReset, Modifier.weight(1f).height(48.dp), icon = Icons.Outlined.RestartAlt)
+                    PrimaryButton(stringResource(R.string.action_try_again), onRetry, Modifier.weight(1f), icon = Icons.Outlined.Refresh)
                 }
             }
         }
@@ -349,8 +351,8 @@ private fun ReceivingProgress(progress: Float, tone: Tone) {
     val fraction = progress.coerceIn(0f, 1f)
     Column(Modifier.fillMaxWidth().padding(start = CardInset, end = CardInset, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Muted("Progress", Modifier.weight(1f))
-            Text("${(fraction * 100).toInt()}%", style = MaterialTheme.typography.titleSmall, color = tone.content)
+            Muted(stringResource(R.string.progress_label), Modifier.weight(1f))
+            Text(stringResource(R.string.percent, (fraction * 100).toInt()), style = MaterialTheme.typography.titleSmall, color = tone.content)
         }
         LinearProgressIndicator(
             progress = { fraction },
@@ -411,7 +413,11 @@ private fun StatusBadge(view: LinkView) {
 /** Three steps in a row, each with words under it, so progress never rests on colour alone. */
 @Composable
 private fun StepTracker(step: LinkStep, cable: Boolean, failed: Boolean, busy: Boolean) {
-    val steps = listOf("USB cable", "Desktop host", "Encrypted")
+    val steps = listOf(
+        stringResource(R.string.step_usb_cable),
+        stringResource(R.string.step_desktop_host),
+        stringResource(R.string.step_encrypted),
+    )
     // Index of the first step that isn't done yet.
     val current = when (step) {
         LinkStep.NoCable -> 0
@@ -419,11 +425,14 @@ private fun StepTracker(step: LinkStep, cable: Boolean, failed: Boolean, busy: B
         LinkStep.Handshake -> 2
         LinkStep.Secured -> 3
     }
+    val trackerDescription = if (current >= steps.size) {
+        stringResource(R.string.steps_all_complete)
+    } else {
+        stringResource(R.string.steps_progress, current + 1, steps.size, steps[current])
+    }
     Row(
         // One announcement for the whole tracker instead of three loose labels.
-        Modifier.fillMaxWidth().clearAndSetSemantics {
-            contentDescription = if (current >= steps.size) "All steps complete" else "Step ${current + 1} of ${steps.size}: ${steps[current]}"
-        },
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = trackerDescription },
         verticalAlignment = Alignment.Top,
     ) {
         steps.forEachIndexed { i, label ->
@@ -503,25 +512,25 @@ private fun SessionCard(hostName: String) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Tile(Icons.Outlined.Computer, HHTheme.colors.transferTile, size = 40.dp)
             Column(Modifier.weight(1f)) {
-                Text("Active session", style = MaterialTheme.typography.titleMedium)
-                Muted("The host drives everything from the computer.")
+                Text(stringResource(R.string.session_title), style = MaterialTheme.typography.titleMedium)
+                Muted(stringResource(R.string.session_subtitle))
             }
-            Pill("Live", HHTheme.colors.success, dot = true)
+            Pill(stringResource(R.string.session_live), HHTheme.colors.success, dot = true)
         }
         Column(
             Modifier.fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))
                 .padding(horizontal = 14.dp, vertical = 4.dp),
         ) {
-            DetailRow("Host", hostName)
+            DetailRow(stringResource(R.string.session_host), hostName)
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
-            DetailRow("Role", "Client")
+            DetailRow(stringResource(R.string.session_role), stringResource(R.string.session_role_client))
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
-            DetailRow("Transport", "USB accessory")
+            DetailRow(stringResource(R.string.session_transport), stringResource(R.string.session_transport_usb))
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
-            DetailRow("Encryption", "ECDH · AES-256")
+            DetailRow(stringResource(R.string.session_encryption), stringResource(R.string.session_encryption_value))
         }
-        InfoCallout("You can switch to another app: the host keeps working with this device in the background.")
+        InfoCallout(stringResource(R.string.session_background_hint))
     }
 }
 
@@ -538,7 +547,7 @@ private fun EncryptionFooter() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-        Text("End-to-end encrypted via ECDH & AES-256", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.encryption_footer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

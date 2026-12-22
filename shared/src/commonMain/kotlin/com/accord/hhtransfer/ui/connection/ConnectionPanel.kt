@@ -63,6 +63,32 @@ import com.accord.hhtransfer.ui.SidebarLabel
 import com.accord.hhtransfer.ui.theme.SidebarColors
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Brush
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.connection_batch_position
+import com.accord.hhtransfer.resources.connection_connect
+import com.accord.hhtransfer.resources.connection_connect_all
+import com.accord.hhtransfer.resources.connection_devices
+import com.accord.hhtransfer.resources.connection_disconnect
+import com.accord.hhtransfer.resources.connection_encrypted_count
+import com.accord.hhtransfer.resources.connection_fetching
+import com.accord.hhtransfer.resources.connection_no_phones
+import com.accord.hhtransfer.resources.connection_no_phones_hint
+import com.accord.hhtransfer.resources.connection_no_target
+import com.accord.hhtransfer.resources.connection_queued_count
+import com.accord.hhtransfer.resources.connection_send_to_phone
+import com.accord.hhtransfer.resources.connection_sending
+import com.accord.hhtransfer.resources.connection_status_accessory
+import com.accord.hhtransfer.resources.connection_status_active
+import com.accord.hhtransfer.resources.connection_status_connected
+import com.accord.hhtransfer.resources.connection_status_connecting
+import com.accord.hhtransfer.resources.connection_status_failed
+import com.accord.hhtransfer.resources.connection_status_not_connected
+import com.accord.hhtransfer.resources.connection_target_count
+import com.accord.hhtransfer.resources.connection_tick_all
+import com.accord.hhtransfer.resources.connection_unlock_hint
+import com.accord.hhtransfer.resources.connection_untick_all
+import com.accord.hhtransfer.resources.connection_waiting_to_start
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Which connected phones SmartNav sends to. The sidebar is the one place they are ticked: [ticked] holds
@@ -98,7 +124,7 @@ fun ConnectionPanel(
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            SidebarLabel("Devices")
+            SidebarLabel(stringResource(Res.string.connection_devices))
             if (state.devices.isNotEmpty()) {
                 Text(
                     "${state.devices.size}",
@@ -132,7 +158,7 @@ fun ConnectionPanel(
 
         // Only what the user has to act on: unlock the phone, or why the active one failed.
         if (state.devices.any { it.connection == ConnectionState.Connecting }) {
-            Hint("Unlock each phone and open the client app…")
+            Hint(stringResource(Res.string.connection_unlock_hint))
         }
         val selected = state.devices.firstOrNull { it.id == state.selectedDeviceId }
         (selected?.connection as? ConnectionState.Failed)?.let { Hint(it.error.message.orEmpty(), SidebarColors.error) }
@@ -144,7 +170,7 @@ fun ConnectionPanel(
                 shape = MaterialTheme.shapes.small,
                 border = BorderStroke(1.dp, SidebarColors.cardBorderSelected),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = SidebarColors.link),
-            ) { Text("Connect all ($notConnected)", style = MaterialTheme.typography.labelLarge) }
+            ) { Text(stringResource(Res.string.connection_connect_all, notConnected), style = MaterialTheme.typography.labelLarge) }
         }
     }
 }
@@ -158,7 +184,7 @@ private fun EncryptedBadge(count: Int) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Lock, contentDescription = null, tint = SidebarColors.encrypted.content, modifier = Modifier.size(11.dp))
-        Text("$count encrypted", style = MaterialTheme.typography.labelMedium, color = SidebarColors.encrypted.content, maxLines = 1)
+        Text(stringResource(Res.string.connection_encrypted_count, count), style = MaterialTheme.typography.labelMedium, color = SidebarColors.encrypted.content, maxLines = 1)
     }
 }
 
@@ -175,8 +201,8 @@ private fun EmptyDevices() {
         Box(Modifier.size(36.dp).background(SidebarColors.cardBorder, CircleShape), contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.Usb, contentDescription = null, tint = SidebarColors.textSubtle, modifier = Modifier.size(18.dp))
         }
-        Text("No phones found", style = MaterialTheme.typography.titleSmall, color = SidebarColors.text)
-        Text("Connect one with a USB cable.", style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted, textAlign = TextAlign.Center)
+        Text(stringResource(Res.string.connection_no_phones), style = MaterialTheme.typography.titleSmall, color = SidebarColors.text)
+        Text(stringResource(Res.string.connection_no_phones_hint), style = MaterialTheme.typography.bodySmall, color = SidebarColors.textMuted, textAlign = TextAlign.Center)
     }
 }
 
@@ -197,10 +223,10 @@ private fun DeviceCard(
     onToggleTicked: () -> Unit,
 ) {
     val (status, statusColor) = when (device.connection) {
-        ConnectionState.Connected -> (if (selected) "Active" else "Connected") to SidebarColors.online
-        ConnectionState.Connecting -> "Connecting…" to SidebarColors.textSubtle
-        is ConnectionState.Failed -> "Couldn't connect" to SidebarColors.error
-        ConnectionState.Disconnected -> (if (device.isAccessoryMode) "Accessory mode" else "Not connected") to SidebarColors.textMuted
+        ConnectionState.Connected -> (if (selected) stringResource(Res.string.connection_status_active) else stringResource(Res.string.connection_status_connected)) to SidebarColors.online
+        ConnectionState.Connecting -> stringResource(Res.string.connection_status_connecting) to SidebarColors.textSubtle
+        is ConnectionState.Failed -> stringResource(Res.string.connection_status_failed) to SidebarColors.error
+        ConnectionState.Disconnected -> (if (device.isAccessoryMode) stringResource(Res.string.connection_status_accessory) else stringResource(Res.string.connection_status_not_connected)) to SidebarColors.textMuted
     }
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -259,7 +285,7 @@ private fun DeviceCard(
                     Text(status, style = MaterialTheme.typography.labelMedium, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 when (device.connection) {
-                    ConnectionState.Connected -> SidebarAction("Disconnect", onDisconnect, SidebarColors.textMuted)
+                    ConnectionState.Connected -> SidebarAction(stringResource(Res.string.connection_disconnect), onDisconnect, SidebarColors.textMuted)
                     ConnectionState.Connecting -> CircularProgressIndicator(Modifier.padding(10.dp).size(18.dp), strokeWidth = 2.dp, color = SidebarColors.link)
                     else -> ConnectChip(onConnect)
                 }
@@ -312,7 +338,7 @@ private fun ConnectChip(onClick: () -> Unit) {
         modifier = Modifier.padding(end = 6.dp),
     ) {
         Text(
-            "Connect",
+            stringResource(Res.string.connection_connect),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = SidebarColors.textStrong,
@@ -341,7 +367,7 @@ private fun TargetCheckbox(ticked: Boolean, onToggle: () -> Unit) {
             ),
             modifier = Modifier.padding(8.dp),
         )
-        Text("Send to this phone", style = MaterialTheme.typography.bodySmall, color = if (ticked) SidebarColors.textStrong else SidebarColors.text)
+        Text(stringResource(Res.string.connection_send_to_phone), style = MaterialTheme.typography.bodySmall, color = if (ticked) SidebarColors.textStrong else SidebarColors.text)
     }
 }
 
@@ -356,14 +382,14 @@ private fun TargetSummary(targets: SidebarTargets, connected: List<UsbDevice>) {
     ) {
         Box(Modifier.size(6.dp).background(if (count == 0) SidebarColors.error else SidebarColors.activeIcon, CircleShape))
         Text(
-            if (count == 0) "No target ticked" else "$count of ${connected.size} targets",
+            if (count == 0) stringResource(Res.string.connection_no_target) else stringResource(Res.string.connection_target_count, count, connected.size),
             style = MaterialTheme.typography.labelMedium,
             color = if (count == 0) SidebarColors.error else SidebarColors.text,
             modifier = Modifier.padding(start = 8.dp).weight(1f),
         )
         if (connected.size > 1) {
             val all = count == connected.size
-            SidebarAction(if (all) "Untick all" else "Tick all", if (all) targets.onUntickAll else targets.onTickAll)
+            SidebarAction(if (all) stringResource(Res.string.connection_untick_all) else stringResource(Res.string.connection_tick_all), if (all) targets.onUntickAll else targets.onTickAll)
         } else {
             Spacer(Modifier.width(8.dp).height(36.dp))
         }
@@ -383,12 +409,12 @@ private fun TransferProgressStrip(activity: DeviceTransferActivity) {
             val isUpload = running?.request?.direction != TransferDirection.Download
             Icon(
                 if (isUpload) Icons.Outlined.Upload else Icons.Outlined.Download,
-                contentDescription = if (isUpload) "Sending" else "Fetching",
+                contentDescription = if (isUpload) stringResource(Res.string.connection_sending) else stringResource(Res.string.connection_fetching),
                 tint = SidebarColors.activeIcon,
                 modifier = Modifier.size(12.dp),
             )
             Text(
-                running?.request?.displayName ?: "Waiting to start",
+                running?.request?.displayName ?: stringResource(Res.string.connection_waiting_to_start),
                 style = MaterialTheme.typography.bodySmall,
                 color = SidebarColors.text,
                 maxLines = 1,
@@ -410,8 +436,8 @@ private fun TransferProgressStrip(activity: DeviceTransferActivity) {
         if (position != null || waiting > 0) {
             Text(
                 listOfNotNull(
-                    position?.let { (at, of) -> "$at of $of" },
-                    "$waiting queued".takeIf { waiting > 0 },
+                    position?.let { (at, of) -> stringResource(Res.string.connection_batch_position, at, of) },
+                    stringResource(Res.string.connection_queued_count, waiting).takeIf { waiting > 0 },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = SidebarColors.textMuted,

@@ -69,12 +69,34 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.Tone
 import com.accord.hhtransfer.ui.theme.cardBorder
 import androidx.compose.foundation.shape.CornerSize
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.clone_check_device
+import com.accord.hhtransfer.resources.clone_database_hint
+import com.accord.hhtransfer.resources.clone_destination
+import com.accord.hhtransfer.resources.clone_files
+import com.accord.hhtransfer.resources.clone_folder
+import com.accord.hhtransfer.resources.clone_folders_to_clone
+import com.accord.hhtransfer.resources.clone_location
+import com.accord.hhtransfer.resources.clone_no_folders
+import com.accord.hhtransfer.resources.clone_sd_card
+import com.accord.hhtransfer.resources.clone_selection_summary
+import com.accord.hhtransfer.resources.clone_smartnav_root
+import com.accord.hhtransfer.resources.clone_tick_folder
+import com.accord.hhtransfer.resources.clone_tick_target
+import com.accord.hhtransfer.resources.clone_to_devices
+import com.accord.hhtransfer.resources.common_selected_count
+import com.accord.hhtransfer.resources.smartnav_page_clone
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.clone_select_all_folders
+import com.accord.hhtransfer.resources.count_device
+import com.accord.hhtransfer.resources.count_file
+import com.accord.hhtransfer.resources.count_folder
 
 /** Clone to device, opened from the Overview: pick the staging folders and copy them to the phones. */
 @Composable
 internal fun ClonePage(state: SmartNavUiState, viewModel: SmartNavViewModel, onBack: () -> Unit, onOpenTransfers: () -> Unit, onOpenSettings: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PageHeading(Icons.AutoMirrored.Outlined.DriveFileMove, HHTheme.colors.transferTile, "Clone to device", null, onBack)
+        PageHeading(Icons.AutoMirrored.Outlined.DriveFileMove, HHTheme.colors.transferTile, stringResource(Res.string.smartnav_page_clone), null, onBack)
         // Which staging folder the folders come from, with Rescan for files added on disk.
         StagingInfo(state, onOpenSettings, onRescan = { viewModel.reloadWorkspace() })
     }
@@ -92,12 +114,12 @@ internal fun ClonePage(state: SmartNavUiState, viewModel: SmartNavViewModel, onB
         Column {
             Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 16.dp), verticalAlignment = Alignment.Top) {
                 Box(Modifier.weight(1f)) {
-                    CardHeader("Folders to clone")
+                    CardHeader(stringResource(Res.string.clone_folders_to_clone))
                 }
-                if (folders.isNotEmpty()) Pill("$selected of ${folders.size} selected", if (selected > 0) HHTheme.colors.info else HHTheme.colors.neutral)
+                if (folders.isNotEmpty()) Pill(stringResource(Res.string.common_selected_count, selected, folders.size), if (selected > 0) HHTheme.colors.info else HHTheme.colors.neutral)
             }
             if (state.folders.isEmpty()) {
-                Muted("No folders staged yet.", Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp))
+                Muted(stringResource(Res.string.clone_no_folders), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp))
             } else {
                 ScrollingTable(minWidth = 640.dp) {
                     FolderHeaderRow(selection) {
@@ -109,7 +131,7 @@ internal fun ClonePage(state: SmartNavUiState, viewModel: SmartNavViewModel, onB
                 }
                 if (folders.size < state.folders.size) {
                     Muted(
-                        "The database is sent from Waypoints & routes.",
+                        stringResource(Res.string.clone_database_hint),
                         Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
                     )
                 }
@@ -117,17 +139,17 @@ internal fun ClonePage(state: SmartNavUiState, viewModel: SmartNavViewModel, onB
             val chosen = state.foldersToClone
             val targets = state.targets.size
             ActionFooter(
-                "${plural(chosen.size, "folder")} · ${plural(chosen.sumOf { it.contentFiles.size }, "file")} selected",
+                stringResource(Res.string.clone_selection_summary, countOf(Res.plurals.count_folder, chosen.size), countOf(Res.plurals.count_file, chosen.sumOf { it.contentFiles.size })),
                 // Say why the buttons are off, rather than leave them grey with no reason.
                 when {
-                    targets == 0 -> "Tick a target device on the overview first."
-                    chosen.isEmpty() -> "Tick at least one folder to clone."
+                    targets == 0 -> stringResource(Res.string.clone_tick_target)
+                    chosen.isEmpty() -> stringResource(Res.string.clone_tick_folder)
                     else -> null
                 },
             ) {
-                SecondaryButton("Check device first", viewModel::checkCloneConflicts, enabled = targets > 0 && chosen.isNotEmpty() && !state.isWorking)
+                SecondaryButton(stringResource(Res.string.clone_check_device), viewModel::checkCloneConflicts, enabled = targets > 0 && chosen.isNotEmpty() && !state.isWorking)
                 PrimaryButton(
-                    "Clone to ${plural(targets, "device")}",
+                    stringResource(Res.string.clone_to_devices, countOf(Res.plurals.count_device, targets)),
                     viewModel::cloneSelected,
                     enabled = targets > 0 && chosen.isNotEmpty(),
                     icon = Icons.Outlined.Upload,
@@ -156,6 +178,7 @@ private val FilesColumn = 80.dp
 /** The header row. Its checkbox selects or clears every folder, and shows a dash when only some are ticked. */
 @Composable
 private fun FolderHeaderRow(selection: ToggleableState, onToggleAll: () -> Unit) {
+    val selectAllDescription = stringResource(Res.string.clone_select_all_folders)
     Column {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(
@@ -165,15 +188,15 @@ private fun FolderHeaderRow(selection: ToggleableState, onToggleAll: () -> Unit)
         ) {
             Box(
                 Modifier.width(CheckColumn).triStateToggleable(selection, role = Role.Checkbox, onClick = onToggleAll)
-                    .semantics { contentDescription = "Select all folders" },
+                    .semantics { contentDescription = selectAllDescription },
                 contentAlignment = Alignment.CenterStart,
             ) {
                 TriStateCheckbox(selection, onClick = null)
             }
-            HeaderCell("Folder", Modifier.width(FolderColumn))
-            HeaderCell("Destination", Modifier.weight(1f))
-            HeaderCell("Location", Modifier.width(LocationColumn))
-            HeaderCell("Files", Modifier.width(FilesColumn), TextAlign.End)
+            HeaderCell(stringResource(Res.string.clone_folder), Modifier.width(FolderColumn))
+            HeaderCell(stringResource(Res.string.clone_destination), Modifier.weight(1f))
+            HeaderCell(stringResource(Res.string.clone_location), Modifier.width(LocationColumn))
+            HeaderCell(stringResource(Res.string.clone_files), Modifier.width(FilesColumn), TextAlign.End)
         }
     }
 }
@@ -199,9 +222,9 @@ private fun FolderTableRow(folder: LocalFolder, checked: Boolean, onToggle: () -
             }
             PathText("$parent/${folder.name}", Modifier.weight(1f))
             Box(Modifier.width(LocationColumn)) {
-                if (parent == SmartNavLayout.SDCARD_ROOT) Pill("SD card", HHTheme.colors.updatesTile) else Pill("SmartNav root", HHTheme.colors.neutral)
+                if (parent == SmartNavLayout.SDCARD_ROOT) Pill(stringResource(Res.string.clone_sd_card), HHTheme.colors.updatesTile) else Pill(stringResource(Res.string.clone_smartnav_root), HHTheme.colors.neutral)
             }
-            Text(plural(folder.contentFiles.size, "file"), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.width(FilesColumn))
+            Text(countOf(Res.plurals.count_file, folder.contentFiles.size), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.width(FilesColumn))
         }
     }
 }

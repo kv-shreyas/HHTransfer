@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.accord.hhtransfer.domain.model.FileExtensions
 
 /** The four steps of a HHTransfer self-update on a phone, in order. */
 enum class SelfUpdateStage(val label: String) { Check("Check"), Send("Send"), Install("Install"), Reconnect("Reconnect") }
@@ -157,8 +158,8 @@ class SecureQtUpdateViewModel(
     fun chooseApk() {
         if (_state.value.isBusy) return
         viewModelScope.launch {
-            val picked = picker.pickFile("Choose the HHTransfer APK", setOf("apk")) ?: return@launch
-            if (!picked.name.endsWith(".apk", ignoreCase = true)) {
+            val picked = picker.pickFile("Choose the HHTransfer APK", setOf(FileExtensions.APK)) ?: return@launch
+            if (!picked.name.endsWith(FileExtensions.APK_SUFFIX, ignoreCase = true)) {
                 _state.update { it.copy(pickError = "${picked.name} isn't an .apk file. Choose the HHTransfer APK.") }
                 return@launch
             }

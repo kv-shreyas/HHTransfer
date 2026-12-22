@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="phone_app_confirm_title">
+        <item quantity="one">Update HHTransfer on this phone?</item>
+        <item quantity="other">Update HHTransfer on %1$s phones?</item>
+    </plurals>
+    <plurals name="phone_app_update_phones">
+        <item quantity="one">Update 1 phone</item>
+        <item quantity="other">Update %1$s phones</item>
+    </plurals>
+    <plurals name="phone_app_updating_phones">
+        <item quantity="one">Updating HHTransfer on 1 phone</item>
+        <item quantity="other">Updating HHTransfer on %1$s phones</item>
+    </plurals>
+</resources>

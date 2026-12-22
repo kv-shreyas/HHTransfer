@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
+import com.accord.hhtransfer.domain.model.FileExtensions
 
 /** The vector map form, as typed: numbers stay text until the map is made, so half-typed ones are fine. */
 data class VectorForm(
@@ -222,9 +223,9 @@ class MapGenerationViewModel(
 
     fun removeVectorSource(index: Int) = editVector { it.copy(sources = it.sources.filterIndexed { i, _ -> i != index }) }
 
-    fun chooseTagMapping() = pick("Tag mapping", setOf("xml")) { file -> editVector { it.copy(tagMapping = file) } }
+    fun chooseTagMapping() = pick("Tag mapping", setOf(FileExtensions.XML)) { file -> editVector { it.copy(tagMapping = file) } }
 
-    fun chooseTheme() = pick("Theme", setOf("xml")) { file -> editVector { it.copy(theme = file) } }
+    fun chooseTheme() = pick("Theme", setOf(FileExtensions.XML)) { file -> editVector { it.copy(theme = file) } }
 
     fun addRasterSource() {
         viewModelScope.launch {

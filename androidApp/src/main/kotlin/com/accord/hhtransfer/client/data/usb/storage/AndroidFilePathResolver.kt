@@ -2,6 +2,7 @@ package com.accord.hhtransfer.client.data.usb.storage
 
 import android.os.Environment
 import java.io.File
+import com.accord.hhtransfer.client.domain.constants.Constants
 
 /**
  * Resolves logical file path strings (as sent over the USB command protocol) to
@@ -31,10 +32,10 @@ object AndroidFilePathResolver {
         val externalStorage = Environment.getExternalStorageDirectory()
         val cleanPath = path.trim()
         return when {
-            cleanPath == "/" || cleanPath.isEmpty() || cleanPath == "/sdcard" ->
+            cleanPath == "/" || cleanPath.isEmpty() || cleanPath == Constants.Storage.SDCARD ->
                 externalStorage
-            cleanPath.startsWith("/sdcard/") ->
-                File(externalStorage, cleanPath.removePrefix("/sdcard/").trimStart('/'))
+            cleanPath.startsWith(Constants.Storage.SDCARD_PREFIX) ->
+                File(externalStorage, cleanPath.removePrefix(Constants.Storage.SDCARD_PREFIX).trimStart('/'))
             cleanPath.startsWith("/") ->
                 File(externalStorage, cleanPath.removePrefix("/").trimStart('/'))
             else ->

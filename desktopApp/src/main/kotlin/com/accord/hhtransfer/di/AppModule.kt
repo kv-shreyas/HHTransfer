@@ -130,10 +130,11 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import kotlinx.coroutines.flow.map
 import org.koin.dsl.module
+import com.accord.hhtransfer.domain.model.SmartNavLayout
 
 typealias HostSessions = DesktopUsbSessionManager<DesktopUsbSession, DesktopSessionState>
 
-private const val DEFAULT_REMOTE_PATH = "/sdcard"
+private const val DEFAULT_REMOTE_PATH = SmartNavLayout.SDCARD_ROOT
 /** The SmartNav staging folder: only what Clone sends to the phones. */
 internal val DEFAULT_SMARTNAV_WORKSPACE = File(System.getProperty("user.home"), "Downloads/SmartNavStaging").path
 

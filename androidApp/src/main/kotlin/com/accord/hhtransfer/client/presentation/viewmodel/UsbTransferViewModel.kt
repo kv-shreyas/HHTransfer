@@ -32,6 +32,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
+import com.accord.hhtransfer.client.domain.constants.Constants
+import com.accord.hhtransfer.client.R
 
 /**
  * Presentation ViewModel for Android Client mode.
@@ -56,6 +58,9 @@ class UsbTransferViewModel @Inject constructor(
 
     companion object {
         private const val TAG = "UsbTransferVM"
+
+        /** How long to wait for a USB permission result before checking again. */
+        private val PERMISSION_POLL_TIMEOUT = 250.milliseconds
     }
 
     private val _uiState = MutableStateFlow<UsbUiState>(UsbUiState.Idle)
@@ -77,12 +82,12 @@ class UsbTransferViewModel @Inject constructor(
     fun installAppUpdate(context: android.content.Context) {
         viewModelScope.launch(Dispatchers.IO) {
             val updateDirs = listOf(
-                File(android.os.Environment.getExternalStorageDirectory(), "updateUsbApp"),
-                File("/sdcard/updateUsbApp")
+                File(android.os.Environment.getExternalStorageDirectory(), Constants.SelfUpdate.DIR),
+                File(Constants.Storage.SDCARD, Constants.SelfUpdate.DIR)
             )
 
             // Priority: usb_update_app.apk first, followed by usb_desktop_update.apk
-            val candidateNames = listOf("usb_update_app.apk", "usb_desktop_update.apk")
+            val candidateNames = Constants.SelfUpdate.APK_CANDIDATES
             var apkFile: File? = null
 
             for (dir in updateDirs) {
@@ -100,7 +105,7 @@ class UsbTransferViewModel @Inject constructor(
             if (apkFile == null) {
                 for (dir in updateDirs) {
                     if (dir.exists() && dir.isDirectory) {
-                        val anyApk = dir.listFiles { f -> f.isFile && f.name.endsWith(".apk", ignoreCase = true) }
+                        val anyApk = dir.listFiles { f -> f.isFile && f.name.endsWith(Constants.FileExtensions.APK_SUFFIX, ignoreCase = true) }
                             ?.firstOrNull()
                         if (anyApk != null) {
                             apkFile = anyApk
@@ -111,7 +116,11 @@ class UsbTransferViewModel @Inject constructor(
             }
 
             if (apkFile == null || !apkFile.exists()) {
-                val errorMsg = "Update file not found (expected usb_update_app.apk at /sdcard/updateUsbApp/)"
+                val errorMsg = context.getString(
+                    R.string.update_not_found,
+                    Constants.SelfUpdate.APK_CANDIDATES.first(),
+                    "${Constants.Storage.SDCARD}/${Constants.SelfUpdate.DIR}",
+                )
                 Log.e(TAG, errorMsg)
                 usbLogger.e(TAG, errorMsg)
                 withContext(Dispatchers.Main) {
@@ -128,7 +137,7 @@ class UsbTransferViewModel @Inject constructor(
                     withContext(Dispatchers.Main) {
                         android.widget.Toast.makeText(
                             context,
-                            "Please grant permission to install unknown apps, then retry update.",
+                            context.getString(R.string.update_grant_install_permission),
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                         try {
@@ -185,7 +194,7 @@ class UsbTransferViewModel @Inject constructor(
                 context.startActivity(intent)
                 usbLogger.i(TAG, "Launched installer for: ${apkFile.name}")
             } catch (e: Exception) {
-                val msg = "Update failed: ${e.localizedMessage ?: e.message}"
+                val msg = context.getString(R.string.update_failed, e.localizedMessage ?: e.message.orEmpty())
                 Log.e(TAG, msg, e)
                 usbLogger.e(TAG, msg)
                 withContext(Dispatchers.Main) {
@@ -384,7 +393,7 @@ class UsbTransferViewModel @Inject constructor(
                             isGranted = true
                             break
                         }
-                        val event = withTimeoutOrNull(250.milliseconds) { UsbPermissionBus.flow.firstOrNull() }
+                        val event = withTimeoutOrNull(PERMISSION_POLL_TIMEOUT) { UsbPermissionBus.flow.firstOrNull() }
                         if (event is UsbPermissionEvent.AccessoryGranted && event.accessory.model == accessory.model && event.accessory.manufacturer == accessory.manufacturer) {
                             isGranted = true
                             break
@@ -439,7 +448,7 @@ class UsbTransferViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             // Attempt to send disconnect packet to Desktop Host
             try {
-                withTimeoutOrNull(250.milliseconds) {
+                withTimeoutOrNull(PERMISSION_POLL_TIMEOUT) {
                     channel.sendSecure(byteArrayOf(4.toByte()))
                     delay(50.milliseconds)
                 }
@@ -485,7 +494,7 @@ class UsbTransferViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             if (sendSignal) {
                 try {
-                    withTimeoutOrNull(250.milliseconds) {
+                    withTimeoutOrNull(PERMISSION_POLL_TIMEOUT) {
                         channel.sendSecure(byteArrayOf(4.toByte()))
                         delay(50.milliseconds)
                     }

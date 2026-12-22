@@ -44,6 +44,7 @@ import com.accord.hhtransfer.ui.smartnav.Pill
 import com.accord.hhtransfer.ui.smartnav.Tile
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.domain.model.FileExtensions
 
 /**
  * A saved theme in the Map preview's list. A click shows its map drawn with it; the menu edits it,
@@ -83,7 +84,7 @@ internal fun SavedThemeRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "for ${theme.mapName}.map",
+                "for ${theme.mapName}${FileExtensions.VECTOR_MAP_SUFFIX}",
                 style = CodeTextStyle.copy(fontSize = 11.sp, lineHeight = 15.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

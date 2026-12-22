@@ -34,6 +34,7 @@ import com.accord.hhtransfer.ui.smartnav.SecondaryButton
 import com.accord.hhtransfer.ui.smartnav.Tile
 import com.accord.hhtransfer.ui.smartnav.plural
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
+import com.accord.hhtransfer.domain.model.FileExtensions
 
 @Composable
 internal fun RasterTab(state: MapGenerationUiState, viewModel: MapGenerationViewModel, workDirectory: String, onOpenTools: () -> Unit) {
@@ -57,7 +58,7 @@ internal fun RasterTab(state: MapGenerationUiState, viewModel: MapGenerationView
     Card(Modifier.fillMaxWidth()) {
         CardHeader("2 · Tiles", "How far in and out the map goes, and how its tiles are stored.")
         OutlinedTextField(
-            form.name, { v -> edit { it.copy(name = v) } }, label = { Text("Name") }, suffix = { Text(".mbtiles", style = CodeTextStyle) },
+            form.name, { v -> edit { it.copy(name = v) } }, label = { Text("Name") }, suffix = { Text(FileExtensions.RASTER_MAP_SUFFIX, style = CodeTextStyle) },
             singleLine = true, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -80,7 +81,7 @@ internal fun RasterTab(state: MapGenerationUiState, viewModel: MapGenerationView
 
     LaunchedEffect(form, workDirectory) { viewModel.estimateRaster(workDirectory) }
     GenerateFooter(
-        what = "${form.name.trim().ifEmpty { "Your map" }}.mbtiles",
+        what = "${form.name.trim().ifEmpty { "Your map" }}${FileExtensions.RASTER_MAP_SUFFIX}",
         detail = listOfNotNull(plural(form.sources.size, "image"), "joined".takeIf { form.sources.size > 1 }, "with SmartNav's .json").joinToString(" · "),
         missing = state.missing(setOf(MapTool.Gdal)),
         busy = state.job?.running == true,

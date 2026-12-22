@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_signed_in">Signed in</string>
+    <string name="account_password_decides_role">Sign-in asks for a password alone: the password decides whether you are a User or a Developer.</string>
+    <string name="account_change_password_section">Change password</string>
+    <string name="account_account">Account</string>
+    <string name="account_account_desc">Whose password to change.</string>
+    <string name="account_role_you">%1$s (you)</string>
+    <string name="account_current_password">Current password</string>
+    <string name="account_your_role_password">Your %1$s password</string>
+    <string name="account_new_password">New password</string>
+    <string name="account_new_role_password">New %1$s password</string>
+    <string name="account_password_rules">At least %1$s characters, and not another account's password.</string>
+    <string name="account_confirm_password">Confirm new password</string>
+    <string name="account_change_password">Change password</string>
+    <string name="account_other_needs_new_password">The %1$s will need the new password the next time they sign in.</string>
+</resources>

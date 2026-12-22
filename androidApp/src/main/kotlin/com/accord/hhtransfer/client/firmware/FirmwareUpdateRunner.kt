@@ -26,6 +26,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import com.accord.hhtransfer.client.domain.constants.Constants
 
 /** How a receiver firmware update ended. [firmwareVersion] is the file's, as its header states it. */
 data class FirmwareRunResult(val outcome: Outcome, val message: String, val firmwareVersion: String = "") {
@@ -198,7 +199,7 @@ class FirmwareUpdateRunner @Inject constructor(
 
         /** Log progress within a step every this many percent, so the log shows movement without flooding. */
         const val PROGRESS_LOG_STEP = 10
-        const val SMARTNAV_PACKAGE = "com.example.smartnav_v3"
+        const val SMARTNAV_PACKAGE = Constants.SmartNav.PACKAGE
 
         /** SmartNav_V3 Constants.FileConstants.MIN_BATTERY_PERCENTAGE. */
         const val MIN_BATTERY_PERCENT = 10
