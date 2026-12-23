@@ -113,6 +113,8 @@ import com.accord.hhtransfer.resources.login_sign_in
 import com.accord.hhtransfer.resources.login_signing_in
 import com.accord.hhtransfer.resources.login_welcome
 import com.accord.hhtransfer.ui.components.BrandLogo
+import com.accord.hhtransfer.ui.components.HHTransferIcon
+import com.accord.hhtransfer.ui.theme.brandHeadingFont
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.max
@@ -131,9 +133,6 @@ import com.accord.hhtransfer.resources.inter_bold
 import com.accord.hhtransfer.resources.inter_medium
 import com.accord.hhtransfer.resources.inter_regular
 import com.accord.hhtransfer.resources.inter_semibold
-import com.accord.hhtransfer.resources.space_grotesk_bold
-import com.accord.hhtransfer.resources.space_grotesk_medium
-import com.accord.hhtransfer.resources.space_grotesk_semibold
 import org.jetbrains.compose.resources.Font
 
 // The sign-in scene's colours: deep teal ground, mint accent, as in the design's "Sign in" artboard.
@@ -159,11 +158,7 @@ private class LoginFonts(val heading: FontFamily, val body: FontFamily)
 
 @Composable
 private fun rememberLoginFonts(): LoginFonts {
-    val heading = FontFamily(
-        Font(Res.font.space_grotesk_medium, FontWeight.Medium),
-        Font(Res.font.space_grotesk_semibold, FontWeight.SemiBold),
-        Font(Res.font.space_grotesk_bold, FontWeight.Bold),
-    )
+    val heading = brandHeadingFont()
     val body = FontFamily(
         Font(Res.font.inter_regular, FontWeight.Normal),
         Font(Res.font.inter_medium, FontWeight.Medium),
@@ -503,48 +498,6 @@ private fun AppWordmark(fonts: LoginFonts, sizes: LoginSizes, modifier: Modifier
                 letterSpacing = 0.02.em,
             )
             Box(Modifier.size(width = sizes.dp(56f * shrink), height = 3.dp).background(Mint, RoundedCornerShape(2.dp)))
-        }
-    }
-}
-
-/** The app icon: a computer sending to a handheld, on a dark teal tile with faint contours. Drawn in a 92×92 box. */
-@Composable
-private fun HHTransferIcon(modifier: Modifier = Modifier) {
-    Canvas(modifier.semantics { contentDescription = "HHTransfer" }) {
-        val s = size.minDimension / 92f
-        withTransform({
-            scale(s, s, pivot = Offset.Zero)
-            translate(-4f, -4f)
-        }) {
-            val tile = Path().apply {
-                addRoundRect(androidx.compose.ui.geometry.RoundRect(4f, 4f, 96f, 96f, CornerRadius(22f)))
-            }
-            drawPath(tile, Brush.linearGradient(listOf(Color(0xFF17493F), Color(0xFF0B1F1C)), start = Offset(4f, 4f), end = Offset(96f, 96f)))
-            clipPath(tile) {
-                for (i in 0 until 6) {
-                    val rx = 14f + 11f * i
-                    val ry = 9f + 8f * i
-                    drawOval(Color.White.copy(alpha = 0.06f), Offset(72f - rx, 78f - ry), Size(rx * 2, ry * 2), style = Stroke(width = 1.2f))
-                }
-                val line = Stroke(width = 3f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                // The computer.
-                drawRoundRect(Color.White, Offset(20f, 30f), Size(38f, 28f), CornerRadius(4f), style = Stroke(width = 3f))
-                drawLine(Color.White, Offset(30f, 66f), Offset(48f, 66f), strokeWidth = 3f, cap = StrokeCap.Round)
-                drawLine(Color.White, Offset(39f, 58f), Offset(39f, 66f), strokeWidth = 3f, cap = StrokeCap.Round)
-                // The handheld.
-                drawRoundRect(Ground, Offset(64f, 36f), Size(18f, 32f), CornerRadius(4f))
-                drawRoundRect(Mint, Offset(64f, 36f), Size(18f, 32f), CornerRadius(4f), style = Stroke(width = 3f))
-                drawCircle(Mint, radius = 1.8f, center = Offset(73f, 62f))
-                // Data on its way: dots, then an arrowhead.
-                for (x in listOf(30f, 36f, 42f, 48f)) drawCircle(Mint, radius = 1.5f, center = Offset(x, 44f))
-                val arrow = Path().apply {
-                    moveTo(44f, 40f)
-                    lineTo(49f, 44f)
-                    lineTo(44f, 48f)
-                }
-                drawPath(arrow, Mint, style = line)
-            }
-            drawRoundRect(Color.White.copy(alpha = 0.14f), Offset(4.5f, 4.5f), Size(91f, 91f), CornerRadius(21.5f), style = Stroke(width = 1f))
         }
     }
 }

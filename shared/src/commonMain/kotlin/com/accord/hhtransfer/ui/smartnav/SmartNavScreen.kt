@@ -157,6 +157,24 @@ fun SmartNavScreen(
     TaskResultDialogs(state, onOpenTransfers)
 
     Column(Modifier.fillMaxSize()) {
+        // The Overview's own dark band carries the title, the devices and the staging folder, and it runs
+        // edge to edge, so it has no bar above it and scrolls by itself.
+        if (page == SmartNavPage.Overview) {
+            OverviewPage(
+                state, formatter, open, onOpenTransfers, navigationState, tracksState, onOpenSettings,
+                onToggleTarget = viewModel::toggleTarget,
+                onTickAll = viewModel::selectAllTargets,
+                onUntickAll = viewModel::clearTargets,
+                activeTransfers = activeTransfers,
+                banners = {
+                    state.error?.let { ErrorBanner(it.asString(), onDismiss = viewModel::dismissMessage) }
+                    state.message?.let { Message(it.asString(), viewModel::dismissMessage) }
+                    if (state.isWorking) LinearProgressIndicator(Modifier.fillMaxWidth())
+                },
+                modifier = Modifier.weight(1f),
+            )
+            return@Column
+        }
         TopBar(
             page, state, activeTransfers, onOpen = goUp, onOpenTransfers = onOpenTransfers,
             onToggleTarget = viewModel::toggleTarget, onTickAll = viewModel::selectAllTargets, onUntickAll = viewModel::clearTargets,
@@ -191,8 +209,8 @@ fun SmartNavScreen(
         }
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
             Column(
-                // The Overview may use more of the window; task pages keep a readable width.
-                Modifier.widthIn(max = if (page == SmartNavPage.Overview) 1600.dp else 1120.dp).fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 28.dp, bottom = 48.dp),
+                // Task pages keep a readable width.
+                Modifier.widthIn(max = 1120.dp).fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 28.dp, bottom = 48.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 state.error?.let { ErrorBanner(it.asString(), onDismiss = viewModel::dismissMessage) }
@@ -201,8 +219,7 @@ fun SmartNavScreen(
                 val backLabel = stringResource(page.parent?.takeIf { it != SmartNavPage.Overview }?.title ?: SmartNavPage.Overview.title)
                 CompositionLocalProvider(LocalBackLabel provides backLabel) {
                 when (page) {
-                    SmartNavPage.Overview -> OverviewPage(state, formatter, open, onOpenTransfers, navigationState, tracksState, onOpenSettings)
-                    SmartNavPage.MapPreview, SmartNavPage.MapGeneration, SmartNavPage.Navigation, SmartNavPage.Tracks, SmartNavPage.DeviceManagement -> Unit
+                    SmartNavPage.Overview, SmartNavPage.MapPreview, SmartNavPage.MapGeneration, SmartNavPage.Navigation, SmartNavPage.Tracks, SmartNavPage.DeviceManagement -> Unit
                     SmartNavPage.Clone -> ClonePage(state, viewModel, back, onOpenTransfers, onOpenSettings)
                     SmartNavPage.Maps -> MapsPage(
                         state, formatter, back, onOpenTransfers,

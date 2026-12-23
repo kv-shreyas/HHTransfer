@@ -4,4 +4,20 @@
         <item quantity="one">%1$s password is still the default.</item>
         <item quantity="other">%1$s passwords are still the default.</item>
     </plurals>
+    <plurals name="overview_devices_connected">
+        <item quantity="one">%1$s device connected</item>
+        <item quantity="other">%1$s devices connected</item>
+    </plurals>
+    <plurals name="overview_unit_map_sets">
+        <item quantity="one">map set</item>
+        <item quantity="other">map sets</item>
+    </plurals>
+    <plurals name="overview_unit_folders">
+        <item quantity="one">folder</item>
+        <item quantity="other">folders</item>
+    </plurals>
+    <plurals name="overview_transfers_running">
+        <item quantity="one">%1$s transfer running</item>
+        <item quantity="other">%1$s transfers running</item>
+    </plurals>
 </resources>

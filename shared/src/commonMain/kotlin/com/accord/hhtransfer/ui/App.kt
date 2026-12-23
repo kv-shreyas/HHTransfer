@@ -19,7 +19,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
@@ -68,8 +67,6 @@ import com.accord.hhtransfer.ui.auth.LoginScreen
 import com.accord.hhtransfer.ui.auth.SignedIn
 import com.accord.hhtransfer.ui.command.CommandScreen
 import androidx.compose.runtime.CompositionLocalProvider
-import com.accord.hhtransfer.ui.connection.ConnectionPanel
-import com.accord.hhtransfer.ui.connection.SidebarTargets
 import com.accord.hhtransfer.ui.dock.DockSide
 import com.accord.hhtransfer.ui.dock.SidebarLayout
 import com.accord.hhtransfer.ui.dock.SidebarLayoutStore
@@ -157,7 +154,6 @@ fun App(
     val flashStation by flashStationViewModel.state.collectAsState()
     // The one source of SmartNav's target phones: the sidebar ticks them, SmartNavViewModel keeps them.
     val smartNav by smartNavViewModel.state.collectAsState()
-    val targetIds by remember { derivedStateOf { smartNav.targetDeviceIds } }
     val darkTheme = when (settings.settings.themeMode) {
         ThemeMode.System -> isSystemInDarkTheme()
         ThemeMode.Light -> false
@@ -170,9 +166,9 @@ fun App(
     val transfersByDevice = remember(transfers) { transfers.byDevice().associateBy { it.deviceId } }
     var destination by remember { mutableStateOf(Destination.Files) }
     var layout by remember { mutableStateOf(SidebarLayoutStore.load()) }
-    fun changeLayout(next: SidebarLayout, persist: Boolean = true) {
+    fun changeLayout(next: SidebarLayout) {
         layout = next
-        if (persist) SidebarLayoutStore.save(next)
+        SidebarLayoutStore.save(next)
     }
 
     LaunchedEffect(activeDevice?.id) {
@@ -244,8 +240,6 @@ fun App(
                         DockedSidebar(
                             layout = layout,
                             onLayoutChange = { changeLayout(it) },
-                            onResize = { changeLayout(it, persist = false) },
-                            onResizeDone = { SidebarLayoutStore.save(layout) },
                             selected = shown,
                             activeTransfers = activeTransfers,
                             connection = connection,
@@ -254,27 +248,10 @@ fun App(
                             onOpenFlashStation = flashStationViewModel::open,
                             onNavigate = navigate,
                             onSelectDevice = connectionViewModel::selectDevice,
-                        ) {
-                            ConnectionPanel(
-                                state = connection,
-                                onSelectDevice = connectionViewModel::selectDevice,
-                                onConnect = connectionViewModel::connect,
-                                onConnectAll = connectionViewModel::connectAll,
-                                onDisconnect = connectionViewModel::disconnect,
-                                modifier = Modifier.weight(1f),
-                                transfers = transfersByDevice,
-                                targets = if (shown == Destination.SmartNav) {
-                                    SidebarTargets(
-                                        ticked = targetIds,
-                                        onToggle = smartNavViewModel::toggleTarget,
-                                        onTickAll = smartNavViewModel::selectAllTargets,
-                                        onUntickAll = smartNavViewModel::clearTargets,
-                                    )
-                                } else {
-                                    null
-                                },
-                            )
-                        }
+                            onConnect = connectionViewModel::connect,
+                            onConnectAll = connectionViewModel::connectAll,
+                            onDisconnect = connectionViewModel::disconnect,
+                        )
                     }
                     if (layout.side == DockSide.Left) sidebar()
                     Box(Modifier.weight(1f).fillMaxHeight()) {

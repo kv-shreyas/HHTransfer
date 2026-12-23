@@ -1,9 +1,5 @@
 package com.accord.hhtransfer.ui.dock
 
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import java.awt.Cursor
 import java.util.prefs.Preferences
 
 internal actual object SidebarLayoutStore {
@@ -16,5 +12,3 @@ internal actual object SidebarLayoutStore {
         runCatching { prefs?.put(KEY, layout.encode()) }
     }
 }
-
-internal actual fun Modifier.horizontalResizeCursor(): Modifier = pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))

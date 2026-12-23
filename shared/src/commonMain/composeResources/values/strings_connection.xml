@@ -1,27 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="connection_devices">Devices</string>
     <string name="connection_unlock_hint">Unlock each phone and open the client app…</string>
     <string name="connection_connect_all">Connect all (%1$s)</string>
-    <string name="connection_encrypted_count">%1$s encrypted</string>
-    <string name="connection_no_phones">No phones found</string>
-    <string name="connection_no_phones_hint">Connect one with a USB cable.</string>
-    <string name="connection_status_active">Active</string>
-    <string name="connection_status_connected">Connected</string>
-    <string name="connection_status_connecting">Connecting…</string>
-    <string name="connection_status_failed">Couldn't connect</string>
-    <string name="connection_status_accessory">Accessory mode</string>
-    <string name="connection_status_not_connected">Not connected</string>
     <string name="connection_disconnect">Disconnect</string>
     <string name="connection_connect">Connect</string>
-    <string name="connection_send_to_phone">Send to this phone</string>
-    <string name="connection_no_target">No target ticked</string>
-    <string name="connection_target_count">%1$s of %2$s targets</string>
-    <string name="connection_untick_all">Untick all</string>
-    <string name="connection_tick_all">Tick all</string>
-    <string name="connection_sending">Sending</string>
     <string name="connection_fetching">Fetching</string>
-    <string name="connection_waiting_to_start">Waiting to start</string>
-    <string name="connection_batch_position">%1$s of %2$s</string>
-    <string name="connection_queued_count">%1$s queued</string>
 </resources>
