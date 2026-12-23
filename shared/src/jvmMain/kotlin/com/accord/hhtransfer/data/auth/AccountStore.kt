@@ -26,6 +26,13 @@ interface WritableAccountStore : AccountStore {
  * [com.accord.hhtransfer.domain.usecase.ChangePasswordUseCase].
  */
 object BuiltInAccounts : AccountStore {
+
+    /*Close the app, then delete the saved entries on that computer:
+
+- Linux: rm -r ~/.java/.userPrefs/com/accord/hhtransfer/accounts
+- Windows: delete the registry key HKEY_CURRENT_USER\Software\JavaSoft\Prefs\com\accord\hhtransfer\accounts
+- macOS: the entries are in ~/Library/Preferences/com.apple.java.util.prefs.plist under that node. Remove that node,
+    or run a short Java snippet: Preferences.userRoot().node("com/accord/hhtransfer/accounts").removeNode()*/
     private val accounts = mapOf(
         UserRole.User to StoredAccount(
             UserRole.User,
