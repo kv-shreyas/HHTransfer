@@ -45,6 +45,16 @@ import com.accord.hhtransfer.presentation.common.labelRes
 import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.gen_not_ready_yet
+import com.accord.hhtransfer.resources.common_change
+import com.accord.hhtransfer.resources.common_choose
+import com.accord.hhtransfer.resources.common_remove
+import com.accord.hhtransfer.resources.gen_generate
+import com.accord.hhtransfer.resources.gen_set_up_tools
+import com.accord.hhtransfer.resources.gen_take_out
+import com.accord.hhtransfer.resources.gen_takes_computer_roughly_estimate_learns
+import com.accord.hhtransfer.resources.gen_duration_hours
+import com.accord.hhtransfer.resources.gen_duration_minutes
+import com.accord.hhtransfer.resources.gen_duration_under_minute
 
 @Composable
 internal fun GenerateFooter(
@@ -63,16 +73,16 @@ internal fun GenerateFooter(
                 Box(Modifier.weight(1f)) {
                     InfoCallout(stringResource(Res.string.gen_not_ready_yet, missing.map { stringResource(it.labelRes) }.joinToString()), tone = HHTheme.colors.warning, icon = Icons.Outlined.WarningAmber)
                 }
-                TextAction("Set up tools", onOpenTools)
+                TextAction(stringResource(Res.string.gen_set_up_tools), onOpenTools)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(what, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Muted(detail)
-                estimate?.let { Muted("Takes ${duration(it)} on this computer, roughly. The estimate learns from each map made.") }
+                estimate?.let { Muted(stringResource(Res.string.gen_takes_computer_roughly_estimate_learns, duration(it))) }
             }
-            PrimaryButton("Generate", onGenerate, enabled = missing.isEmpty() && !busy, icon = Icons.Outlined.PlayArrow, busy = busy)
+            PrimaryButton(stringResource(Res.string.gen_generate), onGenerate, enabled = missing.isEmpty() && !busy, icon = Icons.Outlined.PlayArrow, busy = busy)
         }
     }
 }
@@ -90,7 +100,7 @@ internal fun SourceRow(file: LocalPath, onRemove: () -> Unit, extra: @Composable
             Text(file.path, style = CodeTextStyle.copy(fontSize = 11.sp, lineHeight = 15.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         extra()
-        TooltipIconButton(Icons.Outlined.Close, "Take ${file.name} out", onRemove)
+        TooltipIconButton(Icons.Outlined.Close, stringResource(Res.string.gen_take_out, file.name), onRemove)
     }
 }
 
@@ -101,8 +111,8 @@ internal fun FileChoice(label: String, file: LocalPath?, help: String, onChoose:
             Text(label, style = MaterialTheme.typography.labelLarge)
             Text(file?.path ?: help, style = if (file != null) CodeTextStyle.copy(fontSize = 12.sp) else MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        SecondaryButton(if (file == null) "Choose…" else "Change…", onChoose, icon = Icons.Outlined.FolderOpen)
-        if (file != null) TextAction("Remove", onClear)
+        SecondaryButton(if (file == null) stringResource(Res.string.common_choose) else stringResource(Res.string.common_change), onChoose, icon = Icons.Outlined.FolderOpen)
+        if (file != null) TextAction(stringResource(Res.string.common_remove), onClear)
     }
 }
 
@@ -136,11 +146,12 @@ internal fun NumberField(label: String, value: String, modifier: Modifier, place
 }
 
 /** A number of seconds as people say it: "under a minute", "about 25 minutes", "about 2 h 10 min". */
+@Composable
 internal fun duration(seconds: Long): String = when {
-    seconds < 60 -> "under a minute"
-    seconds < 3_600 -> "about ${(seconds + 30) / 60} min"
+    seconds < 60 -> stringResource(Res.string.gen_duration_under_minute)
+    seconds < 3_600 -> stringResource(Res.string.gen_duration_minutes, (seconds + 30) / 60)
     else -> {
         val minutes = (seconds + 30) / 60
-        "about ${minutes / 60} h ${minutes % 60} min"
+        stringResource(Res.string.gen_duration_hours, minutes / 60, minutes % 60)
     }
 }

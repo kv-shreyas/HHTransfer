@@ -64,9 +64,38 @@ import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.Tone
 import com.accord.hhtransfer.presentation.common.asString
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.common_dismiss
+import com.accord.hhtransfer.resources.devices_choose_phone
+import com.accord.hhtransfer.resources.devices_computer
+import com.accord.hhtransfer.resources.devices_connect_phone_usb_cable_data
+import com.accord.hhtransfer.resources.devices_connected_devices
+import com.accord.hhtransfer.resources.devices_device_management
+import com.accord.hhtransfer.resources.devices_disconnected
+import com.accord.hhtransfer.resources.devices_edits_saved_straight_away
+import com.accord.hhtransfer.resources.devices_more
+import com.accord.hhtransfer.resources.devices_no_phones_connected
+import com.accord.hhtransfer.resources.devices_nothing_saved_computer_unless_you
+import com.accord.hhtransfer.resources.devices_phones_data_cleared_when_unplugged
+import com.accord.hhtransfer.resources.devices_pick_one_connected_phones_above
+import com.accord.hhtransfer.resources.count_phone
+import com.accord.hhtransfer.resources.devices_connected
+import com.accord.hhtransfer.resources.devices_fetch_phones_database_smartnav_folders
+import com.accord.hhtransfer.resources.devices_none
+import com.accord.hhtransfer.resources.devices_open
+import com.accord.hhtransfer.resources.devices_open_work_directory
+import com.accord.hhtransfer.resources.devices_waiting_phone
+import com.accord.hhtransfer.resources.devices_computer_description
+import com.accord.hhtransfer.resources.devices_tab_database
+import com.accord.hhtransfer.resources.devices_tab_files
+import org.jetbrains.compose.resources.StringResource
 
 /** The two halves of each Device management screen. */
-internal enum class DeviceManagementTab(val title: String) { Database("Database"), Files("Files") }
+internal enum class DeviceManagementTab(val title: StringResource) {
+    Database(Res.string.devices_tab_database),
+    Files(Res.string.devices_tab_files),
+}
 
 /** Where Device management is: the two cards, or one of the screens they open. */
 private enum class DeviceScreen { Home, ThisComputer, ConnectedDevices }
@@ -124,25 +153,25 @@ internal fun DeviceManagementPage(
         ) {
             when (screen) {
                 DeviceScreen.Home -> Home(dbState, workDirectory, onBack, open)
-                DeviceScreen.ThisComputer -> CompositionLocalProvider(LocalBackLabel provides "Device management") {
+                DeviceScreen.ThisComputer -> CompositionLocalProvider(LocalBackLabel provides stringResource(Res.string.devices_device_management)) {
                     PageHeading(
-                        Icons.Outlined.Computer, HHTheme.colors.info, "This Computer",
-                        "Edits are saved straight away.",
+                        Icons.Outlined.Computer, HHTheme.colors.info, stringResource(Res.string.devices_computer),
+                        stringResource(Res.string.devices_edits_saved_straight_away),
                     ) { screen = DeviceScreen.Home }
                     ManagementTabs(tab, { tab = it }, dbState, fileState, database, files, formatter)
                 }
-                DeviceScreen.ConnectedDevices -> CompositionLocalProvider(LocalBackLabel provides "Device management") {
+                DeviceScreen.ConnectedDevices -> CompositionLocalProvider(LocalBackLabel provides stringResource(Res.string.devices_device_management)) {
                     PageHeading(
-                        Icons.Outlined.PhoneAndroid, HHTheme.colors.info, "Connected devices",
-                        "Nothing is saved to this computer unless you choose to.",
+                        Icons.Outlined.PhoneAndroid, HHTheme.colors.info, stringResource(Res.string.devices_connected_devices),
+                        stringResource(Res.string.devices_nothing_saved_computer_unless_you),
                     ) { screen = DeviceScreen.Home }
                     PhonePicker(dbState) { selectSource(DataSource.Phone(it)) }
                     when {
                         dbState.devices.isEmpty() && dbState.source !is DataSource.Phone -> EmptyState(
-                            Icons.Outlined.PhonelinkErase, "No phones connected",
-                            "Connect a phone with a USB cable. Its data is fetched as soon as it is connected and chosen here.",
+                            Icons.Outlined.PhonelinkErase, stringResource(Res.string.devices_no_phones_connected),
+                            stringResource(Res.string.devices_connect_phone_usb_cable_data),
                         )
-                        dbState.source !is DataSource.Phone -> EmptyState(Icons.Outlined.PhoneAndroid, "Choose a phone", "Pick one of the connected phones above.")
+                        dbState.source !is DataSource.Phone -> EmptyState(Icons.Outlined.PhoneAndroid, stringResource(Res.string.devices_choose_phone), stringResource(Res.string.devices_pick_one_connected_phones_above))
                         else -> ManagementTabs(tab, { tab = it }, dbState, fileState, database, files, formatter)
                     }
                 }
@@ -157,7 +186,7 @@ internal fun DeviceManagementPage(
 private fun Home(dbState: DeviceDatabaseUiState, workDirectory: String, onBack: () -> Unit, open: (DeviceScreen) -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         PageHeading(
-            Icons.Outlined.PhonelinkSetup, HHTheme.colors.info, "Device management",
+            Icons.Outlined.PhonelinkSetup, HHTheme.colors.info, stringResource(Res.string.devices_device_management),
             null,
             onBack,
         )
@@ -167,10 +196,10 @@ private fun Home(dbState: DeviceDatabaseUiState, workDirectory: String, onBack: 
                     ManagementCard(
                         icon = Icons.Outlined.Computer,
                         tone = HHTheme.colors.transferTile,
-                        title = "This Computer",
-                        description = "The work directory on this computer: its smartnav.db with waypoints, routes and zones, fetched tracks, and files saved from phones.",
+                        title = stringResource(Res.string.devices_computer),
+                        description = stringResource(Res.string.devices_computer_description),
                         lines = listOf(workDirectory),
-                        action = "Open the work directory",
+                        action = stringResource(Res.string.devices_open_work_directory),
                     ) { open(DeviceScreen.ThisComputer) }
                 },
                 {
@@ -178,19 +207,19 @@ private fun Home(dbState: DeviceDatabaseUiState, workDirectory: String, onBack: 
                     ManagementCard(
                         icon = Icons.Outlined.PhoneAndroid,
                         tone = HHTheme.colors.updatesTile,
-                        title = "Connected devices",
-                        description = "Fetch a phone's database and SmartNav folders to look at and edit. Fetched data stays off this computer unless you save it here.",
-                        lines = if (devices.isEmpty()) listOf("No phones connected") else devices.map { it.label },
-                        action = if (devices.isEmpty()) "Waiting for a phone" else "Open ${plural(devices.size, "phone")}",
+                        title = stringResource(Res.string.devices_connected_devices),
+                        description = stringResource(Res.string.devices_fetch_phones_database_smartnav_folders),
+                        lines = if (devices.isEmpty()) listOf(stringResource(Res.string.devices_no_phones_connected)) else devices.map { it.label },
+                        action = if (devices.isEmpty()) stringResource(Res.string.devices_waiting_phone) else stringResource(Res.string.devices_open, countOf(Res.plurals.count_phone, devices.size)),
                         badge = {
-                            if (devices.isEmpty()) Pill("None", HHTheme.colors.neutral) else Pill("${devices.size} connected", HHTheme.colors.success, dot = true)
+                            if (devices.isEmpty()) Pill(stringResource(Res.string.devices_none), HHTheme.colors.neutral) else Pill(stringResource(Res.string.devices_connected, devices.size), HHTheme.colors.success, dot = true)
                         },
                     ) { open(DeviceScreen.ConnectedDevices) }
                 },
             )
         }
         InfoCallout(
-            "A phone's data is cleared when it is unplugged. To keep it, use Save or Copy to this computer.",
+            stringResource(Res.string.devices_phones_data_cleared_when_unplugged),
         )
     }
 }
@@ -234,7 +263,7 @@ private fun ManagementCard(
                 lines.take(2).forEach {
                     Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (lines.size > 2) Muted("and ${lines.size - 2} more")
+                if (lines.size > 2) Muted(stringResource(Res.string.devices_more, lines.size - 2))
             }
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
@@ -262,7 +291,7 @@ private fun PhoneChip(label: String, connected: Boolean, selected: Boolean, onCl
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(if (connected) label else "$label · disconnected") },
+        label = { Text(if (connected) label else stringResource(Res.string.devices_disconnected, label)) },
         leadingIcon = {
             Box {
                 Icon(Icons.Outlined.PhoneAndroid, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -293,7 +322,7 @@ private fun ColumnScope.ManagementTabs(
                 onClick = { onTab(item) },
                 shape = SegmentedButtonDefaults.itemShape(i, DeviceManagementTab.entries.size),
                 modifier = Modifier.height(38.dp),
-            ) { Text(item.title, style = MaterialTheme.typography.labelLarge) }
+            ) { Text(stringResource(item.title), style = MaterialTheme.typography.labelLarge) }
         }
     }
     val onDatabase = tab == DeviceManagementTab.Database
@@ -316,6 +345,6 @@ internal fun NoticeBanner(text: String, onDismiss: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, style = MaterialTheme.typography.bodyMedium, color = HHTheme.colors.success.content, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
-        TooltipIconButton(Icons.Outlined.Close, "Dismiss", onDismiss, tint = HHTheme.colors.success.content)
+        TooltipIconButton(Icons.Outlined.Close, stringResource(Res.string.common_dismiss), onDismiss, tint = HHTheme.colors.success.content)
     }
 }

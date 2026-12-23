@@ -36,6 +36,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.common_dismiss
 
 /** Icon button with a tooltip. [label] is also what screen readers announce. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -148,7 +151,7 @@ fun ErrorBanner(message: String, onDismiss: (() -> Unit)? = null) {
             Icon(Icons.Outlined.ErrorOutline, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
             onDismiss?.let {
-                TooltipIconButton(Icons.Outlined.Close, "Dismiss", it, tint = MaterialTheme.colorScheme.onErrorContainer)
+                TooltipIconButton(Icons.Outlined.Close, stringResource(Res.string.common_dismiss), it, tint = MaterialTheme.colorScheme.onErrorContainer)
             }
         }
     }

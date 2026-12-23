@@ -1,5 +1,7 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.presentation.common.labelRes
+import com.accord.hhtransfer.presentation.common.descriptionRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -225,8 +227,8 @@ private fun PackageName(pkg: SmartNavPackage, modifier: Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Tile(pkg.icon, pkg.tone, size = 36.dp)
         Column(Modifier.weight(1f)) {
-            Text(pkg.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(pkg.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(pkg.labelRes), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(pkg.descriptionRes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

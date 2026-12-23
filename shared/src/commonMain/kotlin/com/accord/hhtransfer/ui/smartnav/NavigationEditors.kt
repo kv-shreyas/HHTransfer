@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.presentation.common.labelRes
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.border
@@ -62,34 +63,63 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 import org.jetbrains.compose.resources.painterResource
 import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.count_point
+import com.accord.hhtransfer.resources.count_route
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.common_cancel
+import com.accord.hhtransfer.resources.navpage_add_waypoint
+import com.accord.hhtransfer.resources.navpage_altitude_m
+import com.accord.hhtransfer.resources.navpage_category
+import com.accord.hhtransfer.resources.navpage_close_without_saving
+import com.accord.hhtransfer.resources.navpage_decimal_degrees_wgs_84_click
+import com.accord.hhtransfer.resources.navpage_delete_2
+import com.accord.hhtransfer.resources.navpage_deleted_waypoint
+import com.accord.hhtransfer.resources.navpage_edit_route
+import com.accord.hhtransfer.resources.navpage_edit_waypoint
+import com.accord.hhtransfer.resources.navpage_latitude
+import com.accord.hhtransfer.resources.navpage_longitude
+import com.accord.hhtransfer.resources.navpage_move_down
+import com.accord.hhtransfer.resources.navpage_move_up
+import com.accord.hhtransfer.resources.navpage_moving_re_measures_them
+import com.accord.hhtransfer.resources.navpage_name
+import com.accord.hhtransfer.resources.navpage_new_point_saved
+import com.accord.hhtransfer.resources.navpage_new_route
+import com.accord.hhtransfer.resources.navpage_new_waypoint
+import com.accord.hhtransfer.resources.navpage_no_points_yet_click_waypoints
+import com.accord.hhtransfer.resources.navpage_note
+import com.accord.hhtransfer.resources.navpage_remove_from_route
+import com.accord.hhtransfer.resources.navpage_save
+import com.accord.hhtransfer.resources.navpage_show_smartnavs_map
+import com.accord.hhtransfer.resources.navpage_symbol
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ColumnScope.WaypointEditor(draft: WaypointDraft, state: NavigationUiState, viewModel: NavigationDataViewModel) {
     val problem = viewModel.waypointProblem(draft)?.toUiText()?.asString()
     val nameProblem = NavigationRules.nameProblem(draft.name, state.takenWaypointNames(draft.id))?.toUiText()?.asString()
-    EditorHeader(if (draft.isNew) "New waypoint" else "Edit waypoint", viewModel::closeEditor)
+    EditorHeader(if (draft.isNew) stringResource(Res.string.navpage_new_waypoint) else stringResource(Res.string.navpage_edit_waypoint), viewModel::closeEditor)
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Field("Name", draft.name, { v -> viewModel.updateWaypointDraft { it.copy(name = v) } }, error = nameProblem.takeIf { draft.name.isNotEmpty() })
+        Field(stringResource(Res.string.navpage_name), draft.name, { v -> viewModel.updateWaypointDraft { it.copy(name = v) } }, error = nameProblem.takeIf { draft.name.isNotEmpty() })
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field("Latitude", draft.latitude, { v -> viewModel.updateWaypointDraft { it.copy(latitude = v) } }, Modifier.weight(1f), code = true)
-            Field("Longitude", draft.longitude, { v -> viewModel.updateWaypointDraft { it.copy(longitude = v) } }, Modifier.weight(1f), code = true)
+            Field(stringResource(Res.string.navpage_latitude), draft.latitude, { v -> viewModel.updateWaypointDraft { it.copy(latitude = v) } }, Modifier.weight(1f), code = true)
+            Field(stringResource(Res.string.navpage_longitude), draft.longitude, { v -> viewModel.updateWaypointDraft { it.copy(longitude = v) } }, Modifier.weight(1f), code = true)
         }
-        Field("Altitude (m)", draft.altitude, { v -> viewModel.updateWaypointDraft { it.copy(altitude = v) } }, code = true)
-        Muted("Decimal degrees (WGS 84). Click the map or drag the marker.")
+        Field(stringResource(Res.string.navpage_altitude_m), draft.altitude, { v -> viewModel.updateWaypointDraft { it.copy(altitude = v) } }, code = true)
+        Muted(stringResource(Res.string.navpage_decimal_degrees_wgs_84_click))
 
-        Text("Category", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.navpage_category), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             WaypointCategory.entries.forEach { category ->
                 FilterChip(
                     draft.category == category,
                     onClick = { viewModel.updateWaypointDraft { it.copy(category = category, subCategory = category.subCategories.first()) } },
-                    label = { Text(category.title) },
+                    label = { Text(stringResource(category.labelRes)) },
                     leadingIcon = { Icon(category.icon, contentDescription = null, tint = category.color, modifier = Modifier.size(16.dp)) },
                 )
             }
         }
-        Text("Symbol", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.navpage_symbol), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             draft.category.subCategories.forEach { name ->
                 SymbolChoice(name, draft.category, selected = draft.subCategory == name) {
@@ -98,12 +128,12 @@ internal fun ColumnScope.WaypointEditor(draft: WaypointDraft, state: NavigationU
             }
         }
 
-        Field("Note", draft.note, { v -> viewModel.updateWaypointDraft { it.copy(note = v) } }, singleLine = false)
-        SwitchRow("Show on SmartNav's map", draft.isOnMap) { v -> viewModel.updateWaypointDraft { it.copy(isOnMap = v) } }
+        Field(stringResource(Res.string.navpage_note), draft.note, { v -> viewModel.updateWaypointDraft { it.copy(note = v) } }, singleLine = false)
+        SwitchRow(stringResource(Res.string.navpage_show_smartnavs_map), draft.isOnMap) { v -> viewModel.updateWaypointDraft { it.copy(isOnMap = v) } }
 
         if (!draft.isNew) {
             val routes = state.data?.routesUsing(draft.id).orEmpty()
-            if (routes.isNotEmpty()) Muted("In ${plural(routes.size, "route")}: ${routes.joinToString { it.name }}. Moving it re-measures them.")
+            if (routes.isNotEmpty()) Muted(stringResource(Res.string.navpage_moving_re_measures_them, countOf(Res.plurals.count_route, routes.size), routes.joinToString { it.name }))
         }
     }
     EditorFooter(
@@ -121,21 +151,21 @@ internal fun ColumnScope.RouteEditor(draft: RouteDraft, state: NavigationUiState
     val problem = viewModel.routeProblem(draft)?.toUiText()?.asString()
     val nameProblem = NavigationRules.nameProblem(draft.name, state.takenRouteNames(draft.id))?.toUiText()?.asString()
     val points = state.draftPoints(draft)
-    EditorHeader(if (draft.isNew) "New route" else "Edit route", viewModel::closeEditor)
+    EditorHeader(if (draft.isNew) stringResource(Res.string.navpage_new_route) else stringResource(Res.string.navpage_edit_route), viewModel::closeEditor)
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Field("Name", draft.name, { v -> viewModel.updateRouteDraft { it.copy(name = v) } }, error = nameProblem.takeIf { draft.name.isNotEmpty() })
+        Field(stringResource(Res.string.navpage_name), draft.name, { v -> viewModel.updateRouteDraft { it.copy(name = v) } }, error = nameProblem.takeIf { draft.name.isNotEmpty() })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Pill(plural(draft.stops.size, "point"), if (draft.stops.size in NavigationRules.MIN_ROUTE_POINTS..NavigationRules.MAX_ROUTE_POINTS) HHTheme.colors.info else HHTheme.colors.warning)
+            Pill(countOf(Res.plurals.count_point, draft.stops.size), if (draft.stops.size in NavigationRules.MIN_ROUTE_POINTS..NavigationRules.MAX_ROUTE_POINTS) HHTheme.colors.info else HHTheme.colors.warning)
             Pill(distance(NavigationRules.routeDistance(points)), HHTheme.colors.neutral)
             Spacer(Modifier.weight(1f))
             AddWaypointMenu(state, draft, viewModel)
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (draft.stops.isEmpty()) Muted("No points yet. Click waypoints on the map, or anywhere for a new point.")
+            if (draft.stops.isEmpty()) Muted(stringResource(Res.string.navpage_no_points_yet_click_waypoints))
             draft.stops.forEachIndexed { index, stop ->
                 val (name, detail) = when (stop) {
-                    is RouteStop.Existing -> state.data?.waypoint(stop.waypointId).let { (it?.name ?: "Deleted waypoint") to it?.let { w -> "${formatLatitude(w.latitude)}  ${formatLongitude(w.longitude)}" }.orEmpty() }
-                    is RouteStop.NewPoint -> "New point (saved as ${NavigationRules.ROUTE_POINT_PREFIX}…)" to "${formatLatitude(stop.point.latitude)}  ${formatLongitude(stop.point.longitude)}"
+                    is RouteStop.Existing -> state.data?.waypoint(stop.waypointId).let { (it?.name ?: stringResource(Res.string.navpage_deleted_waypoint)) to it?.let { w -> "${formatLatitude(w.latitude)}  ${formatLongitude(w.longitude)}" }.orEmpty() }
+                    is RouteStop.NewPoint -> stringResource(Res.string.navpage_new_point_saved, NavigationRules.ROUTE_POINT_PREFIX) to "${formatLatitude(stop.point.latitude)}  ${formatLongitude(stop.point.longitude)}"
                 }
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(start = 10.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
@@ -153,14 +183,14 @@ internal fun ColumnScope.RouteEditor(draft: RouteDraft, state: NavigationUiState
                         Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         RowDetail(detail)
                     }
-                    TooltipIconButton(Icons.Outlined.ArrowUpward, "Move up", { viewModel.moveRouteStop(index, -1) }, enabled = index > 0)
-                    TooltipIconButton(Icons.Outlined.ArrowDownward, "Move down", { viewModel.moveRouteStop(index, 1) }, enabled = index < draft.stops.lastIndex)
-                    TooltipIconButton(Icons.Outlined.Close, "Remove from route", { viewModel.removeRouteStop(index) })
+                    TooltipIconButton(Icons.Outlined.ArrowUpward, stringResource(Res.string.navpage_move_up), { viewModel.moveRouteStop(index, -1) }, enabled = index > 0)
+                    TooltipIconButton(Icons.Outlined.ArrowDownward, stringResource(Res.string.navpage_move_down), { viewModel.moveRouteStop(index, 1) }, enabled = index < draft.stops.lastIndex)
+                    TooltipIconButton(Icons.Outlined.Close, stringResource(Res.string.navpage_remove_from_route), { viewModel.removeRouteStop(index) })
                 }
             }
         }
-        Field("Note", draft.note, { v -> viewModel.updateRouteDraft { it.copy(note = v) } }, singleLine = false)
-        SwitchRow("Show on SmartNav's map", draft.isOnMap) { v -> viewModel.updateRouteDraft { it.copy(isOnMap = v) } }
+        Field(stringResource(Res.string.navpage_note), draft.note, { v -> viewModel.updateRouteDraft { it.copy(note = v) } }, singleLine = false)
+        SwitchRow(stringResource(Res.string.navpage_show_smartnavs_map), draft.isOnMap) { v -> viewModel.updateRouteDraft { it.copy(isOnMap = v) } }
     }
     EditorFooter(
         canDelete = !draft.isNew,
@@ -191,7 +221,7 @@ private fun AddWaypointMenu(state: NavigationUiState, draft: RouteDraft, viewMod
     val used = draft.stops.filterIsInstance<RouteStop.Existing>().map { it.waypointId }.toSet()
     val available = state.waypoints.filter { it.id !in used }
     Box {
-        TextAction("Add waypoint…", { open = true }, enabled = available.isNotEmpty() && draft.stops.size < NavigationRules.MAX_ROUTE_POINTS)
+        TextAction(stringResource(Res.string.navpage_add_waypoint), { open = true }, enabled = available.isNotEmpty() && draft.stops.size < NavigationRules.MAX_ROUTE_POINTS)
         DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 360.dp)) {
             available.forEach { waypoint ->
                 DropdownMenuItem(
@@ -208,7 +238,7 @@ private fun AddWaypointMenu(state: NavigationUiState, draft: RouteDraft, viewMod
 private fun EditorHeader(title: String, onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        TooltipIconButton(Icons.Outlined.Close, "Close without saving", onClose)
+        TooltipIconButton(Icons.Outlined.Close, stringResource(Res.string.navpage_close_without_saving), onClose)
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
@@ -219,10 +249,10 @@ private fun EditorFooter(canDelete: Boolean, onDelete: () -> Unit, onCancel: () 
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = HHTheme.colors.danger.content) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (canDelete) TooltipIconButton(Icons.Outlined.DeleteOutline, "Delete", onDelete, tint = HHTheme.colors.danger.content)
+            if (canDelete) TooltipIconButton(Icons.Outlined.DeleteOutline, stringResource(Res.string.navpage_delete_2), onDelete, tint = HHTheme.colors.danger.content)
             Spacer(Modifier.weight(1f))
-            TextAction("Cancel", onCancel)
-            PrimaryButton("Save", onSave, enabled = saveEnabled)
+            TextAction(stringResource(Res.string.common_cancel), onCancel)
+            PrimaryButton(stringResource(Res.string.navpage_save), onSave, enabled = saveEnabled)
         }
     }
 }

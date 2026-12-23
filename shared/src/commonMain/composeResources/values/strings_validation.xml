@@ -54,4 +54,9 @@
     <string name="map_field_east">east</string>
     <string name="map_field_startlatitude">start latitude</string>
     <string name="map_field_startlongitude">start longitude</string>
+
+    <!-- Combine: the area to save, typed in degrees -->
+    <string name="validation_degrees_range">The %1$s must be between -%2$s and %2$s.</string>
+    <string name="validation_crop_north_south">North must be more than south.</string>
+    <string name="validation_crop_east_west">East must be more than west.</string>
 </resources>

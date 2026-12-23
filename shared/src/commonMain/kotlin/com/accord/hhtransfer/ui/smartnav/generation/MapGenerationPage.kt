@@ -44,12 +44,23 @@ import com.accord.hhtransfer.ui.smartnav.Pill
 import com.accord.hhtransfer.ui.smartnav.Tile
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.presentation.common.asString
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.gen_back_maps
+import com.accord.hhtransfer.resources.gen_build_vector_raster_maps_merge
+import com.accord.hhtransfer.resources.gen_map_generation
+import com.accord.hhtransfer.resources.gen_tools_ready
+import com.accord.hhtransfer.resources.gen_raster_map
+import com.accord.hhtransfer.resources.gen_tab_merge
+import com.accord.hhtransfer.resources.gen_tab_tools
+import com.accord.hhtransfer.resources.gen_vector_map
+import org.jetbrains.compose.resources.StringResource
 
-private enum class GenerationTab(val title: String) {
-    Vector("Vector map"),
-    Raster("Raster map"),
-    Merge("Merge maps"),
-    Tools("Tools"),
+private enum class GenerationTab(val title: StringResource) {
+    Vector(Res.string.gen_vector_map),
+    Raster(Res.string.gen_raster_map),
+    Merge(Res.string.gen_tab_merge),
+    Tools(Res.string.gen_tab_tools),
 }
 
 /**
@@ -86,14 +97,14 @@ internal fun MapGenerationPage(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TooltipIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back to Maps", onBack)
+            TooltipIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(Res.string.gen_back_maps), onBack)
             Tile(Icons.Outlined.Build, HHTheme.colors.mapsTile, size = 44.dp)
             Column(Modifier.weight(1f)) {
-                Text("Map generation", style = MaterialTheme.typography.headlineSmall)
-                Muted("Build vector and raster maps, merge them, and stage them for the handhelds.")
+                Text(stringResource(Res.string.gen_map_generation), style = MaterialTheme.typography.headlineSmall)
+                Muted(stringResource(Res.string.gen_build_vector_raster_maps_merge))
             }
             val ready = state.tools.count { it.isReady }
-            if (state.tools.isNotEmpty()) Pill("$ready of ${state.tools.size} tools ready", if (ready == state.tools.size) HHTheme.colors.success else HHTheme.colors.warning, dot = true)
+            if (state.tools.isNotEmpty()) Pill(stringResource(Res.string.gen_tools_ready, ready, state.tools.size), if (ready == state.tools.size) HHTheme.colors.success else HHTheme.colors.warning, dot = true)
         }
         SingleChoiceSegmentedButtonRow(Modifier.padding(horizontal = 24.dp).widthIn(max = 720.dp).fillMaxWidth()) {
             GenerationTab.entries.forEachIndexed { index, entry ->
@@ -102,7 +113,7 @@ internal fun MapGenerationPage(
                     onClick = { tab = entry.name },
                     shape = SegmentedButtonDefaults.itemShape(index, GenerationTab.entries.size),
                     modifier = Modifier.height(38.dp),
-                ) { Text(entry.title, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+                ) { Text(stringResource(entry.title), style = MaterialTheme.typography.labelLarge, maxLines = 1) }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -128,5 +139,5 @@ internal fun MapGenerationPage(
         }
     }
 
-    state.notice?.let { ErrorDialog("Map generation", it.asString(), onDismiss = viewModel::dismissNotice) }
+    state.notice?.let { ErrorDialog(stringResource(Res.string.gen_map_generation), it.asString(), onDismiss = viewModel::dismissNotice) }
 }

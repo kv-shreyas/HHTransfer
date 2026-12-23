@@ -293,18 +293,19 @@ fun GeoBounds.sizeKm(): Pair<Double, Double> {
  * of each are checked, so a swapped north and south is caught before saving.
  */
 fun cropFrom(north: String, south: String, west: String, east: String): Result<GeoBounds> {
-    fun number(text: String, name: String, limit: Double): Double {
-        val value = text.trim().replace(',', '.').toDoubleOrNull() ?: throw IllegalArgumentException("Type a number for $name.")
-        if (value < -limit || value > limit) throw IllegalArgumentException("$name must be between -$limit and $limit.")
+    fun refuse(problem: ValidationProblem): Nothing = throw HostError.Invalid(problem)
+    fun number(text: String, field: MapCoordinateField, limit: Int): Double {
+        val value = text.trim().replace(',', '.').toDoubleOrNull() ?: refuse(ValidationProblem.MapDegreesNotNumber(field))
+        if (value < -limit || value > limit) refuse(ValidationProblem.DegreesOutOfRange(field, limit))
         return value
     }
     return runCatching {
-        val n = number(north, "north", 85.0)
-        val s = number(south, "south", 85.0)
-        val w = number(west, "west", 180.0)
-        val e = number(east, "east", 180.0)
-        require(n > s) { "North must be more than south." }
-        require(e > w) { "East must be more than west." }
+        val n = number(north, MapCoordinateField.North, 85)
+        val s = number(south, MapCoordinateField.South, 85)
+        val w = number(west, MapCoordinateField.West, 180)
+        val e = number(east, MapCoordinateField.East, 180)
+        if (n <= s) refuse(ValidationProblem.CropNorthBelowSouth)
+        if (e <= w) refuse(ValidationProblem.CropEastBelowWest)
         GeoBounds(s, w, n, e)
     }
 }

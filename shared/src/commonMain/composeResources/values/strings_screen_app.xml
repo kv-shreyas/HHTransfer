@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_workspace">Workspace</string>
+    <string name="app_tools">Tools</string>
+    <string name="app_signed">Signed in</string>
+    <string name="app_sign_out">Sign out</string>
+    <string name="app_os_flash_station">OS Flash Station</string>
+    <string name="app_transferring">transferring, %1$s%</string>
+    <string name="app_not_connected">not connected</string>
+    <string name="app_accord">Accord</string>
+    <string name="app_nav_files">Files</string>
+    <string name="app_nav_smartnav">SmartNav</string>
+    <string name="app_nav_transfers">Transfers</string>
+    <string name="app_nav_commands">Commands</string>
+    <string name="app_nav_settings">Settings</string>
+    <string name="app_resize_sidebar">Resize sidebar</string>
+    <string name="app_expand_sidebar">Expand sidebar</string>
+    <string name="app_collapse_sidebar">Collapse sidebar</string>
+    <string name="app_dock_right">Dock sidebar on the right</string>
+    <string name="app_dock_left">Dock sidebar on the left</string>
+    <string name="app_rail_connected">connected</string>
+    <string name="app_rail_connecting">connecting</string>
+</resources>

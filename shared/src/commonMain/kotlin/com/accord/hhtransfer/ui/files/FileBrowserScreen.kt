@@ -80,6 +80,32 @@ import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.components.dialog.InputDialog
 import com.accord.hhtransfer.ui.components.dialog.ConfirmationDialog
 import com.accord.hhtransfer.presentation.common.asString
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.files_create
+import com.accord.hhtransfer.resources.files_delete
+import com.accord.hhtransfer.resources.files_delete_2
+import com.accord.hhtransfer.resources.files_download
+import com.accord.hhtransfer.resources.files_file
+import com.accord.hhtransfer.resources.files_files
+import com.accord.hhtransfer.resources.files_folder
+import com.accord.hhtransfer.resources.files_folder_empty
+import com.accord.hhtransfer.resources.files_modified
+import com.accord.hhtransfer.resources.files_more_actions
+import com.accord.hhtransfer.resources.files_name
+import com.accord.hhtransfer.resources.files_new_folder
+import com.accord.hhtransfer.resources.files_no_device_connected
+import com.accord.hhtransfer.resources.files_parent_folder
+import com.accord.hhtransfer.resources.files_permanently_deletes_from_phone_you
+import com.accord.hhtransfer.resources.files_phone
+import com.accord.hhtransfer.resources.files_refresh
+import com.accord.hhtransfer.resources.files_rename
+import com.accord.hhtransfer.resources.files_select_phone_sidebar_choose_connect
+import com.accord.hhtransfer.resources.files_send_file
+import com.accord.hhtransfer.resources.files_send_file_folder_add_here
+import com.accord.hhtransfer.resources.files_send_folder
+import com.accord.hhtransfer.resources.files_size
+import com.accord.hhtransfer.resources.files_type_path
 
 private sealed interface FileDialog {
     data object NewFolder : FileDialog
@@ -102,22 +128,22 @@ fun FileBrowserScreen(
     if (device == null) {
         EmptyState(
             Icons.Outlined.Usb,
-            "No device connected",
-            "Select a phone in the sidebar and choose Connect to browse its files.",
+            stringResource(Res.string.files_no_device_connected),
+            stringResource(Res.string.files_select_phone_sidebar_choose_connect),
         )
         return
     }
 
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenHeader("Files", device.label) {
-            TooltipIconButton(Icons.Outlined.CreateNewFolder, "New folder", { dialog = FileDialog.NewFolder })
+        ScreenHeader(stringResource(Res.string.files_files), device.label) {
+            TooltipIconButton(Icons.Outlined.CreateNewFolder, stringResource(Res.string.files_new_folder), { dialog = FileDialog.NewFolder })
             FilledTonalButton({ transferViewModel.sendDirectory(device.id, state.currentPath) }) {
                 ButtonIcon(Icons.Outlined.Upload)
-                Text("Send folder")
+                Text(stringResource(Res.string.files_send_folder))
             }
             Button({ transferViewModel.sendFile(device.id, state.currentPath) }) {
                 ButtonIcon(Icons.Outlined.UploadFile)
-                Text("Send file")
+                Text(stringResource(Res.string.files_send_file))
             }
         }
         PathBar(state.currentPath, onOpen = viewModel::open, onUp = viewModel::navigateUp, onRefresh = viewModel::refresh)
@@ -136,7 +162,7 @@ fun FileBrowserScreen(
                     }
                 }
                 if (state.files.isEmpty() && !state.isLoading && state.message == null) {
-                    EmptyState(Icons.Outlined.FolderOpen, "This folder is empty", "Send a file or folder to add it here.")
+                    EmptyState(Icons.Outlined.FolderOpen, stringResource(Res.string.files_folder_empty), stringResource(Res.string.files_send_file_folder_add_here))
                 }
                 LazyColumn(Modifier.fillMaxSize()) {
                     items(state.files, key = { it.path }) { file ->
@@ -157,7 +183,7 @@ fun FileBrowserScreen(
 
     when (val current = dialog) {
         FileDialog.NewFolder -> InputDialog(
-            title = "New folder", label = "Name", initialValue = "", confirmLabel = "Create",
+            title = stringResource(Res.string.files_new_folder), label = stringResource(Res.string.files_name), initialValue = "", confirmLabel = stringResource(Res.string.files_create),
             icon = Icons.Outlined.CreateNewFolder,
             onConfirm = {
                 viewModel.createFolder(it)
@@ -166,7 +192,7 @@ fun FileBrowserScreen(
             onDismiss = { dialog = null },
         )
         is FileDialog.Rename -> InputDialog(
-            title = "Rename", label = "Name", initialValue = current.file.name, confirmLabel = "Rename",
+            title = stringResource(Res.string.files_rename), label = stringResource(Res.string.files_name), initialValue = current.file.name, confirmLabel = stringResource(Res.string.files_rename),
             icon = Icons.Outlined.DriveFileRenameOutline,
             onConfirm = {
                 viewModel.rename(current.file, it)
@@ -175,9 +201,9 @@ fun FileBrowserScreen(
             onDismiss = { dialog = null },
         )
         is FileDialog.Delete -> ConfirmationDialog(
-            title = "Delete ${current.file.name}?",
-            message = "This permanently deletes it from the phone. You can't undo this.",
-            confirmLabel = "Delete",
+            title = stringResource(Res.string.files_delete, current.file.name),
+            message = stringResource(Res.string.files_permanently_deletes_from_phone_you),
+            confirmLabel = stringResource(Res.string.files_delete_2),
             destructive = true,
             onResult = { ok ->
                 if (ok) viewModel.delete(current.file)
@@ -201,7 +227,7 @@ private fun PathBar(path: String, onOpen: (String) -> Unit, onUp: () -> Unit, on
     // Back stops typing a path before it goes up a folder.
     BackHandler(editing) { editing = false }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
-        TooltipIconButton(Icons.Outlined.ArrowUpward, "Parent folder", onUp, enabled = path != "/")
+        TooltipIconButton(Icons.Outlined.ArrowUpward, stringResource(Res.string.files_parent_folder), onUp, enabled = path != "/")
         if (editing) {
             PathField(
                 path,
@@ -214,9 +240,9 @@ private fun PathBar(path: String, onOpen: (String) -> Unit, onUp: () -> Unit, on
             )
         } else {
             Breadcrumbs(path, onOpen, Modifier.weight(1f))
-            TooltipIconButton(Icons.Outlined.Edit, "Type a path", { editing = true })
+            TooltipIconButton(Icons.Outlined.Edit, stringResource(Res.string.files_type_path), { editing = true })
         }
-        TooltipIconButton(Icons.Outlined.Refresh, "Refresh", onRefresh)
+        TooltipIconButton(Icons.Outlined.Refresh, stringResource(Res.string.files_refresh), onRefresh)
     }
 }
 
@@ -224,7 +250,7 @@ private fun PathBar(path: String, onOpen: (String) -> Unit, onUp: () -> Unit, on
 private fun Breadcrumbs(path: String, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
     val segments = path.split('/').filter { it.isNotEmpty() }
     Row(modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-        Crumb("Phone", isCurrent = segments.isEmpty()) { onOpen("/") }
+        Crumb(stringResource(Res.string.files_phone), isCurrent = segments.isEmpty()) { onOpen("/") }
         segments.forEachIndexed { index, segment ->
             Icon(
                 Icons.Outlined.ChevronRight,
@@ -272,9 +298,9 @@ private fun TableHeader(showDates: Boolean) {
     val style = MaterialTheme.typography.labelMedium
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp)) {
-        Text("Name", style = style, color = color, modifier = Modifier.weight(1f))
-        if (showDates) Text("Modified", style = style, color = color, modifier = Modifier.width(DateColumnWidth))
-        Text("Size", style = style, color = color, modifier = Modifier.width(SizeColumnWidth))
+        Text(stringResource(Res.string.files_name), style = style, color = color, modifier = Modifier.weight(1f))
+        if (showDates) Text(stringResource(Res.string.files_modified), style = style, color = color, modifier = Modifier.width(DateColumnWidth))
+        Text(stringResource(Res.string.files_size), style = style, color = color, modifier = Modifier.width(SizeColumnWidth))
         Spacer(Modifier.width(ActionsColumnWidth))
     }
 }
@@ -304,7 +330,7 @@ private fun FileRow(
         ) {
             Icon(
                 if (file.isDirectory) Icons.Outlined.Folder else Icons.Outlined.Description,
-                contentDescription = if (file.isDirectory) "Folder" else "File",
+                contentDescription = if (file.isDirectory) stringResource(Res.string.files_folder) else stringResource(Res.string.files_file),
                 tint = if (file.isDirectory) colors.primary else colors.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
@@ -325,7 +351,7 @@ private fun FileRow(
             modifier = Modifier.width(SizeColumnWidth),
         )
         Row(Modifier.width(ActionsColumnWidth), horizontalArrangement = Arrangement.End) {
-            TooltipIconButton(Icons.Outlined.Download, "Download ${file.name}", onDownload)
+            TooltipIconButton(Icons.Outlined.Download, stringResource(Res.string.files_download, file.name), onDownload)
             MoreMenu(file.name, onRename, onDelete)
         }
     }
@@ -335,10 +361,10 @@ private fun FileRow(
 private fun MoreMenu(name: String, onRename: () -> Unit, onDelete: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TooltipIconButton(Icons.Outlined.MoreVert, "More actions for $name", { open = true })
+        TooltipIconButton(Icons.Outlined.MoreVert, stringResource(Res.string.files_more_actions, name), { open = true })
         DropdownMenu(open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
-                text = { Text("Rename") },
+                text = { Text(stringResource(Res.string.files_rename)) },
                 leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = null) },
                 onClick = {
                     open = false
@@ -346,7 +372,7 @@ private fun MoreMenu(name: String, onRename: () -> Unit, onDelete: () -> Unit) {
                 },
             )
             DropdownMenuItem(
-                text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                text = { Text(stringResource(Res.string.files_delete_2), color = MaterialTheme.colorScheme.error) },
                 leadingIcon = {
                     Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                 },

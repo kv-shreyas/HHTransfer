@@ -37,6 +37,11 @@ import com.accord.hhtransfer.ui.smartnav.combine.combineOutlines
 import com.accord.hhtransfer.ui.smartnav.map.MapViewport
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.presentation.common.asString
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.gen_merge_vector_maps
+import com.accord.hhtransfer.resources.gen_tick_maps_left_see_them
+import com.accord.hhtransfer.resources.gen_raster_raster_vector_raster_tick
 
 /**
  * Merging: raster + raster and vector + raster are the Combine panel, beside a live preview; vector +
@@ -76,10 +81,10 @@ internal fun MergeTab(
         ) {
             Icon(Icons.Outlined.Layers, contentDescription = null, tint = HHTheme.colors.info.content, modifier = Modifier.size(18.dp))
             Text(
-                "Raster + raster and vector + raster: tick the maps below. Vector + vector: finished .map files can't be merged, so merge their OpenStreetMap data instead.",
+                stringResource(Res.string.gen_raster_raster_vector_raster_tick),
                 style = MaterialTheme.typography.bodySmall, color = HHTheme.colors.info.content, modifier = Modifier.weight(1f),
             )
-            TextAction("Merge vector maps", onUseVector)
+            TextAction(stringResource(Res.string.gen_merge_vector_maps), onUseVector)
         }
         Row(Modifier.weight(1f).fillMaxWidth()) {
             val preview = viewer.map?.takeIf { viewer.file?.path?.startsWith("combined:") == true }?.info
@@ -95,7 +100,7 @@ internal fun MergeTab(
                         focusArea = combining.crop, onAreaDrawn = if (combining.drawingCrop) combine::setCrop else null,
                     )
                 } else {
-                    Muted("Tick maps on the left to see them merged here.", Modifier.padding(24.dp))
+                    Muted(stringResource(Res.string.gen_tick_maps_left_see_them), Modifier.padding(24.dp))
                 }
             }
         }

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="command_no_device_connected">No device connected</string>
+    <string name="command_select_phone_sidebar_choose_connect">Select a phone in the sidebar and choose Connect to send commands.</string>
+    <string name="command_commands">Commands</string>
+    <string name="command_send_device_id_your_own">Send a device ID or your own command to the client app on %1$s.</string>
+    <string name="command_device_id">Device ID</string>
+    <string name="command_tells_client_app_which_id">Tells the client app which ID to use for this host.</string>
+    <string name="command_send">Send</string>
+    <string name="command_custom_command">Custom command</string>
+    <string name="command_client_app_must_have_handler">The client app must have a handler for this ID, or the command times out after 5 seconds.</string>
+    <string name="command_id_hex">ID (hex)</string>
+    <string name="command_payload_hex_optional">Payload (hex, optional)</string>
+    <string name="command_run">Run</string>
+    <string name="command_response">Response</string>
+    <string name="command_hex">Hex</string>
+    <string name="command_text">Text</string>
+    <string name="command_empty">Empty</string>
+</resources>

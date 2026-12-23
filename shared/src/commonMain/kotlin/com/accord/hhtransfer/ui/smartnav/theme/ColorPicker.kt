@@ -55,6 +55,21 @@ import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlin.math.roundToLong
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.common_cancel
+import com.accord.hhtransfer.resources.theme_after
+import com.accord.hhtransfer.resources.theme_apply
+import com.accord.hhtransfer.resources.theme_before
+import com.accord.hhtransfer.resources.theme_colours_theme_uses
+import com.accord.hhtransfer.resources.theme_common_map_colours
+import com.accord.hhtransfer.resources.theme_hex_rrggbb_aarrggbb
+import com.accord.hhtransfer.resources.theme_shown_map_you_choose_cancel
+import com.accord.hhtransfer.resources.theme_hue
+import com.accord.hhtransfer.resources.theme_no_colour
+import com.accord.hhtransfer.resources.theme_see_through
+import com.accord.hhtransfer.resources.theme_shade
+import com.accord.hhtransfer.ui.components.describedAs
 
 /** A theme colour (`#AARRGGBB`) as a Compose colour. */
 internal fun themeColor(argb: String): Color {
@@ -98,7 +113,7 @@ internal fun ColorSwatch(
             .then(if (selected) Modifier.border(2.dp, ring, shape) else Modifier.border(1.dp, outline, shape))
             .clip(shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .semantics { contentDescription = description ?: argb?.let(::describeColor) ?: "No colour" },
+            .describedAs(description ?: argb?.let(::describeColor) ?: stringResource(Res.string.theme_no_colour)),
     ) {
         Canvas(Modifier.fillMaxSize()) {
             if (color == null) {
@@ -190,8 +205,8 @@ internal fun ColorPickerDialog(
         icon = Icons.Outlined.Palette,
         onDismissRequest = onDismiss,
         dismissOnClickOutside = false,
-        primary = DialogAction("Apply", enabled = !hexError) { onPick(hsva.argb()) },
-        dismiss = DialogAction("Cancel", onClick = onDismiss),
+        primary = DialogAction(stringResource(Res.string.theme_apply), enabled = !hexError) { onPick(hsva.argb()) },
+        dismiss = DialogAction(stringResource(Res.string.common_cancel), onClick = onDismiss),
         maxWidth = 460.dp,
     ) {
         ShadeSquare(hsva) { saturation, value -> set(hsva.copy(saturation = saturation, value = value)) }
@@ -201,8 +216,8 @@ internal fun ColorPickerDialog(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             // Before and after, joined, so the difference is easy to judge.
             Row(Modifier.clip(RoundedCornerShape(10.dp))) {
-                ColorSwatch(initial, size = 44.dp, shape = RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp), description = "Before")
-                ColorSwatch(hsva.argb(), size = 44.dp, shape = RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp), description = "After")
+                ColorSwatch(initial, size = 44.dp, shape = RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp), description = stringResource(Res.string.theme_before))
+                ColorSwatch(hsva.argb(), size = 44.dp, shape = RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp), description = stringResource(Res.string.theme_after))
             }
             OutlinedTextField(
                 value = hex,
@@ -213,7 +228,7 @@ internal fun ColorPickerDialog(
                     hexError = parsed == null
                     if (parsed != null) hsva = Hsva.of(parsed)
                 },
-                label = { Text("Hex (RRGGBB or AARRGGBB)") },
+                label = { Text(stringResource(Res.string.theme_hex_rrggbb_aarrggbb)) },
                 prefix = { Text("#", style = CodeTextStyle) },
                 singleLine = true,
                 isError = hexError,
@@ -224,10 +239,10 @@ internal fun ColorPickerDialog(
         }
 
         if (onPreview != null) {
-            Text("Shown on the map as you choose. Cancel puts it back.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.theme_shown_map_you_choose_cancel), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
-        Text("Common map colours", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.theme_common_map_colours), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             COMMON_COLORS.forEach { color ->
                 ColorSwatch(color, size = 24.dp, shape = CircleShape, selected = color == hsva.argb()) { set(Hsva.of(color)) }
@@ -235,7 +250,7 @@ internal fun ColorPickerDialog(
         }
 
         if (suggestions.isNotEmpty()) {
-            Text("Colours this theme uses", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.theme_colours_theme_uses), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 suggestions.take(MAX_SUGGESTIONS).forEach { color ->
                     ColorSwatch(color, size = 24.dp, shape = CircleShape, selected = color == hsva.argb()) { set(Hsva.of(color)) }
@@ -285,7 +300,7 @@ private fun ShadeSquare(hsva: Hsva, onChange: (Float, Float) -> Unit) {
             .dragPoints { at, size ->
                 onChange((at.x / size.width).coerceIn(0f, 1f), 1f - (at.y / size.height).coerceIn(0f, 1f))
             }
-            .semantics { contentDescription = "Shade" },
+            .describedAs(stringResource(Res.string.theme_shade)),
     ) {
         val px = with(LocalDensity.current) { Offset(maxWidth.toPx(), maxHeight.toPx()) }
         Thumb(Offset(hsva.saturation * px.x, (1 - hsva.value) * px.y), hsva.copy(alpha = 1f).color)
@@ -299,7 +314,7 @@ private fun HueBar(hue: Float, onChange: (Float) -> Unit) {
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(BAR_TOUCH)
             .dragPoints { at, size -> onChange((at.x / size.width).coerceIn(0f, 1f) * 359.9f) }
-            .semantics { contentDescription = "Hue" },
+            .describedAs(stringResource(Res.string.theme_hue)),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(Modifier.fillMaxWidth().height(BAR).clip(CircleShape).background(Brush.horizontalGradient(rainbow)))
@@ -315,7 +330,7 @@ private fun AlphaBar(hsva: Hsva, onChange: (Float) -> Unit) {
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(BAR_TOUCH)
             .dragPoints { at, size -> onChange((at.x / size.width).coerceIn(0f, 1f)) }
-            .semantics { contentDescription = "See-through" },
+            .describedAs(stringResource(Res.string.theme_see_through)),
         contentAlignment = Alignment.CenterStart,
     ) {
         Canvas(Modifier.fillMaxWidth().height(BAR).clip(CircleShape)) {

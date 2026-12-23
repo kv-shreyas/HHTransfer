@@ -60,31 +60,16 @@ data class ThemeStyle(
     val zoomMin: Int? = null,
 )
 
-/** The render instructions that have a look worth changing. Icons are files, so they're left alone. */
-enum class ThemeStyleKind(val title: String, val isText: Boolean, val properties: List<ThemeProperty>) {
-    Area("Area", false, listOf(ThemeProperty.Fill, ThemeProperty.Stroke, ThemeProperty.StrokeWidth)),
-    Line("Line", false, listOf(ThemeProperty.Stroke, ThemeProperty.StrokeWidth)),
-    Circle("Dot", false, listOf(ThemeProperty.Fill, ThemeProperty.Stroke, ThemeProperty.Radius)),
-    Caption("Label", true, listOf(ThemeProperty.Fill, ThemeProperty.Stroke, ThemeProperty.FontSize, ThemeProperty.StrokeWidth)),
-    PathText("Label along the way", true, listOf(ThemeProperty.Fill, ThemeProperty.Stroke, ThemeProperty.FontSize, ThemeProperty.StrokeWidth)),
-    ;
-
-    /** What a property means for this kind: a label's stroke is its halo, a line's stroke is the line. */
-    fun titleOf(property: ThemeProperty): String = when (property) {
-        ThemeProperty.Fill -> if (isText) "Text" else "Fill"
-        ThemeProperty.Stroke -> when {
-            isText -> "Halo"
-            this == Line -> "Colour"
-            else -> "Outline"
-        }
-        ThemeProperty.StrokeWidth -> when {
-            isText -> "Halo width"
-            this == Line -> "Width"
-            else -> "Outline width"
-        }
-        ThemeProperty.FontSize -> "Text size"
-        ThemeProperty.Radius -> "Size"
-    }
+/**
+ * The render instructions that have a look worth changing. Icons are files, so they're left alone.
+ * What each kind and each of its properties is called on screen is the UI's to say (`presentation.common`).
+ */
+enum class ThemeStyleKind(val isText: Boolean, val properties: List<ThemeProperty>) {
+    Area(false, listOf(ThemeProperty.Fill, ThemeProperty.Stroke, ThemeProperty.StrokeWidth)),
+    Line(false, listOf(ThemeProperty.Stroke, ThemeProperty.StrokeWidth)),
+    Circle(false, listOf(ThemeProperty.Fill, ThemeProperty.Stroke, ThemeProperty.Radius)),
+    Caption(true, listOf(ThemeProperty.Fill, ThemeProperty.Stroke, ThemeProperty.FontSize, ThemeProperty.StrokeWidth)),
+    PathText(true, listOf(ThemeProperty.Fill, ThemeProperty.Stroke, ThemeProperty.FontSize, ThemeProperty.StrokeWidth)),
 }
 
 /** A theme attribute; [attribute] is its name in the XML. */
@@ -96,17 +81,18 @@ enum class ThemeProperty(val attribute: String, val isColor: Boolean, val max: D
     Radius("radius", false, 40.0),
 }
 
-enum class ThemeCategory(val title: String) {
-    Roads("Roads"),
-    Paths("Paths & tracks"),
-    Railways("Railways"),
-    Water("Water"),
-    Land("Land & nature"),
-    Buildings("Buildings"),
-    Boundaries("Boundaries"),
-    Places("Places"),
-    PointsOfInterest("Points of interest"),
-    Other("Other"),
+/** What a feature is, for grouping; its name on screen is the UI's to say. */
+enum class ThemeCategory {
+    Roads,
+    Paths,
+    Railways,
+    Water,
+    Land,
+    Buildings,
+    Boundaries,
+    Places,
+    PointsOfInterest,
+    Other,
 }
 
 data class ThemeColor(val argb: String, val uses: Int)

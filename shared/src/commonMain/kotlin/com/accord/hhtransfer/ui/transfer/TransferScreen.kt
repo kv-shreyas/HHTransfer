@@ -67,9 +67,42 @@ import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.count_device
+import com.accord.hhtransfer.ui.smartnav.countOf
+import com.accord.hhtransfer.resources.common_failed_count
+import com.accord.hhtransfer.resources.transfer_active
+import com.accord.hhtransfer.resources.transfer_cancel
+import com.accord.hhtransfer.resources.transfer_clear_finished
+import com.accord.hhtransfer.resources.transfer_connected
+import com.accord.hhtransfer.resources.transfer_done
+import com.accord.hhtransfer.resources.transfer_done_2
+import com.accord.hhtransfer.resources.transfer_failed
+import com.accord.hhtransfer.resources.transfer_files_sent_fetched_from_phones
+import com.accord.hhtransfer.resources.transfer_files_you_send_fetch_appear
+import com.accord.hhtransfer.resources.transfer_from_phone
+import com.accord.hhtransfer.resources.transfer_hide_s_transfers
+import com.accord.hhtransfer.resources.transfer_no_transfers_yet
+import com.accord.hhtransfer.resources.transfer_not_connected
+import com.accord.hhtransfer.resources.transfer_nothing_has_finished_yet
+import com.accord.hhtransfer.resources.transfer_nothing_running_queued
+import com.accord.hhtransfer.resources.transfer_phone
+import com.accord.hhtransfer.resources.transfer_sending
+import com.accord.hhtransfer.resources.transfer_show_s_transfers
+import com.accord.hhtransfer.resources.transfer_status_cancelled
+import com.accord.hhtransfer.resources.transfer_status_queued
+import com.accord.hhtransfer.resources.transfer_transfers
+import com.accord.hhtransfer.resources.transfer_waiting
+import com.accord.hhtransfer.resources.transfer_filter_active
+import com.accord.hhtransfer.resources.transfer_filter_all
+import com.accord.hhtransfer.resources.transfer_filter_finished
+import org.jetbrains.compose.resources.StringResource
 
 /** Which transfers the screen lists. */
-private enum class TransferFilter(val label: String) { All("All"), Active("Active"), Finished("Finished") }
+private enum class TransferFilter(val label: StringResource) {
+    All(Res.string.transfer_filter_all),
+    Active(Res.string.transfer_filter_active),
+    Finished(Res.string.transfer_filter_finished),
+}
 
 /**
  * The transfer queue, one card per device ID: the device's progress at the top, then one compact
@@ -97,13 +130,13 @@ fun TransferScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             ScreenHeader(
-                title = "Transfers",
-                subtitle = if (items.isEmpty()) "Files sent to or fetched from the phones, by device."
+                title = stringResource(Res.string.transfer_transfers),
+                subtitle = if (items.isEmpty()) stringResource(Res.string.transfer_files_sent_fetched_from_phones)
                 else listOfNotNull(
-                    "$active active".takeIf { active > 0 },
-                    "$done done".takeIf { done > 0 },
-                    "$failed failed".takeIf { failed > 0 },
-                    plural(groups.size, "device"),
+                    stringResource(Res.string.transfer_active, active).takeIf { active > 0 },
+                    stringResource(Res.string.transfer_done, done).takeIf { done > 0 },
+                    stringResource(Res.string.common_failed_count, failed).takeIf { failed > 0 },
+                    countOf(Res.plurals.count_device, groups.size),
                 ).joinToString(" · "),
             ) {
                 if (items.isNotEmpty()) {
@@ -114,15 +147,15 @@ fun TransferScreen(
                                 onClick = { filterName = f.name },
                                 shape = SegmentedButtonDefaults.itemShape(i, TransferFilter.entries.size),
                                 modifier = Modifier.height(34.dp),
-                            ) { Text(f.label, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+                            ) { Text(stringResource(f.label), style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                         }
                     }
                 }
-                if (items.any { it.status.isFinished }) TextAction("Clear finished", viewModel::clearFinished)
+                if (items.any { it.status.isFinished }) TextAction(stringResource(Res.string.transfer_clear_finished), viewModel::clearFinished)
             }
 
             if (items.isEmpty()) {
-                EmptyState(Icons.Outlined.SwapVert, "No transfers yet", "Files you send or fetch appear here, grouped by device.")
+                EmptyState(Icons.Outlined.SwapVert, stringResource(Res.string.transfer_no_transfers_yet), stringResource(Res.string.transfer_files_you_send_fetch_appear))
             }
 
             val shown = groups.mapNotNull { group ->
@@ -137,7 +170,7 @@ fun TransferScreen(
             }
             if (items.isNotEmpty() && shown.isEmpty()) {
                 Text(
-                    if (filter == TransferFilter.Active) "Nothing is running or queued." else "Nothing has finished yet.",
+                    if (filter == TransferFilter.Active) stringResource(Res.string.transfer_nothing_running_queued) else stringResource(Res.string.transfer_nothing_has_finished_yet),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -178,16 +211,16 @@ private fun DeviceGroup(
                         Text(group.deviceName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         val connected = device?.isConnected == true
                         Box(Modifier.size(6.dp).background(if (connected) HHTheme.colors.success.content else MaterialTheme.colorScheme.outline, CircleShape))
-                        Text(if (connected) "Connected" else "Not connected", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (connected) stringResource(Res.string.transfer_connected) else stringResource(Res.string.transfer_not_connected), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text("ID ${group.deviceId}", style = CodeTextStyle.copy(fontSize = MaterialTheme.typography.bodySmall.fontSize), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (group.active > 0) Pill("${group.active} active", HHTheme.colors.info, dot = true)
-                if (group.completed > 0) Pill("${group.completed} done", HHTheme.colors.success)
-                if (group.failed > 0) Pill("${group.failed} failed", HHTheme.colors.danger)
+                if (group.active > 0) Pill(stringResource(Res.string.transfer_active, group.active), HHTheme.colors.info, dot = true)
+                if (group.completed > 0) Pill(stringResource(Res.string.transfer_done, group.completed), HHTheme.colors.success)
+                if (group.failed > 0) Pill(stringResource(Res.string.common_failed_count, group.failed), HHTheme.colors.danger)
                 Icon(
                     if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = if (expanded) "Hide ${group.deviceName}'s transfers" else "Show ${group.deviceName}'s transfers",
+                    contentDescription = if (expanded) stringResource(Res.string.transfer_hide_s_transfers, group.deviceName) else stringResource(Res.string.transfer_show_s_transfers, group.deviceName),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -240,7 +273,7 @@ private fun TransferRow(item: TransferItem, formatter: DisplayFormatter, onCance
         ) {
             Icon(
                 if (isUpload) Icons.Outlined.Upload else Icons.Outlined.Download,
-                contentDescription = if (isUpload) "To phone" else "From phone",
+                contentDescription = if (isUpload) stringResource(Res.string.transfer_phone) else stringResource(Res.string.transfer_from_phone),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp),
             )
@@ -256,7 +289,7 @@ private fun TransferRow(item: TransferItem, formatter: DisplayFormatter, onCance
             Box(Modifier.width(STATUS_WIDTH), contentAlignment = Alignment.CenterEnd) { StatusBadge(item.status) }
             // Finished rows keep the button's space, so the status labels stay in line.
             Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                if (!item.status.isFinished) TooltipIconButton(Icons.Outlined.Close, "Cancel ${item.request.displayName}", onCancel)
+                if (!item.status.isFinished) TooltipIconButton(Icons.Outlined.Close, stringResource(Res.string.transfer_cancel, item.request.displayName), onCancel)
             }
         }
         if (running != null) {
@@ -275,22 +308,22 @@ private fun TransferRow(item: TransferItem, formatter: DisplayFormatter, onCance
 private fun StatusBadge(status: TransferStatus) {
     val c = HHTheme.colors
     when (status) {
-        TransferStatus.Queued -> Pill("Queued", c.neutral)
+        TransferStatus.Queued -> Pill(stringResource(Res.string.transfer_status_queued), c.neutral)
         is TransferStatus.Running -> Pill(
-            status.progress.takeIf { it.totalBytes > 0 }?.let { "${(it.fraction * 100).toInt()}%" } ?: "Sending",
+            status.progress.takeIf { it.totalBytes > 0 }?.let { "${(it.fraction * 100).toInt()}%" } ?: stringResource(Res.string.transfer_sending),
             c.info,
             dot = true,
         )
-        is TransferStatus.Completed -> Pill("Done", c.success)
-        is TransferStatus.Failed -> Pill("Failed", c.danger)
-        TransferStatus.Cancelled -> Pill("Cancelled", c.neutral)
+        is TransferStatus.Completed -> Pill(stringResource(Res.string.transfer_done_2), c.success)
+        is TransferStatus.Failed -> Pill(stringResource(Res.string.transfer_failed), c.danger)
+        TransferStatus.Cancelled -> Pill(stringResource(Res.string.transfer_status_cancelled), c.neutral)
     }
 }
 
 /** Only what matters for the status: size and speed while running, time taken when done, the reason on failure. */
 @Composable
 private fun TransferStatus.detail(formatter: DisplayFormatter): String = when (this) {
-    TransferStatus.Queued -> "Waiting"
+    TransferStatus.Queued -> stringResource(Res.string.transfer_waiting)
     TransferStatus.Cancelled -> ""
     is TransferStatus.Failed -> reason.asString()
     is TransferStatus.Completed -> formatter.duration(elapsedMs)
@@ -302,6 +335,5 @@ private fun TransferStatus.detail(formatter: DisplayFormatter): String = when (t
     }
 }
 
-private fun plural(count: Int, one: String) = if (count == 1) "1 $one" else "$count ${one}s"
 
 private val STATUS_WIDTH = 96.dp

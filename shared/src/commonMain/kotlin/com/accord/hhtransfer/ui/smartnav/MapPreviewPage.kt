@@ -87,6 +87,31 @@ import com.accord.hhtransfer.ui.theme.Tone
 import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.resources.map_couldnt_open_title
 import com.accord.hhtransfer.presentation.common.labelRes
+import com.accord.hhtransfer.resources.maps_choose_one_from_list_drag
+import com.accord.hhtransfer.resources.maps_close_map
+import com.accord.hhtransfer.resources.maps_combine
+import com.accord.hhtransfer.resources.maps_edit
+import com.accord.hhtransfer.resources.maps_edit_theme
+import com.accord.hhtransfer.resources.maps_hide_list_so_map_fills
+import com.accord.hhtransfer.resources.maps_large_maps_take_moment
+import com.accord.hhtransfer.resources.maps_map_information
+import com.accord.hhtransfer.resources.maps_map_preview
+import com.accord.hhtransfer.resources.maps_maps_own_theme
+import com.accord.hhtransfer.resources.maps_no_map_files_staged_use
+import com.accord.hhtransfer.resources.maps_open_file
+import com.accord.hhtransfer.resources.maps_opened_from_disk
+import com.accord.hhtransfer.resources.maps_opening
+import com.accord.hhtransfer.resources.maps_pick_map_preview
+import com.accord.hhtransfer.resources.maps_saved_themes
+import com.accord.hhtransfer.resources.maps_show_list_maps
+import com.accord.hhtransfer.resources.maps_show_list_maps_choose_one
+import com.accord.hhtransfer.resources.maps_show_theme_editor
+import com.accord.hhtransfer.resources.maps_theme
+import com.accord.hhtransfer.resources.maps_tiles
+import com.accord.hhtransfer.resources.maps_use_handhelds
+import com.accord.hhtransfer.resources.maps_zoom_levels
+import com.accord.hhtransfer.resources.maps_north_south
+import com.accord.hhtransfer.resources.maps_west_east
 
 /**
  * A full-screen preview of a vector or raster map from the workspace (or anywhere on disk), drawn here
@@ -149,12 +174,12 @@ internal fun MapPreviewPage(
                     focusArea = combining.crop.takeIf { combining.isActive },
                     onAreaDrawn = if (combining.isActive && combining.drawingCrop) combine::setCrop else null,
                 )
-                viewer.isOpening -> ViewportMessage(null, "Opening ${viewer.file?.name.orEmpty()}…", "Large maps take a moment.", busy = true)
+                viewer.isOpening -> ViewportMessage(null, stringResource(Res.string.maps_opening, viewer.file?.name.orEmpty()), stringResource(Res.string.maps_large_maps_take_moment), busy = true)
                 viewer.file != null && viewer.error != null ->
                     ViewportMessage(Icons.Outlined.ErrorOutline, stringResource(Res.string.map_couldnt_open_title, viewer.file.name), viewer.error.asString(), HHTheme.colors.danger)
                 else -> ViewportMessage(
-                    Icons.Outlined.Map, "Pick a map to preview it",
-                    if (panelOpen) "Choose one from the list. Drag to move the map; scroll or double-click to zoom." else "Show the list of maps to choose one.",
+                    Icons.Outlined.Map, stringResource(Res.string.maps_pick_map_preview),
+                    if (panelOpen) stringResource(Res.string.maps_choose_one_from_list_drag) else stringResource(Res.string.maps_show_list_maps_choose_one),
                     HHTheme.colors.mapsTile,
                 )
             }
@@ -182,7 +207,7 @@ internal fun MapPreviewPage(
                     border = cardBorder(),
                     shadowElevation = 2.dp,
                 ) {
-                    TooltipIconButton(Icons.Outlined.ViewSidebar, if (session != null) "Show the theme editor" else "Show the list of maps", { panelOpen = true })
+                    TooltipIconButton(Icons.Outlined.ViewSidebar, if (session != null) stringResource(Res.string.maps_show_theme_editor) else stringResource(Res.string.maps_show_list_maps), { panelOpen = true })
                 }
             }
         }
@@ -205,7 +230,7 @@ internal fun MapPreviewPage(
                 notice.message.asString(),
                 onDismiss = themes::dismissNotice,
                 action = notice.offerHandhelds?.let { saved ->
-                    DialogAction("Use on handhelds", icon = Icons.Outlined.PhoneAndroid) { themes.useOnHandhelds(saved) }
+                    DialogAction(stringResource(Res.string.maps_use_handhelds), icon = Icons.Outlined.PhoneAndroid) { themes.useOnHandhelds(saved) }
                 },
             )
         }
@@ -229,13 +254,13 @@ private fun MapPanel(
         Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Tile(Icons.Outlined.TravelExplore, HHTheme.colors.mapsTile, size = 40.dp)
-                Text("Map preview", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                TooltipIconButton(Icons.AutoMirrored.Outlined.MenuOpen, "Hide the list so the map fills the screen", onHide)
+                Text(stringResource(Res.string.maps_map_preview), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                TooltipIconButton(Icons.AutoMirrored.Outlined.MenuOpen, stringResource(Res.string.maps_hide_list_so_map_fills), onHide)
             }
             Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton("Open file…", viewModel::openFromDisk, icon = Icons.Outlined.FolderOpen)
+                SecondaryButton(stringResource(Res.string.maps_open_file), viewModel::openFromDisk, icon = Icons.Outlined.FolderOpen)
                 // Raster maps can be joined with each other or with vector maps drawn into them.
-                SecondaryButton("Combine…", onCombine, enabled = maps.any { it.kind == OfflineMapKind.Raster } && maps.size >= 2, icon = Icons.Outlined.Layers)
+                SecondaryButton(stringResource(Res.string.maps_combine), onCombine, enabled = maps.any { it.kind == OfflineMapKind.Raster } && maps.size >= 2, icon = Icons.Outlined.Layers)
             }
             // A failed map shows its reason in the map area; this is for a file that isn't a map at all.
             viewer.error?.takeIf { viewer.file == null }?.let {
@@ -276,29 +301,29 @@ private fun MapDetails(
             )
             Pill(stringResource(map.file.kind.labelRes), if (map.file.kind == OfflineMapKind.Vector) HHTheme.colors.mapsTile else HHTheme.colors.updatesTile)
         }
-        Detail(if (map.file.kind == OfflineMapKind.Vector) "Theme" else "Tiles", info.style)
-        Detail("Zoom levels", "${info.minZoom} to ${info.maxZoom}")
+        Detail(if (map.file.kind == OfflineMapKind.Vector) stringResource(Res.string.maps_theme) else stringResource(Res.string.maps_tiles), info.style)
+        Detail(stringResource(Res.string.maps_zoom_levels), "${info.minZoom} to ${info.maxZoom}")
         info.bounds?.let {
-            Detail("North / south", "${formatLatitude(it.north)}\n${formatLatitude(it.south)}", code = true)
-            Detail("West / east", "${formatLongitude(it.west)}\n${formatLongitude(it.east)}", code = true)
+            Detail(stringResource(Res.string.maps_north_south), "${formatLatitude(it.north)}\n${formatLatitude(it.south)}", code = true)
+            Detail(stringResource(Res.string.maps_west_east), "${formatLongitude(it.west)}\n${formatLongitude(it.east)}", code = true)
         }
         if (map.file.kind == OfflineMapKind.Vector) {
             // The saved theme on screen, so editing carries on from it rather than from the map's own.
             val shownTheme = editor.library.firstOrNull { it.name == viewer.style && it.mapName == map.file.themeMapName }
             Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 SecondaryButton(
-                    if (shownTheme != null) "Edit ${shownTheme.name}" else "Edit theme",
+                    if (shownTheme != null) stringResource(Res.string.maps_edit, shownTheme.name) else stringResource(Res.string.maps_edit_theme),
                     { if (shownTheme != null) themes.editSaved(shownTheme, map.file) else themes.startEditing(map.file, info.themePath) },
                     enabled = !editor.isOpening,
                     icon = Icons.Outlined.Palette,
                 )
-                if (viewer.style != null) TextAction("Map's own theme", { viewModel.restyle(null) })
+                if (viewer.style != null) TextAction(stringResource(Res.string.maps_maps_own_theme), { viewModel.restyle(null) })
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             // Several maps drawn together aren't one file, so they have no information of their own.
-            if (!map.file.path.startsWith("combined:")) TextAction("Map information", { onInfo(map.file) }) else Spacer(Modifier.width(1.dp))
-            TextAction("Close map", viewModel::close)
+            if (!map.file.path.startsWith("combined:")) TextAction(stringResource(Res.string.maps_map_information), { onInfo(map.file) }) else Spacer(Modifier.width(1.dp))
+            TextAction(stringResource(Res.string.maps_close_map), viewModel::close)
         }
     }
 }
@@ -329,7 +354,7 @@ private fun MapFileList(
     val selected = viewer.file?.takeIf { viewer.style == null }
     Column(modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (maps.isEmpty()) {
-            Muted("No map files staged. Use Open file… to preview one.", Modifier.padding(8.dp))
+            Muted(stringResource(Res.string.maps_no_map_files_staged_use), Modifier.padding(8.dp))
         }
         OfflineMapKind.entries.forEach { kind ->
             val ofKind = maps.filter { it.kind == kind }
@@ -340,11 +365,11 @@ private fun MapFileList(
         }
         // A map opened from elsewhere on disk is listed too, so it is clear what is showing.
         if (selected != null && maps.none { it.path == selected.path }) {
-            ListLabel("Opened from disk")
+            ListLabel(stringResource(Res.string.maps_opened_from_disk))
             MapFileRow(selected, selected = true, formatter) { onOpen(selected) }
         }
         if (editor.library.isNotEmpty()) {
-            ListLabel("Saved themes · ${editor.library.size}")
+            ListLabel(stringResource(Res.string.maps_saved_themes, editor.library.size))
             editor.library.forEach { theme ->
                 SavedThemeRow(
                     theme = theme,

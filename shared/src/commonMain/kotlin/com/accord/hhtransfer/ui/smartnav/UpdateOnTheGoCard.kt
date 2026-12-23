@@ -61,6 +61,80 @@ import com.accord.hhtransfer.ui.theme.CardBorderWidth
 import androidx.compose.ui.draw.clip
 import com.accord.hhtransfer.presentation.common.UiText
 import com.accord.hhtransfer.presentation.common.asString
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.count_phone
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.otg_android_installing_smartnav_restarts_when
+import com.accord.hhtransfer.resources.otg_android_os
+import com.accord.hhtransfer.resources.otg_android_writing_new_os_spare
+import com.accord.hhtransfer.resources.otg_apply
+import com.accord.hhtransfer.resources.otg_applying_os
+import com.accord.hhtransfer.resources.otg_check_versions
+import com.accord.hhtransfer.resources.otg_choose_folder
+import com.accord.hhtransfer.resources.otg_choose_update_file_first
+import com.accord.hhtransfer.resources.otg_each_phone_checks_battery_least
+import com.accord.hhtransfer.resources.otg_each_phone_checks_file_battery
+import com.accord.hhtransfer.resources.otg_each_phone_then_restarts_into
+import com.accord.hhtransfer.resources.otg_failed_phone
+import com.accord.hhtransfer.resources.otg_file
+import com.accord.hhtransfer.resources.otg_file_ready
+import com.accord.hhtransfer.resources.otg_firmware_go
+import com.accord.hhtransfer.resources.otg_firmware_update
+import com.accord.hhtransfer.resources.otg_flash
+import com.accord.hhtransfer.resources.otg_flashes_receiver_firmware_every_ticked
+import com.accord.hhtransfer.resources.otg_flashing_receiver
+import com.accord.hhtransfer.resources.otg_flashing_receiver_up_about_3
+import com.accord.hhtransfer.resources.otg_from_computer
+import com.accord.hhtransfer.resources.otg_install
+import com.accord.hhtransfer.resources.otg_installing
+import com.accord.hhtransfer.resources.otg_installs_smartnav_app_every_ticked
+import com.accord.hhtransfer.resources.otg_keep_phones_connected_charged_until
+import com.accord.hhtransfer.resources.otg_no_file_yet
+import com.accord.hhtransfer.resources.otg_no_os_update_staged
+import com.accord.hhtransfer.resources.otg_no_phone_ticked
+import com.accord.hhtransfer.resources.otg_no_receiver_firmware_staged
+import com.accord.hhtransfer.resources.otg_no_smartnav_apk_staged
+import com.accord.hhtransfer.resources.otg_off_waits_next_restart
+import com.accord.hhtransfer.resources.otg_options
+import com.accord.hhtransfer.resources.otg_os_update
+import com.accord.hhtransfer.resources.otg_os_update_go
+import com.accord.hhtransfer.resources.otg_phones
+import com.accord.hhtransfer.resources.otg_phones_2
+import com.accord.hhtransfer.resources.otg_ready_update
+import com.accord.hhtransfer.resources.otg_receiver_firmware
+import com.accord.hhtransfer.resources.otg_restart_each_phone_afterwards_finish
+import com.accord.hhtransfer.resources.otg_restart_into_new_os_when
+import com.accord.hhtransfer.resources.otg_smartnav_app
+import com.accord.hhtransfer.resources.otg_smartnav_closes_restarts_each_phone
+import com.accord.hhtransfer.resources.otg_smartnav_update
+import com.accord.hhtransfer.resources.otg_staged
+import com.accord.hhtransfer.resources.otg_tick_target_phone_first
+import com.accord.hhtransfer.resources.otg_update
+import com.accord.hhtransfer.resources.otg_update_2
+import com.accord.hhtransfer.resources.otg_update_file
+import com.accord.hhtransfer.resources.otg_update_firmware
+import com.accord.hhtransfer.resources.otg_update_firmware_2
+import com.accord.hhtransfer.resources.otg_update_go
+import com.accord.hhtransfer.resources.otg_update_os
+import com.accord.hhtransfer.resources.otg_update_os_2
+import com.accord.hhtransfer.resources.otg_update_os_3
+import com.accord.hhtransfer.resources.otg_update_phone
+import com.accord.hhtransfer.resources.otg_update_receiver_firmware
+import com.accord.hhtransfer.resources.otg_update_smartnav
+import com.accord.hhtransfer.resources.otg_updated
+import com.accord.hhtransfer.resources.otg_updating
+import com.accord.hhtransfer.resources.otg_use_staged
+import com.accord.hhtransfer.resources.otg_app_not_installed
+import com.accord.hhtransfer.resources.otg_app_version
+import com.accord.hhtransfer.resources.otg_app_version_unknown
+import com.accord.hhtransfer.resources.otg_choose_file
+import com.accord.hhtransfer.resources.otg_gnss_receiver
+import com.accord.hhtransfer.resources.otg_os_description
+import com.accord.hhtransfer.resources.otg_os_payload_goes_to
+import com.accord.hhtransfer.resources.otg_os_pending_restart
+import com.accord.hhtransfer.resources.otg_os_unreachable
+import com.accord.hhtransfer.resources.otg_os_version_unknown
+import com.accord.hhtransfer.resources.otg_os_version_unknown_yet
 
 /**
  * The "on the Go" updates: the staged SmartNav app, the staged receiver firmware, and the staged A/B
@@ -92,9 +166,9 @@ internal fun UpdateOnTheGoCards(
         TransferInProgressDialog(
             busy = blocked.busy,
             action = when (blocked.kind) {
-                UpdateKind.App -> "SmartNav update"
-                UpdateKind.Firmware -> "firmware update"
-                UpdateKind.Os -> "OS update"
+                UpdateKind.App -> stringResource(Res.string.otg_smartnav_update)
+                UpdateKind.Firmware -> stringResource(Res.string.otg_firmware_update)
+                UpdateKind.Os -> stringResource(Res.string.otg_os_update)
             },
             onClose = viewModel::dismissBlockedByTransfer,
         )
@@ -106,34 +180,31 @@ internal fun UpdateOnTheGoCards(
             UpdateKind.Firmware -> firmwareFile
             UpdateKind.Os -> osFile
         }
-        val details = listOfNotNull(file?.let { "File: ${it.name} (${formatter.size(it.sizeBytes)})" }) + pending.devices.map { it.label }
+        val details = listOfNotNull(file?.let { stringResource(Res.string.otg_file, it.name, formatter.size(it.sizeBytes)) }) + pending.devices.map { it.label }
         when (pending.kind) {
             UpdateKind.App -> ConfirmDialog(
-                title = "Update SmartNav on ${plural(pending.devices.size, "phone")}?",
-                body = "SmartNav closes and restarts on each phone while it installs, so don't run this during navigation. " +
-                    "Each phone first checks the APK is SmartNav, signed with the same key, and not older than what it has.",
+                title = stringResource(Res.string.otg_update_smartnav, countOf(Res.plurals.count_phone, pending.devices.size)),
+                body = stringResource(Res.string.otg_smartnav_closes_restarts_each_phone),
                 details = details,
-                confirmLabel = "Update",
+                confirmLabel = stringResource(Res.string.otg_update),
                 icon = Icons.Outlined.SystemUpdateAlt,
                 onResult = viewModel::confirm,
             )
             UpdateKind.Firmware -> ConfirmDialog(
-                title = "Update the receiver firmware on ${plural(pending.devices.size, "phone")}?",
-                body = "Each phone checks the file and that its battery is at least 10% first. SmartNav is closed while the receiver " +
-                    "is flashed, which takes up to about 3 minutes, and opened again afterwards. Keep the phones connected until it finishes.",
+                title = stringResource(Res.string.otg_update_receiver_firmware, countOf(Res.plurals.count_phone, pending.devices.size)),
+                body = stringResource(Res.string.otg_each_phone_checks_file_battery),
                 details = details,
-                confirmLabel = "Update firmware",
+                confirmLabel = stringResource(Res.string.otg_update_firmware),
                 icon = Icons.Outlined.Memory,
                 onResult = viewModel::confirm,
             )
             UpdateKind.Os -> ConfirmDialog(
-                title = "Update the OS on ${plural(pending.devices.size, "phone")}?",
-                body = "Each phone checks its battery (at least 10%) and free space (at least 5 GB), then Android writes the new OS to its spare slot " +
-                    "while the phone keeps working, usually 10 to 20 minutes. " +
-                    (if (state.restartWhenDone) "Each phone then restarts into the new OS, so don't run this during navigation. " else "Restart each phone afterwards to finish. ") +
-                    "Keep the phones connected and charged until it finishes.",
-                details = details + listOf("payload.bin and payload_properties.txt go to ${OsUpdateTarget.DIRECTORY}"),
-                confirmLabel = "Update the OS",
+                title = stringResource(Res.string.otg_update_os, countOf(Res.plurals.count_phone, pending.devices.size)),
+                body = stringResource(Res.string.otg_each_phone_checks_battery_least) + " " +
+                    (if (state.restartWhenDone) stringResource(Res.string.otg_each_phone_then_restarts_into) + " " else stringResource(Res.string.otg_restart_each_phone_afterwards_finish) + " ") +
+                    stringResource(Res.string.otg_keep_phones_connected_charged_until),
+                details = details + listOf(stringResource(Res.string.otg_os_payload_goes_to, OsUpdateTarget.DIRECTORY)),
+                confirmLabel = stringResource(Res.string.otg_update_os_2),
                 icon = Icons.Outlined.PhonelinkSetup,
                 onResult = viewModel::confirm,
             )
@@ -145,28 +216,28 @@ internal fun UpdateOnTheGoCards(
             kind = UpdateKind.App,
             icon = Icons.Outlined.Bolt,
             tone = HHTheme.colors.transferTile,
-            title = "Update on the Go",
-            tabLabel = "SmartNav app",
-            description = "Installs the SmartNav app on every ticked phone at once. SmartNav itself needs nothing; the HHTransfer app installs it.",
+            title = stringResource(Res.string.otg_update_go),
+            tabLabel = stringResource(Res.string.otg_smartnav_app),
+            description = stringResource(Res.string.otg_installs_smartnav_app_every_ticked),
             file = appFile,
             fromComputer = UpdateKind.App in state.chosenFiles,
             pickError = state.pickErrors[UpdateKind.App],
             fileIcon = Icons.Outlined.InstallMobile,
-            missing = "No SmartNav APK staged.",
+            missing = stringResource(Res.string.otg_no_smartnav_apk_staged),
             phoneDetail = { device ->
                 val app = state.installed[device.id]
                 when {
-                    app == null -> "SmartNav version not known yet"
-                    !app.installed -> "SmartNav isn't installed"
-                    else -> "SmartNav ${app.versionName} (${app.versionCode})"
+                    app == null -> stringResource(Res.string.otg_app_version_unknown)
+                    !app.installed -> stringResource(Res.string.otg_app_not_installed)
+                    else -> stringResource(Res.string.otg_app_version, app.versionName, app.versionCode)
                 }
             },
             progressOf = state::progressOf,
-            workingLabel = "Installing…",
-            installStep = "Install",
-            installHint = "Android is installing SmartNav; it restarts when done",
+            workingLabel = stringResource(Res.string.otg_installing),
+            installStep = stringResource(Res.string.otg_install),
+            installHint = stringResource(Res.string.otg_android_installing_smartnav_restarts_when),
             onCheck = { viewModel.checkVersions(targets) },
-            primaryLabel = if (targets.size == 1) "Update this phone" else "Update ${plural(targets.size, "phone")}",
+            primaryLabel = if (targets.size == 1) stringResource(Res.string.otg_update_phone) else stringResource(Res.string.otg_update_2, countOf(Res.plurals.count_phone, targets.size)),
             onChooseFile = { viewModel.chooseFile(UpdateKind.App) },
             onUseStaged = { viewModel.clearChosenFile(UpdateKind.App) },
             onPrimary = { appFile?.let { viewModel.askUpdate(targets, it.path) } },
@@ -175,21 +246,21 @@ internal fun UpdateOnTheGoCards(
             kind = UpdateKind.Firmware,
             icon = Icons.Outlined.Memory,
             tone = HHTheme.colors.mapsTile,
-            title = "Firmware on the Go",
-            tabLabel = "Receiver firmware",
-            description = "Flashes the receiver firmware on every ticked phone at once, with SmartNav's own firmware protocol.",
+            title = stringResource(Res.string.otg_firmware_go),
+            tabLabel = stringResource(Res.string.otg_receiver_firmware),
+            description = stringResource(Res.string.otg_flashes_receiver_firmware_every_ticked),
             file = firmwareFile,
             fromComputer = UpdateKind.Firmware in state.chosenFiles,
             pickError = state.pickErrors[UpdateKind.Firmware],
             fileIcon = Icons.Outlined.Memory,
-            missing = "No receiver firmware staged.",
-            phoneDetail = { "GNSS receiver" },
+            missing = stringResource(Res.string.otg_no_receiver_firmware_staged),
+            phoneDetail = { stringResource(Res.string.otg_gnss_receiver) },
             progressOf = state::firmwareProgressOf,
-            workingLabel = "Flashing receiver…",
-            installStep = "Flash",
-            installHint = "Flashing the receiver, up to about 3 min; keep the phone connected",
+            workingLabel = stringResource(Res.string.otg_flashing_receiver),
+            installStep = stringResource(Res.string.otg_flash),
+            installHint = stringResource(Res.string.otg_flashing_receiver_up_about_3),
             onCheck = null,
-            primaryLabel = if (targets.size == 1) "Update firmware" else "Update firmware on ${plural(targets.size, "phone")}",
+            primaryLabel = if (targets.size == 1) stringResource(Res.string.otg_update_firmware) else stringResource(Res.string.otg_update_firmware_2, countOf(Res.plurals.count_phone, targets.size)),
             onChooseFile = { viewModel.chooseFile(UpdateKind.Firmware) },
             onUseStaged = { viewModel.clearChosenFile(UpdateKind.Firmware) },
             onPrimary = { firmwareFile?.let { viewModel.askFirmwareUpdate(targets, it.path) } },
@@ -198,33 +269,33 @@ internal fun UpdateOnTheGoCards(
             kind = UpdateKind.Os,
             icon = Icons.Outlined.PhonelinkSetup,
             tone = HHTheme.colors.updatesTile,
-            title = "OS Update on the Go",
-            tabLabel = "Android OS",
-            description = "Applies the Android OS update (A/B OTA) on every ticked phone at once, through Android's own updater, the way SmartNav does.",
+            title = stringResource(Res.string.otg_os_update_go),
+            tabLabel = stringResource(Res.string.otg_android_os),
+            description = stringResource(Res.string.otg_os_description),
             file = osFile?.copy(name = "payload.bin + payload_properties.txt"),
             fromComputer = UpdateKind.Os in state.chosenFiles,
             pickError = state.pickErrors[UpdateKind.Os],
             fileIcon = Icons.Outlined.PhonelinkSetup,
-            missing = "No OS update staged.",
+            missing = stringResource(Res.string.otg_no_os_update_staged),
             phoneDetail = { device ->
                 val check = state.osChecks[device.id]
                 when {
-                    check == null -> "OS version not known yet"
-                    !check.reachable -> "Can't reach the OS updater: ${check.message}"
-                    check.pendingRestart -> "${check.osVersion} · an update is applied and waits for a restart"
-                    else -> check.osVersion.ifEmpty { "OS version unknown" }
+                    check == null -> stringResource(Res.string.otg_os_version_unknown_yet)
+                    !check.reachable -> stringResource(Res.string.otg_os_unreachable, check.message)
+                    check.pendingRestart -> stringResource(Res.string.otg_os_pending_restart, check.osVersion)
+                    else -> check.osVersion.ifEmpty { stringResource(Res.string.otg_os_version_unknown) }
                 }
             },
             progressOf = state::osProgressOf,
-            workingLabel = "Applying OS…",
-            installStep = "Apply",
-            installHint = "Android is writing the new OS to the spare slot, usually 10–20 min; the phone keeps working",
+            workingLabel = stringResource(Res.string.otg_applying_os),
+            installStep = stringResource(Res.string.otg_apply),
+            installHint = stringResource(Res.string.otg_android_writing_new_os_spare),
             onCheck = { viewModel.checkOs(targets) },
-            primaryLabel = if (targets.size == 1) "Update the OS" else "Update the OS on ${plural(targets.size, "phone")}",
+            primaryLabel = if (targets.size == 1) stringResource(Res.string.otg_update_os_2) else stringResource(Res.string.otg_update_os_3, countOf(Res.plurals.count_phone, targets.size)),
             onChooseFile = { viewModel.chooseFile(UpdateKind.Os) },
             onUseStaged = { viewModel.clearChosenFile(UpdateKind.Os) },
             onPrimary = { osFile?.let { viewModel.askOsUpdate(targets, it.path) } },
-            chooseLabel = "Choose folder…",
+            chooseLabel = stringResource(Res.string.otg_choose_folder),
             options = {
                 Row(
                     Modifier.fillMaxWidth()
@@ -235,8 +306,8 @@ internal fun UpdateOnTheGoCards(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Restart into the new OS when applied", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                        Muted("Off: it waits for the next restart.")
+                        Text(stringResource(Res.string.otg_restart_into_new_os_when), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Muted(stringResource(Res.string.otg_off_waits_next_restart))
                     }
                     Switch(state.restartWhenDone, onCheckedChange = null, enabled = !state.isBusy)
                 }
@@ -270,7 +341,7 @@ private class OnTheGoSpec(
     val pickError: UiText?,
     val fileIcon: ImageVector,
     val missing: String,
-    val phoneDetail: (UsbDevice) -> String,
+    val phoneDetail: @Composable (UsbDevice) -> String,
     val progressOf: (String) -> PhoneUpdate,
     val workingLabel: String,
     val installStep: String,
@@ -280,7 +351,8 @@ private class OnTheGoSpec(
     val onChooseFile: () -> Unit,
     val onUseStaged: () -> Unit,
     val onPrimary: () -> Unit,
-    val chooseLabel: String = "Choose file…",
+    /** The choose button's label; "Choose file…" when not set. */
+    val chooseLabel: String? = null,
     /** Settings shown between the file and the phones. */
     val options: (@Composable () -> Unit)? = null,
 )
@@ -322,11 +394,11 @@ private fun KindTab(spec: OnTheGoSpec, status: KindStatus, selected: Boolean, mo
                     overflow = TextOverflow.Ellipsis,
                 )
                 when (status) {
-                    KindStatus.Running -> Pill("Updating…", HHTheme.colors.info, dot = true)
-                    KindStatus.Failed -> Pill("Failed on a phone", HHTheme.colors.danger, dot = true)
-                    KindStatus.Done -> Pill("Updated", HHTheme.colors.success, icon = Icons.Outlined.CheckCircle)
-                    KindStatus.Ready -> Pill("File ready", HHTheme.colors.neutral, dot = true)
-                    KindStatus.Missing -> Pill("No file yet", HHTheme.colors.warning)
+                    KindStatus.Running -> Pill(stringResource(Res.string.otg_updating), HHTheme.colors.info, dot = true)
+                    KindStatus.Failed -> Pill(stringResource(Res.string.otg_failed_phone), HHTheme.colors.danger, dot = true)
+                    KindStatus.Done -> Pill(stringResource(Res.string.otg_updated), HHTheme.colors.success, icon = Icons.Outlined.CheckCircle)
+                    KindStatus.Ready -> Pill(stringResource(Res.string.otg_file_ready), HHTheme.colors.neutral, dot = true)
+                    KindStatus.Missing -> Pill(stringResource(Res.string.otg_no_file_yet), HHTheme.colors.warning)
                 }
             }
         }
@@ -349,13 +421,13 @@ private fun OnTheGoCard(spec: OnTheGoSpec, targets: List<UsbDevice>, busy: Boole
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    FieldRow("Update file", wide) { FileBox(spec, busy, formatter) }
-                    spec.options?.let { options -> FieldRow("Options", wide) { options() } }
-                    FieldRow(if (targets.isEmpty()) "Phones" else "Phones (${targets.size})", wide) {
+                    FieldRow(stringResource(Res.string.otg_update_file), wide) { FileBox(spec, busy, formatter) }
+                    spec.options?.let { options -> FieldRow(stringResource(Res.string.otg_options), wide) { options() } }
+                    FieldRow(if (targets.isEmpty()) stringResource(Res.string.otg_phones) else stringResource(Res.string.otg_phones_2, targets.size), wide) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             RunSummary(targets.map { spec.progressOf(it.id) })
                             if (targets.isEmpty()) {
-                                Muted("No phone ticked.", Modifier.padding(top = 10.dp))
+                                Muted(stringResource(Res.string.otg_no_phone_ticked), Modifier.padding(top = 10.dp))
                             }
                             targets.forEachIndexed { index, device ->
                                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
@@ -368,10 +440,10 @@ private fun OnTheGoCard(spec: OnTheGoSpec, targets: List<UsbDevice>, busy: Boole
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         ActionFooter(
-            spec.file?.let { "Ready to update ${plural(targets.size, "phone")}" } ?: "Choose an update file first",
-            if (targets.isEmpty()) "Tick a target phone first." else null,
+            spec.file?.let { stringResource(Res.string.otg_ready_update, countOf(Res.plurals.count_phone, targets.size)) } ?: stringResource(Res.string.otg_choose_update_file_first),
+            if (targets.isEmpty()) stringResource(Res.string.otg_tick_target_phone_first) else null,
         ) {
-            spec.onCheck?.let { SecondaryButton("Check versions", it, enabled = targets.isNotEmpty() && !busy, icon = Icons.Outlined.Refresh) }
+            spec.onCheck?.let { SecondaryButton(stringResource(Res.string.otg_check_versions), it, enabled = targets.isNotEmpty() && !busy, icon = Icons.Outlined.Refresh) }
             PrimaryButton(spec.primaryLabel, spec.onPrimary, enabled = spec.file != null && targets.isNotEmpty() && !busy, icon = Icons.Outlined.SystemUpdateAlt, busy = busy)
         }
     }
@@ -394,7 +466,7 @@ private fun FileBox(spec: OnTheGoSpec, busy: Boolean, formatter: DisplayFormatte
                 if (file != null) {
                     Text(file.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Pill(if (spec.fromComputer) "From this computer" else "Staged", if (spec.fromComputer) HHTheme.colors.info else HHTheme.colors.neutral)
+                        Pill(if (spec.fromComputer) stringResource(Res.string.otg_from_computer) else stringResource(Res.string.otg_staged), if (spec.fromComputer) HHTheme.colors.info else HHTheme.colors.neutral)
                         val meta = listOfNotNull(
                             formatter.size(file.sizeBytes).takeIf { file.sizeBytes > 0 },
                             file.path.takeIf { spec.fromComputer },
@@ -407,8 +479,8 @@ private fun FileBox(spec: OnTheGoSpec, busy: Boolean, formatter: DisplayFormatte
                     Text(spec.missing, style = MaterialTheme.typography.bodyMedium, color = HHTheme.colors.warning.content)
                 }
             }
-            if (spec.fromComputer) SecondaryButton("Use staged", spec.onUseStaged, enabled = !busy)
-            SecondaryButton(spec.chooseLabel, spec.onChooseFile, enabled = !busy, icon = Icons.Outlined.FolderOpen)
+            if (spec.fromComputer) SecondaryButton(stringResource(Res.string.otg_use_staged), spec.onUseStaged, enabled = !busy)
+            SecondaryButton(spec.chooseLabel ?: stringResource(Res.string.otg_choose_file), spec.onChooseFile, enabled = !busy, icon = Icons.Outlined.FolderOpen)
         }
         spec.pickError?.let { Text(it.asString(), style = MaterialTheme.typography.bodySmall, color = HHTheme.colors.danger.content) }
     }

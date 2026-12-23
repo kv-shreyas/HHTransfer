@@ -53,12 +53,44 @@ import com.accord.hhtransfer.ui.smartnav.Muted
 import com.accord.hhtransfer.ui.smartnav.PrimaryButton
 import com.accord.hhtransfer.ui.smartnav.SecondaryButton
 import com.accord.hhtransfer.ui.smartnav.Tile
-import com.accord.hhtransfer.ui.smartnav.plural
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.domain.model.FileExtensions
 import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.count_map
+import com.accord.hhtransfer.resources.count_tile
+import com.accord.hhtransfer.ui.smartnav.countOf
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.combine_choose_least_two_maps
+import com.accord.hhtransfer.resources.combine_combine_maps
+import com.accord.hhtransfer.resources.combine_combined_map
+import com.accord.hhtransfer.resources.combine_copying_tiles_from
+import com.accord.hhtransfer.resources.combine_drawing_into_tiles
+import com.accord.hhtransfer.resources.combine_filling_makes_tiles_past_meant
+import com.accord.hhtransfer.resources.combine_hide_panel_so_map_fills
+import com.accord.hhtransfer.resources.combine_make_smaller_lower_vector_maps
+import com.accord.hhtransfer.resources.combine_mixing_maps_below
+import com.accord.hhtransfer.resources.combine_name_new_map
+import com.accord.hhtransfer.resources.combine_needs_about_space_staging_folder
+import com.accord.hhtransfer.resources.combine_of
+import com.accord.hhtransfer.resources.combine_overlaps_mixed_so_saving_takes
+import com.accord.hhtransfer.resources.combine_raster_maps
+import com.accord.hhtransfer.resources.combine_save
+import com.accord.hhtransfer.resources.combine_save_anyway
+import com.accord.hhtransfer.resources.combine_save_very_large_map
+import com.accord.hhtransfer.resources.combine_stop_combining
+import com.accord.hhtransfer.resources.combine_takes_roughly_computer_busy_all
+import com.accord.hhtransfer.resources.combine_tick_two_more_maps_least
+import com.accord.hhtransfer.resources.combine_vector_maps
+import com.accord.hhtransfer.resources.common_cancel
+import com.accord.hhtransfer.resources.combine_combining_needs_least_one_raster
+import com.accord.hhtransfer.resources.combine_raster_maps_vector_maps_drawn
+import com.accord.hhtransfer.resources.combine_saved_next_other_raster_maps
+import com.accord.hhtransfer.resources.combine_maps_selected
+import com.accord.hhtransfer.resources.combine_stage_copying
+import com.accord.hhtransfer.resources.combine_stage_drawing
 
 /**
  * Combining raster maps, in place of the map list. Tick maps to add them; the list order decides
@@ -79,14 +111,14 @@ internal fun CombinePanel(
     BackHandler(!state.isSaving) { viewModel.cancel() }
     Column(modifier.background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
         Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            TooltipIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Stop combining", viewModel::cancel, enabled = !state.isSaving)
+            TooltipIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(Res.string.combine_stop_combining), viewModel::cancel, enabled = !state.isSaving)
             Tile(Icons.Outlined.Layers, HHTheme.colors.updatesTile, size = 36.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Combine maps", style = MaterialTheme.typography.titleMedium)
-                Text("Raster maps, and vector maps drawn into them, as one .mbtiles", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.combine_combine_maps), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(Res.string.combine_raster_maps_vector_maps_drawn), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TooltipIconButton(Icons.AutoMirrored.Outlined.MenuOpen, "Hide the panel so the map fills the screen", onHide)
+            TooltipIconButton(Icons.AutoMirrored.Outlined.MenuOpen, stringResource(Res.string.combine_hide_panel_so_map_fills), onHide)
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
@@ -94,10 +126,10 @@ internal fun CombinePanel(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Muted("Tick two or more maps, at least one of them raster. Where they overlap, the map higher in the list is drawn over the ones below; lower its opacity to let them show through. Vector maps are drawn where the raster maps have tiles, at their zoom levels.")
+            Muted(stringResource(Res.string.combine_tick_two_more_maps_least))
 
             if (state.selected.isNotEmpty()) {
-                Label("In the combined map · ${state.selected.size}")
+                Label(stringResource(Res.string.combine_combined_map, state.selected.size))
                 val view = state.view
                 view?.let { ViewLine(it, state) }
                 state.selected.forEachIndexed { index, file ->
@@ -118,12 +150,12 @@ internal fun CombinePanel(
             OfflineMapKind.entries.forEach { kind ->
                 val choices = state.unselected.filter { it.kind == kind }
                 if (choices.isNotEmpty()) {
-                    Label(if (kind == OfflineMapKind.Raster) "Raster maps" else "Vector maps")
+                    Label(if (kind == OfflineMapKind.Raster) stringResource(Res.string.combine_raster_maps) else stringResource(Res.string.combine_vector_maps))
                     choices.forEach { file -> AvailableRow(file, formatter, enabled = !state.isSaving) { viewModel.toggle(file) } }
                 }
             }
             if (state.available.none { it.kind == OfflineMapKind.Raster }) {
-                Muted("Combining needs at least one raster map in the staging folder's maps/raster.")
+                Muted(stringResource(Res.string.combine_combining_needs_least_one_raster))
             }
 
             if (state.selected.size >= 2) {
@@ -137,12 +169,12 @@ internal fun CombinePanel(
                 OutlinedTextField(
                     value = state.name,
                     onValueChange = viewModel::rename,
-                    label = { Text("Name of the new map") },
+                    label = { Text(stringResource(Res.string.combine_name_new_map)) },
                     suffix = { Text(FileExtensions.RASTER_MAP_SUFFIX, style = CodeTextStyle) },
                     singleLine = true,
                     enabled = !state.isSaving,
                     isError = state.nameProblem != null,
-                    supportingText = { Text(state.nameProblem?.toUiText()?.asString() ?: "Saved next to the other raster maps, with its .json, so Clone sends it.") },
+                    supportingText = { Text(state.nameProblem?.toUiText()?.asString() ?: stringResource(Res.string.combine_saved_next_other_raster_maps)) },
                     shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -160,8 +192,8 @@ internal fun CombinePanel(
                 val copying = progress.copying
                 if (blending == null) {
                     Text(
-                        "Copying tiles from ${progress.sourceName} (${progress.index} of ${progress.count})" +
-                            (copying?.let { ": ${"%,d".format(it.done)} of ${plural(it.total, "tile")}" } ?: ""),
+                        stringResource(Res.string.combine_copying_tiles_from, progress.sourceName, progress.index, progress.count) +
+                            (copying?.let { stringResource(Res.string.combine_of, "%,d".format(it.done), countOf(Res.plurals.count_tile, it.total)) } ?: ""),
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     LinearProgressIndicator(
@@ -170,8 +202,8 @@ internal fun CombinePanel(
                     )
                 } else {
                     Text(
-                        if (state.hasVector) "Drawing ${progress.sourceName} into the tiles: ${"%,d".format(blending.done)} of ${plural(blending.total, "tile")}"
-                        else "Mixing ${progress.sourceName} with the maps below: ${blending.done} of ${plural(blending.total, "tile")}",
+                        if (state.hasVector) stringResource(Res.string.combine_drawing_into_tiles, progress.sourceName, "%,d".format(blending.done), countOf(Res.plurals.count_tile, blending.total))
+                        else stringResource(Res.string.combine_mixing_maps_below, progress.sourceName, blending.done, countOf(Res.plurals.count_tile, blending.total)),
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -179,8 +211,8 @@ internal fun CombinePanel(
                     LinearProgressIndicator(progress = { if (blending.total == 0) 1f else blending.done.toFloat() / blending.total }, modifier = Modifier.fillMaxWidth())
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Muted(saveTimeText(state.saveStartedAt, blending ?: progress.copying, stage = if (blending != null) "drawing" else "copying"), Modifier.weight(1f))
-                    SecondaryButton("Cancel", viewModel::cancel, icon = Icons.Outlined.Close)
+                    Muted(saveTimeText(state.saveStartedAt, blending ?: progress.copying, stage = stringResource(if (blending != null) Res.string.combine_stage_drawing else Res.string.combine_stage_copying)), Modifier.weight(1f))
+                    SecondaryButton(stringResource(Res.string.common_cancel), viewModel::cancel, icon = Icons.Outlined.Close)
                 }
             } else {
                 // How each map will be used, so nothing set by accident goes unnoticed.
@@ -188,15 +220,15 @@ internal fun CombinePanel(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (state.selected.size >= 2) "${state.name.trim()}${FileExtensions.RASTER_MAP_SUFFIX}" else "Choose at least two maps",
+                            if (state.selected.size >= 2) "${state.name.trim()}${FileExtensions.RASTER_MAP_SUFFIX}" else stringResource(Res.string.combine_choose_least_two_maps),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Muted(plural(state.selected.size, "map") + " selected" + if (state.blends) " · overlaps are mixed, so saving takes longer" else "")
+                        Muted(stringResource(Res.string.combine_maps_selected, countOf(Res.plurals.count_map, state.selected.size)) + if (state.blends) " · " + stringResource(Res.string.combine_overlaps_mixed_so_saving_takes) else "")
                     }
-                    PrimaryButton("Save", { viewModel.save(onSaved) }, enabled = state.canSave, icon = Icons.Outlined.Save)
+                    PrimaryButton(stringResource(Res.string.combine_save), { viewModel.save(onSaved) }, enabled = state.canSave, icon = Icons.Outlined.Save)
                 }
             }
         }
@@ -205,14 +237,13 @@ internal fun CombinePanel(
     // Past the fill warning size: saving is still possible, once agreed to.
     state.largeSave?.let { estimate ->
         ConfirmationDialog(
-            title = "Save a very large map?",
-            message = "Filling makes ${"%,d".format(estimate.filledTiles)} tiles, past the ${"%,d".format(VectorFill.MAX_TILES)} this is meant for. " +
-                "It can be stopped at any time, and nothing is left behind if it is.",
-            confirmLabel = "Save anyway",
+            title = stringResource(Res.string.combine_save_very_large_map),
+            message = stringResource(Res.string.combine_filling_makes_tiles_past_meant, "%,d".format(estimate.filledTiles), "%,d".format(VectorFill.MAX_TILES)),
+            confirmLabel = stringResource(Res.string.combine_save_anyway),
             details = listOf(
-                "Takes ${duration(estimate.seconds)}, roughly, with this computer busy all the while.",
-                "Needs about ${gigabytes(estimate.approxBytes(state.tileSize))} of space in the staging folder, and as much again to send to each handheld.",
-                "To make it smaller: lower the vector map's top zoom level, fill over the raster maps' area, or save a smaller area.",
+                stringResource(Res.string.combine_takes_roughly_computer_busy_all, duration(estimate.seconds)),
+                stringResource(Res.string.combine_needs_about_space_staging_folder, gigabytes(estimate.approxBytes(state.tileSize))),
+                stringResource(Res.string.combine_make_smaller_lower_vector_maps),
             ),
             icon = Icons.Outlined.WarningAmber,
             onResult = { save -> if (save) viewModel.save(onSaved, confirmed = true) else viewModel.dismissLargeSave() },

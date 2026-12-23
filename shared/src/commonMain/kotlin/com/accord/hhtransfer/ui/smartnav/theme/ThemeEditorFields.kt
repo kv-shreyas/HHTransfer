@@ -1,5 +1,7 @@
 package com.accord.hhtransfer.ui.smartnav.theme
 
+import com.accord.hhtransfer.presentation.common.labelRes
+import com.accord.hhtransfer.presentation.common.labelResOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,6 +53,15 @@ import com.accord.hhtransfer.ui.smartnav.Pill
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.cardBorder
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.theme_less
+import com.accord.hhtransfer.resources.theme_more_2
+import com.accord.hhtransfer.resources.theme_none
+import com.accord.hhtransfer.resources.theme_not_set
+import com.accord.hhtransfer.resources.theme_rules
+import com.accord.hhtransfer.resources.theme_zoom
+import com.accord.hhtransfer.resources.theme_clear_search
 
 /** Every property of one style: a swatch for each colour, a stepper for each size. */
 @Composable
@@ -60,12 +71,12 @@ internal fun StyleEditor(feature: ThemeFeature, style: ThemeStyle, onEdit: (Them
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(style.kind.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            style.zoomMin?.let { Pill("Zoom $it+", HHTheme.colors.neutral) }
-            if (style.ids.size > 1) Pill("${style.ids.size} rules", HHTheme.colors.info)
+            Text(stringResource(style.kind.labelRes), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            style.zoomMin?.let { Pill(stringResource(Res.string.theme_zoom, it), HHTheme.colors.neutral) }
+            if (style.ids.size > 1) Pill(stringResource(Res.string.theme_rules, style.ids.size), HHTheme.colors.info)
         }
         style.kind.properties.forEach { property ->
-            val label = style.kind.titleOf(property)
+            val label = stringResource(style.kind.labelResOf(property))
             val value = style.values[property]
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(92.dp))
@@ -95,7 +106,7 @@ private fun ColorValue(argb: String?, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ColorSwatch(argb, size = 26.dp)
-        Text(argb?.let(::describeColor) ?: "None", style = CodeTextStyle.copy(fontSize = 12.sp, lineHeight = 16.sp))
+        Text(argb?.let(::describeColor) ?: stringResource(Res.string.theme_none), style = CodeTextStyle.copy(fontSize = 12.sp, lineHeight = 16.sp))
     }
 }
 
@@ -114,7 +125,7 @@ private fun NumberField(value: String?, step: Double, max: Double, onChange: (St
     }
     val current = text.toDoubleOrNull() ?: value?.toDoubleOrNull() ?: 0.0
     Row(verticalAlignment = Alignment.CenterVertically) {
-        StepButton(Icons.Outlined.Remove, "Less", enabled = current > 0) { commit(current - step) }
+        StepButton(Icons.Outlined.Remove, stringResource(Res.string.theme_less), enabled = current > 0) { commit(current - step) }
         BasicTextField(
             value = text,
             onValueChange = { typed -> text = typed.filter { it.isDigit() || it == '.' }.take(6) },
@@ -128,7 +139,7 @@ private fun NumberField(value: String?, step: Double, max: Double, onChange: (St
                 .padding(vertical = 6.dp, horizontal = 6.dp)
                 .onFocusChanged { if (!it.isFocused && text != value.orEmpty()) commit(text.toDoubleOrNull()) },
         )
-        StepButton(Icons.Outlined.Add, "More", enabled = current < max) { commit(current + step) }
+        StepButton(Icons.Outlined.Add, stringResource(Res.string.theme_more_2), enabled = current < max) { commit(current + step) }
     }
 }
 
@@ -159,7 +170,7 @@ internal fun ColorField(label: String, argb: String?, onClick: () -> Unit) {
     ) {
         ColorSwatch(argb, size = 30.dp)
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text(argb?.let(::describeColor) ?: "Not set", style = CodeTextStyle.copy(fontSize = 12.sp, lineHeight = 16.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(argb?.let(::describeColor) ?: stringResource(Res.string.theme_not_set), style = CodeTextStyle.copy(fontSize = 12.sp, lineHeight = 16.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -171,7 +182,7 @@ internal fun SearchField(query: String, placeholder: String, onQuery: (String) -
         placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
         trailingIcon = if (query.isNotEmpty()) {
-            { TooltipIconButton(Icons.Outlined.Close, "Clear the search", { onQuery("") }) }
+            { TooltipIconButton(Icons.Outlined.Close, stringResource(Res.string.theme_clear_search), { onQuery("") }) }
         } else {
             null
         },

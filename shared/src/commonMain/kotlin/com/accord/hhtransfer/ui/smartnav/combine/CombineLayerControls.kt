@@ -60,13 +60,50 @@ import com.accord.hhtransfer.presentation.maps.CombineViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.smartnav.TextAction
-import com.accord.hhtransfer.ui.smartnav.plural
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.cardBorder
 import kotlin.math.roundToInt
 import com.accord.hhtransfer.presentation.common.labelRes
 import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.count_map
+import com.accord.hhtransfer.ui.smartnav.countOf
+import com.accord.hhtransfer.resources.combine_all_levels
+import com.accord.hhtransfer.resources.combine_bottom_others_go_over
+import com.accord.hhtransfer.resources.combine_drawn_but_map_above_covers
+import com.accord.hhtransfer.resources.combine_drawn_here
+import com.accord.hhtransfer.resources.combine_drawn_only_into_raster_maps
+import com.accord.hhtransfer.resources.combine_hidden_level_covers_only_part
+import com.accord.hhtransfer.resources.combine_hidden_set_start_level
+import com.accord.hhtransfer.resources.combine_hidden_set_stop_level
+import com.accord.hhtransfer.resources.combine_hidden_tiles_stop_level_zoom
+import com.accord.hhtransfer.resources.combine_hidden_zoom_level_see
+import com.accord.hhtransfer.resources.combine_just_names_icons_maps_below
+import com.accord.hhtransfer.resources.combine_labels_only_2
+import com.accord.hhtransfer.resources.combine_levels_without_raster_tiles
+import com.accord.hhtransfer.resources.combine_move_down
+import com.accord.hhtransfer.resources.combine_move_up_shown_over_maps
+import com.accord.hhtransfer.resources.combine_not_view_covers_somewhere_else
+import com.accord.hhtransfer.resources.combine_opacity_2
+import com.accord.hhtransfer.resources.combine_raster_2
+import com.accord.hhtransfer.resources.combine_raster_maps_levels_move_handle
+import com.accord.hhtransfer.resources.combine_reading_zoom_levels
+import com.accord.hhtransfer.resources.combine_shows_alone_levels_raster_maps
+import com.accord.hhtransfer.resources.combine_shows_alone_levels_raster_maps_2
+import com.accord.hhtransfer.resources.combine_top_drawn_over_others
+import com.accord.hhtransfer.resources.combine_used_every_level_has
+import com.accord.hhtransfer.resources.combine_used_levels
+import com.accord.hhtransfer.resources.combine_vector_2
+import com.accord.hhtransfer.resources.combine_whole_map_areas_roads_names
+import com.accord.hhtransfer.resources.combine_zoom_levels
+import com.accord.hhtransfer.resources.combine_zoom_tiles_level_drawn_here
+import com.accord.hhtransfer.resources.combine_labels_only_for
+import com.accord.hhtransfer.resources.combine_opacity_of
+import com.accord.hhtransfer.resources.combine_zoom_levels_for
+import com.accord.hhtransfer.resources.combine_zoom_strip
+import com.accord.hhtransfer.resources.combine_zoom_strip_viewing
+import com.accord.hhtransfer.ui.components.describedAs
 
 /** A map in the combination: its place in the order, and buttons to move it or take it out. */
 @Composable
@@ -100,15 +137,15 @@ internal fun SelectedRow(
                 }
                 Spacer(Modifier.width(10.dp))
                 FileText(file, formatter, Modifier.weight(1f), hint = listOfNotNull(
-                    if (file.kind == OfflineMapKind.Vector) "Vector" else "Raster",
+                    if (file.kind == OfflineMapKind.Vector) stringResource(Res.string.combine_vector_2) else stringResource(Res.string.combine_raster_2),
                     when (index) {
-                        0 -> "Top: drawn over the others"
-                        count - 1 -> "Bottom: the others go over it"
+                        0 -> stringResource(Res.string.combine_top_drawn_over_others)
+                        count - 1 -> stringResource(Res.string.combine_bottom_others_go_over)
                         else -> null
                     },
                 ).joinToString(" · "))
-                TooltipIconButton(Icons.Outlined.ArrowUpward, "Move up: shown over the maps below", { viewModel.move(file, -1) }, enabled = enabled && index > 0)
-                TooltipIconButton(Icons.Outlined.ArrowDownward, "Move down", { viewModel.move(file, 1) }, enabled = enabled && index < count - 1)
+                TooltipIconButton(Icons.Outlined.ArrowUpward, stringResource(Res.string.combine_move_up_shown_over_maps), { viewModel.move(file, -1) }, enabled = enabled && index > 0)
+                TooltipIconButton(Icons.Outlined.ArrowDownward, stringResource(Res.string.combine_move_down), { viewModel.move(file, 1) }, enabled = enabled && index < count - 1)
             }
             Visibility(index, info, view, visibility, coveredBy, zoomRange)
             bounds?.let { ZoomRangeControl(file, it, zoomRange, unsetLevels ?: it, enabled, viewModel) }
@@ -127,7 +164,7 @@ internal fun SelectedRow(
 internal fun ViewLine(view: MapView, state: CombineUiState) {
     val showing = state.selected.count { state.visibilityOf(it) == LayerVisibility.Showing }
     Text(
-        "At zoom ${oneDecimal(view.zoom)} (tiles of level ${view.tileZoom}): ${showing} of ${plural(state.selected.size, "map")} drawn here",
+        stringResource(Res.string.combine_zoom_tiles_level_drawn_here, oneDecimal(view.zoom), view.tileZoom, showing, countOf(Res.plurals.count_map, state.selected.size)),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
@@ -143,19 +180,19 @@ internal fun ViewLine(view: MapView, state: CombineUiState) {
 private fun Visibility(index: Int, info: OfflineMapInfo?, view: MapView?, visibility: LayerVisibility?, coveredBy: Int?, range: IntRange?) {
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val (tone, text) = when {
-            info == null -> HHTheme.colors.neutral to "Reading its zoom levels…"
-            view == null || visibility == null -> HHTheme.colors.neutral to "Zoom levels ${info.minZoom} to ${info.maxZoom}"
-            visibility == LayerVisibility.OutOfView -> HHTheme.colors.neutral to "Not in view: it covers somewhere else"
+            info == null -> HHTheme.colors.neutral to stringResource(Res.string.combine_reading_zoom_levels)
+            view == null || visibility == null -> HHTheme.colors.neutral to stringResource(Res.string.combine_zoom_levels, info.minZoom, info.maxZoom)
+            visibility == LayerVisibility.OutOfView -> HHTheme.colors.neutral to stringResource(Res.string.combine_not_view_covers_somewhere_else)
             // Hidden by the levels chosen for it, or by the levels the file has.
             visibility == LayerVisibility.ZoomInToSee && range != null && range.first > info.minZoom ->
-                HHTheme.colors.warning to "Hidden: set to start at level ${range.first}"
+                HHTheme.colors.warning to stringResource(Res.string.combine_hidden_set_start_level, range.first)
             visibility == LayerVisibility.ZoomOutToSee && range != null && range.last < info.maxZoom ->
-                HHTheme.colors.warning to "Hidden: set to stop at level ${range.last}"
-            visibility == LayerVisibility.ZoomInToSee -> HHTheme.colors.warning to "Hidden: zoom in to level ${info.minZoom} to see it"
-            visibility == LayerVisibility.ZoomOutToSee -> HHTheme.colors.warning to "Hidden: its tiles stop at level ${info.maxZoom}, zoom out to see it"
-            visibility == LayerVisibility.NoTilesHere -> HHTheme.colors.warning to "Hidden: its level ${view.tileZoom} covers only part of its area, not this part"
-            coveredBy != null -> HHTheme.colors.info to "Drawn, but map ${coveredBy + 1} above covers it where they overlap"
-            else -> HHTheme.colors.success to "Drawn here"
+                HHTheme.colors.warning to stringResource(Res.string.combine_hidden_set_stop_level, range.last)
+            visibility == LayerVisibility.ZoomInToSee -> HHTheme.colors.warning to stringResource(Res.string.combine_hidden_zoom_level_see, info.minZoom)
+            visibility == LayerVisibility.ZoomOutToSee -> HHTheme.colors.warning to stringResource(Res.string.combine_hidden_tiles_stop_level_zoom, info.maxZoom)
+            visibility == LayerVisibility.NoTilesHere -> HHTheme.colors.warning to stringResource(Res.string.combine_hidden_level_covers_only_part, view.tileZoom)
+            coveredBy != null -> HHTheme.colors.info to stringResource(Res.string.combine_drawn_but_map_above_covers, coveredBy + 1)
+            else -> HHTheme.colors.success to stringResource(Res.string.combine_drawn_here)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(tone.content, CircleShape))
@@ -177,9 +214,10 @@ private fun ZoomStrip(has: IntRange, used: IntRange, view: MapView?, color: Colo
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("${shown.first}", style = CodeTextStyle.copy(fontSize = 10.sp, lineHeight = 12.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Canvas(
-            Modifier.weight(1f).height(12.dp).semantics {
-                contentDescription = "Used at zoom levels ${shown.first} to ${shown.last} of ${has.first} to ${has.last}" + (view?.let { ", viewing level ${it.tileZoom}" } ?: "")
-            },
+            Modifier.weight(1f).height(12.dp).describedAs(
+                if (view == null) stringResource(Res.string.combine_zoom_strip, shown.first, shown.last, has.first, has.last)
+                else stringResource(Res.string.combine_zoom_strip_viewing, shown.first, shown.last, has.first, has.last, view.tileZoom),
+            ),
         ) {
             fun x(level: Float) = size.width * (level / MAX_LEVEL).coerceIn(0f, 1f)
             val bar = 6.dp.toPx()
@@ -226,14 +264,14 @@ private fun ZoomRangeControl(
             Icon(Icons.Outlined.ZoomIn, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 when {
-                    range == null && chosen == unset && unset != all -> "At the raster maps' levels (${unset.first} to ${unset.last}); move a handle past them to fill"
-                    chosen == all -> "Used at every level it has (${all.first} to ${all.last})"
-                    else -> "Used at levels ${chosen.first} to ${chosen.last}"
+                    range == null && chosen == unset && unset != all -> stringResource(Res.string.combine_raster_maps_levels_move_handle, unset.first, unset.last)
+                    chosen == all -> stringResource(Res.string.combine_used_every_level_has, all.first, all.last)
+                    else -> stringResource(Res.string.combine_used_levels, chosen.first, chosen.last)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.weight(1f),
             )
-            if (range != null) TextAction("All levels", { viewModel.setZoomRange(file, null) }, enabled = enabled)
+            if (range != null) TextAction(stringResource(Res.string.combine_all_levels), { viewModel.setZoomRange(file, null) }, enabled = enabled)
         }
         RangeSlider(
             value = value,
@@ -242,7 +280,7 @@ private fun ZoomRangeControl(
             valueRange = all.first.toFloat()..all.last.toFloat(),
             steps = (all.last - all.first - 1).coerceAtLeast(0),
             enabled = enabled,
-            modifier = Modifier.semantics { contentDescription = "Zoom levels for ${file.name}" },
+            modifier = Modifier.describedAs(stringResource(Res.string.combine_zoom_levels_for, file.name)),
         )
     }
 }
@@ -272,9 +310,9 @@ private fun LabelsOnlySwitch(file: OfflineMapFile, labelsOnly: Boolean, enabled:
     ) {
         Icon(Icons.Outlined.TextFields, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
-            Text("Labels only", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(Res.string.combine_labels_only_2), style = MaterialTheme.typography.bodySmall)
             Text(
-                if (labelsOnly) "Just names and icons; the maps below show around them" else "The whole map: areas, roads and names",
+                if (labelsOnly) stringResource(Res.string.combine_just_names_icons_maps_below) else stringResource(Res.string.combine_whole_map_areas_roads_names),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -283,7 +321,7 @@ private fun LabelsOnlySwitch(file: OfflineMapFile, labelsOnly: Boolean, enabled:
             checked = labelsOnly,
             onCheckedChange = { viewModel.setLabelsOnly(file, it) },
             enabled = enabled,
-            modifier = Modifier.semantics { contentDescription = "Labels only for ${file.name}" },
+            modifier = Modifier.describedAs(stringResource(Res.string.combine_labels_only_for, file.name)),
         )
     }
 }
@@ -295,7 +333,7 @@ private fun LabelsOnlySwitch(file: OfflineMapFile, labelsOnly: Boolean, enabled:
 @Composable
 private fun FillChoice(file: OfflineMapFile, fill: VectorFill, enabled: Boolean, viewModel: CombineViewModel) {
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Levels without raster tiles", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(Res.string.combine_levels_without_raster_tiles), style = MaterialTheme.typography.bodySmall)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             VectorFill.entries.forEachIndexed { index, entry ->
                 SegmentedButton(
@@ -309,9 +347,9 @@ private fun FillChoice(file: OfflineMapFile, fill: VectorFill, enabled: Boolean,
         }
         Text(
             when (fill) {
-                VectorFill.None -> "Drawn only into the raster maps' tiles, at their levels."
-                VectorFill.RasterArea -> "Shows alone at its levels the raster maps don't have, over their area. Set its levels below."
-                VectorFill.VectorArea -> "Shows alone at its levels the raster maps don't have, over all of its own area. Large areas at deep levels make many tiles."
+                VectorFill.None -> stringResource(Res.string.combine_drawn_only_into_raster_maps)
+                VectorFill.RasterArea -> stringResource(Res.string.combine_shows_alone_levels_raster_maps)
+                VectorFill.VectorArea -> stringResource(Res.string.combine_shows_alone_levels_raster_maps_2)
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -329,7 +367,7 @@ private fun OpacitySlider(file: OfflineMapFile, opacity: Float, enabled: Boolean
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Opacity, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Opacity", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.combine_opacity_2), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Slider(
             value = value,
             onValueChange = { value = it },
@@ -337,7 +375,7 @@ private fun OpacitySlider(file: OfflineMapFile, opacity: Float, enabled: Boolean
             valueRange = 0f..1f,
             steps = 19,
             enabled = enabled,
-            modifier = Modifier.weight(1f).semantics { contentDescription = "Opacity of ${file.name}" },
+            modifier = Modifier.weight(1f).describedAs(stringResource(Res.string.combine_opacity_of, file.name)),
         )
         Text("${(value * 100).roundToInt()}%", style = CodeTextStyle.copy(fontSize = 12.sp, lineHeight = 16.sp), modifier = Modifier.width(40.dp))
     }

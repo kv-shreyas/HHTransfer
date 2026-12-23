@@ -89,6 +89,17 @@ import com.accord.hhtransfer.resources.flash_tooltip_ready
 import com.accord.hhtransfer.resources.flash_running
 import com.accord.hhtransfer.resources.flash_unavailable
 import com.accord.hhtransfer.resources.flash_opens_own_window
+import com.accord.hhtransfer.resources.app_os_flash_station
+import com.accord.hhtransfer.resources.app_sign_out
+import com.accord.hhtransfer.resources.app_signed
+import com.accord.hhtransfer.resources.app_tools
+import com.accord.hhtransfer.resources.app_workspace
+import com.accord.hhtransfer.resources.app_collapse_sidebar
+import com.accord.hhtransfer.resources.app_dock_left
+import com.accord.hhtransfer.resources.app_dock_right
+import com.accord.hhtransfer.resources.app_expand_sidebar
+import com.accord.hhtransfer.resources.app_resize_sidebar
+import com.accord.hhtransfer.ui.components.describedAs
 
 /**
  * The sidebar, dockable: on the left or right edge, expanded or collapsed to an icon rail, and
@@ -136,7 +147,7 @@ internal fun DockedSidebar(
                 Modifier.align(innerEdge)
                     .width(6.dp).fillMaxHeight()
                     .horizontalResizeCursor()
-                    .semantics { contentDescription = "Resize sidebar" }
+                    .describedAs(stringResource(Res.string.app_resize_sidebar))
                     .draggable(
                         dragState,
                         Orientation.Horizontal,
@@ -161,8 +172,8 @@ internal fun DockButtons(layout: SidebarLayout, onLayoutChange: (SidebarLayout) 
     }
     val moveIcon = if (layout.side == DockSide.Left) Icons.Outlined.SwitchRight else Icons.Outlined.SwitchLeft
     val buttons: @Composable () -> Unit = {
-        SidebarIconButton(collapseIcon, if (layout.collapsed) "Expand sidebar" else "Collapse sidebar") { onLayoutChange(layout.toggledCollapsed()) }
-        SidebarIconButton(moveIcon, if (layout.side == DockSide.Left) "Dock sidebar on the right" else "Dock sidebar on the left") {
+        SidebarIconButton(collapseIcon, stringResource(if (layout.collapsed) Res.string.app_expand_sidebar else Res.string.app_collapse_sidebar)) { onLayoutChange(layout.toggledCollapsed()) }
+        SidebarIconButton(moveIcon, stringResource(if (layout.side == DockSide.Left) Res.string.app_dock_right else Res.string.app_dock_left)) {
             onLayoutChange(layout.movedToOtherSide())
         }
     }
@@ -296,16 +307,16 @@ private fun Sidebar(
             DockButtons(layout, onLayoutChange, vertical = false)
         }
 
-        SidebarLabel("Workspace")
+        SidebarLabel(stringResource(Res.string.app_workspace))
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             availableDestinations().forEach { item ->
-                SidebarNavItem(item.icon, item.title, selected = item == selected, onClick = { onNavigate(item) }) {
+                SidebarNavItem(item.icon, stringResource(item.title), selected = item == selected, onClick = { onNavigate(item) }) {
                     if (item == Destination.Transfers && activeTransfers > 0) CountBadge(activeTransfers)
                 }
             }
         }
 
-        SidebarLabel("Tools", Modifier.padding(top = 16.dp))
+        SidebarLabel(stringResource(Res.string.app_tools), Modifier.padding(top = 16.dp))
         FlashStationItem(flashStation, onOpenFlashStation)
 
         HorizontalDivider(Modifier.padding(horizontal = 4.dp, vertical = 16.dp), color = SidebarColors.divider)
@@ -342,9 +353,9 @@ private fun AccountFooter(account: SignedIn) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text("Signed in", style = MaterialTheme.typography.labelSmall, color = SidebarColors.textMuted)
+            Text(stringResource(Res.string.app_signed), style = MaterialTheme.typography.labelSmall, color = SidebarColors.textMuted)
         }
-        SidebarIconButton(Icons.AutoMirrored.Outlined.Logout, "Sign out", account.signOut)
+        SidebarIconButton(Icons.AutoMirrored.Outlined.Logout, stringResource(Res.string.app_sign_out), account.signOut)
     }
 }
 
@@ -356,7 +367,7 @@ private fun AccountFooter(account: SignedIn) {
 private fun FlashStationItem(state: FlashStationUiState, onOpen: () -> Unit) {
     Column {
         SidebarNavItem(
-            Icons.Outlined.InstallDesktop, "OS Flash Station",
+            Icons.Outlined.InstallDesktop, stringResource(Res.string.app_os_flash_station),
             selected = false, onClick = onOpen, role = Role.Button, dimmed = !state.isAvailable,
         ) {
             when {

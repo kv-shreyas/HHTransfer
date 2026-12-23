@@ -50,6 +50,44 @@ import com.accord.hhtransfer.ui.components.EmptyState
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.presentation.common.asString
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.PluralStringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.common_clear
+import com.accord.hhtransfer.resources.common_select_all
+import com.accord.hhtransfer.resources.devdb_add
+import com.accord.hhtransfer.resources.devdb_computers_database
+import com.accord.hhtransfer.resources.devdb_create_empty_database
+import com.accord.hhtransfer.resources.devdb_create_empty_one_here_save
+import com.accord.hhtransfer.resources.devdb_delete_2
+import com.accord.hhtransfer.resources.devdb_disconnected
+import com.accord.hhtransfer.resources.devdb_fetch_again
+import com.accord.hhtransfer.resources.devdb_fetch_from_phone
+import com.accord.hhtransfer.resources.devdb_fetched_copy
+import com.accord.hhtransfer.resources.devdb_fetched_data_was_cleared_reconnect
+import com.accord.hhtransfer.resources.devdb_fetched_into_temporary_storage_not
+import com.accord.hhtransfer.resources.devdb_fetching_copies_temporary_storage_look
+import com.accord.hhtransfer.resources.devdb_fetching_phones_database
+import com.accord.hhtransfer.resources.devdb_no_database_computer_yet
+import com.accord.hhtransfer.resources.devdb_not_fetched_from_phone_yet
+import com.accord.hhtransfer.resources.devdb_phones_database_isnt_fetched
+import com.accord.hhtransfer.resources.devdb_same_phone
+import com.accord.hhtransfer.resources.devdb_save_computer_2
+import com.accord.hhtransfer.resources.devdb_save_phone
+import com.accord.hhtransfer.resources.devdb_search
+import com.accord.hhtransfer.resources.devdb_selected
+import com.accord.hhtransfer.resources.devdb_unsaved_edits
+import com.accord.hhtransfer.resources.devdb_waypoints_routes_zones_messages_appear
+import com.accord.hhtransfer.resources.count_grid_zone
+import com.accord.hhtransfer.resources.count_igrs_zone
+import com.accord.hhtransfer.resources.count_message
+import com.accord.hhtransfer.resources.count_route
+import com.accord.hhtransfer.resources.count_waypoint
+import org.jetbrains.compose.resources.StringResource
+import com.accord.hhtransfer.resources.devdb_add_record_grid_zone
+import com.accord.hhtransfer.resources.devdb_add_record_igrs_zone
+import com.accord.hhtransfer.resources.devdb_add_record_message
+import com.accord.hhtransfer.resources.devdb_add_record_route
+import com.accord.hhtransfer.resources.devdb_add_record_waypoint
 
 @Composable
 internal fun DatabaseTab(state: DeviceDatabaseUiState, viewModel: DeviceDatabaseViewModel, formatter: DisplayFormatter) {
@@ -64,26 +102,26 @@ internal fun DatabaseTab(state: DeviceDatabaseUiState, viewModel: DeviceDatabase
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         when {
             state.phoneDisconnected -> EmptyState(
-                Icons.Outlined.PhonelinkErase, "${state.phoneLabel} is disconnected",
-                "Its fetched data was cleared. Reconnect it and its database is fetched again, fresh.",
+                Icons.Outlined.PhonelinkErase, stringResource(Res.string.devdb_disconnected, state.phoneLabel.orEmpty()),
+                stringResource(Res.string.devdb_fetched_data_was_cleared_reconnect),
             )
             state.source is DataSource.Phone && state.phoneCopy == null -> if (state.isBusy) {
-                EmptyState(Icons.Outlined.Download, "Fetching the phone's database…", "Its waypoints, routes, zones and messages appear here in a moment.")
+                EmptyState(Icons.Outlined.Download, stringResource(Res.string.devdb_fetching_phones_database), stringResource(Res.string.devdb_waypoints_routes_zones_messages_appear))
             } else {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(Modifier.widthIn(max = 420.dp).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("The phone's database isn't fetched", style = MaterialTheme.typography.titleMedium)
-                        Muted("Fetching copies it to temporary storage to look at and edit. Nothing is saved to this computer, and nothing on the phone changes, until you choose to.")
-                        PrimaryButton("Fetch from phone", viewModel::fetchFromPhone, icon = Icons.Outlined.Download)
+                        Text(stringResource(Res.string.devdb_phones_database_isnt_fetched), style = MaterialTheme.typography.titleMedium)
+                        Muted(stringResource(Res.string.devdb_fetching_copies_temporary_storage_look))
+                        PrimaryButton(stringResource(Res.string.devdb_fetch_from_phone), viewModel::fetchFromPhone, icon = Icons.Outlined.Download)
                     }
                 }
             }
             state.isLoading && state.data == null -> Unit
             !state.hasDatabase && state.source == DataSource.Desktop -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(Modifier.widthIn(max = 420.dp).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("No database on this computer yet", style = MaterialTheme.typography.titleMedium)
-                    Muted("Create an empty one here, or save a phone's database to this computer from Connected devices.")
-                    PrimaryButton("Create empty database", viewModel::createDesktopDatabase, enabled = !state.isBusy, icon = Icons.Outlined.Add)
+                    Text(stringResource(Res.string.devdb_no_database_computer_yet), style = MaterialTheme.typography.titleMedium)
+                    Muted(stringResource(Res.string.devdb_create_empty_one_here_save))
+                    PrimaryButton(stringResource(Res.string.devdb_create_empty_database), viewModel::createDesktopDatabase, enabled = !state.isBusy, icon = Icons.Outlined.Add)
                 }
             }
             state.hasDatabase -> {
@@ -108,26 +146,26 @@ private fun SourceBar(state: DeviceDatabaseUiState, viewModel: DeviceDatabaseVie
         val phone = state.phone
         Column(Modifier.widthIn(min = 220.dp).weight(1f)) {
             Text(
-                state.busy?.asString() ?: if (phone == null) "This computer's database" else "${phone.label} · fetched copy",
+                state.busy?.asString() ?: if (phone == null) stringResource(Res.string.devdb_computers_database) else stringResource(Res.string.devdb_fetched_copy, phone.label),
                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
             )
             val copy = state.phoneCopy
             when {
                 phone == null -> PathText(state.dbPath)
-                copy == null -> Muted("Not fetched from the phone yet.")
-                else -> Muted("Fetched ${formatter.date(copy.fetchedAtEpochMs)} into temporary storage. It is not saved to this computer unless you choose Save to this computer, and it is cleared when the phone disconnects.")
+                copy == null -> Muted(stringResource(Res.string.devdb_not_fetched_from_phone_yet))
+                else -> Muted(stringResource(Res.string.devdb_fetched_into_temporary_storage_not, formatter.date(copy.fetchedAtEpochMs)))
             }
         }
         if (phone != null) {
             val copy = state.phoneCopy
             if (copy != null) {
-                if (copy.unsaved) Pill("Unsaved edits", HHTheme.colors.warning, dot = true) else Pill("Same as phone", HHTheme.colors.success, dot = true)
+                if (copy.unsaved) Pill(stringResource(Res.string.devdb_unsaved_edits), HHTheme.colors.warning, dot = true) else Pill(stringResource(Res.string.devdb_same_phone), HHTheme.colors.success, dot = true)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                SecondaryButton(if (copy == null) "Fetch from phone" else "Fetch again", viewModel::fetchFromPhone, enabled = !state.isBusy, icon = Icons.Outlined.Download)
+                SecondaryButton(if (copy == null) stringResource(Res.string.devdb_fetch_from_phone) else stringResource(Res.string.devdb_fetch_again), viewModel::fetchFromPhone, enabled = !state.isBusy, icon = Icons.Outlined.Download)
                 if (copy != null) {
-                    SecondaryButton("Save to this computer", viewModel::saveToComputer, enabled = !state.isBusy && state.hasDatabase, icon = Icons.Outlined.Computer)
-                    PrimaryButton("Save to phone", viewModel::saveToPhone, enabled = copy.unsaved && !state.isBusy, icon = Icons.Outlined.CloudUpload)
+                    SecondaryButton(stringResource(Res.string.devdb_save_computer_2), viewModel::saveToComputer, enabled = !state.isBusy && state.hasDatabase, icon = Icons.Outlined.Computer)
+                    PrimaryButton(stringResource(Res.string.devdb_save_phone), viewModel::saveToPhone, enabled = copy.unsaved && !state.isBusy, icon = Icons.Outlined.CloudUpload)
                 }
             }
         }
@@ -157,7 +195,7 @@ private fun CategoryBar(state: DeviceDatabaseUiState, viewModel: DeviceDatabaseV
             OutlinedTextField(
                 value = state.query,
                 onValueChange = viewModel::search,
-                placeholder = { Text("Search ${stringResource(state.category.title).lowercase()}") },
+                placeholder = { Text(stringResource(Res.string.devdb_search, stringResource(state.category.title).lowercase())) },
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 singleLine = true,
                 shape = MaterialTheme.shapes.small,
@@ -165,14 +203,14 @@ private fun CategoryBar(state: DeviceDatabaseUiState, viewModel: DeviceDatabaseV
                 modifier = Modifier.widthIn(min = 220.dp, max = 360.dp).weight(1f),
             )
             if (state.checked.isNotEmpty()) {
-                Text("${state.checked.size} selected", style = MaterialTheme.typography.labelLarge)
-                SecondaryButton("Delete", { viewModel.askDelete() }, enabled = !state.isBusy, icon = Icons.Outlined.DeleteOutline)
-                TextAction("Clear", viewModel::clearChecked)
+                Text(stringResource(Res.string.devdb_selected, state.checked.size), style = MaterialTheme.typography.labelLarge)
+                SecondaryButton(stringResource(Res.string.devdb_delete_2), { viewModel.askDelete() }, enabled = !state.isBusy, icon = Icons.Outlined.DeleteOutline)
+                TextAction(stringResource(Res.string.common_clear), viewModel::clearChecked)
             } else if (state.visibleIds.isNotEmpty()) {
-                TextAction("Select all", viewModel::checkAllShown)
+                TextAction(stringResource(Res.string.common_select_all), viewModel::checkAllShown)
             }
             if (state.category.canAdd) {
-                PrimaryButton("Add ${state.category.singular}", viewModel::newRecord, enabled = !state.isBusy, icon = Icons.Outlined.Add)
+                PrimaryButton(stringResource(state.category.addLabel), viewModel::newRecord, enabled = !state.isBusy, icon = Icons.Outlined.Add)
             }
         }
     }
@@ -187,13 +225,24 @@ private val DatabaseCategory.icon
         DatabaseCategory.Messages -> Icons.Outlined.Sms
     }
 
-internal val DatabaseCategory.singular
+/** The add button's label for this kind of record. */
+internal val DatabaseCategory.addLabel: StringResource
     get() = when (this) {
-        DatabaseCategory.Waypoints -> "waypoint"
-        DatabaseCategory.Routes -> "route"
-        DatabaseCategory.Zones -> "grid zone"
-        DatabaseCategory.IgrsZones -> "IGRS zone"
-        DatabaseCategory.Messages -> "message"
+        DatabaseCategory.Waypoints -> Res.string.devdb_add_record_waypoint
+        DatabaseCategory.Routes -> Res.string.devdb_add_record_route
+        DatabaseCategory.Zones -> Res.string.devdb_add_record_grid_zone
+        DatabaseCategory.IgrsZones -> Res.string.devdb_add_record_igrs_zone
+        DatabaseCategory.Messages -> Res.string.devdb_add_record_message
+    }
+
+/** "1 route", "3 routes": how a number of these records reads. */
+internal val DatabaseCategory.countNoun: PluralStringResource
+    get() = when (this) {
+        DatabaseCategory.Waypoints -> Res.plurals.count_waypoint
+        DatabaseCategory.Routes -> Res.plurals.count_route
+        DatabaseCategory.Zones -> Res.plurals.count_grid_zone
+        DatabaseCategory.IgrsZones -> Res.plurals.count_igrs_zone
+        DatabaseCategory.Messages -> Res.plurals.count_message
     }
 
 /** Six decimals: about 10 cm, which is as precise as SmartNav shows. */

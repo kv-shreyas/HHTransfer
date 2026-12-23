@@ -55,6 +55,10 @@ import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.app_sign_out_role
 import com.accord.hhtransfer.presentation.common.asString
+import com.accord.hhtransfer.resources.app_not_connected
+import com.accord.hhtransfer.resources.app_transferring
+import com.accord.hhtransfer.resources.app_rail_connected
+import com.accord.hhtransfer.resources.app_rail_connecting
 
 /**
  * One button of the collapsed rail: a tooltip names it, and the selected page gets the same accent
@@ -128,7 +132,7 @@ internal fun SidebarRail(
         DockButtons(layout, onLayoutChange, vertical = true)
         RailDivider()
         availableDestinations().forEach { item ->
-            RailButton(item.icon, item.title, selected = item == selected, onClick = { onNavigate(item) }) {
+            RailButton(item.icon, stringResource(item.title), selected = item == selected, onClick = { onNavigate(item) }) {
                 if (item == Destination.Transfers && activeTransfers > 0) {
                     CountBadge(activeTransfers, Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp))
                 }
@@ -150,10 +154,10 @@ internal fun SidebarRail(
             val isSelected = device.id == connection.selectedDeviceId
             val activity = transfersByDevice[device.id]?.takeIf { it.isActive }
             val status = when {
-                activity != null -> "transferring, ${(activity.batchFraction * 100).toInt()}%"
-                device.isConnected -> "connected"
-                device.connection == ConnectionState.Connecting -> "connecting"
-                else -> "not connected"
+                activity != null -> stringResource(Res.string.app_transferring, (activity.batchFraction * 100).toInt())
+                device.isConnected -> stringResource(Res.string.app_rail_connected)
+                device.connection == ConnectionState.Connecting -> stringResource(Res.string.app_rail_connecting)
+                else -> stringResource(Res.string.app_not_connected)
             }
             RailButton(
                 Icons.Outlined.PhoneAndroid,

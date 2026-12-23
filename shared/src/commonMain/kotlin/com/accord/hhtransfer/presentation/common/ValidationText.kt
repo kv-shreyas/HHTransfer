@@ -1,5 +1,9 @@
 package com.accord.hhtransfer.presentation.common
 
+import com.accord.hhtransfer.resources.validation_degrees_range
+import com.accord.hhtransfer.resources.validation_crop_north_south
+import com.accord.hhtransfer.resources.validation_crop_east_west
+import com.accord.hhtransfer.resources.input_track_outside_workspace
 import com.accord.hhtransfer.domain.model.MapCoordinateField
 import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.resources.Res
@@ -198,6 +202,10 @@ fun ValidationProblem.toUiText(): UiText = when (this) {
     ValidationProblem.MapQualityNotWhole -> uiText(Res.string.validation_map_quality_whole)
     ValidationProblem.FileNameInvalid -> uiText(Res.string.validation_file_name_invalid)
     is ValidationProblem.FileAlreadyHere -> uiText(Res.string.validation_file_already_here, name)
+    is ValidationProblem.DegreesOutOfRange -> uiText(Res.string.validation_degrees_range, uiText(field.labelRes), limit)
+    ValidationProblem.CropNorthBelowSouth -> uiText(Res.string.validation_crop_north_south)
+    ValidationProblem.CropEastBelowWest -> uiText(Res.string.validation_crop_east_west)
+    is ValidationProblem.TrackOutsideWorkspace -> uiText(Res.string.input_track_outside_workspace, name)
 }
 
 private val MapCoordinateField.labelRes

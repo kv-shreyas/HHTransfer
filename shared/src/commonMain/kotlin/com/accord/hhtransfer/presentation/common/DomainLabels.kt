@@ -1,5 +1,50 @@
 package com.accord.hhtransfer.presentation.common
 
+import com.accord.hhtransfer.resources.package_app
+import com.accord.hhtransfer.resources.package_app_description
+import com.accord.hhtransfer.resources.package_firmware
+import com.accord.hhtransfer.resources.package_firmware_description
+import com.accord.hhtransfer.resources.package_os
+import com.accord.hhtransfer.resources.package_os_description
+import com.accord.hhtransfer.resources.theme_category_boundaries
+import com.accord.hhtransfer.resources.theme_category_buildings
+import com.accord.hhtransfer.resources.theme_category_land
+import com.accord.hhtransfer.resources.theme_category_other
+import com.accord.hhtransfer.resources.theme_category_paths
+import com.accord.hhtransfer.resources.theme_category_places
+import com.accord.hhtransfer.resources.theme_category_poi
+import com.accord.hhtransfer.resources.theme_category_railways
+import com.accord.hhtransfer.resources.theme_category_roads
+import com.accord.hhtransfer.resources.theme_category_water
+import com.accord.hhtransfer.resources.theme_kind_area
+import com.accord.hhtransfer.resources.theme_kind_dot
+import com.accord.hhtransfer.resources.theme_kind_label
+import com.accord.hhtransfer.resources.theme_kind_line
+import com.accord.hhtransfer.resources.theme_kind_path_label
+import com.accord.hhtransfer.resources.theme_prop_colour
+import com.accord.hhtransfer.resources.theme_prop_fill
+import com.accord.hhtransfer.resources.theme_prop_halo
+import com.accord.hhtransfer.resources.theme_prop_halo_width
+import com.accord.hhtransfer.resources.theme_prop_outline
+import com.accord.hhtransfer.resources.theme_prop_outline_width
+import com.accord.hhtransfer.resources.theme_prop_size
+import com.accord.hhtransfer.resources.theme_prop_text
+import com.accord.hhtransfer.resources.theme_prop_text_size
+import com.accord.hhtransfer.resources.theme_prop_width
+import com.accord.hhtransfer.resources.waypoint_category_building
+import com.accord.hhtransfer.resources.waypoint_category_civic
+import com.accord.hhtransfer.resources.waypoint_category_education
+import com.accord.hhtransfer.resources.waypoint_category_emergency
+import com.accord.hhtransfer.resources.waypoint_category_food
+import com.accord.hhtransfer.resources.waypoint_category_others
+import com.accord.hhtransfer.resources.waypoint_category_sports
+import com.accord.hhtransfer.resources.waypoint_category_worship
+import com.accord.hhtransfer.domain.model.ThemeStyleKind
+import com.accord.hhtransfer.domain.model.ThemeProperty
+import com.accord.hhtransfer.domain.model.ThemeCategory
+import com.accord.hhtransfer.domain.model.WaypointCategory
+import com.accord.hhtransfer.domain.model.SmartNavPackage
+import com.accord.hhtransfer.domain.model.MapType
 import com.accord.hhtransfer.resources.tool_problem_choose_graphhopper
 import com.accord.hhtransfer.resources.tool_problem_gdal_companions
 import com.accord.hhtransfer.resources.tool_problem_plugin_plain_jar
@@ -260,3 +305,81 @@ fun MapStep.toUiText(): UiText = when (this) {
     MapStep.AddTheme -> uiText(Res.string.map_step_add_theme)
     is MapStep.Resample -> uiText(Res.string.map_step_resample, zoom)
 }
+
+/** What each kind of theme style is called on screen. */
+val ThemeStyleKind.labelRes: StringResource
+    get() = when (this) {
+        ThemeStyleKind.Area -> Res.string.theme_kind_area
+        ThemeStyleKind.Line -> Res.string.theme_kind_line
+        ThemeStyleKind.Circle -> Res.string.theme_kind_dot
+        ThemeStyleKind.Caption -> Res.string.theme_kind_label
+        ThemeStyleKind.PathText -> Res.string.theme_kind_path_label
+    }
+
+/** What [property] means for this kind of style: a label's stroke is its halo, a line's stroke is the line. */
+fun ThemeStyleKind.labelResOf(property: ThemeProperty): StringResource = when (property) {
+    ThemeProperty.Fill -> if (isText) Res.string.theme_prop_text else Res.string.theme_prop_fill
+    ThemeProperty.Stroke -> when {
+        isText -> Res.string.theme_prop_halo
+        this == ThemeStyleKind.Line -> Res.string.theme_prop_colour
+        else -> Res.string.theme_prop_outline
+    }
+    ThemeProperty.StrokeWidth -> when {
+        isText -> Res.string.theme_prop_halo_width
+        this == ThemeStyleKind.Line -> Res.string.theme_prop_width
+        else -> Res.string.theme_prop_outline_width
+    }
+    ThemeProperty.FontSize -> Res.string.theme_prop_text_size
+    ThemeProperty.Radius -> Res.string.theme_prop_size
+}
+
+/** What each group of theme features is called on screen. */
+val ThemeCategory.labelRes: StringResource
+    get() = when (this) {
+        ThemeCategory.Roads -> Res.string.theme_category_roads
+        ThemeCategory.Paths -> Res.string.theme_category_paths
+        ThemeCategory.Railways -> Res.string.theme_category_railways
+        ThemeCategory.Water -> Res.string.theme_category_water
+        ThemeCategory.Land -> Res.string.theme_category_land
+        ThemeCategory.Buildings -> Res.string.theme_category_buildings
+        ThemeCategory.Boundaries -> Res.string.theme_category_boundaries
+        ThemeCategory.Places -> Res.string.theme_category_places
+        ThemeCategory.PointsOfInterest -> Res.string.theme_category_poi
+        ThemeCategory.Other -> Res.string.theme_category_other
+    }
+
+/** What each SmartNav waypoint category is called on screen. */
+val WaypointCategory.labelRes: StringResource
+    get() = when (this) {
+        WaypointCategory.Building -> Res.string.waypoint_category_building
+        WaypointCategory.Civic -> Res.string.waypoint_category_civic
+        WaypointCategory.Education -> Res.string.waypoint_category_education
+        WaypointCategory.Emergency -> Res.string.waypoint_category_emergency
+        WaypointCategory.Food -> Res.string.waypoint_category_food
+        WaypointCategory.Sports -> Res.string.waypoint_category_sports
+        WaypointCategory.Others -> Res.string.waypoint_category_others
+        WaypointCategory.Worship -> Res.string.waypoint_category_worship
+    }
+
+/** What each SmartNav update package is called on screen. */
+val SmartNavPackage.labelRes: StringResource
+    get() = when (this) {
+        SmartNavPackage.App -> Res.string.package_app
+        SmartNavPackage.Os -> Res.string.package_os
+        SmartNavPackage.Firmware -> Res.string.package_firmware
+    }
+
+/** One line on what each SmartNav update package holds. */
+val SmartNavPackage.descriptionRes: StringResource
+    get() = when (this) {
+        SmartNavPackage.App -> Res.string.package_app_description
+        SmartNavPackage.Os -> Res.string.package_os_description
+        SmartNavPackage.Firmware -> Res.string.package_firmware_description
+    }
+
+/** What each kind of SmartNav map folder is called on screen. */
+val MapType.labelRes: StringResource
+    get() = when (this) {
+        MapType.Vector -> Res.string.map_kind_vector
+        MapType.Raster -> Res.string.map_kind_raster
+    }

@@ -51,17 +51,46 @@ import com.accord.hhtransfer.ui.smartnav.Muted
 import com.accord.hhtransfer.ui.smartnav.Pill
 import com.accord.hhtransfer.ui.smartnav.PrimaryButton
 import com.accord.hhtransfer.ui.smartnav.Tile
-import com.accord.hhtransfer.ui.smartnav.plural
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.presentation.common.toUiText
 import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.theme_name_taken
+import com.accord.hhtransfer.resources.count_change
+import com.accord.hhtransfer.ui.smartnav.countOf
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.theme_all_changes_saved
+import com.accord.hhtransfer.resources.theme_click_anything_map_find_how
+import com.accord.hhtransfer.resources.theme_discard_changes
+import com.accord.hhtransfer.resources.theme_hide_editor_so_map_fills
+import com.accord.hhtransfer.resources.theme_leave_theme_editor
+import com.accord.hhtransfer.resources.theme_leave_without_saving
+import com.accord.hhtransfer.resources.theme_not_saved
+import com.accord.hhtransfer.resources.theme_not_saved_yet
+import com.accord.hhtransfer.resources.theme_redrawing_map
+import com.accord.hhtransfer.resources.theme_save
+import com.accord.hhtransfer.resources.theme_save_2
+import com.accord.hhtransfer.resources.theme_save_new_theme
+import com.accord.hhtransfer.resources.theme_save_theme
+import com.accord.hhtransfer.resources.theme_saved
+import com.accord.hhtransfer.resources.theme_saved_themes_go_library_handhelds
+import com.accord.hhtransfer.resources.theme_start_over
+import com.accord.hhtransfer.resources.theme_start_over_2
+import com.accord.hhtransfer.resources.theme_start_over_from
+import com.accord.hhtransfer.resources.theme_theme_editor
+import com.accord.hhtransfer.resources.theme_theme_name
+import com.accord.hhtransfer.resources.theme_undo_last_change
+import com.accord.hhtransfer.resources.theme_undoes_all_goes_back
+import com.accord.hhtransfer.resources.theme_your_will_lost_map_goes
+import com.accord.hhtransfer.resources.theme_tab_colours
+import com.accord.hhtransfer.resources.theme_tab_features
+import com.accord.hhtransfer.resources.theme_tab_labels
+import org.jetbrains.compose.resources.StringResource
 
-private enum class EditorTab(val title: String) {
-    Colours("Colours"),
-    Labels("Labels"),
-    Features("Features"),
+private enum class EditorTab(val title: StringResource) {
+    Colours(Res.string.theme_tab_colours),
+    Labels(Res.string.theme_tab_labels),
+    Features(Res.string.theme_tab_features),
 }
 
 /** A colour being picked: what the dialog says, and the change a chosen colour makes (null for none). */
@@ -98,11 +127,11 @@ internal fun ThemeEditorPanel(
         // Header: where you are, and the ways back.
         Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 14.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TooltipIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Leave the theme editor", { if (session.hasUnsavedChanges) confirmLeave = true else viewModel.stopEditing() })
+                TooltipIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(Res.string.theme_leave_theme_editor), { if (session.hasUnsavedChanges) confirmLeave = true else viewModel.stopEditing() })
                 Tile(Icons.Outlined.Palette, HHTheme.colors.mapsTile, size = 36.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Theme editor", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(Res.string.theme_theme_editor), style = MaterialTheme.typography.titleMedium)
                     Text(
                         "${session.map.name} · ${session.baseName}",
                         style = MaterialTheme.typography.bodySmall,
@@ -111,9 +140,9 @@ internal fun ThemeEditorPanel(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                TooltipIconButton(Icons.AutoMirrored.Outlined.Undo, "Undo the last change", viewModel::undo, enabled = session.edits.isNotEmpty())
-                TooltipIconButton(Icons.Outlined.RestartAlt, "Start over from ${session.baseName}", { confirmReset = true }, enabled = session.edits.isNotEmpty())
-                TooltipIconButton(Icons.AutoMirrored.Outlined.MenuOpen, "Hide the editor so the map fills the screen", onHide)
+                TooltipIconButton(Icons.AutoMirrored.Outlined.Undo, stringResource(Res.string.theme_undo_last_change), viewModel::undo, enabled = session.edits.isNotEmpty())
+                TooltipIconButton(Icons.Outlined.RestartAlt, stringResource(Res.string.theme_start_over_from, session.baseName), { confirmReset = true }, enabled = session.edits.isNotEmpty())
+                TooltipIconButton(Icons.AutoMirrored.Outlined.MenuOpen, stringResource(Res.string.theme_hide_editor_so_map_fills), onHide)
             }
             Box(Modifier.padding(horizontal = 12.dp)) { EditorStatus(session) }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -126,7 +155,7 @@ internal fun ThemeEditorPanel(
                         },
                         shape = SegmentedButtonDefaults.itemShape(index, EditorTab.entries.size),
                         modifier = Modifier.height(36.dp),
-                    ) { Text(entry.title, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+                    ) { Text(stringResource(entry.title), style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                 }
             }
         }
@@ -151,15 +180,15 @@ internal fun ThemeEditorPanel(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (session.savedAs != null) "Saved as ${session.savedAs.name}" else "Not saved yet",
+                    if (session.savedAs != null) stringResource(Res.string.theme_saved, session.savedAs.name) else stringResource(Res.string.theme_not_saved_yet),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Muted("Saved themes go to the library. The handhelds change only when you use one on them.")
+                Muted(stringResource(Res.string.theme_saved_themes_go_library_handhelds))
             }
-            PrimaryButton("Save…", { naming = true }, enabled = session.edits.isNotEmpty() || session.savedAs == null, icon = Icons.Outlined.Save, busy = editor.isSaving)
+            PrimaryButton(stringResource(Res.string.theme_save), { naming = true }, enabled = session.edits.isNotEmpty() || session.savedAs == null, icon = Icons.Outlined.Save, busy = editor.isSaving)
         }
     }
 
@@ -190,10 +219,10 @@ internal fun ThemeEditorPanel(
             editor.library.filter { it.mapName == session.map.themeMapName && it.name != session.savedAs?.name }.map { it.name.lowercase() }.toSet()
         }
         InputDialog(
-            title = if (session.savedAs != null) "Save theme" else "Save as a new theme",
-            label = "Theme name",
+            title = if (session.savedAs != null) stringResource(Res.string.theme_save_theme) else stringResource(Res.string.theme_save_new_theme),
+            label = stringResource(Res.string.theme_theme_name),
             initialValue = session.suggestedName,
-            confirmLabel = "Save",
+            confirmLabel = stringResource(Res.string.theme_save_2),
             icon = Icons.Outlined.Save,
             validate = { name -> ThemeNames.problem(name)?.toUiText() ?: if (name.trim().lowercase() in taken) uiText(Res.string.theme_name_taken, name.trim()) else null },
             onConfirm = { name ->
@@ -206,9 +235,9 @@ internal fun ThemeEditorPanel(
 
     if (confirmLeave) {
         ConfirmDialog(
-            title = "Leave without saving?",
-            body = "Your ${plural(session.edits.size, "change")} to ${session.baseName} will be lost, and the map goes back to how it looked.",
-            confirmLabel = "Discard changes",
+            title = stringResource(Res.string.theme_leave_without_saving),
+            body = stringResource(Res.string.theme_your_will_lost_map_goes, countOf(Res.plurals.count_change, session.edits.size), session.baseName),
+            confirmLabel = stringResource(Res.string.theme_discard_changes),
             destructive = true,
             onResult = { discard ->
                 confirmLeave = false
@@ -218,9 +247,9 @@ internal fun ThemeEditorPanel(
     }
     if (confirmReset) {
         ConfirmDialog(
-            title = "Start over?",
-            body = "This undoes all ${plural(session.edits.size, "change")} and goes back to ${session.baseName}.",
-            confirmLabel = "Start over",
+            title = stringResource(Res.string.theme_start_over),
+            body = stringResource(Res.string.theme_undoes_all_goes_back, countOf(Res.plurals.count_change, session.edits.size), session.baseName),
+            confirmLabel = stringResource(Res.string.theme_start_over_2),
             onResult = { reset ->
                 confirmReset = false
                 if (reset) viewModel.reset()
@@ -234,13 +263,13 @@ private fun EditorStatus(session: ThemeSession) {
     when {
         session.isApplying -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-            Text("Redrawing the map…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.theme_redrawing_map), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        session.hasUnsavedChanges -> Pill("${plural(session.edits.size, "change")} not saved", HHTheme.colors.warning, dot = true)
-        session.savedAs != null -> Pill("All changes saved", HHTheme.colors.success, dot = true)
+        session.hasUnsavedChanges -> Pill(stringResource(Res.string.theme_not_saved, countOf(Res.plurals.count_change, session.edits.size)), HHTheme.colors.warning, dot = true)
+        session.savedAs != null -> Pill(stringResource(Res.string.theme_all_changes_saved), HHTheme.colors.success, dot = true)
         else -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.TouchApp, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Click anything on the map to find how it's drawn.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.theme_click_anything_map_find_how), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -54,6 +54,15 @@ import kotlin.math.abs
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.maps_drag_rectangle_over_area
+import com.accord.hhtransfer.resources.maps_from
+import com.accord.hhtransfer.resources.maps_openstreetmap_contributors
+import com.accord.hhtransfer.resources.maps_show_whole_map
+import com.accord.hhtransfer.resources.maps_zoom
+import com.accord.hhtransfer.resources.maps_zoom_2
+import com.accord.hhtransfer.resources.maps_zoom_out
 
 private val TILE_SIZE = 256.dp
 
@@ -344,19 +353,19 @@ internal fun MapViewport(
         Column(Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MapControlGroup {
                 TooltipIconButton(
-                    Icons.Outlined.Add, "Zoom in",
+                    Icons.Outlined.Add, stringResource(Res.string.maps_zoom),
                     { camera = current?.let { zoomTo(it, Offset(viewSize.width / 2f, viewSize.height / 2f), it.zoom + 1) } },
                     enabled = current != null && current.zoom < zoomRange.endInclusive,
                 )
                 HorizontalDivider(Modifier.width(40.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 TooltipIconButton(
-                    Icons.Outlined.Remove, "Zoom out",
+                    Icons.Outlined.Remove, stringResource(Res.string.maps_zoom_out),
                     { camera = current?.let { zoomTo(it, Offset(viewSize.width / 2f, viewSize.height / 2f), it.zoom - 1) } },
                     enabled = current != null && current.zoom > zoomRange.start,
                 )
             }
             MapControlGroup {
-                TooltipIconButton(Icons.Outlined.FitScreen, "Show the whole map", { camera = wholeMap(viewSize) }, enabled = viewSize != IntSize.Zero)
+                TooltipIconButton(Icons.Outlined.FitScreen, stringResource(Res.string.maps_show_whole_map), { camera = wholeMap(viewSize) }, enabled = viewSize != IntSize.Zero)
             }
         }
 
@@ -365,12 +374,12 @@ internal fun MapViewport(
             val from = drawFrom?.let(::pointAt)
             MapLabel(
                 // While drawing, where the rectangle starts and where it reaches.
-                if (from != null) "From ${formatLatitude(from.latitude)} ${formatLongitude(from.longitude)}  to  ${formatLatitude(under.latitude)} ${formatLongitude(under.longitude)}"
-                else if (onAreaDrawn != null) "Drag a rectangle over the area  ·  ${formatLatitude(under.latitude)}  ${formatLongitude(under.longitude)}"
-                else "${formatLatitude(under.latitude)}  ${formatLongitude(under.longitude)}  ·  zoom ${oneDecimal(current.zoom)}",
+                if (from != null) stringResource(Res.string.maps_from, formatLatitude(from.latitude), formatLongitude(from.longitude), formatLatitude(under.latitude), formatLongitude(under.longitude))
+                else if (onAreaDrawn != null) stringResource(Res.string.maps_drag_rectangle_over_area, formatLatitude(under.latitude), formatLongitude(under.longitude))
+                else stringResource(Res.string.maps_zoom_2, formatLatitude(under.latitude), formatLongitude(under.longitude), oneDecimal(current.zoom)),
                 Modifier.align(Alignment.BottomStart).padding(12.dp),
             )
         }
-        if (attribution) MapLabel("© OpenStreetMap contributors", Modifier.align(Alignment.BottomEnd).padding(12.dp), code = false)
+        if (attribution) MapLabel(stringResource(Res.string.maps_openstreetmap_contributors), Modifier.align(Alignment.BottomEnd).padding(12.dp), code = false)
     }
 }

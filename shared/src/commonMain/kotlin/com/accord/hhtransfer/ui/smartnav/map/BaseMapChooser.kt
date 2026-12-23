@@ -27,6 +27,10 @@ import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.presentation.maps.MapViewerUiState
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.maps_no_base_map
+import com.accord.hhtransfer.resources.maps_opening
 
 /** Which map is drawn underneath: any map in the workspace, or none. */
 @Composable
@@ -44,16 +48,16 @@ internal fun BaseMapChooser(maps: List<OfflineMapFile>, viewer: MapViewerUiState
                 Icon(Icons.Outlined.Layers, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.secondary)
                 Text(
                     when {
-                        viewer.isOpening -> "Opening ${viewer.file?.name}…"
+                        viewer.isOpening -> stringResource(Res.string.maps_opening, viewer.file?.name.orEmpty())
                         viewer.map != null -> viewer.map.file.name
-                        else -> "No base map"
+                        else -> stringResource(Res.string.maps_no_base_map)
                     },
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
         }
         DropdownMenu(open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("No base map") }, onClick = { open = false; mapViewer.close() })
+            DropdownMenuItem(text = { Text(stringResource(Res.string.maps_no_base_map)) }, onClick = { open = false; mapViewer.close() })
             maps.forEach { file ->
                 DropdownMenuItem(
                     text = { Text(file.name) },

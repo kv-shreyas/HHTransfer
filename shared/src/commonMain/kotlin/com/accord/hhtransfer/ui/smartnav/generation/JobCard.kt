@@ -51,11 +51,34 @@ import com.accord.hhtransfer.ui.smartnav.Muted
 import com.accord.hhtransfer.ui.smartnav.PrimaryButton
 import com.accord.hhtransfer.ui.smartnav.SecondaryButton
 import com.accord.hhtransfer.ui.smartnav.TextAction
-import com.accord.hhtransfer.ui.smartnav.plural
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import kotlinx.coroutines.delay
 import com.accord.hhtransfer.presentation.common.asString
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.count_file
+import com.accord.hhtransfer.ui.smartnav.countOf
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.common_open_folder
+import com.accord.hhtransfer.resources.gen_full_log
+import com.accord.hhtransfer.resources.gen_left
+import com.accord.hhtransfer.resources.gen_made
+import com.accord.hhtransfer.resources.gen_making
+import com.accord.hhtransfer.resources.gen_open_log_folder
+import com.accord.hhtransfer.resources.gen_preview
+import com.accord.hhtransfer.resources.gen_put_away
+import com.accord.hhtransfer.resources.gen_replace
+import com.accord.hhtransfer.resources.gen_replace_staged_map
+import com.accord.hhtransfer.resources.gen_running
+import com.accord.hhtransfer.resources.gen_side_side
+import com.accord.hhtransfer.resources.gen_stage_handhelds
+import com.accord.hhtransfer.resources.gen_staged
+import com.accord.hhtransfer.resources.gen_staging_folder_already_has_map
+import com.accord.hhtransfer.resources.gen_stop
+import com.accord.hhtransfer.resources.gen_wasnt_made
+import com.accord.hhtransfer.resources.gen_you_can_leave_page_keeps
+import com.accord.hhtransfer.resources.gen_staged_raster
+import com.accord.hhtransfer.resources.gen_staged_vector
 
 /** The map being made: its steps, the tools' output, and once made, where it is and staging it. */
 @Composable
@@ -82,18 +105,18 @@ internal fun JobCard(
     Card(Modifier.fillMaxWidth()) {
         CardHeader(
             when {
-                job.running -> "Making ${job.name}"
-                result != null -> "${job.name} is made"
-                else -> "${job.name} wasn't made"
+                job.running -> stringResource(Res.string.gen_making, job.name)
+                result != null -> stringResource(Res.string.gen_made, job.name)
+                else -> stringResource(Res.string.gen_wasnt_made, job.name)
             },
             when {
-                job.running -> "Running for ${clock(elapsed)}" + (left?.let { " · ${duration(it)} left" } ?: "") + ". You can leave this page; it keeps going."
+                job.running -> stringResource(Res.string.gen_running, clock(elapsed)) + (left?.let { " · " + stringResource(Res.string.gen_left, duration(it)) } ?: "") + stringResource(Res.string.gen_you_can_leave_page_keeps)
                 result != null -> result.folder
                 else -> job.error?.asString()
             },
         ) {
-            if (job.running) SecondaryButton("Stop", viewModel::stop, icon = Icons.Outlined.Stop)
-            else TooltipIconButton(Icons.Outlined.Close, "Put this away", viewModel::dismissJob)
+            if (job.running) SecondaryButton(stringResource(Res.string.gen_stop), viewModel::stop, icon = Icons.Outlined.Stop)
+            else TooltipIconButton(Icons.Outlined.Close, stringResource(Res.string.gen_put_away), viewModel::dismissJob)
         }
         job.steps.forEachIndexed { index, step ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -115,7 +138,7 @@ internal fun JobCard(
                     )
                 }
                 Text(step.name.toUiText().asString(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                if (index in job.together) Text("side by side", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (index in job.together) Text(stringResource(Res.string.gen_side_side), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 step.percent?.let { Text("$it%", style = CodeTextStyle.copy(fontSize = 12.sp)) }
                 // What each step that hasn't run yet should take.
                 job.estimates.getOrNull(index)?.takeIf { step.state == StepState.Waiting }?.let {
@@ -128,37 +151,37 @@ internal fun JobCard(
         job.logFile?.let { log ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Full log: $log",
+                    stringResource(Res.string.gen_full_log, log),
                     style = CodeTextStyle.copy(fontSize = 11.sp, lineHeight = 15.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                TextAction("Open log folder", viewModel::openLogFolder)
+                TextAction(stringResource(Res.string.gen_open_log_folder), viewModel::openLogFolder)
             }
         }
         if (result != null) {
-            Text(plural(result.files.size, "file"), style = MaterialTheme.typography.labelLarge)
+            Text(countOf(Res.plurals.count_file, result.files.size), style = MaterialTheme.typography.labelLarge)
             result.files.forEach { Text(it.substringAfterLast('/').substringAfterLast('\\'), style = CodeTextStyle.copy(fontSize = 12.sp)) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 val mapName = result.mapFile.substringAfterLast('/').substringAfterLast('\\')
                 val replaces = maps.any { it.name.equals(mapName, ignoreCase = true) }
                 PrimaryButton(
-                    if (job.staged) "Staged" else "Stage for handhelds",
+                    if (job.staged) stringResource(Res.string.gen_staged) else stringResource(Res.string.gen_stage_handhelds),
                     { if (replaces) confirmReplace = true else viewModel.stage(workspacePath, onMapsChanged) },
                     enabled = !job.staged, icon = Icons.Outlined.PhoneAndroid, busy = job.isStaging,
                 )
-                SecondaryButton("Preview", { onPreview(OfflineMapFile(mapName, result.mapFile, result.kind)) }, icon = Icons.Outlined.TravelExplore)
-                SecondaryButton("Open folder", viewModel::openFolder, icon = Icons.Outlined.FolderOpen)
+                SecondaryButton(stringResource(Res.string.gen_preview), { onPreview(OfflineMapFile(mapName, result.mapFile, result.kind)) }, icon = Icons.Outlined.TravelExplore)
+                SecondaryButton(stringResource(Res.string.common_open_folder), viewModel::openFolder, icon = Icons.Outlined.FolderOpen)
             }
-            if (job.staged) Muted("In the staging folder's maps/${if (result.kind == OfflineMapKind.Vector) "vector" else "raster"}. Clone the maps to send it to the handhelds.")
+            if (job.staged) Muted(stringResource(if (result.kind == OfflineMapKind.Vector) Res.string.gen_staged_vector else Res.string.gen_staged_raster))
         }
     }
 
     if (confirmReplace && result != null) {
         ConfirmationDialog(
-            title = "Replace the staged map?",
-            message = "The staging folder already has a map called ${job.name}. Its files are replaced by the new ones, and the next Clone sends them.",
-            confirmLabel = "Replace",
+            title = stringResource(Res.string.gen_replace_staged_map),
+            message = stringResource(Res.string.gen_staging_folder_already_has_map, job.name),
+            confirmLabel = stringResource(Res.string.gen_replace),
             onResult = { replace ->
                 confirmReplace = false
                 if (replace) viewModel.stage(workspacePath, onMapsChanged)

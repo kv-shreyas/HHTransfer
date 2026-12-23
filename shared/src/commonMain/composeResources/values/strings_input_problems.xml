@@ -49,4 +49,5 @@
     <string name="input_self_update_not_installed_expected">HHTransfer came back as %1$s (%2$s) instead of %3$s (%4$s), so the update wasn't installed. The phone's own log (usb_transfer_debug.log in Downloads) says why.</string>
     <string name="input_tool_out_of_memory">"%1$s" failed: the system stopped %2$s, most likely because the computer ran out of memory. Close other programs (an IDE, a browser), choose On disk, or limit the area, then try again.</string>
     <string name="input_tool_told_to_stop">"%1$s" failed: %2$s was told to stop (code %3$s).</string>
+    <string name="input_track_outside_workspace">%1$s isn't in the work directory's tracks folder, so it wasn't deleted.</string>
 </resources>

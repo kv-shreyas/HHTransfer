@@ -47,6 +47,14 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.cardBorder
 import kotlinx.coroutines.delay
 import com.accord.hhtransfer.presentation.common.asString
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.common_close
+import com.accord.hhtransfer.resources.maps_copied
+import com.accord.hhtransfer.resources.maps_copy_all
+import com.accord.hhtransfer.resources.maps_raster_map_mbtiles
+import com.accord.hhtransfer.resources.maps_reading_file_large_raster_maps
+import com.accord.hhtransfer.resources.maps_vector_map_mapsforge
 
 /**
  * A map file's information, in sections. Values can be selected and copied one by one, or all at
@@ -69,12 +77,12 @@ internal fun MapInfoDialog(state: MapInfoUiState, onClose: () -> Unit) {
     HHDialog(
         kind = DialogKind.Info,
         title = file.name,
-        message = if (file.kind == OfflineMapKind.Vector) "Vector map (Mapsforge)" else "Raster map (MBTiles)",
+        message = if (file.kind == OfflineMapKind.Vector) stringResource(Res.string.maps_vector_map_mapsforge) else stringResource(Res.string.maps_raster_map_mbtiles),
         icon = Icons.Outlined.Info,
         onDismissRequest = onClose,
-        primary = DialogAction("Close", onClick = onClose),
+        primary = DialogAction(stringResource(Res.string.common_close), onClick = onClose),
         secondary = state.metadata?.let { metadata ->
-            DialogAction(if (copied) "Copied" else "Copy all", icon = Icons.Outlined.ContentCopy) {
+            DialogAction(if (copied) stringResource(Res.string.maps_copied) else stringResource(Res.string.maps_copy_all), icon = Icons.Outlined.ContentCopy) {
                 clipboard.setText(AnnotatedString(metadata.asText()))
                 copied = true
             }
@@ -84,7 +92,7 @@ internal fun MapInfoDialog(state: MapInfoUiState, onClose: () -> Unit) {
         when {
             state.isLoading -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Muted("Reading the file… Large raster maps take a few seconds to count.")
+                Muted(stringResource(Res.string.maps_reading_file_large_raster_maps))
             }
             state.error != null -> InfoCallout(state.error.asString(), tone = HHTheme.colors.danger)
             else -> state.metadata?.let { metadata ->

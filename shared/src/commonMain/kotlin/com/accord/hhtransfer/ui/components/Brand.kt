@@ -14,6 +14,8 @@ import com.accord.hhtransfer.resources.brand_accord_icon
 import com.accord.hhtransfer.resources.brand_accord_logo
 import com.accord.hhtransfer.resources.brand_accord_logo_dark
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.app_accord
 
 /**
  * Accord's branding: the logo ("ACCORD" and the circuit "A", without the tagline). It comes in two colourings and is drawn
@@ -37,7 +39,7 @@ fun BrandLogo(
 ) {
     Image(
         painterResource(if (onDark) Res.drawable.brand_accord_logo_dark else Res.drawable.brand_accord_logo),
-        contentDescription = "Accord",
+        contentDescription = stringResource(Res.string.app_accord),
         modifier = modifier.widthIn(max = maxWidth),
     )
 }

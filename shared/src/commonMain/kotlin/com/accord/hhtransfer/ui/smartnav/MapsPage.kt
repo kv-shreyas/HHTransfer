@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.presentation.common.labelRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,6 +63,49 @@ import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.Tone
 import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.count_device
+import com.accord.hhtransfer.resources.count_file
+import com.accord.hhtransfer.resources.count_map_set
+import com.accord.hhtransfer.resources.count_set
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.common_selected_count
+import com.accord.hhtransfer.resources.maps_all
+import com.accord.hhtransfer.resources.maps_build_vector_raster_maps_merge
+import com.accord.hhtransfer.resources.maps_check_device_again
+import com.accord.hhtransfer.resources.maps_checking
+import com.accord.hhtransfer.resources.maps_device
+import com.accord.hhtransfer.resources.maps_files
+import com.accord.hhtransfer.resources.maps_map_file_transfer
+import com.accord.hhtransfer.resources.maps_map_folder
+import com.accord.hhtransfer.resources.maps_map_generation
+import com.accord.hhtransfer.resources.maps_map_preview
+import com.accord.hhtransfer.resources.maps_map_sets
+import com.accord.hhtransfer.resources.maps_maps
+import com.accord.hhtransfer.resources.maps_no_map_files
+import com.accord.hhtransfer.resources.maps_no_map_sets_staged_yet
+import com.accord.hhtransfer.resources.maps_no_sets_staged
+import com.accord.hhtransfer.resources.maps_not_checked
+import com.accord.hhtransfer.resources.maps_not_device
+import com.accord.hhtransfer.resources.maps_on
+import com.accord.hhtransfer.resources.maps_partly_device
+import com.accord.hhtransfer.resources.maps_raster_set
+import com.accord.hhtransfer.resources.maps_selected
+import com.accord.hhtransfer.resources.maps_size
+import com.accord.hhtransfer.resources.maps_tick_sets_upload
+import com.accord.hhtransfer.resources.maps_tick_target_device_first
+import com.accord.hhtransfer.resources.maps_type
+import com.accord.hhtransfer.resources.maps_upload
+import com.accord.hhtransfer.resources.maps_vector_raster
+import com.accord.hhtransfer.resources.maps_vector_set
+import com.accord.hhtransfer.resources.maps_missing_device
+import com.accord.hhtransfer.resources.maps_space_used
+import com.accord.hhtransfer.resources.maps_on_device
+import com.accord.hhtransfer.resources.maps_on_named_device
+import com.accord.hhtransfer.resources.maps_select_all_sets
+import com.accord.hhtransfer.resources.maps_task_not_started
+import com.accord.hhtransfer.resources.maps_task_uploaded
+import com.accord.hhtransfer.ui.components.describedAs
 
 /**
  * Maps, opened from the Overview: a small hub with three cards. Map file transfer stages map sets,
@@ -78,7 +122,7 @@ internal fun MapsPage(
     onOpenPreview: () -> Unit,
     onOpenGeneration: () -> Unit,
 ) {
-    PageHeading(Icons.Outlined.Map, HHTheme.colors.mapsTile, "Maps", null, onBack)
+    PageHeading(Icons.Outlined.Map, HHTheme.colors.mapsTile, stringResource(Res.string.maps_maps), null, onBack)
     TaskBanner(state, SmartNavTask.Maps, onOpenTransfers)
 
     val sets = state.mapSets
@@ -86,20 +130,20 @@ internal fun MapsPage(
     CardGrid(
         listOf(
             DashCardData(
-                Icons.Outlined.Upload, HHTheme.colors.mapsTile, "Map file transfer",
-                "${plural(sets.size, "map set")} · ${formatter.size(sets.sumOf { it.sizeBytes })}",
-                { TaskPill(state.task(SmartNavTask.Maps), "Uploaded", idle = "Not started" to HHTheme.colors.neutral) },
+                Icons.Outlined.Upload, HHTheme.colors.mapsTile, stringResource(Res.string.maps_map_file_transfer),
+                "${countOf(Res.plurals.count_map_set, sets.size)} · ${formatter.size(sets.sumOf { it.sizeBytes })}",
+                { TaskPill(state.task(SmartNavTask.Maps), stringResource(Res.string.maps_task_uploaded), idle = stringResource(Res.string.maps_task_not_started) to HHTheme.colors.neutral) },
                 onClick = onOpenTransfer,
             ),
             DashCardData(
-                Icons.Outlined.TravelExplore, HHTheme.colors.mapsTile, "Map preview",
-                if (found.isEmpty()) "No map files" else
-                    "${found.count { it.kind == OfflineMapKind.Vector }} vector · ${found.count { it.kind == OfflineMapKind.Raster }} raster",
+                Icons.Outlined.TravelExplore, HHTheme.colors.mapsTile, stringResource(Res.string.maps_map_preview),
+                if (found.isEmpty()) stringResource(Res.string.maps_no_map_files) else
+                    stringResource(Res.string.maps_vector_raster, found.count { it.kind == OfflineMapKind.Vector }, found.count { it.kind == OfflineMapKind.Raster }),
                 onClick = onOpenPreview,
             ),
             DashCardData(
-                Icons.Outlined.Build, HHTheme.colors.mapsTile, "Map generation",
-                "Build vector and raster maps, and merge them",
+                Icons.Outlined.Build, HHTheme.colors.mapsTile, stringResource(Res.string.maps_map_generation),
+                stringResource(Res.string.maps_build_vector_raster_maps_merge),
                 onClick = onOpenGeneration,
             ),
         ),
@@ -118,7 +162,7 @@ internal fun MapTransferPage(
     onBack: () -> Unit,
     onOpenTransfers: () -> Unit,
 ) {
-    PageHeading(Icons.Outlined.Upload, HHTheme.colors.mapsTile, "Map file transfer", null, onBack)
+    PageHeading(Icons.Outlined.Upload, HHTheme.colors.mapsTile, stringResource(Res.string.maps_map_file_transfer), null, onBack)
     TaskBanner(state, SmartNavTask.Maps, onOpenTransfers)
     MapsSection(state, viewModel, formatter, onOpenPreview = {})
 }
@@ -141,12 +185,12 @@ internal fun MapsSection(
 
     Columns(minWidth = 220) {
         listOf<@Composable () -> Unit>(
-            { StatTile(Icons.Outlined.PhoneAndroid, HHTheme.colors.mapsTile, "On ${deviceMaps?.deviceName ?: "device"}", onDevice?.let { plural(it.size, "set") } ?: "—") },
-            { StatTile(Icons.Outlined.Storage, HHTheme.colors.neutral, "Space used", onDevice?.let { formatter.size(it.values.sum()) } ?: "—") },
+            { StatTile(Icons.Outlined.PhoneAndroid, HHTheme.colors.mapsTile, deviceMaps?.deviceName?.let { stringResource(Res.string.maps_on_named_device, it) } ?: stringResource(Res.string.maps_on_device), onDevice?.let { countOf(Res.plurals.count_set, it.size) } ?: "—") },
+            { StatTile(Icons.Outlined.Storage, HHTheme.colors.neutral, stringResource(Res.string.maps_space_used), onDevice?.let { formatter.size(it.values.sum()) } ?: "—") },
             {
                 StatTile(
                     Icons.Outlined.CloudUpload, if (missing.isEmpty()) HHTheme.colors.success else HHTheme.colors.info,
-                    "Missing on device", if (onDevice == null) "—" else plural(missing.size, "set"),
+                    stringResource(Res.string.maps_missing_device), if (onDevice == null) "—" else countOf(Res.plurals.count_set, missing.size),
                 )
             },
         )
@@ -161,10 +205,10 @@ internal fun MapsSection(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Map sets", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(Res.string.maps_map_sets), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 val tickedCount = sets.count { it.key in state.selectedMapSets }
                 Pill(
-                    if (sets.isEmpty()) "0" else "$tickedCount of ${sets.size} selected",
+                    if (sets.isEmpty()) "0" else stringResource(Res.string.common_selected_count, tickedCount, sets.size),
                     if (tickedCount > 0) HHTheme.colors.info else HHTheme.colors.neutral,
                 )
                 Spacer(Modifier.weight(1f))
@@ -176,17 +220,17 @@ internal fun MapsSection(
                             onClick = { filter = type },
                             shape = SegmentedButtonDefaults.itemShape(index, options.size),
                             icon = {},
-                        ) { Text(type?.title ?: "All", style = MaterialTheme.typography.labelLarge) }
+                        ) { Text(type?.let { stringResource(it.labelRes) } ?: stringResource(Res.string.maps_all), style = MaterialTheme.typography.labelLarge) }
                     }
                 }
-                TooltipIconButton(Icons.Outlined.Refresh, "Check the device again", viewModel::checkDeviceMaps, enabled = state.targets.isNotEmpty() && !state.isCheckingMaps)
-                SecondaryButton("Vector set", { viewModel.addMapSet(MapType.Vector) }, icon = Icons.Outlined.Add)
-                SecondaryButton("Raster set", { viewModel.addMapSet(MapType.Raster) }, icon = Icons.Outlined.Add)
+                TooltipIconButton(Icons.Outlined.Refresh, stringResource(Res.string.maps_check_device_again), viewModel::checkDeviceMaps, enabled = state.targets.isNotEmpty() && !state.isCheckingMaps)
+                SecondaryButton(stringResource(Res.string.maps_vector_set), { viewModel.addMapSet(MapType.Vector) }, icon = Icons.Outlined.Add)
+                SecondaryButton(stringResource(Res.string.maps_raster_set), { viewModel.addMapSet(MapType.Raster) }, icon = Icons.Outlined.Add)
             }
 
             val shown = sets.filter { filter == null || it.type == filter }
             if (shown.isEmpty()) {
-                EmptyMaps(if (sets.isEmpty()) "No map sets staged yet" else "No ${filter?.title?.lowercase()} sets staged")
+                EmptyMaps(if (sets.isEmpty()) stringResource(Res.string.maps_no_map_sets_staged_yet) else stringResource(Res.string.maps_no_sets_staged, filter?.let { stringResource(it.labelRes) }?.lowercase().orEmpty()))
             } else {
                 ScrollingTable(minWidth = 680.dp) {
                     // The header box ticks or unticks every set the filter shows.
@@ -213,16 +257,16 @@ internal fun MapsSection(
             }
             val picked = sets.filter { it.key in state.selectedMapSets }
             ActionFooter(
-                "${plural(picked.size, "set")} selected · ${plural(picked.sumOf { it.fileCount }, "file")} · ${formatter.size(picked.sumOf { it.sizeBytes })}",
+                stringResource(Res.string.maps_selected, countOf(Res.plurals.count_set, picked.size), countOf(Res.plurals.count_file, picked.sumOf { it.fileCount }), formatter.size(picked.sumOf { it.sizeBytes })),
                 // Only say something when it explains why the button is off.
                 when {
-                    state.targets.isEmpty() -> "Tick a target device first."
-                    picked.isEmpty() -> "Tick the sets to upload."
+                    state.targets.isEmpty() -> stringResource(Res.string.maps_tick_target_device_first)
+                    picked.isEmpty() -> stringResource(Res.string.maps_tick_sets_upload)
                     else -> null
                 },
             ) {
                 PrimaryButton(
-                    "Upload to ${plural(state.targets.size, "device")}",
+                    stringResource(Res.string.maps_upload, countOf(Res.plurals.count_device, state.targets.size)),
                     viewModel::uploadMapSets,
                     enabled = picked.isNotEmpty() && state.targets.isNotEmpty(),
                     icon = Icons.Outlined.Upload,
@@ -282,16 +326,16 @@ private fun MapHeaderRow(selection: ToggleableState, deviceLabel: String?, onTog
         ) {
             Box(
                 Modifier.width(CheckColumn).triStateToggleable(selection, role = Role.Checkbox, onClick = onToggleAll)
-                    .semantics { contentDescription = "Select all map sets" },
+                    .describedAs(stringResource(Res.string.maps_select_all_sets)),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 TriStateCheckbox(selection, onClick = null)
             }
-            HeaderCell("Map or folder", Modifier.weight(1f))
-            HeaderCell("Type", Modifier.width(TypeColumn))
-            HeaderCell("Files", Modifier.width(FilesColumn), TextAlign.End)
-            HeaderCell("Size", Modifier.width(SizeColumn), TextAlign.End)
-            HeaderCell(deviceLabel?.let { "On $it" } ?: "On device", Modifier.width(PresenceColumn))
+            HeaderCell(stringResource(Res.string.maps_map_folder), Modifier.weight(1f))
+            HeaderCell(stringResource(Res.string.maps_type), Modifier.width(TypeColumn))
+            HeaderCell(stringResource(Res.string.maps_files), Modifier.width(FilesColumn), TextAlign.End)
+            HeaderCell(stringResource(Res.string.maps_size), Modifier.width(SizeColumn), TextAlign.End)
+            HeaderCell(deviceLabel?.let { stringResource(Res.string.maps_on, it) } ?: stringResource(Res.string.maps_device), Modifier.width(PresenceColumn))
         }
     }
 }
@@ -327,16 +371,16 @@ private fun MapRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Box(Modifier.width(TypeColumn)) { Pill(set.type.title, if (set.type == MapType.Vector) HHTheme.colors.mapsTile else HHTheme.colors.updatesTile) }
+            Box(Modifier.width(TypeColumn)) { Pill(stringResource(set.type.labelRes), if (set.type == MapType.Vector) HHTheme.colors.mapsTile else HHTheme.colors.updatesTile) }
             Text("${set.fileCount}", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.width(FilesColumn))
             Text(formatter.size(set.sizeBytes), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.width(SizeColumn))
             Box(Modifier.width(PresenceColumn).padding(start = 12.dp)) {
                 when {
-                    checking -> Pill("Checking…", HHTheme.colors.neutral)
-                    presence == null -> Pill("Not checked", HHTheme.colors.neutral)
-                    presence == MapPresence.OnDevice -> Pill("On device", HHTheme.colors.success)
-                    presence == MapPresence.Partly -> Pill("Partly on device", HHTheme.colors.warning)
-                    else -> Pill("Not on device", HHTheme.colors.info)
+                    checking -> Pill(stringResource(Res.string.maps_checking), HHTheme.colors.neutral)
+                    presence == null -> Pill(stringResource(Res.string.maps_not_checked), HHTheme.colors.neutral)
+                    presence == MapPresence.OnDevice -> Pill(stringResource(Res.string.maps_device), HHTheme.colors.success)
+                    presence == MapPresence.Partly -> Pill(stringResource(Res.string.maps_partly_device), HHTheme.colors.warning)
+                    else -> Pill(stringResource(Res.string.maps_not_device), HHTheme.colors.info)
                 }
             }
         }

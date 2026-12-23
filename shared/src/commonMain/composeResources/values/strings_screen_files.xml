@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_no_device_connected">No device connected</string>
+    <string name="files_select_phone_sidebar_choose_connect">Select a phone in the sidebar and choose Connect to browse its files.</string>
+    <string name="files_files">Files</string>
+    <string name="files_new_folder">New folder</string>
+    <string name="files_send_folder">Send folder</string>
+    <string name="files_send_file">Send file</string>
+    <string name="files_folder_empty">This folder is empty</string>
+    <string name="files_send_file_folder_add_here">Send a file or folder to add it here.</string>
+    <string name="files_name">Name</string>
+    <string name="files_create">Create</string>
+    <string name="files_rename">Rename</string>
+    <string name="files_delete">Delete %1$s?</string>
+    <string name="files_permanently_deletes_from_phone_you">This permanently deletes it from the phone. You can't undo this.</string>
+    <string name="files_delete_2">Delete</string>
+    <string name="files_parent_folder">Parent folder</string>
+    <string name="files_type_path">Type a path</string>
+    <string name="files_refresh">Refresh</string>
+    <string name="files_phone">Phone</string>
+    <string name="files_modified">Modified</string>
+    <string name="files_size">Size</string>
+    <string name="files_folder">Folder</string>
+    <string name="files_file">File</string>
+    <string name="files_download">Download %1$s</string>
+    <string name="files_more_actions">More actions for %1$s</string>
+</resources>

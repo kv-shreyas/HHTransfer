@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tracks_tracks">Tracks</string>
+    <string name="tracks_smartnav_track_logs_viewed_replayed">SmartNav track logs, viewed and replayed offline.</string>
+    <string name="tracks_fetch_from_phones">Fetch from %1$s phones</string>
+    <string name="tracks_fetch_from_phone">Fetch from phone</string>
+    <string name="tracks_open_track">Open track…</string>
+    <string name="tracks_no_smartnav_track_logs_atf">No SmartNav track logs (.atf) in the work directory's tracks folder yet. Fetch them from a phone, or use Open track… to view one from elsewhere.</string>
+    <string name="tracks_switch_see_replay">%1$s · switch on to see, ▶ to replay</string>
+    <string name="tracks_delete_all">Delete all</string>
+    <string name="tracks_tick_connected_phone_overview_fetch">Tick a connected phone on the overview to fetch its tracks.</string>
+    <string name="tracks_fetching_tracks_done">Fetching tracks… %1$s of %2$s done.</string>
+    <string name="tracks_tracks_fetched_into_work_directorys">Tracks fetched into the work directory's tracks folder.</string>
+    <string name="tracks_couldnt_fetch_tracks_from_see">Couldn't fetch tracks from %1$s. See Transfers for why.</string>
+    <string name="tracks_reading">Reading…</string>
+    <string name="tracks_pause_replay">Pause the replay</string>
+    <string name="tracks_resume_replay">Resume the replay</string>
+    <string name="tracks_replay_track">Replay this track</string>
+    <string name="tracks_delete_from_computer">Delete from this computer</string>
+    <string name="tracks_remove_from_list_file_stays">Remove from the list (the file stays where it is)</string>
+    <string name="tracks_delete">Delete %1$s?</string>
+    <string name="tracks_they_deleted_from_work_directory">They are deleted from the work directory on this computer, with SmartNav's summary of each. The phones keep their own copies, so they can be fetched again.</string>
+    <string name="tracks_delete_2">Delete</string>
+    <string name="tracks_switch_track_see">Switch on a track to see it</string>
+    <string name="tracks_replay_one_pick_base_map">Or ▶ to replay one. Pick a base map at the top left to see the roads under it.</string>
+    <string name="tracks_pause">Pause</string>
+    <string name="tracks_play">Play</string>
+    <string name="tracks_replaying">Replaying</string>
+    <string name="tracks_paused">Paused</string>
+    <string name="tracks_stop_replay">Stop the replay</string>
+    <string name="tracks_show_on_map">Show %1$s on the map</string>
+    <string name="tracks_replay_finished">Replay of %1$s finished</string>
+    <string name="tracks_replay_again">Replay again</string>
+</resources>

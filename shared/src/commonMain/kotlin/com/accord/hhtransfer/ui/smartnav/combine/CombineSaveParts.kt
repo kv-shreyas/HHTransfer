@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav.combine
 
+import com.accord.hhtransfer.presentation.common.toUiText
 import kotlin.time.TimeSource
 import com.accord.hhtransfer.presentation.maps.timeTaken
 import com.accord.hhtransfer.domain.model.CombineProgress
@@ -63,7 +64,6 @@ import com.accord.hhtransfer.ui.smartnav.TextAction
 import com.accord.hhtransfer.ui.smartnav.Tile
 import com.accord.hhtransfer.ui.smartnav.map.formatLatitude
 import com.accord.hhtransfer.ui.smartnav.map.formatLongitude
-import com.accord.hhtransfer.ui.smartnav.plural
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.cardBorder
@@ -71,6 +71,46 @@ import kotlin.math.round
 import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.common.labelRes
 import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.count_map
+import com.accord.hhtransfer.ui.smartnav.countOf
+import com.accord.hhtransfer.resources.combine_about_km_only_tiles_touching
+import com.accord.hhtransfer.resources.combine_about_left
+import com.accord.hhtransfer.resources.combine_all_maps_area_saved
+import com.accord.hhtransfer.resources.combine_apply
+import com.accord.hhtransfer.resources.combine_area_outside_maps_nothing_would
+import com.accord.hhtransfer.resources.combine_area_save
+import com.accord.hhtransfer.resources.combine_combined_map_2
+import com.accord.hhtransfer.resources.combine_drag_rectangle_map_over_part
+import com.accord.hhtransfer.resources.combine_draw_map
+import com.accord.hhtransfer.resources.combine_east
+import com.accord.hhtransfer.resources.combine_filling_makes_tiles_past_warning
+import com.accord.hhtransfer.resources.combine_maps_cover
+import com.accord.hhtransfer.resources.combine_north
+import com.accord.hhtransfer.resources.combine_not_applied_yet
+import com.accord.hhtransfer.resources.combine_only_where_raster_maps_have
+import com.accord.hhtransfer.resources.combine_opening_preview
+import com.accord.hhtransfer.resources.combine_save_all
+import com.accord.hhtransfer.resources.combine_saving
+import com.accord.hhtransfer.resources.combine_saving_draws_into_tiles_px
+import com.accord.hhtransfer.resources.combine_sharp_text_lines_handhelds_screens
+import com.accord.hhtransfer.resources.combine_smaller_files_quicker_saves_but
+import com.accord.hhtransfer.resources.combine_south
+import com.accord.hhtransfer.resources.combine_starting
+import com.accord.hhtransfer.resources.combine_stop_drawing
+import com.accord.hhtransfer.resources.combine_thats_large_job_fewer_smaller
+import com.accord.hhtransfer.resources.combine_tile_resolution
+import com.accord.hhtransfer.resources.combine_use_view
+import com.accord.hhtransfer.resources.combine_west
+import com.accord.hhtransfer.resources.combine_will_saved
+import com.accord.hhtransfer.resources.combine_working_out_size
+import com.accord.hhtransfer.resources.combine_zoom_levels_2
+import com.accord.hhtransfer.resources.combine_duration_hours
+import com.accord.hhtransfer.resources.combine_duration_minutes
+import com.accord.hhtransfer.resources.combine_duration_under_minute
+import com.accord.hhtransfer.resources.combine_json_lets_handhelds_zoom_from
+import com.accord.hhtransfer.resources.combine_north_south
+import com.accord.hhtransfer.resources.combine_west_east
 
 /**
  * How long the save has run, moving on every second, and once tiles are being drawn, about how long
@@ -87,12 +127,12 @@ internal fun saveTimeText(started: TimeMark?, blending: CombineProgress.Blending
             tick++
         }
     }
-    if (started == null) return "Starting…"
+    if (started == null) return stringResource(Res.string.combine_starting)
     val elapsed = remember(tick, started) { started.elapsedNow().inWholeSeconds }
     val inStage = remember(tick, stageStarted) { stageStarted.elapsedNow().inWholeSeconds }
     val left = blending?.takeIf { it.done > 0 && it.total > it.done && inStage >= 5 }?.let { inStage * (it.total - it.done) / it.done }
     val leftText = left?.let { timeTaken(it).asString() }
-    return "Saving for ${timeTaken(elapsed).asString()}" + (leftText?.let { " · $stage: about $it left" } ?: "")
+    return stringResource(Res.string.combine_saving, timeTaken(elapsed).asString()) + (leftText?.let { " · " + stringResource(Res.string.combine_about_left, stage, it) } ?: "")
 }
 
 /** A size in bytes as gigabytes, or megabytes when under one. */
@@ -116,21 +156,20 @@ internal fun EstimateCard(state: CombineUiState) {
             Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(18.dp), tint = if (large) HHTheme.colors.warning.content else MaterialTheme.colorScheme.secondary)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (estimate == null) {
-                    Text("Working out the size…", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.combine_working_out_size), style = MaterialTheme.typography.bodySmall)
                 } else {
                     val vectors = state.selected.filter { it.kind == OfflineMapKind.Vector }.joinToString(", ") { it.name }
                     Text(
-                        "Saving draws $vectors into ${"%,d".format(estimate.tiles)} tiles at ${state.tileSize} px: ${duration(estimate.seconds)}.",
+                        stringResource(Res.string.combine_saving_draws_into_tiles_px, vectors, "%,d".format(estimate.tiles), state.tileSize, duration(estimate.seconds)),
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         when {
                             estimate.isOverLimit ->
-                                "Filling makes ${"%,d".format(estimate.filledTiles)} tiles, past the ${"%,d".format(VectorFill.MAX_TILES)} warning size: " +
-                                    "about ${gigabytes(estimate.approxBytes(state.tileSize))}. You'll be asked before it saves."
-                            large -> "That's a large job. Fewer or smaller raster maps, or ones with fewer zoom levels, make it quicker."
-                            else -> "Only where the raster maps have tiles, at their zoom levels."
+                                stringResource(Res.string.combine_filling_makes_tiles_past_warning, "%,d".format(estimate.filledTiles), "%,d".format(VectorFill.MAX_TILES), gigabytes(estimate.approxBytes(state.tileSize)))
+                            large -> stringResource(Res.string.combine_thats_large_job_fewer_smaller)
+                            else -> stringResource(Res.string.combine_only_where_raster_maps_have)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (estimate.isOverLimit) HHTheme.colors.warning.content else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -148,7 +187,7 @@ internal fun EstimateCard(state: CombineUiState) {
 @Composable
 internal fun ResolutionChoice(resolution: TileResolution, enabled: Boolean, onChoose: (TileResolution) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Tile resolution", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(Res.string.combine_tile_resolution), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             TileResolution.entries.forEachIndexed { index, entry ->
                 SegmentedButton(
@@ -162,8 +201,8 @@ internal fun ResolutionChoice(resolution: TileResolution, enabled: Boolean, onCh
         }
         Text(
             when (resolution) {
-                TileResolution.High -> "Sharp text and lines on the handhelds' screens. Files are about three to four times larger, and saving takes longer."
-                TileResolution.Standard -> "Smaller files and quicker saves, but text looks soft on the handhelds' dense screens."
+                TileResolution.High -> stringResource(Res.string.combine_sharp_text_lines_handhelds_screens)
+                TileResolution.Standard -> stringResource(Res.string.combine_smaller_files_quicker_saves_but)
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -191,49 +230,49 @@ internal fun CropSection(state: CombineUiState, viewModel: CombineViewModel) {
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Area to save", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            if (crop != null) TextAction("Save all of it", { viewModel.setCrop(null) }, enabled = !busy)
+            Text(stringResource(Res.string.combine_area_save), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (crop != null) TextAction(stringResource(Res.string.combine_save_all), { viewModel.setCrop(null) }, enabled = !busy)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.drawingCrop) {
-                SecondaryButton("Stop drawing", { viewModel.drawCrop(false) }, icon = Icons.Outlined.Close, modifier = Modifier.weight(1f))
+                SecondaryButton(stringResource(Res.string.combine_stop_drawing), { viewModel.drawCrop(false) }, icon = Icons.Outlined.Close, modifier = Modifier.weight(1f))
             } else {
-                SecondaryButton("Draw on map", { viewModel.drawCrop(true) }, enabled = !busy, icon = Icons.Outlined.Crop, modifier = Modifier.weight(1f))
+                SecondaryButton(stringResource(Res.string.combine_draw_map), { viewModel.drawCrop(true) }, enabled = !busy, icon = Icons.Outlined.Crop, modifier = Modifier.weight(1f))
             }
-            SecondaryButton("Use the view", viewModel::cropToView, enabled = !busy && state.view != null, icon = Icons.Outlined.CropFree, modifier = Modifier.weight(1f))
+            SecondaryButton(stringResource(Res.string.combine_use_view), viewModel::cropToView, enabled = !busy && state.view != null, icon = Icons.Outlined.CropFree, modifier = Modifier.weight(1f))
         }
-        if (state.drawingCrop) InfoCallout("Drag a rectangle on the map over the part to keep. The map doesn't move while you draw.", tone = HHTheme.colors.info)
+        if (state.drawingCrop) InfoCallout(stringResource(Res.string.combine_drag_rectangle_map_over_part), tone = HHTheme.colors.info)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField("North", north, Modifier.weight(1f)) { north = it }
-            NumberField("South", south, Modifier.weight(1f)) { south = it }
+            NumberField(stringResource(Res.string.combine_north), north, Modifier.weight(1f)) { north = it }
+            NumberField(stringResource(Res.string.combine_south), south, Modifier.weight(1f)) { south = it }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField("West", west, Modifier.weight(1f)) { west = it }
-            NumberField("East", east, Modifier.weight(1f)) { east = it }
+            NumberField(stringResource(Res.string.combine_west), west, Modifier.weight(1f)) { west = it }
+            NumberField(stringResource(Res.string.combine_east), east, Modifier.weight(1f)) { east = it }
         }
         if (changed && parsed != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    parsed.exceptionOrNull()?.message ?: "Not applied yet.",
+                    parsed.exceptionOrNull()?.toUiText()?.asString() ?: stringResource(Res.string.combine_not_applied_yet),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (parsed.isFailure) HHTheme.colors.danger.content else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                TextAction("Apply", { parsed.getOrNull()?.let(viewModel::setCrop) }, enabled = parsed.isSuccess && !busy)
+                TextAction(stringResource(Res.string.combine_apply), { parsed.getOrNull()?.let(viewModel::setCrop) }, enabled = parsed.isSuccess && !busy)
             }
         }
         val outside = crop != null && mapsArea != null && crop.intersect(mapsArea) == null
         Muted(
             when {
-                crop == null -> "All of the maps' area is saved."
-                outside -> "This area is outside the maps: nothing would be saved."
+                crop == null -> stringResource(Res.string.combine_all_maps_area_saved)
+                outside -> stringResource(Res.string.combine_area_outside_maps_nothing_would)
                 else -> {
                     val (width, height) = crop.sizeKm()
-                    "About ${oneDecimal(width)} × ${oneDecimal(height)} km. Only tiles touching it are saved; those on its edge are kept whole."
+                    stringResource(Res.string.combine_about_km_only_tiles_touching, oneDecimal(width), oneDecimal(height))
                 }
             },
         )
-        mapsArea?.let { Muted("The maps cover ${formatLatitude(it.south)} to ${formatLatitude(it.north)}, ${formatLongitude(it.west)} to ${formatLongitude(it.east)}.") }
+        mapsArea?.let { Muted(stringResource(Res.string.combine_maps_cover, formatLatitude(it.south), formatLatitude(it.north), formatLongitude(it.west), formatLongitude(it.east))) }
     }
 }
 
@@ -251,7 +290,7 @@ private fun union(bounds: List<GeoBounds>): GeoBounds? = bounds.reduceOrNull { a
 @Composable
 internal fun SaveSummary(state: CombineUiState) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Will be saved as", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.combine_will_saved), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         state.summary.forEachIndexed { index, line ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(16.dp).background(layerColor(index), CircleShape), contentAlignment = Alignment.Center) {
@@ -266,10 +305,11 @@ internal fun SaveSummary(state: CombineUiState) {
 
 private const val LARGE_JOB_TILES = 20_000L
 
+@Composable
 internal fun duration(seconds: Long): String = when {
-    seconds < 60 -> "under a minute"
-    seconds < 3600 -> "about ${(seconds + 30) / 60} minutes"
-    else -> "about ${"%.1f".format(seconds / 3600.0)} hours"
+    seconds < 60 -> stringResource(Res.string.combine_duration_under_minute)
+    seconds < 3600 -> stringResource(Res.string.combine_duration_minutes, (seconds + 30) / 60)
+    else -> stringResource(Res.string.combine_duration_hours, "%.1f".format(seconds / 3600.0))
 }
 
 /** What the combined map will cover, from the preview once it has opened. */
@@ -277,17 +317,17 @@ internal fun duration(seconds: Long): String = when {
 internal fun Summary(state: CombineUiState, preview: OfflineMapInfo?) {
     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = cardBorder()) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("The combined map", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(Res.string.combine_combined_map_2), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             if (preview == null) {
-                Muted("Opening the preview…")
+                Muted(stringResource(Res.string.combine_opening_preview))
             } else {
-                SummaryLine("Zoom levels", "${preview.minZoom} to ${preview.maxZoom}")
+                SummaryLine(stringResource(Res.string.combine_zoom_levels_2), "${preview.minZoom} to ${preview.maxZoom}")
                 preview.bounds?.let {
-                    SummaryLine("North / south", "${formatLatitude(it.north)}\n${formatLatitude(it.south)}")
-                    SummaryLine("West / east", "${formatLongitude(it.west)}\n${formatLongitude(it.east)}")
+                    SummaryLine(stringResource(Res.string.combine_north_south), "${formatLatitude(it.north)}\n${formatLatitude(it.south)}")
+                    SummaryLine(stringResource(Res.string.combine_west_east), "${formatLongitude(it.west)}\n${formatLongitude(it.east)}")
                 }
             }
-            Muted("Its .json lets the handhelds zoom from the lowest to the highest level any of the ${plural(state.selected.size, "map")} allows.")
+            Muted(stringResource(Res.string.combine_json_lets_handhelds_zoom_from, countOf(Res.plurals.count_map, state.selected.size)))
         }
     }
 }

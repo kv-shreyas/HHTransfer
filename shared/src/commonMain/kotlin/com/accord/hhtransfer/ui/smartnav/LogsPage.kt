@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.presentation.common.asString
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,15 +48,42 @@ import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.presentation.common.titleRes
 import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.devices_0_b_128_gb_used
+import com.accord.hhtransfer.resources.devices_128_gb_total
+import com.accord.hhtransfer.resources.devices_128_gb_total_each_device
+import com.accord.hhtransfer.resources.devices_128_gb_used_available
+import com.accord.hhtransfer.resources.devices_128_gb_used_available_2
+import com.accord.hhtransfer.resources.devices_available
+import com.accord.hhtransfer.resources.devices_calculate
+import com.accord.hhtransfer.resources.devices_couldnt_read_device
+import com.accord.hhtransfer.resources.devices_device_storage
+import com.accord.hhtransfer.resources.devices_download
+import com.accord.hhtransfer.resources.devices_files_root
+import com.accord.hhtransfer.resources.devices_logs_amp_storage
+import com.accord.hhtransfer.resources.devices_logs_from_each_device_saved
+import com.accord.hhtransfer.resources.devices_not_calculated_yet_can_take
+import com.accord.hhtransfer.resources.devices_occupied_smartnav
+import com.accord.hhtransfer.resources.devices_other_smartnav
+import com.accord.hhtransfer.resources.devices_recalculate
+import com.accord.hhtransfer.resources.devices_smartnav_root_has_no_folders
+import com.accord.hhtransfer.resources.devices_tick_target_device_overview_check
+import com.accord.hhtransfer.resources.devices_total_device_storage
+import com.accord.hhtransfer.resources.devices_storage_description
+import com.accord.hhtransfer.ui.components.describedAs
+import com.accord.hhtransfer.resources.devices_0_b_128_gb
+import com.accord.hhtransfer.resources.devices_0_b_128_gb_used_2
+import com.accord.hhtransfer.resources.devices_128_gb
+import com.accord.hhtransfer.resources.devices_128_gb_used
 
 @Composable
 internal fun LogsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, formatter: DisplayFormatter, onOverview: () -> Unit) {
     PageHeading(
-        Icons.AutoMirrored.Outlined.Article, HHTheme.colors.logsTile, "Logs & storage",
+        Icons.AutoMirrored.Outlined.Article, HHTheme.colors.logsTile, stringResource(Res.string.devices_logs_amp_storage),
         null,
         onOverview,
     )
-    if (state.targets.size > 1) InfoCallout("Logs from each device are saved in a folder named after that device.")
+    if (state.targets.size > 1) InfoCallout(stringResource(Res.string.devices_logs_from_each_device_saved))
 
     // Log sizes come from the storage check, when it has been run on a single device.
     val single = state.storage.values.singleOrNull()?.report
@@ -70,7 +98,7 @@ internal fun LogsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, form
                             val size = single?.folders?.firstOrNull { it.name == log.directoryName }?.let { " · ${formatter.size(it.sizeBytes)}" }.orEmpty()
                             PathText(log.remotePath + size)
                         }
-                        PrimaryButton("Download to…", { viewModel.downloadLogs(log) }, enabled = state.targets.isNotEmpty(), icon = Icons.Outlined.Download)
+                        PrimaryButton(stringResource(Res.string.devices_download), { viewModel.downloadLogs(log) }, enabled = state.targets.isNotEmpty(), icon = Icons.Outlined.Download)
                     }
                 }
             }
@@ -79,15 +107,15 @@ internal fun LogsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, form
 
     Card(Modifier.fillMaxWidth()) {
         CardHeader(
-            "Device storage",
+            stringResource(Res.string.devices_device_storage),
             when (state.targets.size) {
-                0 -> "Tick a target device on the overview to check its storage."
-                1 -> "${state.targets.single().label} · 128 GB total"
-                else -> "128 GB total on each device"
+                0 -> stringResource(Res.string.devices_tick_target_device_overview_check)
+                1 -> stringResource(Res.string.devices_128_gb_total, state.targets.single().label)
+                else -> stringResource(Res.string.devices_128_gb_total_each_device)
             },
         ) {
             SecondaryButton(
-                if (state.storage.isEmpty()) "Calculate" else "Recalculate",
+                if (state.storage.isEmpty()) stringResource(Res.string.devices_calculate) else stringResource(Res.string.devices_recalculate),
                 viewModel::calculateStorage,
                 enabled = state.targets.isNotEmpty() && !state.isCalculatingStorage,
                 icon = Icons.Outlined.Refresh,
@@ -102,8 +130,8 @@ internal fun LogsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, form
             ) {
                 Tile(Icons.Outlined.Storage, HHTheme.colors.logsTile, size = 44.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("0 B / 128 GB", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Muted("Not calculated yet. Can take a while with large maps.")
+                    Text(stringResource(Res.string.devices_0_b_128_gb), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Muted(stringResource(Res.string.devices_not_calculated_yet_can_take))
                 }
             }
         }
@@ -111,20 +139,20 @@ internal fun LogsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, form
             val report = device.report
             if (state.storage.size > 1) {
                 Text(
-                    text = if (report != null) "${device.deviceName} · ${formatter.size(report.totalBytes)} / 128 GB used" else device.deviceName,
+                    text = if (report != null) stringResource(Res.string.devices_128_gb_used, device.deviceName, formatter.size(report.totalBytes)) else device.deviceName,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
             when {
-                report == null -> Text("Couldn't read this device: ${device.error}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                report == null -> Text(stringResource(Res.string.devices_couldnt_read_device, device.error?.asString().orEmpty()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 report.folders.isEmpty() && report.totalBytes == 0L -> {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("0 B / 128 GB used", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Muted("· 0 B of 128 GB is used · 128 GB available")
+                            Text(stringResource(Res.string.devices_0_b_128_gb_used_2), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Muted("· " + stringResource(Res.string.devices_0_b_128_gb_used))
                         }
-                        Muted("The SmartNav root has no folders.")
+                        Muted(stringResource(Res.string.devices_smartnav_root_has_no_folders))
                     }
                 }
                 else -> StorageBreakdown(report, formatter)
@@ -155,9 +183,9 @@ private fun StorageBreakdown(report: StorageReport, formatter: DisplayFormatter)
         segments.add(Triple(f.name, f.sizeBytes, if (i == 0) primary else teal))
     }
     if (otherSmartNavBytes > 0) {
-        segments.add(Triple("Other SmartNav", otherSmartNavBytes, other))
+        segments.add(Triple(stringResource(Res.string.devices_other_smartnav), otherSmartNavBytes, other))
     }
-    segments.add(Triple("Available", availableBytes, availableColor))
+    segments.add(Triple(stringResource(Res.string.devices_available), availableBytes, availableColor))
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -166,13 +194,13 @@ private fun StorageBreakdown(report: StorageReport, formatter: DisplayFormatter)
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${formatter.size(occupiedBytes)} / 128 GB", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Muted("(${formatter.size(occupiedBytes)} of 128 GB is used · ${formatter.size(availableBytes)} available)")
+                Text(stringResource(Res.string.devices_128_gb, formatter.size(occupiedBytes)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Muted(stringResource(Res.string.devices_128_gb_used_available, formatter.size(occupiedBytes), formatter.size(availableBytes)))
             }
         }
         Row(
             Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
-                .semantics { contentDescription = "Total device storage 128 GB: ${formatter.size(occupiedBytes)} of 128 GB is used, ${formatter.size(availableBytes)} available" },
+                .describedAs(stringResource(Res.string.devices_storage_description, formatter.size(occupiedBytes), formatter.size(availableBytes))),
         ) {
             segments.filter { it.second > 0 }.forEach { (_, size, color) ->
                 Box(Modifier.weight((size.toDouble() / totalDeviceBytes).toFloat()).height(12.dp).background(color))
@@ -209,7 +237,7 @@ private fun StorageBreakdown(report: StorageReport, formatter: DisplayFormatter)
             Row(Modifier.fillMaxWidth().heightIn(min = 38.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.width(180.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.AutoMirrored.Outlined.InsertDriveFile, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-                    Text("Files (root)", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(Res.string.devices_files_root), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 LinearProgressIndicator(
                     progress = { (rootFilesSize.toFloat() / occupiedBytes.coerceAtLeast(1L)).coerceIn(0f, 1f) },
@@ -230,7 +258,7 @@ private fun StorageBreakdown(report: StorageReport, formatter: DisplayFormatter)
         ) {
             Row(Modifier.width(180.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                Text("Occupied by SmartNav", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(Res.string.devices_occupied_smartnav), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             LinearProgressIndicator(
                 progress = { (occupiedBytes.toDouble() / totalDeviceBytes).toFloat() },
@@ -250,16 +278,16 @@ private fun StorageBreakdown(report: StorageReport, formatter: DisplayFormatter)
         ) {
             Row(Modifier.width(180.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Storage, contentDescription = null, tint = primary, modifier = Modifier.size(16.dp))
-                Text("Total device storage", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(Res.string.devices_total_device_storage), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.weight(1f)) {
                 Text(
-                    "${formatter.size(occupiedBytes)} of 128 GB is used (${formatter.size(availableBytes)} available)",
+                    stringResource(Res.string.devices_128_gb_used_available_2, formatter.size(occupiedBytes), formatter.size(availableBytes)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text("${formatter.size(occupiedBytes)} / 128 GB", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(120.dp))
+            Text(stringResource(Res.string.devices_128_gb, formatter.size(occupiedBytes)), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.width(120.dp))
         }
     }
 }

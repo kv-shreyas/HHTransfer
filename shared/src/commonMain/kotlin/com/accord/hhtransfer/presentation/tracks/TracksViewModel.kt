@@ -27,9 +27,9 @@ import com.accord.hhtransfer.presentation.common.UiText
 import com.accord.hhtransfer.presentation.common.toUiText
 import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.presentation.common.uiPlural
-import com.accord.hhtransfer.presentation.common.asUiText
 import org.jetbrains.compose.resources.getString
 import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.input_could_not_delete
 import com.accord.hhtransfer.resources.tracks_picker_title
 import com.accord.hhtransfer.resources.tracks_not_a_track
 import com.accord.hhtransfer.resources.tracks_not_deleted
@@ -176,8 +176,9 @@ class TracksViewModel(
             _state.update { state ->
                 state.copy(
                     workspaceTracks = state.workspaceTracks.filterNot { file -> result.deleted.any { it.path == file.path } },
-                    deleteError = result.failed.values.firstOrNull()?.let { reason ->
-                        if (result.failed.size == 1) reason.asUiText() else uiPlural(Res.plurals.tracks_not_deleted, result.failed.size, result.failed.size, reason)
+                    deleteError = result.failed.entries.firstOrNull()?.let { (file, error) ->
+                        val reason = error.toUiText(uiText(Res.string.input_could_not_delete, file.name))
+                        if (result.failed.size == 1) reason else uiPlural(Res.plurals.tracks_not_deleted, result.failed.size, result.failed.size, reason)
                     },
                 )
             }

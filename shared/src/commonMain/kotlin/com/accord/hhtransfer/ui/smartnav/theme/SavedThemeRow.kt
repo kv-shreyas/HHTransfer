@@ -45,6 +45,20 @@ import com.accord.hhtransfer.ui.smartnav.Tile
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.domain.model.FileExtensions
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.theme_already_handhelds
+import com.accord.hhtransfer.resources.theme_delete
+import com.accord.hhtransfer.resources.theme_delete_2
+import com.accord.hhtransfer.resources.theme_edit
+import com.accord.hhtransfer.resources.theme_for
+import com.accord.hhtransfer.resources.theme_handhelds
+import com.accord.hhtransfer.resources.theme_more
+import com.accord.hhtransfer.resources.theme_preview_map
+import com.accord.hhtransfer.resources.theme_removed_from_library_copy_staged
+import com.accord.hhtransfer.resources.theme_removed_from_theme_library_cant
+import com.accord.hhtransfer.resources.theme_use_handhelds
+import com.accord.hhtransfer.resources.theme_use_handhelds_map_not_staged
 
 /**
  * A saved theme in the Map preview's list. A click shows its map drawn with it; the menu edits it,
@@ -84,42 +98,42 @@ internal fun SavedThemeRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "for ${theme.mapName}${FileExtensions.VECTOR_MAP_SUFFIX}",
+                stringResource(Res.string.theme_for, theme.mapName, FileExtensions.VECTOR_MAP_SUFFIX),
                 style = CodeTextStyle.copy(fontSize = 11.sp, lineHeight = 15.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (theme.onHandhelds) Pill("On handhelds", HHTheme.colors.success, icon = Icons.Outlined.PhoneAndroid)
+            if (theme.onHandhelds) Pill(stringResource(Res.string.theme_handhelds), HHTheme.colors.success, icon = Icons.Outlined.PhoneAndroid)
         }
         Box {
-            TooltipIconButton(Icons.Outlined.MoreVert, "More for ${theme.name}", { menu = true })
+            TooltipIconButton(Icons.Outlined.MoreVert, stringResource(Res.string.theme_more, theme.name), { menu = true })
             DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                MenuItem("Preview on the map", Icons.Outlined.Visibility) { menu = false; onPreview() }
-                MenuItem("Edit", Icons.Outlined.Edit) { menu = false; onEdit() }
+                MenuItem(stringResource(Res.string.theme_preview_map), Icons.Outlined.Visibility) { menu = false; onPreview() }
+                MenuItem(stringResource(Res.string.theme_edit), Icons.Outlined.Edit) { menu = false; onEdit() }
                 MenuItem(
                     when {
-                        theme.onHandhelds -> "Already on the handhelds"
-                        !staged -> "Use on handhelds (map not staged)"
-                        else -> "Use on handhelds"
+                        theme.onHandhelds -> stringResource(Res.string.theme_already_handhelds)
+                        !staged -> stringResource(Res.string.theme_use_handhelds_map_not_staged)
+                        else -> stringResource(Res.string.theme_use_handhelds)
                     },
                     Icons.Outlined.PhoneAndroid,
                     enabled = staged && !theme.onHandhelds,
                 ) { menu = false; onUseOnHandhelds() }
-                MenuItem("Delete", Icons.Outlined.DeleteOutline) { menu = false; confirmDelete = true }
+                MenuItem(stringResource(Res.string.theme_delete), Icons.Outlined.DeleteOutline) { menu = false; confirmDelete = true }
             }
         }
     }
 
     if (confirmDelete) {
         ConfirmDialog(
-            title = "Delete ${theme.name}?",
+            title = stringResource(Res.string.theme_delete_2, theme.name),
             body = if (theme.onHandhelds) {
-                "It is removed from the library. The copy staged for the handhelds stays until you use another theme."
+                stringResource(Res.string.theme_removed_from_library_copy_staged)
             } else {
-                "It is removed from the theme library. This can't be undone."
+                stringResource(Res.string.theme_removed_from_theme_library_cant)
             },
-            confirmLabel = "Delete",
+            confirmLabel = stringResource(Res.string.theme_delete),
             destructive = true,
             onResult = { delete ->
                 confirmDelete = false

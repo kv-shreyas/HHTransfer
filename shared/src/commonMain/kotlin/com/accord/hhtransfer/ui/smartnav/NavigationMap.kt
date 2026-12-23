@@ -36,6 +36,14 @@ import com.accord.hhtransfer.ui.smartnav.map.BaseMapChooser
 import com.accord.hhtransfer.ui.smartnav.map.MapViewport
 import com.accord.hhtransfer.ui.theme.HHTheme
 import org.jetbrains.compose.resources.painterResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.navpage_hint_move
+import com.accord.hhtransfer.resources.navpage_hint_place
+import com.accord.hhtransfer.resources.navpage_hint_place_unnamed
+import com.accord.hhtransfer.resources.navpage_hint_route
+import com.accord.hhtransfer.resources.navpage_map_new_point
+import com.accord.hhtransfer.resources.navpage_map_new_waypoint
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun NavigationMap(
@@ -65,7 +73,7 @@ internal fun NavigationMap(
             data.waypoints.filter { it.id != editor.draft.id }.forEach { markers += it.marker() }
             editor.draft.point?.let {
                 markers += MapMarker(
-                    DRAFT, it, editor.draft.category.color, editor.draft.name.ifBlank { "New waypoint" },
+                    DRAFT, it, editor.draft.category.color, editor.draft.name.ifBlank { stringResource(Res.string.navpage_map_new_waypoint) },
                     icon = painters[symbolIconOrCategory(editor.draft.subCategory, editor.draft.category)], selected = true, draggable = true,
                 )
             }
@@ -85,7 +93,7 @@ internal fun NavigationMap(
                     }
                     // Saved as an RWP_ waypoint with SmartNav's route-point symbol, so it is shown with it now.
                     is RouteStop.NewPoint -> markers += MapMarker(
-                        NEW_STOP + index, stop.point, primary, "New point", badge = "${index + 1}",
+                        NEW_STOP + index, stop.point, primary, stringResource(Res.string.navpage_map_new_point), badge = "${index + 1}",
                         icon = painters[routePoint], selected = true, draggable = true,
                     )
                 }
@@ -132,9 +140,14 @@ internal fun NavigationMap(
     }
 }
 
+@Composable
 private fun hintFor(state: NavigationUiState): String? = when (val editor = state.editor) {
-    is NavigationEditor.EditWaypoint -> if (editor.draft.point == null) "Click the map to place ${editor.draft.name.ifBlank { "the waypoint" }}." else "Drag the marker or click the map to move it."
-    is NavigationEditor.EditRoute -> "Click a waypoint to add it, or anywhere on the map for a new point (${editor.draft.stops.size}/${NavigationRules.MAX_ROUTE_POINTS})."
+    is NavigationEditor.EditWaypoint -> when {
+        editor.draft.point != null -> stringResource(Res.string.navpage_hint_move)
+        editor.draft.name.isBlank() -> stringResource(Res.string.navpage_hint_place_unnamed)
+        else -> stringResource(Res.string.navpage_hint_place, editor.draft.name)
+    }
+    is NavigationEditor.EditRoute -> stringResource(Res.string.navpage_hint_route, editor.draft.stops.size, NavigationRules.MAX_ROUTE_POINTS)
     null -> null
 }
 

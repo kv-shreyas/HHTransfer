@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.presentation.common.labelRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,13 +42,30 @@ import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.theme.HHTheme
 import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.count_point
+import com.accord.hhtransfer.resources.count_route
+import com.accord.hhtransfer.resources.devdb_delete_2
+import com.accord.hhtransfer.resources.devdb_edit_2
+import com.accord.hhtransfer.resources.devdb_false_e_m_false_n
+import com.accord.hhtransfer.resources.devdb_in
+import com.accord.hhtransfer.resources.devdb_incomplete
+import com.accord.hhtransfer.resources.devdb_lat_lon
+import com.accord.hhtransfer.resources.devdb_map
+import com.accord.hhtransfer.resources.devdb_no_database
+import com.accord.hhtransfer.resources.devdb_nothing_matches
+import com.accord.hhtransfer.resources.devdb_origin_meridian_parallels
+import com.accord.hhtransfer.resources.devdb_origin_meridian_scale
+import com.accord.hhtransfer.resources.devdb_satellite_blocks_text
+import com.accord.hhtransfer.resources.devdb_use
+import com.accord.hhtransfer.resources.devdb_message_empty
 
 @Composable
 internal fun RecordList(state: DeviceDatabaseUiState, viewModel: DeviceDatabaseViewModel, formatter: DisplayFormatter, modifier: Modifier) {
     val empty = state.visibleIds.isEmpty()
     if (empty) {
         Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Muted(if (state.query.isBlank()) "No ${stringResource(state.category.title).lowercase()} in this database." else "Nothing matches “${state.query.trim()}”.")
+            Muted(if (state.query.isBlank()) stringResource(Res.string.devdb_no_database, stringResource(state.category.title).lowercase()) else stringResource(Res.string.devdb_nothing_matches, state.query.trim()))
         }
         return
     }
@@ -94,8 +112,8 @@ private fun RecordRow(
             Checkbox(checked, onCheckedChange = { viewModel.toggleChecked(id) })
             leading()
             content()
-            if (canEdit) TooltipIconButton(Icons.Outlined.Edit, "Edit", { viewModel.edit(id) }, enabled = !busy)
-            TooltipIconButton(Icons.Outlined.DeleteOutline, "Delete", { viewModel.askDelete(setOf(id)) }, enabled = !busy, tint = HHTheme.colors.danger.content)
+            if (canEdit) TooltipIconButton(Icons.Outlined.Edit, stringResource(Res.string.devdb_edit_2), { viewModel.edit(id) }, enabled = !busy)
+            TooltipIconButton(Icons.Outlined.DeleteOutline, stringResource(Res.string.devdb_delete_2), { viewModel.askDelete(setOf(id)) }, enabled = !busy, tint = HHTheme.colors.danger.content)
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.padding(start = 60.dp))
     }
@@ -120,18 +138,18 @@ private fun WaypointRecord(waypoint: Waypoint, routes: Int, checked: Boolean, bu
     RecordRow(waypoint.id, checked, busy, viewModel, leading = { SymbolTile(waypoint.subCategory, waypoint.category) }) {
         RecordText(
             waypoint.name,
-            "${coordinate(waypoint.latitude)}, ${coordinate(waypoint.longitude)} · ${waypoint.altitude.toLong()} m · ${waypoint.category.title}" +
-                if (routes > 0) " · in ${plural(routes, "route")}" else "",
+            "${coordinate(waypoint.latitude)}, ${coordinate(waypoint.longitude)} · ${waypoint.altitude.toLong()} m · ${stringResource(waypoint.category.labelRes)}" +
+                if (routes > 0) " · " + stringResource(Res.string.devdb_in, countOf(Res.plurals.count_route, routes)) else "",
             waypoint.note,
-        ) { if (waypoint.isOnMap) Pill("On map", HHTheme.colors.info) }
+        ) { if (waypoint.isOnMap) Pill(stringResource(Res.string.devdb_map), HHTheme.colors.info) }
     }
 }
 
 @Composable
 private fun RouteRecord(route: NavRoute, checked: Boolean, busy: Boolean, viewModel: DeviceDatabaseViewModel) {
     RecordRow(route.id, checked, busy, viewModel, leading = { Tile(Icons.Outlined.Route, HHTheme.colors.transferTile, size = 32.dp) }) {
-        RecordText(route.name, "${plural(route.waypointIds.size, "point")} · ${distance(route.distanceMeters)}", route.note) {
-            if (route.isOnMap) Pill("On map", HHTheme.colors.info)
+        RecordText(route.name, "${countOf(Res.plurals.count_point, route.waypointIds.size)} · ${distance(route.distanceMeters)}", route.note) {
+            if (route.isOnMap) Pill(stringResource(Res.string.devdb_map), HHTheme.colors.info)
         }
     }
 }
@@ -142,9 +160,9 @@ private fun ZoneRecord(zone: ProjectionZone, checked: Boolean, busy: Boolean, vi
     RecordRow(zone.id, checked, busy, viewModel, leading = { Tile(Icons.Outlined.GridOn, HHTheme.colors.mapsTile, size = 32.dp) }) {
         RecordText(
             zone.name,
-            "Origin ${coordinate(p.latitudeOrigin)}° · meridian ${coordinate(p.centralMeridian)}° · parallels ${coordinate(p.standardParallel1)}°, ${coordinate(p.standardParallel2)}°",
-            "False E ${p.falseEasting} m · false N ${p.falseNorthing} m · scale ${p.scalingFactor}",
-        ) { if (zone.isSelected) Pill("In use", HHTheme.colors.success, dot = true) }
+            stringResource(Res.string.devdb_origin_meridian_parallels, coordinate(p.latitudeOrigin), coordinate(p.centralMeridian), coordinate(p.standardParallel1), coordinate(p.standardParallel2)),
+            stringResource(Res.string.devdb_false_e_m_false_n, p.falseEasting, p.falseNorthing, p.scalingFactor),
+        ) { if (zone.isSelected) Pill(stringResource(Res.string.devdb_use), HHTheme.colors.success, dot = true) }
     }
 }
 
@@ -154,8 +172,8 @@ private fun IgrsRecord(zone: IgrsZone, checked: Boolean, busy: Boolean, viewMode
     RecordRow(zone.id, checked, busy, viewModel, leading = { Tile(Icons.Outlined.Public, HHTheme.colors.updatesTile, size = 32.dp) }) {
         RecordText(
             zone.name,
-            "Lat ${coordinate(b.latitudeMin)}° to ${coordinate(b.latitudeMax)}° · lon ${coordinate(b.longitudeMin)}° to ${coordinate(b.longitudeMax)}°",
-            "Origin ${coordinate(zone.parameters.latitudeOrigin)}° · meridian ${coordinate(zone.parameters.centralMeridian)}° · scale ${zone.parameters.scalingFactor}",
+            stringResource(Res.string.devdb_lat_lon, coordinate(b.latitudeMin), coordinate(b.latitudeMax), coordinate(b.longitudeMin), coordinate(b.longitudeMax)),
+            stringResource(Res.string.devdb_origin_meridian_scale, coordinate(zone.parameters.latitudeOrigin), coordinate(zone.parameters.centralMeridian), zone.parameters.scalingFactor),
         )
     }
 }
@@ -164,9 +182,9 @@ private fun IgrsRecord(zone: IgrsZone, checked: Boolean, busy: Boolean, viewMode
 private fun MessageRecord(message: Type18Message, checked: Boolean, busy: Boolean, formatter: DisplayFormatter, viewModel: DeviceDatabaseViewModel) {
     RecordRow(message.textId, checked, busy, viewModel, canEdit = false, leading = { Tile(Icons.Outlined.Sms, HHTheme.colors.logsTile, size = 32.dp) }) {
         RecordText(
-            message.content.ifBlank { "(empty)" },
-            "Satellite ${message.svid} · ${formatter.date(message.receivedAtEpochMs)} · blocks ${message.receivedBlocks} of ${message.totalBlocks} · text ${message.textId}",
-        ) { if (!message.isComplete) Pill("Incomplete", HHTheme.colors.warning) }
+            message.content.ifBlank { stringResource(Res.string.devdb_message_empty) },
+            stringResource(Res.string.devdb_satellite_blocks_text, message.svid, formatter.date(message.receivedAtEpochMs), message.receivedBlocks, message.totalBlocks, message.textId),
+        ) { if (!message.isComplete) Pill(stringResource(Res.string.devdb_incomplete), HHTheme.colors.warning) }
     }
 }
 

@@ -55,15 +55,15 @@ private fun icons(prefix: String, last: Int) = (0..last).map { prefix + it.toStr
  * SmartNav's eight waypoint categories (Category.kt) and the icons each offers (SubCategory.kt).
  * [id] is what the Category column holds; subcategories are stored by name.
  */
-enum class WaypointCategory(val id: Int, val title: String, val subCategories: List<String>) {
-    Building(1, "Building", icons("Building", 5)),
-    Civic(2, "Civic", icons("Civic", 4)),
-    Education(3, "Education", icons("Education", 5)),
-    Emergency(4, "Emergency", icons("Emergency", 5)),
-    Food(5, "Food", icons("Food", 4)),
-    Sports(6, "Sports", icons("Sports", 5)),
-    Others(7, "Others", icons("Others", 5)),
-    Worship(8, "Worship", icons("Worship", 2)),
+enum class WaypointCategory(val id: Int, val subCategories: List<String>) {
+    Building(1, icons("Building", 5)),
+    Civic(2, icons("Civic", 4)),
+    Education(3, icons("Education", 5)),
+    Emergency(4, icons("Emergency", 5)),
+    Food(5, icons("Food", 4)),
+    Sports(6, icons("Sports", 5)),
+    Others(7, icons("Others", 5)),
+    Worship(8, icons("Worship", 2)),
     ;
 
     companion object {

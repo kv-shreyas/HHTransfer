@@ -35,18 +35,54 @@ import com.accord.hhtransfer.presentation.navigation.NavigationUiState
 import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.presentation.common.asString
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.count_item
+import com.accord.hhtransfer.resources.count_phone
+import com.accord.hhtransfer.resources.count_waypoint
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.common_dismiss
+import com.accord.hhtransfer.resources.navpage_add
+import com.accord.hhtransfer.resources.navpage_copy_from_phone
+import com.accord.hhtransfer.resources.navpage_create_empty
+import com.accord.hhtransfer.resources.navpage_delete
+import com.accord.hhtransfer.resources.navpage_delete_2
+import com.accord.hhtransfer.resources.navpage_delete_3
+import com.accord.hhtransfer.resources.navpage_delete_from_computer
+import com.accord.hhtransfer.resources.navpage_each_phones_waypoints_routes_become
+import com.accord.hhtransfer.resources.navpage_isnt_any_route
+import com.accord.hhtransfer.resources.navpage_no_database_yet_start_from
+import com.accord.hhtransfer.resources.navpage_no_smartnav_database_computer_yet
+import com.accord.hhtransfer.resources.navpage_push
+import com.accord.hhtransfer.resources.navpage_replace_computers_database
+import com.accord.hhtransfer.resources.navpage_replace_everything
+import com.accord.hhtransfer.resources.navpage_route
+import com.accord.hhtransfer.resources.navpage_route_deleted
+import com.accord.hhtransfer.resources.navpage_route_deleted_too_few_points
+import com.accord.hhtransfer.resources.navpage_route_shortened
+import com.accord.hhtransfer.resources.navpage_routes_left_fewer_than_two
+import com.accord.hhtransfer.resources.navpage_routes_own_waypoints_go_too
+import com.accord.hhtransfer.resources.navpage_routes_waypoints_stay
+import com.accord.hhtransfer.resources.navpage_stay_only_route_goes
+import com.accord.hhtransfer.resources.navpage_taken_out_routes_routes_left
+import com.accord.hhtransfer.resources.navpage_taken_out_routes_which_re
+import com.accord.hhtransfer.resources.navpage_theyre_removed_from_computers_database
+import com.accord.hhtransfer.resources.navpage_use_file
+import com.accord.hhtransfer.resources.navpage_waypoint
+import com.accord.hhtransfer.resources.navpage_waypoint_route
+import com.accord.hhtransfer.resources.navpage_waypoints_routes_same_name_phone
+import com.accord.hhtransfer.resources.navpage_waypoints_routes_here_replaced_those
 
 @Composable
 internal fun NoDatabase(viewModel: NavigationDataViewModel, targets: List<UsbDevice>) {
     Centered {
         Column(Modifier.widthIn(max = 460.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile(Icons.Outlined.Storage, HHTheme.colors.mapsTile, size = 48.dp)
-            Text("No SmartNav database on this computer yet", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-            Muted("No database yet. Start from a phone's, a file, or an empty one.")
+            Text(stringResource(Res.string.navpage_no_smartnav_database_computer_yet), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            Muted(stringResource(Res.string.navpage_no_database_yet_start_from))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PullButton(targets, enabled = true, onPull = viewModel::askPull)
-                SecondaryButton("Use a file…", viewModel::importFromDisk, icon = Icons.Outlined.FolderOpen)
-                SecondaryButton("Create empty", viewModel::createDatabase, icon = Icons.Outlined.Add)
+                SecondaryButton(stringResource(Res.string.navpage_use_file), viewModel::importFromDisk, icon = Icons.Outlined.FolderOpen)
+                SecondaryButton(stringResource(Res.string.navpage_create_empty), viewModel::createDatabase, icon = Icons.Outlined.Add)
             }
         }
     }
@@ -67,7 +103,7 @@ internal fun Banner(state: NavigationUiState, onDismiss: () -> Unit, modifier: M
     Surface(modifier.widthIn(max = 640.dp), shape = MaterialTheme.shapes.small, color = tone.container, shadowElevation = 4.dp) {
         Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, style = MaterialTheme.typography.bodyMedium, color = tone.content, modifier = Modifier.weight(1f, fill = false).padding(vertical = 10.dp))
-            TooltipIconButton(Icons.Outlined.Close, "Dismiss", onDismiss, tint = tone.content)
+            TooltipIconButton(Icons.Outlined.Close, stringResource(Res.string.common_dismiss), onDismiss, tint = tone.content)
         }
     }
 }
@@ -78,63 +114,62 @@ internal fun Banner(state: NavigationUiState, onDismiss: () -> Unit, modifier: M
 internal fun NavigationConfirmationDialog(confirmation: NavigationConfirmation, viewModel: NavigationDataViewModel) {
     when (confirmation) {
         is NavigationConfirmation.DeleteWaypoint -> ConfirmDialog(
-            title = "Delete ${confirmation.waypoint.name}?",
+            title = stringResource(Res.string.navpage_delete, confirmation.waypoint.name),
             body = when {
-                confirmation.removedRoutes.isNotEmpty() -> "It is taken out of its routes. Routes left with fewer than two points are deleted too."
-                confirmation.shortenedRoutes.isNotEmpty() -> "It is taken out of its routes, which are re-measured."
-                else -> "It isn't in any route."
+                confirmation.removedRoutes.isNotEmpty() -> stringResource(Res.string.navpage_taken_out_routes_routes_left)
+                confirmation.shortenedRoutes.isNotEmpty() -> stringResource(Res.string.navpage_taken_out_routes_which_re)
+                else -> stringResource(Res.string.navpage_isnt_any_route)
             },
-            details = confirmation.removedRoutes.map { "Route deleted: $it" } + confirmation.shortenedRoutes.map { "Route shortened: $it" },
-            confirmLabel = "Delete",
+            details = confirmation.removedRoutes.map { stringResource(Res.string.navpage_route_deleted, it) } + confirmation.shortenedRoutes.map { stringResource(Res.string.navpage_route_shortened, it) },
+            confirmLabel = stringResource(Res.string.navpage_delete_2),
             destructive = true,
             icon = Icons.Outlined.DeleteOutline,
             onResult = viewModel::confirm,
         )
         is NavigationConfirmation.DeleteRoute -> ConfirmDialog(
-            title = "Delete ${confirmation.route.name}?",
-            body = "Its ${plural(confirmation.route.waypointIds.size, "waypoint")} stay; only the route goes.",
-            confirmLabel = "Delete",
+            title = stringResource(Res.string.navpage_delete, confirmation.route.name),
+            body = stringResource(Res.string.navpage_stay_only_route_goes, countOf(Res.plurals.count_waypoint, confirmation.route.waypointIds.size)),
+            confirmLabel = stringResource(Res.string.navpage_delete_2),
             destructive = true,
             icon = Icons.Outlined.DeleteOutline,
             onResult = viewModel::confirm,
         )
         is NavigationConfirmation.DeleteChecked -> ConfirmDialog(
-            title = "Delete ${plural(confirmation.count, "item")} from this computer?",
+            title = stringResource(Res.string.navpage_delete_from_computer, countOf(Res.plurals.count_item, confirmation.count)),
             body = buildString {
-                append("They're removed from this computer's database. The phones keep theirs until you push everything to them.")
-                if (confirmation.routes.isNotEmpty() && confirmation.waypoints.isEmpty()) append(" The routes' waypoints stay.")
-                if (confirmation.removedRoutes.isNotEmpty()) append(" Routes left with fewer than two points are deleted too.")
+                append(stringResource(Res.string.navpage_theyre_removed_from_computers_database))
+                if (confirmation.routes.isNotEmpty() && confirmation.waypoints.isEmpty()) append(" " + stringResource(Res.string.navpage_routes_waypoints_stay))
+                if (confirmation.removedRoutes.isNotEmpty()) append(" " + stringResource(Res.string.navpage_routes_left_fewer_than_two))
             },
-            details = confirmation.routes.map { "Route: ${it.name}" } + confirmation.waypoints.map { "Waypoint: ${it.name}" } +
-                confirmation.removedRoutes.map { "Route deleted (too few points left): $it" } + confirmation.shortenedRoutes.map { "Route shortened: $it" },
-            confirmLabel = "Delete ${confirmation.count}",
+            details = confirmation.routes.map { stringResource(Res.string.navpage_route, it.name) } + confirmation.waypoints.map { stringResource(Res.string.navpage_waypoint, it.name) } +
+                confirmation.removedRoutes.map { stringResource(Res.string.navpage_route_deleted_too_few_points, it) } + confirmation.shortenedRoutes.map { stringResource(Res.string.navpage_route_shortened, it) },
+            confirmLabel = stringResource(Res.string.navpage_delete_3, confirmation.count),
             destructive = true,
             icon = Icons.Outlined.DeleteOutline,
             onResult = viewModel::confirm,
         )
         is NavigationConfirmation.ReplaceFromDevice -> ConfirmDialog(
-            title = "Replace this computer's database?",
-            body = "The waypoints and routes here are replaced with those on ${confirmation.device.label}. The current copy is kept in database/backups.",
-            confirmLabel = "Copy from phone",
+            title = stringResource(Res.string.navpage_replace_computers_database),
+            body = stringResource(Res.string.navpage_waypoints_routes_here_replaced_those, confirmation.device.label),
+            confirmLabel = stringResource(Res.string.navpage_copy_from_phone),
             icon = Icons.Outlined.Download,
             onResult = viewModel::confirm,
         )
         is NavigationConfirmation.PushSelected -> ConfirmDialog(
-            title = "Add ${plural(confirmation.waypoints.size + confirmation.routes.size, "item")} to ${plural(confirmation.devices.size, "phone")}?",
-            body = "Waypoints and routes with the same name on the phone are updated; the rest are added. Everything else on the phone stays as it is." +
-                if (confirmation.broughtAlong.isEmpty()) "" else " The routes' own waypoints go too.",
-            details = confirmation.routes.map { "Route: $it" } + confirmation.waypoints.map { "Waypoint: $it" } +
-                confirmation.broughtAlong.map { "Waypoint (in a route): $it" },
-            confirmLabel = "Push",
+            title = stringResource(Res.string.navpage_add, countOf(Res.plurals.count_item, confirmation.waypoints.size + confirmation.routes.size), countOf(Res.plurals.count_phone, confirmation.devices.size)),
+            body = stringResource(Res.string.navpage_waypoints_routes_same_name_phone) +
+                if (confirmation.broughtAlong.isEmpty()) "" else " " + stringResource(Res.string.navpage_routes_own_waypoints_go_too),
+            details = confirmation.routes.map { stringResource(Res.string.navpage_route, it) } + confirmation.waypoints.map { stringResource(Res.string.navpage_waypoint, it) } +
+                confirmation.broughtAlong.map { stringResource(Res.string.navpage_waypoint_route, it) },
+            confirmLabel = stringResource(Res.string.navpage_push),
             icon = Icons.Outlined.Upload,
             onResult = viewModel::confirm,
         )
         is NavigationConfirmation.PushToDevices -> ConfirmDialog(
-            title = "Replace everything on ${plural(confirmation.devices.size, "phone")}?",
-            body = "Each phone's waypoints and routes become exactly this computer's. Anything added on a phone since its last copy is lost. " +
-                "SmartNav reloads the new database within a few seconds.",
+            title = stringResource(Res.string.navpage_replace_everything, countOf(Res.plurals.count_phone, confirmation.devices.size)),
+            body = stringResource(Res.string.navpage_each_phones_waypoints_routes_become),
             details = confirmation.devices.map { it.label },
-            confirmLabel = "Push",
+            confirmLabel = stringResource(Res.string.navpage_push),
             icon = Icons.Outlined.Upload,
             onResult = viewModel::confirm,
         )

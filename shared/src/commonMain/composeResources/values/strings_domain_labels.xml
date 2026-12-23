@@ -83,4 +83,53 @@
     <string name="map_step_build_routing">Build the routing data</string>
     <string name="map_step_add_theme">Add the theme</string>
     <string name="map_step_resample">Set the detail for zoom %1$s</string>
+
+    <!-- Map theme: what each kind of style is called -->
+    <string name="theme_kind_area">Area</string>
+    <string name="theme_kind_line">Line</string>
+    <string name="theme_kind_dot">Dot</string>
+    <string name="theme_kind_label">Label</string>
+    <string name="theme_kind_path_label">Label along the way</string>
+
+    <!-- Map theme: what a property means for a kind of style -->
+    <string name="theme_prop_text">Text</string>
+    <string name="theme_prop_fill">Fill</string>
+    <string name="theme_prop_halo">Halo</string>
+    <string name="theme_prop_colour">Colour</string>
+    <string name="theme_prop_outline">Outline</string>
+    <string name="theme_prop_halo_width">Halo width</string>
+    <string name="theme_prop_width">Width</string>
+    <string name="theme_prop_outline_width">Outline width</string>
+    <string name="theme_prop_text_size">Text size</string>
+    <string name="theme_prop_size">Size</string>
+
+    <!-- Map theme: feature categories -->
+    <string name="theme_category_roads">Roads</string>
+    <string name="theme_category_paths">Paths &amp; tracks</string>
+    <string name="theme_category_railways">Railways</string>
+    <string name="theme_category_water">Water</string>
+    <string name="theme_category_land">Land &amp; nature</string>
+    <string name="theme_category_buildings">Buildings</string>
+    <string name="theme_category_boundaries">Boundaries</string>
+    <string name="theme_category_places">Places</string>
+    <string name="theme_category_poi">Points of interest</string>
+    <string name="theme_category_other">Other</string>
+
+    <!-- SmartNav waypoint categories -->
+    <string name="waypoint_category_building">Building</string>
+    <string name="waypoint_category_civic">Civic</string>
+    <string name="waypoint_category_education">Education</string>
+    <string name="waypoint_category_emergency">Emergency</string>
+    <string name="waypoint_category_food">Food</string>
+    <string name="waypoint_category_sports">Sports</string>
+    <string name="waypoint_category_others">Others</string>
+    <string name="waypoint_category_worship">Worship</string>
+
+    <!-- SmartNav update packages -->
+    <string name="package_app">SmartNav app</string>
+    <string name="package_app_description">Application package (APK) for the handheld.</string>
+    <string name="package_os">Android OS</string>
+    <string name="package_os_description">Operating system update package.</string>
+    <string name="package_firmware">Receiver firmware</string>
+    <string name="package_firmware_description">Firmware for the GNSS receiver module.</string>
 </resources>

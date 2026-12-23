@@ -51,6 +51,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.contentDescription
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.PluralStringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.smartnav_page_overview
+import org.jetbrains.compose.resources.stringResource
 
 // Building blocks shared by the SmartNav screens, following the canvas's design system.
 
@@ -121,8 +124,8 @@ internal fun Tile(icon: ImageVector, tone: Tone, size: Dp = 44.dp) {
     }
 }
 
-/** What a page's back button says: the page one level up. Set by SmartNavScreen. */
-internal val LocalBackLabel = staticCompositionLocalOf { "Overview" }
+/** What a page's back button says: the page one level up. Set by SmartNavScreen; Overview when not set. */
+internal val LocalBackLabel = staticCompositionLocalOf<String?> { null }
 
 /** A task screen's title row, with its category tile and a button back to the page above it. */
 @Composable
@@ -133,7 +136,7 @@ internal fun PageHeading(icon: ImageVector, tone: Tone, title: String, subtitle:
             Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        SecondaryButton(LocalBackLabel.current, onOverview, icon = Icons.AutoMirrored.Outlined.ArrowBack)
+        SecondaryButton(LocalBackLabel.current ?: stringResource(Res.string.smartnav_page_overview), onOverview, icon = Icons.AutoMirrored.Outlined.ArrowBack)
     }
 }
 
@@ -240,7 +243,6 @@ internal fun PathText(path: String, modifier: Modifier = Modifier) {
 internal fun displayPath(path: String): String =
     if (path.startsWith(SmartNavLayout.APP_ROOT)) "…/SmartNavV3" + path.removePrefix(SmartNavLayout.APP_ROOT) else path
 
-internal fun plural(count: Int, one: String, many: String = one + "s") = if (count == 1) "1 $one" else "$count $many"
 
 /** "1 file", "3 files": [count] with its noun, from a `count_*` plurals resource. */
 @Composable

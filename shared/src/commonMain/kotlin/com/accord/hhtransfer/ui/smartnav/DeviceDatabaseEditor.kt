@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.presentation.common.labelRes
 import com.accord.hhtransfer.ui.theme.cardBorder
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,17 +55,76 @@ import com.accord.hhtransfer.ui.components.dialog.DialogAction
 import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.common.toUiText
 import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.common_cancel
+import com.accord.hhtransfer.resources.devdb_add
+import com.accord.hhtransfer.resources.devdb_add_least_waypoints_below
+import com.accord.hhtransfer.resources.devdb_add_waypoint
+import com.accord.hhtransfer.resources.devdb_altitude_m
+import com.accord.hhtransfer.resources.devdb_area_covered
+import com.accord.hhtransfer.resources.devdb_cant_undone
+import com.accord.hhtransfer.resources.devdb_category
+import com.accord.hhtransfer.resources.devdb_central_meridian
+import com.accord.hhtransfer.resources.devdb_database_has_no_waypoints_yet
+import com.accord.hhtransfer.resources.devdb_decimal_degrees_wgs_84
+import com.accord.hhtransfer.resources.devdb_delete
+import com.accord.hhtransfer.resources.devdb_delete_2
+import com.accord.hhtransfer.resources.devdb_discard_fetch
+import com.accord.hhtransfer.resources.devdb_discard_your_edits
+import com.accord.hhtransfer.resources.devdb_false_easting_m
+import com.accord.hhtransfer.resources.devdb_false_northing_m
+import com.accord.hhtransfer.resources.devdb_fetching_again_from_replaces_fetched
+import com.accord.hhtransfer.resources.devdb_lambert_conformal_conic_parameters
+import com.accord.hhtransfer.resources.devdb_latitude
+import com.accord.hhtransfer.resources.devdb_latitude_origin
+import com.accord.hhtransfer.resources.devdb_longitude
+import com.accord.hhtransfer.resources.devdb_maximum_latitude
+import com.accord.hhtransfer.resources.devdb_maximum_longitude
+import com.accord.hhtransfer.resources.devdb_minimum_latitude
+import com.accord.hhtransfer.resources.devdb_minimum_longitude
+import com.accord.hhtransfer.resources.devdb_missing_waypoint
+import com.accord.hhtransfer.resources.devdb_move_down
+import com.accord.hhtransfer.resources.devdb_move_up
+import com.accord.hhtransfer.resources.devdb_name
+import com.accord.hhtransfer.resources.devdb_note
+import com.accord.hhtransfer.resources.devdb_points_most
+import com.accord.hhtransfer.resources.devdb_save
+import com.accord.hhtransfer.resources.devdb_save_2
+import com.accord.hhtransfer.resources.devdb_save_computer
+import com.accord.hhtransfer.resources.devdb_save_computer_2
+import com.accord.hhtransfer.resources.devdb_save_phone
+import com.accord.hhtransfer.resources.devdb_scaling_factor
+import com.accord.hhtransfer.resources.devdb_search_name
+import com.accord.hhtransfer.resources.devdb_show_smartnavs_map
+import com.accord.hhtransfer.resources.devdb_smartnav_uses_one_grid_zone
+import com.accord.hhtransfer.resources.devdb_standard_parallel_1
+import com.accord.hhtransfer.resources.devdb_standard_parallel_2
+import com.accord.hhtransfer.resources.devdb_symbol
+import com.accord.hhtransfer.resources.devdb_take_out
+import com.accord.hhtransfer.resources.devdb_use_zone_smartnav
+import com.accord.hhtransfer.resources.devdb_edit_grid_zone
+import com.accord.hhtransfer.resources.devdb_edit_igrs_zone
+import com.accord.hhtransfer.resources.devdb_edit_route
+import com.accord.hhtransfer.resources.devdb_edit_waypoint
+import com.accord.hhtransfer.resources.devdb_new_grid_zone
+import com.accord.hhtransfer.resources.devdb_new_igrs_zone
+import com.accord.hhtransfer.resources.devdb_new_route
+import com.accord.hhtransfer.resources.devdb_new_waypoint
+import com.accord.hhtransfer.resources.devdb_phones_smartnav_db_replaced_working
+import com.accord.hhtransfer.resources.devdb_s_database_any_edits_made
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RecordEditorDialog(editor: RecordEditor, state: DeviceDatabaseUiState, viewModel: DeviceDatabaseViewModel) {
     val problem = viewModel.editorProblem(editor)?.toUiText()?.asString()
-    val title = (if (editor.isNew) "New " else "Edit ") + when (editor) {
-        is RecordEditor.EditWaypoint -> "waypoint"
-        is RecordEditor.EditRoute -> "route"
-        is RecordEditor.EditZone -> "grid zone"
-        is RecordEditor.EditIgrsZone -> "IGRS zone"
-    }
+    val title = stringResource(
+        when (editor) {
+            is RecordEditor.EditWaypoint -> if (editor.isNew) Res.string.devdb_new_waypoint else Res.string.devdb_edit_waypoint
+            is RecordEditor.EditRoute -> if (editor.isNew) Res.string.devdb_new_route else Res.string.devdb_edit_route
+            is RecordEditor.EditZone -> if (editor.isNew) Res.string.devdb_new_grid_zone else Res.string.devdb_edit_grid_zone
+            is RecordEditor.EditIgrsZone -> if (editor.isNew) Res.string.devdb_new_igrs_zone else Res.string.devdb_edit_igrs_zone
+        },
+    )
     HHDialog(
         kind = DialogKind.Info,
         title = title,
@@ -72,8 +132,8 @@ internal fun RecordEditorDialog(editor: RecordEditor, state: DeviceDatabaseUiSta
         onDismissRequest = viewModel::closeEditor,
         dismissOnClickOutside = false,
         maxWidth = 620.dp,
-        primary = DialogAction("Save", enabled = problem == null && !state.isBusy, onClick = viewModel::saveEditor),
-        dismiss = DialogAction("Cancel", onClick = viewModel::closeEditor),
+        primary = DialogAction(stringResource(Res.string.devdb_save), enabled = problem == null && !state.isBusy, onClick = viewModel::saveEditor),
+        dismiss = DialogAction(stringResource(Res.string.common_cancel), onClick = viewModel::closeEditor),
     ) {
         Column(
             Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
@@ -83,22 +143,22 @@ internal fun RecordEditorDialog(editor: RecordEditor, state: DeviceDatabaseUiSta
                 is RecordEditor.EditWaypoint -> WaypointFields(editor, viewModel)
                 is RecordEditor.EditRoute -> RouteFields(editor, state, viewModel)
                 is RecordEditor.EditZone -> {
-                    Field("Name", editor.name, { v -> viewModel.updateEditor { (it as RecordEditor.EditZone).copy(name = v) } })
+                    Field(stringResource(Res.string.devdb_name), editor.name, { v -> viewModel.updateEditor { (it as RecordEditor.EditZone).copy(name = v) } })
                     ZoneFields(editor.fields) { f -> viewModel.updateEditor { (it as RecordEditor.EditZone).copy(fields = f) } }
-                    SwitchRow("Use this zone in SmartNav", editor.isSelected) { v -> viewModel.updateEditor { (it as RecordEditor.EditZone).copy(isSelected = v) } }
-                    Muted("SmartNav uses one grid zone at a time, so turning this on turns it off for the others.")
+                    SwitchRow(stringResource(Res.string.devdb_use_zone_smartnav), editor.isSelected) { v -> viewModel.updateEditor { (it as RecordEditor.EditZone).copy(isSelected = v) } }
+                    Muted(stringResource(Res.string.devdb_smartnav_uses_one_grid_zone))
                 }
                 is RecordEditor.EditIgrsZone -> {
-                    Field("Name", editor.name, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(name = v) } })
+                    Field(stringResource(Res.string.devdb_name), editor.name, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(name = v) } })
                     ZoneFields(editor.fields) { f -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(fields = f) } }
-                    Text("Area covered", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.devdb_area_covered), style = MaterialTheme.typography.titleSmall)
                     PairedFields(
-                        "Minimum latitude" to editor.latitudeMin, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(latitudeMin = v) } },
-                        "Maximum latitude" to editor.latitudeMax, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(latitudeMax = v) } },
+                        stringResource(Res.string.devdb_minimum_latitude) to editor.latitudeMin, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(latitudeMin = v) } },
+                        stringResource(Res.string.devdb_maximum_latitude) to editor.latitudeMax, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(latitudeMax = v) } },
                     )
                     PairedFields(
-                        "Minimum longitude" to editor.longitudeMin, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(longitudeMin = v) } },
-                        "Maximum longitude" to editor.longitudeMax, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(longitudeMax = v) } },
+                        stringResource(Res.string.devdb_minimum_longitude) to editor.longitudeMin, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(longitudeMin = v) } },
+                        stringResource(Res.string.devdb_maximum_longitude) to editor.longitudeMax, { v -> viewModel.updateEditor { (it as RecordEditor.EditIgrsZone).copy(longitudeMax = v) } },
                     )
                 }
             }
@@ -112,29 +172,29 @@ internal fun RecordEditorDialog(editor: RecordEditor, state: DeviceDatabaseUiSta
 @Composable
 private fun WaypointFields(editor: RecordEditor.EditWaypoint, viewModel: DeviceDatabaseViewModel) {
     fun change(transform: (RecordEditor.EditWaypoint) -> RecordEditor.EditWaypoint) = viewModel.updateEditor { transform(it as RecordEditor.EditWaypoint) }
-    Field("Name", editor.name, { v -> change { it.copy(name = v) } })
-    PairedFields("Latitude" to editor.latitude, { v -> change { it.copy(latitude = v) } }, "Longitude" to editor.longitude, { v -> change { it.copy(longitude = v) } })
-    Field("Altitude (m)", editor.altitude, { v -> change { it.copy(altitude = v) } }, code = true)
-    Muted("Decimal degrees, WGS 84.")
-    Text("Category", style = MaterialTheme.typography.titleSmall)
+    Field(stringResource(Res.string.devdb_name), editor.name, { v -> change { it.copy(name = v) } })
+    PairedFields(stringResource(Res.string.devdb_latitude) to editor.latitude, { v -> change { it.copy(latitude = v) } }, stringResource(Res.string.devdb_longitude) to editor.longitude, { v -> change { it.copy(longitude = v) } })
+    Field(stringResource(Res.string.devdb_altitude_m), editor.altitude, { v -> change { it.copy(altitude = v) } }, code = true)
+    Muted(stringResource(Res.string.devdb_decimal_degrees_wgs_84))
+    Text(stringResource(Res.string.devdb_category), style = MaterialTheme.typography.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         WaypointCategory.entries.forEach { category ->
             FilterChip(
                 editor.category == category,
                 onClick = { change { it.copy(category = category, subCategory = category.subCategories.first()) } },
-                label = { Text(category.title) },
+                label = { Text(stringResource(category.labelRes)) },
                 leadingIcon = { Icon(category.icon, contentDescription = null, tint = category.color, modifier = Modifier.size(16.dp)) },
             )
         }
     }
-    Text("Symbol", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(Res.string.devdb_symbol), style = MaterialTheme.typography.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         editor.category.subCategories.forEach { name ->
             SymbolChoice(name, editor.category, selected = editor.subCategory == name) { change { it.copy(subCategory = name) } }
         }
     }
-    Field("Note", editor.note, { v -> change { it.copy(note = v) } }, singleLine = false)
-    SwitchRow("Show on SmartNav's map", editor.isOnMap) { v -> change { it.copy(isOnMap = v) } }
+    Field(stringResource(Res.string.devdb_note), editor.note, { v -> change { it.copy(note = v) } }, singleLine = false)
+    SwitchRow(stringResource(Res.string.devdb_show_smartnavs_map), editor.isOnMap) { v -> change { it.copy(isOnMap = v) } }
 }
 
 /** A route's name, then its points in order: move them, take them out, and add waypoints by searching. */
@@ -142,16 +202,16 @@ private fun WaypointFields(editor: RecordEditor.EditWaypoint, viewModel: DeviceD
 private fun RouteFields(editor: RecordEditor.EditRoute, state: DeviceDatabaseUiState, viewModel: DeviceDatabaseViewModel) {
     fun change(transform: (RecordEditor.EditRoute) -> RecordEditor.EditRoute) = viewModel.updateEditor { transform(it as RecordEditor.EditRoute) }
     val data = state.data
-    Field("Name", editor.name, { v -> change { it.copy(name = v) } })
-    Field("Note", editor.note, { v -> change { it.copy(note = v) } }, singleLine = false)
-    SwitchRow("Show on SmartNav's map", editor.isOnMap) { v -> change { it.copy(isOnMap = v) } }
+    Field(stringResource(Res.string.devdb_name), editor.name, { v -> change { it.copy(name = v) } })
+    Field(stringResource(Res.string.devdb_note), editor.note, { v -> change { it.copy(note = v) } }, singleLine = false)
+    SwitchRow(stringResource(Res.string.devdb_show_smartnavs_map), editor.isOnMap) { v -> change { it.copy(isOnMap = v) } }
 
     val points = editor.waypointIds.mapNotNull { data?.waypoint(it) }
     Text(
-        "Points · ${editor.waypointIds.size} of at most ${NavigationRules.MAX_ROUTE_POINTS} · ${distance(NavigationRules.routeDistance(points.map { it.point }))}",
+        stringResource(Res.string.devdb_points_most, editor.waypointIds.size, NavigationRules.MAX_ROUTE_POINTS, distance(NavigationRules.routeDistance(points.map { it.point }))),
         style = MaterialTheme.typography.titleSmall,
     )
-    if (editor.waypointIds.isEmpty()) Muted("Add at least ${NavigationRules.MIN_ROUTE_POINTS} waypoints below.")
+    if (editor.waypointIds.isEmpty()) Muted(stringResource(Res.string.devdb_add_least_waypoints_below, NavigationRules.MIN_ROUTE_POINTS))
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(10.dp),
@@ -163,10 +223,10 @@ private fun RouteFields(editor: RecordEditor.EditRoute, state: DeviceDatabaseUiS
                 val waypoint = data?.waypoint(id)
                 Row(Modifier.padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${index + 1}.", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(28.dp))
-                    Text(waypoint?.name ?: "Missing waypoint", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    TooltipIconButton(Icons.Outlined.KeyboardArrowUp, "Move up", { change { it.copy(waypointIds = it.waypointIds.moved(index, index - 1)) } }, enabled = index > 0)
-                    TooltipIconButton(Icons.Outlined.KeyboardArrowDown, "Move down", { change { it.copy(waypointIds = it.waypointIds.moved(index, index + 1)) } }, enabled = index < editor.waypointIds.lastIndex)
-                    TooltipIconButton(Icons.Outlined.Close, "Take out", { change { it.copy(waypointIds = it.waypointIds.filterIndexed { i, _ -> i != index }) } })
+                    Text(waypoint?.name ?: stringResource(Res.string.devdb_missing_waypoint), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    TooltipIconButton(Icons.Outlined.KeyboardArrowUp, stringResource(Res.string.devdb_move_up), { change { it.copy(waypointIds = it.waypointIds.moved(index, index - 1)) } }, enabled = index > 0)
+                    TooltipIconButton(Icons.Outlined.KeyboardArrowDown, stringResource(Res.string.devdb_move_down), { change { it.copy(waypointIds = it.waypointIds.moved(index, index + 1)) } }, enabled = index < editor.waypointIds.lastIndex)
+                    TooltipIconButton(Icons.Outlined.Close, stringResource(Res.string.devdb_take_out), { change { it.copy(waypointIds = it.waypointIds.filterIndexed { i, _ -> i != index }) } })
                 }
             }
         }
@@ -178,8 +238,8 @@ private fun RouteFields(editor: RecordEditor.EditRoute, state: DeviceDatabaseUiS
     OutlinedTextField(
         value = search,
         onValueChange = { search = it },
-        label = { Text("Add a waypoint") },
-        placeholder = { Text("Search by name") },
+        label = { Text(stringResource(Res.string.devdb_add_waypoint)) },
+        placeholder = { Text(stringResource(Res.string.devdb_search_name)) },
         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
         singleLine = true,
         shape = MaterialTheme.shapes.small,
@@ -195,19 +255,19 @@ private fun RouteFields(editor: RecordEditor.EditRoute, state: DeviceDatabaseUiS
         ) {
             SymbolTile(waypoint.subCategory, waypoint.category, size = 26)
             Text(waypoint.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Icon(Icons.Outlined.Add, contentDescription = "Add ${waypoint.name}", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Icon(Icons.Outlined.Add, contentDescription = stringResource(Res.string.devdb_add, waypoint.name), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
         }
     }
-    if (state.waypoints.isEmpty()) Muted("This database has no waypoints yet. Add some on the Waypoints list first.")
+    if (state.waypoints.isEmpty()) Muted(stringResource(Res.string.devdb_database_has_no_waypoints_yet))
 }
 
 @Composable
 private fun ZoneFields(fields: ZoneFieldsDraft, onChange: (ZoneFieldsDraft) -> Unit) {
-    Text("Lambert conformal conic parameters", style = MaterialTheme.typography.titleSmall)
-    PairedFields("Latitude of origin (°)" to fields.latitudeOrigin, { onChange(fields.copy(latitudeOrigin = it)) }, "Central meridian (°)" to fields.centralMeridian, { onChange(fields.copy(centralMeridian = it)) })
-    PairedFields("Standard parallel 1 (°)" to fields.standardParallel1, { onChange(fields.copy(standardParallel1 = it)) }, "Standard parallel 2 (°)" to fields.standardParallel2, { onChange(fields.copy(standardParallel2 = it)) })
-    PairedFields("False easting (m)" to fields.falseEasting, { onChange(fields.copy(falseEasting = it)) }, "False northing (m)" to fields.falseNorthing, { onChange(fields.copy(falseNorthing = it)) })
-    Field("Scaling factor", fields.scalingFactor, { onChange(fields.copy(scalingFactor = it)) }, code = true)
+    Text(stringResource(Res.string.devdb_lambert_conformal_conic_parameters), style = MaterialTheme.typography.titleSmall)
+    PairedFields(stringResource(Res.string.devdb_latitude_origin) to fields.latitudeOrigin, { onChange(fields.copy(latitudeOrigin = it)) }, stringResource(Res.string.devdb_central_meridian) to fields.centralMeridian, { onChange(fields.copy(centralMeridian = it)) })
+    PairedFields(stringResource(Res.string.devdb_standard_parallel_1) to fields.standardParallel1, { onChange(fields.copy(standardParallel1 = it)) }, stringResource(Res.string.devdb_standard_parallel_2) to fields.standardParallel2, { onChange(fields.copy(standardParallel2 = it)) })
+    PairedFields(stringResource(Res.string.devdb_false_easting_m) to fields.falseEasting, { onChange(fields.copy(falseEasting = it)) }, stringResource(Res.string.devdb_false_northing_m) to fields.falseNorthing, { onChange(fields.copy(falseNorthing = it)) })
+    Field(stringResource(Res.string.devdb_scaling_factor), fields.scalingFactor, { onChange(fields.copy(scalingFactor = it)) }, code = true)
 }
 
 /** Two number fields side by side. */
@@ -223,29 +283,29 @@ private fun PairedFields(first: Pair<String, String>, onFirst: (String) -> Unit,
 internal fun DatabaseConfirmationDialog(confirmation: DatabaseConfirmation, viewModel: DeviceDatabaseViewModel) {
     when (confirmation) {
         is DatabaseConfirmation.Delete -> ConfirmDialog(
-            title = "Delete ${plural(confirmation.ids.size, confirmation.category.singular, stringResource(confirmation.category.title).lowercase())}?",
-            body = listOfNotNull(confirmation.detail?.asString(), "This can't be undone.").joinToString(" "),
-            confirmLabel = "Delete",
+            title = stringResource(Res.string.devdb_delete, countOf(confirmation.category.countNoun, confirmation.ids.size)),
+            body = listOfNotNull(confirmation.detail?.asString(), stringResource(Res.string.devdb_cant_undone)).joinToString(" "),
+            confirmLabel = stringResource(Res.string.devdb_delete_2),
             onResult = viewModel::resolveConfirmation,
             details = confirmation.names,
             destructive = true,
         )
         is DatabaseConfirmation.SaveToPhone -> ConfirmDialog(
-            title = "Save to ${confirmation.device.label}?",
-            body = "The phone's smartnav.db is replaced with this working copy. SmartNav reopens its database by itself; anything it saved since the copy was made is lost.",
-            confirmLabel = "Save to phone",
+            title = stringResource(Res.string.devdb_save_2, confirmation.device.label),
+            body = stringResource(Res.string.devdb_phones_smartnav_db_replaced_working),
+            confirmLabel = stringResource(Res.string.devdb_save_phone),
             onResult = viewModel::resolveConfirmation,
         )
         is DatabaseConfirmation.SaveToComputer -> ConfirmDialog(
-            title = "Save to this computer?",
-            body = "${confirmation.device.label}'s database, with any edits made here, becomes this computer's smartnav.db. The database it replaces is kept in database/backups.",
-            confirmLabel = "Save to this computer",
+            title = stringResource(Res.string.devdb_save_computer),
+            body = stringResource(Res.string.devdb_s_database_any_edits_made, confirmation.device.label),
+            confirmLabel = stringResource(Res.string.devdb_save_computer_2),
             onResult = viewModel::resolveConfirmation,
         )
         is DatabaseConfirmation.DiscardEdits -> ConfirmDialog(
-            title = "Discard your edits?",
-            body = "Fetching again from ${confirmation.device.label} replaces the fetched copy, and the edits you haven't saved are lost.",
-            confirmLabel = "Discard and fetch",
+            title = stringResource(Res.string.devdb_discard_your_edits),
+            body = stringResource(Res.string.devdb_fetching_again_from_replaces_fetched, confirmation.device.label),
+            confirmLabel = stringResource(Res.string.devdb_discard_fetch),
             onResult = viewModel::resolveConfirmation,
             destructive = true,
         )

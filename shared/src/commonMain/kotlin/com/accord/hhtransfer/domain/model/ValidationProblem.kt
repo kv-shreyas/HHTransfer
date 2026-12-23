@@ -64,6 +64,10 @@ sealed interface ValidationProblem {
     data object MapMaxZoomNotWhole : ValidationProblem
     data object MapQualityOutOfRange : ValidationProblem
     data object MapQualityNotWhole : ValidationProblem
+    /** A typed coordinate is outside -[limit]..[limit] degrees. */
+    data class DegreesOutOfRange(val field: MapCoordinateField, val limit: Int) : ValidationProblem
+    data object CropNorthBelowSouth : ValidationProblem
+    data object CropEastBelowWest : ValidationProblem
 
     // Files, maps and databases the data layer can't use
     data class FileGone(val name: String) : ValidationProblem
@@ -78,6 +82,8 @@ sealed interface ValidationProblem {
     data class NotMbTiles(val name: String, val detail: String) : ValidationProblem
     data class MbTilesNoTiles(val name: String) : ValidationProblem
     data class MbTilesNoTileTable(val name: String) : ValidationProblem
+    /** A track log outside the workspace's tracks folder, which is never deleted. */
+    data class TrackOutsideWorkspace(val name: String) : ValidationProblem
     data class Unreadable(val name: String, val detail: String) : ValidationProblem
     data class ThemeUnreadable(val detail: String) : ValidationProblem
     data object NotATheme : ValidationProblem

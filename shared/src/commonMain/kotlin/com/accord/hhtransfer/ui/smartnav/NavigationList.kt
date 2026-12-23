@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.presentation.common.labelRes
 import androidx.compose.foundation.HorizontalScrollbar
 import androidx.compose.foundation.defaultScrollbarStyle
 import androidx.compose.foundation.rememberScrollbarAdapter
@@ -67,6 +68,29 @@ import com.accord.hhtransfer.ui.smartnav.map.formatLongitude
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import org.jetbrains.compose.resources.painterResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.count_point
+import com.accord.hhtransfer.resources.count_route
+import com.accord.hhtransfer.resources.count_waypoint
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.common_clear
+import com.accord.hhtransfer.resources.common_select_all
+import com.accord.hhtransfer.resources.navpage_1_route
+import com.accord.hhtransfer.resources.navpage_all
+import com.accord.hhtransfer.resources.navpage_delete_from_computer_2
+import com.accord.hhtransfer.resources.navpage_delete_ticked_items_from_computer
+import com.accord.hhtransfer.resources.navpage_new_route
+import com.accord.hhtransfer.resources.navpage_new_waypoint
+import com.accord.hhtransfer.resources.navpage_no_routes_match
+import com.accord.hhtransfer.resources.navpage_no_routes_yet
+import com.accord.hhtransfer.resources.navpage_no_waypoints_match
+import com.accord.hhtransfer.resources.navpage_no_waypoints_yet
+import com.accord.hhtransfer.resources.navpage_routes
+import com.accord.hhtransfer.resources.navpage_search_routes
+import com.accord.hhtransfer.resources.navpage_search_waypoints
+import com.accord.hhtransfer.resources.navpage_tick_items_push_delete
+import com.accord.hhtransfer.resources.navpage_ticked
+import com.accord.hhtransfer.resources.navpage_waypoints_amp_routes
 
 @Composable
 internal fun ListPanel(
@@ -82,7 +106,7 @@ internal fun ListPanel(
         Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Tile(Icons.Outlined.AddLocationAlt, HHTheme.colors.mapsTile, size = 40.dp)
-                Text("Waypoints & routes", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(stringResource(Res.string.navpage_waypoints_amp_routes), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 NavigationTab.entries.forEachIndexed { index, tab ->
@@ -98,7 +122,7 @@ internal fun ListPanel(
             OutlinedTextField(
                 value = state.query,
                 onValueChange = viewModel::search,
-                placeholder = { Text(if (state.tab == NavigationTab.Waypoints) "Search waypoints" else "Search routes") },
+                placeholder = { Text(if (state.tab == NavigationTab.Waypoints) stringResource(Res.string.navpage_search_waypoints) else stringResource(Res.string.navpage_search_routes)) },
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 singleLine = true,
                 shape = MaterialTheme.shapes.small,
@@ -115,7 +139,7 @@ internal fun ListPanel(
             val editingRoute = (state.editor as? NavigationEditor.EditRoute)?.draft?.id
             if (state.tab == NavigationTab.Waypoints) {
                 val shown = state.visibleWaypoints
-                if (shown.isEmpty()) EmptyList(if (state.waypoints.isEmpty()) "No waypoints yet." else "No waypoints match.")
+                if (shown.isEmpty()) EmptyList(if (state.waypoints.isEmpty()) stringResource(Res.string.navpage_no_waypoints_yet) else stringResource(Res.string.navpage_no_waypoints_match))
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(shown, key = { it.id }) { waypoint ->
                         WaypointRow(
@@ -133,7 +157,7 @@ internal fun ListPanel(
                 }
             } else {
                 val shown = state.visibleRoutes
-                if (shown.isEmpty()) EmptyList(if (state.routes.isEmpty()) "No routes yet." else "No routes match.")
+                if (shown.isEmpty()) EmptyList(if (state.routes.isEmpty()) stringResource(Res.string.navpage_no_routes_yet) else stringResource(Res.string.navpage_no_routes_match))
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(shown, key = { it.id }) { route ->
                         RouteRow(
@@ -153,9 +177,9 @@ internal fun ListPanel(
 
         Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
             if (state.tab == NavigationTab.Waypoints) {
-                SecondaryButton("New waypoint", { viewModel.newWaypoint() }, enabled = state.hasDatabase, icon = Icons.Outlined.Add, modifier = Modifier.fillMaxWidth())
+                SecondaryButton(stringResource(Res.string.navpage_new_waypoint), { viewModel.newWaypoint() }, enabled = state.hasDatabase, icon = Icons.Outlined.Add, modifier = Modifier.fillMaxWidth())
             } else {
-                SecondaryButton("New route", viewModel::newRoute, enabled = state.hasDatabase, icon = Icons.Outlined.Add, modifier = Modifier.fillMaxWidth())
+                SecondaryButton(stringResource(Res.string.navpage_new_route), viewModel::newRoute, enabled = state.hasDatabase, icon = Icons.Outlined.Add, modifier = Modifier.fillMaxWidth())
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -168,21 +192,21 @@ internal fun ListPanel(
 private fun SelectionBar(state: NavigationUiState, viewModel: NavigationDataViewModel) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         val ticked = listOfNotNull(
-            state.checkedWaypoints.size.takeIf { it > 0 }?.let { plural(it, "waypoint") },
-            state.checkedRoutes.size.takeIf { it > 0 }?.let { plural(it, "route") },
+            state.checkedWaypoints.size.takeIf { it > 0 }?.let { countOf(Res.plurals.count_waypoint, it) },
+            state.checkedRoutes.size.takeIf { it > 0 }?.let { countOf(Res.plurals.count_route, it) },
         ).joinToString(", ")
         Text(
-            if (ticked.isEmpty()) "Tick items to push or delete" else "$ticked ticked",
+            if (ticked.isEmpty()) stringResource(Res.string.navpage_tick_items_push_delete) else stringResource(Res.string.navpage_ticked, ticked),
             style = MaterialTheme.typography.bodySmall,
             color = if (ticked.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else HHTheme.colors.info.content,
             modifier = Modifier.weight(1f),
         )
         val shown = if (state.tab == NavigationTab.Waypoints) state.visibleWaypoints.isNotEmpty() else state.visibleRoutes.isNotEmpty()
-        TextAction("Select all", viewModel::checkAllShown, enabled = shown)
-        TextAction("Clear", viewModel::clearChecked, enabled = state.checkedCount > 0)
+        TextAction(stringResource(Res.string.common_select_all), viewModel::checkAllShown, enabled = shown)
+        TextAction(stringResource(Res.string.common_clear), viewModel::clearChecked, enabled = state.checkedCount > 0)
         TooltipIconButton(
             Icons.Outlined.DeleteOutline,
-            "Delete the ticked items from this computer",
+            stringResource(Res.string.navpage_delete_ticked_items_from_computer),
             viewModel::askDeleteChecked,
             enabled = state.checkedCount > 0 && !state.isBusy,
             tint = if (state.checkedCount > 0) HHTheme.colors.danger.content else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -222,12 +246,12 @@ private fun CategoryFilter(selected: WaypointCategory?, onSelect: (WaypointCateg
                 },
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            FilterChip(selected == null, onClick = { onSelect(null) }, label = { Text("All") })
+            FilterChip(selected == null, onClick = { onSelect(null) }, label = { Text(stringResource(Res.string.navpage_all)) })
             WaypointCategory.entries.forEach { category ->
                 FilterChip(
                     selected == category,
                     onClick = { onSelect(if (selected == category) null else category) },
-                    label = { Text(category.title) },
+                    label = { Text(stringResource(category.labelRes)) },
                     leadingIcon = { Icon(category.icon, contentDescription = null, tint = category.color, modifier = Modifier.size(16.dp)) },
                 )
             }
@@ -264,8 +288,8 @@ private fun WaypointRow(waypoint: Waypoint, routes: Int, selected: Boolean, chec
             RowTitle(waypoint.name, selected)
             RowDetail("${formatLatitude(waypoint.latitude)}  ${formatLongitude(waypoint.longitude)}")
         }
-        if (routes > 0) Pill(if (routes == 1) "1 route" else "$routes routes", HHTheme.colors.neutral)
-        DeleteRowButton("Delete ${waypoint.name} from this computer", onDelete)
+        if (routes > 0) Pill(if (routes == 1) stringResource(Res.string.navpage_1_route) else stringResource(Res.string.navpage_routes, routes), HHTheme.colors.neutral)
+        DeleteRowButton(stringResource(Res.string.navpage_delete_from_computer_2, waypoint.name), onDelete)
     }
 }
 
@@ -278,9 +302,9 @@ private fun RouteRow(route: NavRoute, selected: Boolean, checked: Boolean, onChe
         }
         Column(Modifier.weight(1f)) {
             RowTitle(route.name, selected)
-            RowDetail("${plural(route.waypointIds.size, "point")} · ${distance(route.distanceMeters)}")
+            RowDetail("${countOf(Res.plurals.count_point, route.waypointIds.size)} · ${distance(route.distanceMeters)}")
         }
-        DeleteRowButton("Delete ${route.name} from this computer", onDelete)
+        DeleteRowButton(stringResource(Res.string.navpage_delete_from_computer_2, route.name), onDelete)
     }
 }
 
@@ -323,6 +347,6 @@ internal fun RowDetail(text: String) = Text(
 @Composable
 internal fun SymbolTile(subCategory: String?, category: WaypointCategory, size: Int = 32) {
     Box(Modifier.size(size.dp).background(category.color.copy(alpha = 0.10f), RoundedCornerShape((size * 0.28).dp)), contentAlignment = Alignment.Center) {
-        Image(painterResource(symbolIconOrCategory(subCategory, category)), contentDescription = subCategory ?: category.title, modifier = Modifier.size((size * 0.7).dp))
+        Image(painterResource(symbolIconOrCategory(subCategory, category)), contentDescription = subCategory ?: stringResource(category.labelRes), modifier = Modifier.size((size * 0.7).dp))
     }
 }

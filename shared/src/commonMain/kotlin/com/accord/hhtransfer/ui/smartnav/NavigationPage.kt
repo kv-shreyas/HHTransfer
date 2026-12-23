@@ -63,6 +63,20 @@ import com.accord.hhtransfer.ui.smartnav.map.BlankMap
 import com.accord.hhtransfer.ui.smartnav.map.MapFocus
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.presentation.common.asString
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.navpage_copy_from_phone
+import com.accord.hhtransfer.resources.navpage_failed
+import com.accord.hhtransfer.resources.navpage_no_target_phones_connect_phones
+import com.accord.hhtransfer.resources.navpage_not_pushed
+import com.accord.hhtransfer.resources.navpage_only_ticked_items_pushed_rest
+import com.accord.hhtransfer.resources.navpage_opening_database
+import com.accord.hhtransfer.resources.navpage_push_2
+import com.accord.hhtransfer.resources.navpage_push_all
+import com.accord.hhtransfer.resources.navpage_pushed
+import com.accord.hhtransfer.resources.navpage_pushing
+import com.accord.hhtransfer.resources.navpage_save_close_editor_before_pushing
+import com.accord.hhtransfer.resources.navpage_target_phones
 
 /**
  * Create, edit and delete SmartNav waypoints and routes on a map, in the work directory's master
@@ -94,7 +108,7 @@ internal fun NavigationPage(
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Box(Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer)) {
             when {
-                state.isLoading && state.data == null -> Centered { Muted("Opening the database…") }
+                state.isLoading && state.data == null -> Centered { Muted(stringResource(Res.string.navpage_opening_database)) }
                 !state.hasDatabase && state.error == null -> NoDatabase(viewModel, targets)
                 state.data == null -> Centered { InfoCallout(state.error?.asString().orEmpty(), tone = HHTheme.colors.danger, icon = Icons.Outlined.ErrorOutline) }
                 else -> NavigationMap(state, viewModel, maps, viewer, mapViewer, focus)
@@ -120,18 +134,18 @@ internal fun NavigationPage(
 @Composable
 internal fun SyncPanel(state: NavigationUiState, viewModel: NavigationDataViewModel, targets: List<UsbDevice>, formatter: DisplayFormatter) {
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Eyebrow("Target phones")
+        Eyebrow(stringResource(Res.string.navpage_target_phones))
         if (targets.isEmpty()) {
-            Muted("No target phones. Connect phones and tick them on the SmartNav overview.")
+            Muted(stringResource(Res.string.navpage_no_target_phones_connect_phones))
         }
         targets.forEach { device ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(device.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 when (val sync = state.sync[device.id]) {
-                    null -> Pill("Not pushed", HHTheme.colors.neutral)
-                    DeviceSync.Pushing -> Pill("Pushing…", HHTheme.colors.info)
-                    is DeviceSync.Pushed -> Pill("Pushed ${formatter.date(sync.atEpochMs).substringAfter(' ')}", HHTheme.colors.success, icon = Icons.Outlined.CheckCircle)
-                    is DeviceSync.Failed -> Pill("Failed", HHTheme.colors.danger)
+                    null -> Pill(stringResource(Res.string.navpage_not_pushed), HHTheme.colors.neutral)
+                    DeviceSync.Pushing -> Pill(stringResource(Res.string.navpage_pushing), HHTheme.colors.info)
+                    is DeviceSync.Pushed -> Pill(stringResource(Res.string.navpage_pushed, formatter.date(sync.atEpochMs).substringAfter(' ')), HHTheme.colors.success, icon = Icons.Outlined.CheckCircle)
+                    is DeviceSync.Failed -> Pill(stringResource(Res.string.navpage_failed), HHTheme.colors.danger)
                 }
             }
         }
@@ -142,8 +156,8 @@ internal fun SyncPanel(state: NavigationUiState, viewModel: NavigationDataViewMo
             PrimaryButton(
                 when {
                     // Short enough for one line in the panel; the bar above the list says what is ticked.
-                    selective -> "Push ${state.checkedCount}"
-                    else -> "Push all"
+                    selective -> stringResource(Res.string.navpage_push_2, state.checkedCount)
+                    else -> stringResource(Res.string.navpage_push_all)
                 },
                 { if (selective) viewModel.askPushSelected(targets) else viewModel.askPush(targets) },
                 enabled = targets.isNotEmpty() && state.hasDatabase && !state.isBusy && state.editor == null,
@@ -152,8 +166,8 @@ internal fun SyncPanel(state: NavigationUiState, viewModel: NavigationDataViewMo
             )
         }
         when {
-            state.editor != null -> Muted("Save or close the editor before pushing.")
-            state.checkedCount > 0 -> Muted("Only ticked items are pushed; the rest stay on the phone.")
+            state.editor != null -> Muted(stringResource(Res.string.navpage_save_close_editor_before_pushing))
+            state.checkedCount > 0 -> Muted(stringResource(Res.string.navpage_only_ticked_items_pushed_rest))
         }
     }
 }
@@ -163,7 +177,7 @@ internal fun PullButton(targets: List<UsbDevice>, enabled: Boolean, onPull: (Usb
     var open by remember { mutableStateOf(false) }
     Box {
         SecondaryButton(
-            "Copy from phone",
+            stringResource(Res.string.navpage_copy_from_phone),
             { if (targets.size == 1) onPull(targets.single()) else open = true },
             enabled = enabled && targets.isNotEmpty(),
             icon = Icons.Outlined.Download,

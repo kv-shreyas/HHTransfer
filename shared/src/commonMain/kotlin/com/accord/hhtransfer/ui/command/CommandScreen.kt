@@ -35,6 +35,24 @@ import com.accord.hhtransfer.ui.components.ScreenHeader
 import com.accord.hhtransfer.ui.components.SectionCard
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.presentation.common.asString
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.command_client_app_must_have_handler
+import com.accord.hhtransfer.resources.command_commands
+import com.accord.hhtransfer.resources.command_custom_command
+import com.accord.hhtransfer.resources.command_device_id
+import com.accord.hhtransfer.resources.command_empty
+import com.accord.hhtransfer.resources.command_hex
+import com.accord.hhtransfer.resources.command_id_hex
+import com.accord.hhtransfer.resources.command_no_device_connected
+import com.accord.hhtransfer.resources.command_payload_hex_optional
+import com.accord.hhtransfer.resources.command_response
+import com.accord.hhtransfer.resources.command_run
+import com.accord.hhtransfer.resources.command_select_phone_sidebar_choose_connect
+import com.accord.hhtransfer.resources.command_send
+import com.accord.hhtransfer.resources.command_send_device_id_your_own
+import com.accord.hhtransfer.resources.command_tells_client_app_which_id
+import com.accord.hhtransfer.resources.command_text
 
 @Composable
 fun CommandScreen(viewModel: CommandViewModel, device: UsbDevice?) {
@@ -46,8 +64,8 @@ fun CommandScreen(viewModel: CommandViewModel, device: UsbDevice?) {
     if (device == null) {
         EmptyState(
             Icons.Outlined.Usb,
-            "No device connected",
-            "Select a phone in the sidebar and choose Connect to send commands.",
+            stringResource(Res.string.command_no_device_connected),
+            stringResource(Res.string.command_select_phone_sidebar_choose_connect),
         )
         return
     }
@@ -56,27 +74,27 @@ fun CommandScreen(viewModel: CommandViewModel, device: UsbDevice?) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 760.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        ScreenHeader("Commands", "Send a device ID or your own command to the client app on ${device.label}.")
+        ScreenHeader(stringResource(Res.string.command_commands), stringResource(Res.string.command_send_device_id_your_own, device.label))
 
-        CommandCard("Device ID", "Tells the client app which ID to use for this host.") {
+        CommandCard(stringResource(Res.string.command_device_id), stringResource(Res.string.command_tells_client_app_which_id)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = deviceId,
                     onValueChange = { deviceId = it },
-                    label = { Text("Device ID") },
+                    label = { Text(stringResource(Res.string.command_device_id)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
-                Button({ viewModel.submitDeviceId(device.id, deviceId) }, enabled = !state.isBusy) { Text("Send") }
+                Button({ viewModel.submitDeviceId(device.id, deviceId) }, enabled = !state.isBusy) { Text(stringResource(Res.string.command_send)) }
             }
         }
 
-        CommandCard("Custom command", "The client app must have a handler for this ID, or the command times out after 5 seconds.") {
+        CommandCard(stringResource(Res.string.command_custom_command), stringResource(Res.string.command_client_app_must_have_handler)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = commandId,
                     onValueChange = { commandId = it },
-                    label = { Text("ID (hex)") },
+                    label = { Text(stringResource(Res.string.command_id_hex)) },
                     placeholder = { Text("10") },
                     singleLine = true,
                     textStyle = CodeTextStyle,
@@ -85,24 +103,24 @@ fun CommandScreen(viewModel: CommandViewModel, device: UsbDevice?) {
                 OutlinedTextField(
                     value = payload,
                     onValueChange = { payload = it },
-                    label = { Text("Payload (hex, optional)") },
+                    label = { Text(stringResource(Res.string.command_payload_hex_optional)) },
                     placeholder = { Text("0A 1B") },
                     singleLine = true,
                     textStyle = CodeTextStyle,
                     modifier = Modifier.weight(1f),
                 )
-                Button({ viewModel.submitCustomCommand(device.id, commandId, payload) }, enabled = !state.isBusy) { Text("Run") }
+                Button({ viewModel.submitCustomCommand(device.id, commandId, payload) }, enabled = !state.isBusy) { Text(stringResource(Res.string.command_run)) }
             }
         }
 
         if (state.isBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.message?.let { Text(it.asString(), style = MaterialTheme.typography.bodyMedium) }
         state.responseHex?.let { hex ->
-            CommandCard("Response", null) {
+            CommandCard(stringResource(Res.string.command_response), null) {
                 SelectionContainer {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ResponseValue("Hex", hex)
-                        ResponseValue("Text", state.responseText.orEmpty())
+                        ResponseValue(stringResource(Res.string.command_hex), hex)
+                        ResponseValue(stringResource(Res.string.command_text), state.responseText.orEmpty())
                     }
                 }
             }
@@ -134,7 +152,7 @@ private fun ResponseValue(label: String, value: String) {
             shape = MaterialTheme.shapes.small,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(value.ifEmpty { "Empty" }, style = CodeTextStyle, modifier = Modifier.padding(10.dp))
+            Text(value.ifEmpty { stringResource(Res.string.command_empty) }, style = CodeTextStyle, modifier = Modifier.padding(10.dp))
         }
     }
 }

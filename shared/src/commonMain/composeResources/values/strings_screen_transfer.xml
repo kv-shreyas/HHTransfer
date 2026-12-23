@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transfer_transfers">Transfers</string>
+    <string name="transfer_files_sent_fetched_from_phones">Files sent to or fetched from the phones, by device.</string>
+    <string name="transfer_active">%1$s active</string>
+    <string name="transfer_done">%1$s done</string>
+    <string name="transfer_clear_finished">Clear finished</string>
+    <string name="transfer_no_transfers_yet">No transfers yet</string>
+    <string name="transfer_files_you_send_fetch_appear">Files you send or fetch appear here, grouped by device.</string>
+    <string name="transfer_nothing_running_queued">Nothing is running or queued.</string>
+    <string name="transfer_nothing_has_finished_yet">Nothing has finished yet.</string>
+    <string name="transfer_connected">Connected</string>
+    <string name="transfer_not_connected">Not connected</string>
+    <string name="transfer_hide_s_transfers">Hide %1$s's transfers</string>
+    <string name="transfer_show_s_transfers">Show %1$s's transfers</string>
+    <string name="transfer_phone">To phone</string>
+    <string name="transfer_from_phone">From phone</string>
+    <string name="transfer_cancel">Cancel %1$s</string>
+    <string name="transfer_sending">Sending</string>
+    <string name="transfer_done_2">Done</string>
+    <string name="transfer_failed">Failed</string>
+    <string name="transfer_waiting">Waiting</string>
+    <string name="transfer_filter_all">All</string>
+    <string name="transfer_filter_active">Active</string>
+    <string name="transfer_filter_finished">Finished</string>
+</resources>

@@ -45,6 +45,26 @@ import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.update_updated
 import com.accord.hhtransfer.resources.update_updated_to
+import com.accord.hhtransfer.resources.count_phone
+import com.accord.hhtransfer.resources.common_failed_count
+import com.accord.hhtransfer.resources.otg_about_left
+import com.accord.hhtransfer.resources.otg_asking_hhtransfer_app_phone
+import com.accord.hhtransfer.resources.otg_check
+import com.accord.hhtransfer.resources.otg_checking
+import com.accord.hhtransfer.resources.otg_done
+import com.accord.hhtransfer.resources.otg_failed
+import com.accord.hhtransfer.resources.otg_failed_2
+import com.accord.hhtransfer.resources.otg_failed_checking
+import com.accord.hhtransfer.resources.otg_failed_sending
+import com.accord.hhtransfer.resources.otg_finished
+import com.accord.hhtransfer.resources.otg_progress
+import com.accord.hhtransfer.resources.otg_reading_version
+import com.accord.hhtransfer.resources.otg_send
+import com.accord.hhtransfer.resources.otg_sending
+import com.accord.hhtransfer.resources.otg_sending_2
+import com.accord.hhtransfer.resources.otg_starting_transfer
+import com.accord.hhtransfer.resources.otg_updated_2
+import com.accord.hhtransfer.resources.otg_updating_2
 
 /** How far the whole run has got across the card's phones; shown once an update has started. */
 @Composable
@@ -55,11 +75,11 @@ internal fun RunSummary(statuses: List<PhoneUpdate>) {
     val failed = inRun.count { it is PhoneUpdate.Failed }
     val running = inRun.size - updated - failed
     val overall = inRun.sumOf { it.overallFraction().toDouble() }.toFloat() / inRun.size
-    val headline = if (running > 0) "Updating ${plural(inRun.size, "phone")}" else "Finished on ${plural(inRun.size, "phone")}"
+    val headline = if (running > 0) stringResource(Res.string.otg_updating_2, countOf(Res.plurals.count_phone, inRun.size)) else stringResource(Res.string.otg_finished, countOf(Res.plurals.count_phone, inRun.size))
     val counts = listOfNotNull(
-        "$updated updated".takeIf { updated > 0 },
-        "$running in progress".takeIf { running > 0 },
-        "$failed failed".takeIf { failed > 0 },
+        stringResource(Res.string.otg_updated_2, updated).takeIf { updated > 0 },
+        stringResource(Res.string.otg_progress, running).takeIf { running > 0 },
+        stringResource(Res.string.common_failed_count, failed).takeIf { failed > 0 },
     ).joinToString(" · ")
     Column(
         Modifier.padding(bottom = 4.dp).fillMaxWidth()
@@ -110,9 +130,9 @@ internal fun PhoneRow(
             Box(Modifier.width(190.dp), contentAlignment = Alignment.CenterEnd) {
                 when (progress) {
                     PhoneUpdate.Idle -> Unit
-                    PhoneUpdate.ReadingVersion -> Pill("Reading version…", HHTheme.colors.neutral, dot = true)
-                    PhoneUpdate.Checking -> Pill("Checking…", HHTheme.colors.neutral, dot = true)
-                    is PhoneUpdate.Uploading -> Pill(progress.fraction?.let { "Sending ${(it * 100).toInt()}%" } ?: "Sending…", HHTheme.colors.info, dot = true)
+                    PhoneUpdate.ReadingVersion -> Pill(stringResource(Res.string.otg_reading_version), HHTheme.colors.neutral, dot = true)
+                    PhoneUpdate.Checking -> Pill(stringResource(Res.string.otg_checking), HHTheme.colors.neutral, dot = true)
+                    is PhoneUpdate.Uploading -> Pill(progress.fraction?.let { stringResource(Res.string.otg_sending, (it * 100).toInt()) } ?: stringResource(Res.string.otg_sending_2), HHTheme.colors.info, dot = true)
                     is PhoneUpdate.Installing -> Pill(
                         progress.percent?.let { "${workingLabel.removeSuffix("…")} $it%" } ?: workingLabel,
                         HHTheme.colors.info,
@@ -129,10 +149,10 @@ internal fun PhoneRow(
                     )
                     is PhoneUpdate.Failed -> Pill(
                         when (progress.at) {
-                            null -> "Failed"
-                            UpdateStage.Check -> "Failed checking"
-                            UpdateStage.Send -> "Failed sending"
-                            UpdateStage.Install -> "Failed at ${installStep.lowercase()}"
+                            null -> stringResource(Res.string.otg_failed)
+                            UpdateStage.Check -> stringResource(Res.string.otg_failed_checking)
+                            UpdateStage.Send -> stringResource(Res.string.otg_failed_sending)
+                            UpdateStage.Install -> stringResource(Res.string.otg_failed_2, installStep.lowercase())
                         },
                         HHTheme.colors.danger,
                     )
@@ -145,7 +165,7 @@ internal fun PhoneRow(
             Column(Modifier.padding(start = 32.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 StepTracker(progress, installStep)
                 when (progress) {
-                    PhoneUpdate.Checking -> StatusLine("Asking the HHTransfer app on the phone", elapsed = null)
+                    PhoneUpdate.Checking -> StatusLine(stringResource(Res.string.otg_asking_hhtransfer_app_phone), elapsed = null)
                     is PhoneUpdate.Uploading -> UploadStatus(progress, formatter)
                     is PhoneUpdate.Installing -> InstallStatus(progress, installHint, formatter)
                     else -> Unit
@@ -179,10 +199,10 @@ private fun UploadStatus(progress: PhoneUpdate.Uploading, formatter: DisplayForm
         listOfNotNull(
             "${formatter.size(progress.sentBytes)} of ${formatter.size(progress.totalBytes)}",
             bytesPerSecond.takeIf { it > 0 }?.let { "${formatter.size(it)}/s" },
-            left?.let { "about ${formatter.duration(it)} left" },
+            left?.let { stringResource(Res.string.otg_about_left, formatter.duration(it)) },
         ).joinToString(" · ")
     } else {
-        "Starting the transfer"
+        stringResource(Res.string.otg_starting_transfer)
     }
     StatusLine(text, elapsed = formatter.duration(elapsedMs))
 }
@@ -227,7 +247,7 @@ private enum class StepState { Done, Active, Failed, Pending }
 /** Check → Send → Install/Flash, with the phone's current step marked. */
 @Composable
 private fun StepTracker(progress: PhoneUpdate, installStep: String) {
-    val labels = listOf("Check", "Send", installStep)
+    val labels = listOf(stringResource(Res.string.otg_check), stringResource(Res.string.otg_send), installStep)
     val current = if (progress is PhoneUpdate.Updated) labels.size else progress.stage?.ordinal ?: 0
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.forEachIndexed { index, label ->
@@ -256,11 +276,11 @@ private fun Step(number: Int, label: String, state: StepState) {
         val mark = Modifier.size(18.dp)
         when (state) {
             StepState.Done -> Box(mark.background(HHTheme.colors.success.container, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Check, contentDescription = "Done", tint = HHTheme.colors.success.content, modifier = Modifier.size(12.dp))
+                Icon(Icons.Outlined.Check, contentDescription = stringResource(Res.string.otg_done), tint = HHTheme.colors.success.content, modifier = Modifier.size(12.dp))
             }
             StepState.Active -> CircularProgressIndicator(mark.padding(2.dp), strokeWidth = 2.dp)
             StepState.Failed -> Box(mark.background(HHTheme.colors.danger.container, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Close, contentDescription = "Failed", tint = HHTheme.colors.danger.content, modifier = Modifier.size(12.dp))
+                Icon(Icons.Outlined.Close, contentDescription = stringResource(Res.string.otg_failed), tint = HHTheme.colors.danger.content, modifier = Modifier.size(12.dp))
             }
             StepState.Pending -> Box(mark.border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape), contentAlignment = Alignment.Center) {
                 Text("$number", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

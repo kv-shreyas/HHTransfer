@@ -89,4 +89,16 @@
         <item quantity="one">%1$s waypoint</item>
         <item quantity="other">%1$s waypoints</item>
     </plurals>
+    <plurals name="count_grid_zone">
+        <item quantity="one">%1$s grid zone</item>
+        <item quantity="other">%1$s grid zones</item>
+    </plurals>
+    <plurals name="count_igrs_zone">
+        <item quantity="one">%1$s IGRS zone</item>
+        <item quantity="other">%1$s IGRS zones</item>
+    </plurals>
+    <plurals name="count_message">
+        <item quantity="one">%1$s message</item>
+        <item quantity="other">%1$s messages</item>
+    </plurals>
 </resources>

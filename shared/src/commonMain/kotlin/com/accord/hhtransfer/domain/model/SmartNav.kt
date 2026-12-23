@@ -77,19 +77,19 @@ data class LocalFolder(val name: String, val path: String, val files: List<Local
 data class LocalFile(val relativeDirectory: String, val name: String, val path: String, val sizeBytes: Long = 0)
 
 /** An update package staged in its own workspace folder. */
-enum class SmartNavPackage(val title: String, val description: String, val folderName: String) {
-    App("SmartNav app", "Application package (APK) for the handheld.", SmartNavLayout.APP_UPDATE_DIR),
-    Os("Android OS", "Operating system update package.", SmartNavLayout.OS_UPDATE_DIR),
-    Firmware("Receiver firmware", "Firmware for the GNSS receiver module.", SmartNavLayout.FIRMWARE_DIR),
+enum class SmartNavPackage(val folderName: String) {
+    App(SmartNavLayout.APP_UPDATE_DIR),
+    Os(SmartNavLayout.OS_UPDATE_DIR),
+    Firmware(SmartNavLayout.FIRMWARE_DIR),
     ;
 
     val remoteDirectory: String get() = "${SmartNavLayout.remoteParentFor(folderName)}/$folderName"
 }
 
 /** [extension] is the map file SmartNav opens: Mapsforge `.map` files or MBTiles `.mbtiles` files. */
-enum class MapType(val title: String, val folderName: String, val extension: String) {
-    Vector("Vector", "vector", FileExtensions.VECTOR_MAP_SUFFIX),
-    Raster("Raster", "raster", FileExtensions.RASTER_MAP_SUFFIX),
+enum class MapType(val folderName: String, val extension: String) {
+    Vector("vector", FileExtensions.VECTOR_MAP_SUFFIX),
+    Raster("raster", FileExtensions.RASTER_MAP_SUFFIX),
     ;
 
     val remoteDirectory: String get() = "${SmartNavLayout.APP_ROOT}/${SmartNavLayout.MAPS_DIR}/$folderName"

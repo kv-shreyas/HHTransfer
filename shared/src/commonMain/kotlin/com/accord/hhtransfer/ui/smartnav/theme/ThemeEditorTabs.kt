@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav.theme
 
+import com.accord.hhtransfer.presentation.common.labelRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,37 +66,78 @@ import com.accord.hhtransfer.presentation.maps.ThemeSession
 import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.smartnav.Muted
 import com.accord.hhtransfer.ui.smartnav.Tile
-import com.accord.hhtransfer.ui.smartnav.plural
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.cardBorder
 import com.accord.hhtransfer.ui.smartnav.map.formatLatitude
 import com.accord.hhtransfer.ui.smartnav.map.formatLongitude
 import kotlin.math.roundToInt
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.count_style
+import com.accord.hhtransfer.ui.smartnav.countOf
+import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.resources.common_close
+import com.accord.hhtransfer.resources.theme_all
+import com.accord.hhtransfer.resources.theme_back_tabs
+import com.accord.hhtransfer.resources.theme_background
+import com.accord.hhtransfer.resources.theme_change_one_changes_everywhere_theme
+import com.accord.hhtransfer.resources.theme_closest_first_changes_show_map
+import com.accord.hhtransfer.resources.theme_each_label
+import com.accord.hhtransfer.resources.theme_every_colour
+import com.accord.hhtransfer.resources.theme_every_label_larger_smaller
+import com.accord.hhtransfer.resources.theme_fill_outline_colours_line_widths
+import com.accord.hhtransfer.resources.theme_here_map
+import com.accord.hhtransfer.resources.theme_how_each_feature_drawn
+import com.accord.hhtransfer.resources.theme_looking_whats_here
+import com.accord.hhtransfer.resources.theme_map
+import com.accord.hhtransfer.resources.theme_map_file_has_nothing_right
+import com.accord.hhtransfer.resources.theme_nothing_matches_try_another_word
+import com.accord.hhtransfer.resources.theme_open
+import com.accord.hhtransfer.resources.theme_outside_map
+import com.accord.hhtransfer.resources.theme_search_features_e_g_motorway
+import com.accord.hhtransfer.resources.theme_search_labels_e_g_city
+import com.accord.hhtransfer.resources.theme_shows_wherever_map_has_nothing
+import com.accord.hhtransfer.resources.theme_styles_draw
+import com.accord.hhtransfer.resources.theme_text_colour_halo_size_one
+import com.accord.hhtransfer.resources.theme_text_size
+import com.accord.hhtransfer.resources.theme_theme_doesnt_draw_anything_thats
+import com.accord.hhtransfer.resources.theme_used_times
+import com.accord.hhtransfer.resources.count_time
+import com.accord.hhtransfer.resources.theme_pick_change_message
+import com.accord.hhtransfer.resources.theme_pick_change_title
+import com.accord.hhtransfer.resources.theme_pick_map_background
+import com.accord.hhtransfer.resources.theme_pick_outside_message
+import com.accord.hhtransfer.resources.theme_pick_outside_title
 
 @Composable
 internal fun ColoursTab(theme: MapTheme, palette: List<String>, onEdit: (ThemeEdit) -> Unit, pick: (ColorRequest) -> Unit) {
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { SectionTitle("Background", "Shows wherever the map has nothing else to draw.") }
+        item { SectionTitle(stringResource(Res.string.theme_background), stringResource(Res.string.theme_shows_wherever_map_has_nothing)) }
         item {
-            ColorField("Map", theme.background) {
-                pick(ColorRequest("Map background", null, theme.background) { ThemeEdit.Background(outside = false, color = it) })
+            val title = stringResource(Res.string.theme_pick_map_background)
+            ColorField(stringResource(Res.string.theme_map), theme.background) {
+                pick(ColorRequest(title, null, theme.background) { ThemeEdit.Background(outside = false, color = it) })
             }
         }
         item {
-            ColorField("Outside the map", theme.outsideBackground) {
-                pick(ColorRequest("Outside the map's area", "Fills the part of the screen the map file doesn't cover.", theme.outsideBackground) { ThemeEdit.Background(outside = true, color = it) })
+            val title = stringResource(Res.string.theme_pick_outside_title)
+            val message = stringResource(Res.string.theme_pick_outside_message)
+            ColorField(stringResource(Res.string.theme_outside_map), theme.outsideBackground) {
+                pick(ColorRequest(title, message, theme.outsideBackground) { ThemeEdit.Background(outside = true, color = it) })
             }
         }
         item { Spacer(Modifier.height(6.dp)) }
-        item { SectionTitle("Every colour · ${palette.size}", "Change one and it changes everywhere the theme uses it. Most used first.") }
+        item { SectionTitle(stringResource(Res.string.theme_every_colour, palette.size), stringResource(Res.string.theme_change_one_changes_everywhere_theme)) }
         // Rows of swatches, so a theme with hundreds of colours still scrolls smoothly.
         items(theme.colors.chunked(SWATCHES_PER_ROW), key = { row -> row.first().argb }) { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { color ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(36.dp)) {
-                        ColorSwatch(color.argb, size = 36.dp, description = "${describeColor(color.argb)}, used ${color.uses} times") {
-                            pick(ColorRequest("Change a colour", "${describeColor(color.argb)} is used ${plural(color.uses, "time")} in this theme. Every use changes.", color.argb) {
+                        val uses = countOf(Res.plurals.count_time, color.uses)
+                        val title = stringResource(Res.string.theme_pick_change_title)
+                        val message = stringResource(Res.string.theme_pick_change_message, describeColor(color.argb), uses)
+                        ColorSwatch(color.argb, size = 36.dp, description = stringResource(Res.string.theme_used_times, describeColor(color.argb), uses)) {
+                            pick(ColorRequest(title, message, color.argb) {
                                 if (it != color.argb) ThemeEdit.ReplaceColor(color.argb, it) else null
                             })
                         }
@@ -115,13 +157,14 @@ private const val SWATCHES_PER_ROW = 8
 internal fun LabelsTab(session: ThemeSession, palette: List<String>, onEdit: (ThemeEdit) -> Unit, pick: (ColorRequest) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var expanded by remember { mutableStateOf(setOf<String>()) }
-    val features = remember(session.theme, query) { session.theme.features.filter { it.hasLabels && it.matches(query) } }
+    val categoryNames = categoryNames()
+    val features = remember(session.theme, query, categoryNames) { session.theme.features.filter { it.hasLabels && it.matches(query, categoryNames) } }
 
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { TextScaleCard(session.textScale) { factor -> onEdit(ThemeEdit.ScaleText(factor)) } }
         item { Spacer(Modifier.height(4.dp)) }
-        item { SectionTitle("Each label", "Text colour, halo and size, for one kind of place or road name at a time.") }
-        item { SearchField(query, "Search labels, e.g. city or motorway") { query = it } }
+        item { SectionTitle(stringResource(Res.string.theme_each_label), stringResource(Res.string.theme_text_colour_halo_size_one)) }
+        item { SearchField(query, stringResource(Res.string.theme_search_labels_e_g_city)) { query = it } }
         featureList(features, palette, { it.kind.isText }, expanded, { key -> expanded = expanded.toggle(key) }, onEdit, pick)
     }
 }
@@ -135,8 +178,8 @@ private fun TextScaleCard(current: Double, onScale: (Double) -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Outlined.TextFields, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Text size", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Muted("Every label, larger or smaller")
+                    Text(stringResource(Res.string.theme_text_size), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Muted(stringResource(Res.string.theme_every_label_larger_smaller))
                 }
                 Text("${(scale * 100).roundToInt()}%", style = CodeTextStyle.copy(fontSize = 15.sp), fontWeight = FontWeight.SemiBold)
             }
@@ -164,15 +207,16 @@ internal fun FeaturesTab(theme: MapTheme, palette: List<String>, onEdit: (ThemeE
     var expanded by remember { mutableStateOf(setOf<String>()) }
     val shapes = remember(theme) { theme.features.filter { it.hasShapes } }
     val categories = remember(shapes) { shapes.map { it.category }.distinct() }
-    val features = remember(shapes, query, category) { shapes.filter { (category == null || it.category == category) && it.matches(query) } }
+    val categoryNames = categoryNames()
+    val features = remember(shapes, query, category, categoryNames) { shapes.filter { (category == null || it.category == category) && it.matches(query, categoryNames) } }
 
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { SectionTitle("How each feature is drawn", "Fill and outline colours, and line widths. Open a feature to change it.") }
-        item { SearchField(query, "Search features, e.g. motorway or forest") { query = it } }
+        item { SectionTitle(stringResource(Res.string.theme_how_each_feature_drawn), stringResource(Res.string.theme_fill_outline_colours_line_widths)) }
+        item { SearchField(query, stringResource(Res.string.theme_search_features_e_g_motorway)) { query = it } }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                item { FilterChip(category == null, { category = null }, label = { Text("All") }) }
-                items(categories) { entry -> FilterChip(category == entry, { category = if (category == entry) null else entry }, label = { Text(entry.title) }) }
+                item { FilterChip(category == null, { category = null }, label = { Text(stringResource(Res.string.theme_all)) }) }
+                items(categories) { entry -> FilterChip(category == entry, { category = if (category == entry) null else entry }, label = { Text(stringResource(entry.labelRes)) }) }
             }
         }
         featureList(features, palette, { !it.kind.isText }, expanded, { key -> expanded = expanded.toggle(key) }, onEdit, pick)
@@ -203,25 +247,25 @@ internal fun PickedTab(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Tile(Icons.Outlined.PinDrop, HHTheme.colors.info, size = 32.dp)
                 Column(Modifier.weight(1f)) {
-                    Text("Here on the map", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(Res.string.theme_here_map), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
                         "${formatLatitude(picked.point.latitude)}, ${formatLongitude(picked.point.longitude)}",
                         style = CodeTextStyle.copy(fontSize = 11.sp, lineHeight = 15.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TooltipIconButton(Icons.Outlined.Close, "Back to the tabs", onClose)
+                TooltipIconButton(Icons.Outlined.Close, stringResource(Res.string.theme_back_tabs), onClose)
             }
         }
         when {
             picked.isLooking -> item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                    Muted("Looking at what's here…")
+                    Muted(stringResource(Res.string.theme_looking_whats_here))
                 }
             }
             picked.hits.isEmpty() -> item {
-                Muted("The map file has nothing right here. Click directly on a road, a label or an icon, or zoom in first.")
+                Muted(stringResource(Res.string.theme_map_file_has_nothing_right))
             }
             else -> {
                 item {
@@ -231,9 +275,9 @@ internal fun PickedTab(
                     }
                 }
                 if (features.isEmpty()) {
-                    item { Muted("This theme doesn't draw anything that's here, so there's nothing to change.") }
+                    item { Muted(stringResource(Res.string.theme_theme_doesnt_draw_anything_thats)) }
                 } else {
-                    item { SectionTitle("Styles that draw it", "Closest first. Changes show on the map straight away.") }
+                    item { SectionTitle(stringResource(Res.string.theme_styles_draw), stringResource(Res.string.theme_closest_first_changes_show_map)) }
                     featureList(features, palette, { true }, expanded, { key -> expanded = expanded.toggle(key) }, onEdit, pick)
                 }
             }
@@ -265,9 +309,14 @@ private fun HitChip(hit: MapHit) {
 
 private fun Set<String>.toggle(key: String) = if (key in this) this - key else this + key
 
-private fun ThemeFeature.matches(query: String): Boolean {
+/** What each feature group is called on screen, so a search can find features by their group. */
+@Composable
+private fun categoryNames(): Map<ThemeCategory, String> = ThemeCategory.entries.associateWith { stringResource(it.labelRes) }
+
+private fun ThemeFeature.matches(query: String, categoryNames: Map<ThemeCategory, String>): Boolean {
     val q = query.trim()
-    return q.isEmpty() || title.contains(q, ignoreCase = true) || key.contains(q, ignoreCase = true) || category.title.contains(q, ignoreCase = true)
+    return q.isEmpty() || title.contains(q, ignoreCase = true) || key.contains(q, ignoreCase = true) ||
+        categoryNames[category].orEmpty().contains(q, ignoreCase = true)
 }
 
 /** Features under their category headings; each opens to edit its text or its shapes. */
@@ -281,13 +330,13 @@ private fun LazyListScope.featureList(
     pick: (ColorRequest) -> Unit,
 ) {
     if (features.isEmpty()) {
-        item { Muted("Nothing matches. Try another word.", Modifier.padding(vertical = 12.dp)) }
+        item { Muted(stringResource(Res.string.theme_nothing_matches_try_another_word), Modifier.padding(vertical = 12.dp)) }
         return
     }
     features.groupBy { it.category }.forEach { (category, inCategory) ->
         item(key = "header-${category.name}") {
             Text(
-                "${category.title.uppercase()} · ${inCategory.size}",
+                "${stringResource(category.labelRes).uppercase()} · ${inCategory.size}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 10.dp, start = 4.dp),
@@ -324,7 +373,7 @@ private fun FeatureCard(
                 Column(Modifier.weight(1f)) {
                     Text(feature.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "${feature.key} · ${plural(styles.size, "style")}",
+                        "${feature.key} · ${countOf(Res.plurals.count_style, styles.size)}",
                         style = CodeTextStyle.copy(fontSize = 11.sp, lineHeight = 15.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -334,7 +383,7 @@ private fun FeatureCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     preview.forEach { ColorSwatch(it, size = 18.dp, shape = CircleShape) }
                 }
-                Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = if (open) "Close" else "Open", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = if (open) stringResource(Res.string.common_close) else stringResource(Res.string.theme_open), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             AnimatedVisibility(open) {
                 Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
