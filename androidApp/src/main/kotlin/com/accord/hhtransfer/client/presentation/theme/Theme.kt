@@ -12,7 +12,6 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -20,8 +19,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.annotation.StringRes
-import com.accord.hhtransfer.client.R
 
 // The desktop host's "Field Console" design system (shared/.../ui/theme/Theme.kt), ported here because
 // :shared is JVM only. Keep the two in step: same canvas, cards, accents and type scale.
@@ -88,23 +85,6 @@ private val DarkColors = darkColorScheme(
     surfaceContainerHighest = Color(0xFF24324F),
     outline = Color(0xFF3A4A6B),
     outlineVariant = Color(0xFF34466A),
-)
-
-/** A status or category colour pair: a pale [container] and the [content] drawn on it. */
-@Immutable
-data class Tone(val container: Color, val content: Color)
-
-/** Colours the design uses that Material 3 has no role for. */
-@Immutable
-data class HHColors(
-    val success: Tone,
-    val warning: Tone,
-    val danger: Tone,
-    val neutral: Tone,
-    val info: Tone,
-    val transferTile: Tone,
-    val updatesTile: Tone,
-    val logsTile: Tone,
 )
 
 private val LightExtended = HHColors(
@@ -196,32 +176,6 @@ fun cardBorder(): BorderStroke = BorderStroke(CardBorderWidth, MaterialTheme.col
 
 /** Monospace style for paths, log lines and other machine-readable text. */
 val CodeTextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp)
-
-/** How the app picks light or dark, as on the desktop's Settings screen. */
-enum class ThemeMode(@StringRes val labelRes: Int) {
-    System(R.string.theme_mode_system),
-    Light(R.string.theme_mode_light),
-    Dark(R.string.theme_mode_dark),
-}
-
-/** The app's accent colour: buttons, links, selection and focus. Same choices as the desktop. */
-enum class AccentColor(@StringRes val labelRes: Int) {
-    Cobalt(R.string.accent_cobalt),
-    Teal(R.string.accent_teal),
-    Violet(R.string.accent_violet),
-    Magenta(R.string.accent_magenta),
-    Orange(R.string.accent_orange),
-    Slate(R.string.accent_slate),
-}
-
-@Immutable
-private data class AccentTones(val primary: Color, val onPrimary: Color, val container: Color, val onContainer: Color)
-
-/** The accent on the ink header, the same in light and dark mode. */
-@Immutable
-private data class InkAccent(val logo: Color, val activeIcon: Color)
-
-private data class AccentPalette(val light: AccentTones, val dark: AccentTones, val ink: InkAccent)
 
 private val AccentPalettes = mapOf(
     AccentColor.Cobalt to AccentPalette(

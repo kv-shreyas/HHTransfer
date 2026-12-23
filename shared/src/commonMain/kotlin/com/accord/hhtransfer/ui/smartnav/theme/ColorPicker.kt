@@ -9,7 +9,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -28,7 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,19 +41,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.domain.model.ThemeColors
-import com.accord.hhtransfer.ui.components.dialog.DialogAction
-import com.accord.hhtransfer.ui.components.dialog.DialogKind
-import com.accord.hhtransfer.ui.components.dialog.HHDialog
-import com.accord.hhtransfer.ui.theme.CodeTextStyle
-import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
-import kotlin.math.roundToLong
-import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.common_cancel
 import com.accord.hhtransfer.resources.theme_after
@@ -64,12 +52,19 @@ import com.accord.hhtransfer.resources.theme_before
 import com.accord.hhtransfer.resources.theme_colours_theme_uses
 import com.accord.hhtransfer.resources.theme_common_map_colours
 import com.accord.hhtransfer.resources.theme_hex_rrggbb_aarrggbb
-import com.accord.hhtransfer.resources.theme_shown_map_you_choose_cancel
 import com.accord.hhtransfer.resources.theme_hue
 import com.accord.hhtransfer.resources.theme_no_colour
 import com.accord.hhtransfer.resources.theme_see_through
 import com.accord.hhtransfer.resources.theme_shade
+import com.accord.hhtransfer.resources.theme_shown_map_you_choose_cancel
 import com.accord.hhtransfer.ui.components.describedAs
+import com.accord.hhtransfer.ui.components.dialog.DialogAction
+import com.accord.hhtransfer.ui.components.dialog.DialogKind
+import com.accord.hhtransfer.ui.components.dialog.HHDialog
+import com.accord.hhtransfer.ui.theme.CodeTextStyle
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 
 /** A theme colour (`#AARRGGBB`) as a Compose colour. */
 internal fun themeColor(argb: String): Color {
@@ -132,33 +127,6 @@ private fun DrawScope.checkerboard(cell: Float = 5.dp.toPx()) {
     val rows = (size.height / cell).toInt() + 1
     for (row in 0 until rows) for (column in 0 until columns) {
         if ((row + column) % 2 == 0) drawRect(Color(0xFFD6D6D6), Offset(column * cell, row * cell), Size(cell, cell))
-    }
-}
-
-/** Hue (0–360), saturation and value (0–1), and alpha (0–1): the picker's own state. */
-private data class Hsva(val hue: Float, val saturation: Float, val value: Float, val alpha: Float) {
-    val color: Color get() = Color.hsv(hue.coerceIn(0f, 360f), saturation.coerceIn(0f, 1f), value.coerceIn(0f, 1f), alpha.coerceIn(0f, 1f))
-
-    fun argb(): String {
-        val c = color
-        fun channel(v: Float) = (v * 255).roundToLong().coerceIn(0, 255)
-        return ThemeColors.format((channel(c.alpha) shl 24) or (channel(c.red) shl 16) or (channel(c.green) shl 8) or channel(c.blue))
-    }
-
-    companion object {
-        fun of(argb: String): Hsva {
-            val c = themeColor(argb)
-            val max = maxOf(c.red, c.green, c.blue)
-            val min = minOf(c.red, c.green, c.blue)
-            val delta = max - min
-            val hue = when {
-                delta == 0f -> 0f
-                max == c.red -> 60 * (((c.green - c.blue) / delta).mod(6f))
-                max == c.green -> 60 * ((c.blue - c.red) / delta + 2)
-                else -> 60 * ((c.red - c.green) / delta + 4)
-            }
-            return Hsva(hue, if (max == 0f) 0f else delta / max, max, c.alpha)
-        }
     }
 }
 
@@ -261,6 +229,7 @@ internal fun ColorPickerDialog(
 }
 
 private const val MAX_SUGGESTIONS = 24
+
 private const val PREVIEW_DELAY_MS = 300L
 
 /** Colours maps are usually drawn in: water, parks, roads by importance, buildings, text and halos. */
@@ -271,7 +240,9 @@ private val COMMON_COLORS = listOf(
     "#FFD9D0C9", "#FFBF360C", "#FF795548", // buildings, accents
     "#FF000000", "#FF424242", "#FF9E9E9E", "#80FFFFFF", // text, halos
 )
+
 private val BAR = 12.dp
+
 private val BAR_TOUCH = 20.dp
 
 /** Calls [onPoint] with the position, kept inside the box, for every press and drag. */

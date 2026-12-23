@@ -19,15 +19,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.rememberTextMeasurer
-import com.accord.hhtransfer.domain.model.GeoBounds
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -35,26 +31,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.accord.hhtransfer.domain.model.GeoBounds
 import com.accord.hhtransfer.domain.model.GeoPoint
 import com.accord.hhtransfer.domain.model.MapView
 import com.accord.hhtransfer.domain.model.OfflineMap
-import com.accord.hhtransfer.ui.components.TooltipIconButton
-import kotlin.math.abs
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
-import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.maps_drag_rectangle_over_area
 import com.accord.hhtransfer.resources.maps_from
@@ -63,6 +55,12 @@ import com.accord.hhtransfer.resources.maps_show_whole_map
 import com.accord.hhtransfer.resources.maps_zoom
 import com.accord.hhtransfer.resources.maps_zoom_2
 import com.accord.hhtransfer.resources.maps_zoom_out
+import com.accord.hhtransfer.ui.components.TooltipIconButton
+import kotlin.math.abs
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import org.jetbrains.compose.resources.stringResource
 
 private val TILE_SIZE = 256.dp
 
@@ -71,29 +69,6 @@ private const val WHEEL_ZOOM_STEP = 0.5
 internal const val CACHED_TILES = 200
 
 internal const val PARENT_FALLBACK_LEVELS = 4
-
-/**
- * A point drawn on the map. With an [icon] it is a white disc ringed in [color] with the icon inside;
- * otherwise a coloured dot, with [badge] (such as a route point's number) inside.
- */
-@Immutable
-internal data class MapMarker(
-    val id: String,
-    val point: GeoPoint,
-    val color: Color,
-    val label: String? = null,
-    val badge: String? = null,
-    val icon: Painter? = null,
-    val selected: Boolean = false,
-    val draggable: Boolean = false,
-)
-
-/** A line through points, such as a route. A [dashed] line is drawn fainter, for something not shown. */
-@Immutable
-internal data class MapLine(val points: List<GeoPoint>, val color: Color, val selected: Boolean = false, val dashed: Boolean = false)
-
-/** Asks the map to show a point (at least [minZoom]) or an area. A new instance moves the map again. */
-internal class MapFocus(val point: GeoPoint? = null, val area: GeoBounds? = null, val minZoom: Double = 0.0)
 
 private const val MARKER_HIT_DP = 18
 

@@ -35,19 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.accord.hhtransfer.domain.model.MetadataSection
 import com.accord.hhtransfer.domain.model.OfflineMapKind
-import com.accord.hhtransfer.presentation.maps.MapInfoUiState
-import com.accord.hhtransfer.ui.components.dialog.DialogAction
-import com.accord.hhtransfer.ui.components.dialog.DialogKind
-import com.accord.hhtransfer.ui.components.dialog.HHDialog
-import com.accord.hhtransfer.ui.smartnav.InfoCallout
-import com.accord.hhtransfer.ui.smartnav.Muted
-import com.accord.hhtransfer.ui.smartnav.Pill
-import com.accord.hhtransfer.ui.theme.CodeTextStyle
-import com.accord.hhtransfer.ui.theme.HHTheme
-import com.accord.hhtransfer.ui.theme.cardBorder
-import kotlinx.coroutines.delay
 import com.accord.hhtransfer.presentation.common.asString
-import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.presentation.maps.MapInfoUiState
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.common_close
 import com.accord.hhtransfer.resources.maps_copied
@@ -55,6 +44,17 @@ import com.accord.hhtransfer.resources.maps_copy_all
 import com.accord.hhtransfer.resources.maps_raster_map_mbtiles
 import com.accord.hhtransfer.resources.maps_reading_file_large_raster_maps
 import com.accord.hhtransfer.resources.maps_vector_map_mapsforge
+import com.accord.hhtransfer.ui.components.dialog.DialogAction
+import com.accord.hhtransfer.ui.components.dialog.DialogKind
+import com.accord.hhtransfer.ui.components.dialog.HHDialog
+import com.accord.hhtransfer.ui.smartnav.common.InfoCallout
+import com.accord.hhtransfer.ui.smartnav.common.Muted
+import com.accord.hhtransfer.ui.smartnav.common.Pill
+import com.accord.hhtransfer.ui.theme.CodeTextStyle
+import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.ui.theme.cardBorder
+import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * A map file's information, in sections. Values can be selected and copied one by one, or all at

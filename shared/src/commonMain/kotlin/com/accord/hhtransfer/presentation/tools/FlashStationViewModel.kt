@@ -3,8 +3,18 @@ package com.accord.hhtransfer.presentation.tools
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.accord.hhtransfer.domain.logging.AppLogger
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.presentation.port.ExternalToolLauncher
 import com.accord.hhtransfer.presentation.port.ExternalToolProcess
+import com.accord.hhtransfer.presentation.port.ToolUnavailable
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.flash_already_open
+import com.accord.hhtransfer.resources.flash_couldnt_start
+import com.accord.hhtransfer.resources.flash_exit_code
+import com.accord.hhtransfer.resources.flash_not_installed
+import com.accord.hhtransfer.resources.flash_unsupported_system
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -13,34 +23,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.accord.hhtransfer.presentation.common.UiText
-import com.accord.hhtransfer.presentation.common.uiText
-import com.accord.hhtransfer.presentation.common.toUiText
-import com.accord.hhtransfer.presentation.port.ToolUnavailable
-import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.flash_already_open
-import com.accord.hhtransfer.resources.flash_couldnt_start
-import com.accord.hhtransfer.resources.flash_exit_code
-import com.accord.hhtransfer.resources.flash_unsupported_system
-import com.accord.hhtransfer.resources.flash_not_installed
 
 /** Why the Flash Station can't start, in words. */
 fun ToolUnavailable.toUiText(): UiText = when (this) {
     ToolUnavailable.UnsupportedSystem -> uiText(Res.string.flash_unsupported_system)
     is ToolUnavailable.NotInstalled -> uiText(Res.string.flash_not_installed, executable)
-}
-
-/**
- * [unavailableReason] is null when the Flash Station can be started on this computer. [message] is a
- * one-off note for the sidebar (it stopped with an error, or it is already open), cleared after a while.
- */
-data class FlashStationUiState(
-    val unavailableReason: ToolUnavailable? = null,
-    val isRunning: Boolean = false,
-    val message: UiText? = null,
-    val isError: Boolean = false,
-) {
-    val isAvailable: Boolean get() = unavailableReason == null
 }
 
 /**

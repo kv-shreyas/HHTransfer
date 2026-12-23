@@ -15,10 +15,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MenuOpen
 import androidx.compose.material.icons.automirrored.outlined.Undo
-import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,34 +37,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.accord.hhtransfer.domain.model.ThemeEdit
 import com.accord.hhtransfer.domain.model.ThemeNames
 import com.accord.hhtransfer.domain.model.themeMapName
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.presentation.maps.ThemeEditorUiState
 import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
 import com.accord.hhtransfer.presentation.maps.ThemeSession
-import com.accord.hhtransfer.ui.navigation.BackHandler
-import com.accord.hhtransfer.ui.components.TooltipIconButton
-import com.accord.hhtransfer.ui.components.dialog.InputDialog
-import com.accord.hhtransfer.ui.smartnav.ConfirmDialog
-import com.accord.hhtransfer.ui.smartnav.Muted
-import com.accord.hhtransfer.ui.smartnav.Pill
-import com.accord.hhtransfer.ui.smartnav.PrimaryButton
-import com.accord.hhtransfer.ui.smartnav.Tile
-import com.accord.hhtransfer.ui.theme.HHTheme
-import com.accord.hhtransfer.presentation.common.toUiText
-import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.theme_name_taken
 import com.accord.hhtransfer.resources.count_change
-import com.accord.hhtransfer.ui.smartnav.countOf
-import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.resources.theme_all_changes_saved
 import com.accord.hhtransfer.resources.theme_click_anything_map_find_how
 import com.accord.hhtransfer.resources.theme_discard_changes
 import com.accord.hhtransfer.resources.theme_hide_editor_so_map_fills
 import com.accord.hhtransfer.resources.theme_leave_theme_editor
 import com.accord.hhtransfer.resources.theme_leave_without_saving
+import com.accord.hhtransfer.resources.theme_name_taken
 import com.accord.hhtransfer.resources.theme_not_saved
 import com.accord.hhtransfer.resources.theme_not_saved_yet
 import com.accord.hhtransfer.resources.theme_redrawing_map
@@ -82,19 +70,17 @@ import com.accord.hhtransfer.resources.theme_theme_name
 import com.accord.hhtransfer.resources.theme_undo_last_change
 import com.accord.hhtransfer.resources.theme_undoes_all_goes_back
 import com.accord.hhtransfer.resources.theme_your_will_lost_map_goes
-import com.accord.hhtransfer.resources.theme_tab_colours
-import com.accord.hhtransfer.resources.theme_tab_features
-import com.accord.hhtransfer.resources.theme_tab_labels
-import org.jetbrains.compose.resources.StringResource
-
-private enum class EditorTab(val title: StringResource) {
-    Colours(Res.string.theme_tab_colours),
-    Labels(Res.string.theme_tab_labels),
-    Features(Res.string.theme_tab_features),
-}
-
-/** A colour being picked: what the dialog says, and the change a chosen colour makes (null for none). */
-internal class ColorRequest(val title: String, val message: String?, val initial: String?, val edit: (String) -> ThemeEdit?)
+import com.accord.hhtransfer.ui.components.TooltipIconButton
+import com.accord.hhtransfer.ui.components.dialog.InputDialog
+import com.accord.hhtransfer.ui.navigation.BackHandler
+import com.accord.hhtransfer.ui.smartnav.common.ConfirmDialog
+import com.accord.hhtransfer.ui.smartnav.common.Muted
+import com.accord.hhtransfer.ui.smartnav.common.Pill
+import com.accord.hhtransfer.ui.smartnav.common.PrimaryButton
+import com.accord.hhtransfer.ui.smartnav.common.Tile
+import com.accord.hhtransfer.ui.smartnav.common.countOf
+import com.accord.hhtransfer.ui.theme.HHTheme
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The theme editor, in place of the map list while a vector map's theme is edited. Every change shows

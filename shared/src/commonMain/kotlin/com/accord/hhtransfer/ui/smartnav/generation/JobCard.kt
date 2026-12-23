@@ -1,6 +1,5 @@
 package com.accord.hhtransfer.ui.smartnav.generation
 
-import com.accord.hhtransfer.presentation.common.toUiText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -41,25 +40,13 @@ import androidx.compose.ui.unit.sp
 import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.OfflineMapKind
 import com.accord.hhtransfer.domain.model.StepState
+import com.accord.hhtransfer.presentation.common.asString
+import com.accord.hhtransfer.presentation.common.toUiText
 import com.accord.hhtransfer.presentation.maps.GenerationJob
 import com.accord.hhtransfer.presentation.maps.MapGenerationViewModel
-import com.accord.hhtransfer.ui.components.TooltipIconButton
-import com.accord.hhtransfer.ui.components.dialog.ConfirmationDialog
-import com.accord.hhtransfer.ui.smartnav.Card
-import com.accord.hhtransfer.ui.smartnav.CardHeader
-import com.accord.hhtransfer.ui.smartnav.Muted
-import com.accord.hhtransfer.ui.smartnav.PrimaryButton
-import com.accord.hhtransfer.ui.smartnav.SecondaryButton
-import com.accord.hhtransfer.ui.smartnav.TextAction
-import com.accord.hhtransfer.ui.theme.CodeTextStyle
-import com.accord.hhtransfer.ui.theme.HHTheme
-import kotlinx.coroutines.delay
-import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.count_file
-import com.accord.hhtransfer.ui.smartnav.countOf
-import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.resources.common_open_folder
+import com.accord.hhtransfer.resources.count_file
 import com.accord.hhtransfer.resources.gen_full_log
 import com.accord.hhtransfer.resources.gen_left
 import com.accord.hhtransfer.resources.gen_made
@@ -73,12 +60,25 @@ import com.accord.hhtransfer.resources.gen_running
 import com.accord.hhtransfer.resources.gen_side_side
 import com.accord.hhtransfer.resources.gen_stage_handhelds
 import com.accord.hhtransfer.resources.gen_staged
+import com.accord.hhtransfer.resources.gen_staged_raster
+import com.accord.hhtransfer.resources.gen_staged_vector
 import com.accord.hhtransfer.resources.gen_staging_folder_already_has_map
 import com.accord.hhtransfer.resources.gen_stop
 import com.accord.hhtransfer.resources.gen_wasnt_made
 import com.accord.hhtransfer.resources.gen_you_can_leave_page_keeps
-import com.accord.hhtransfer.resources.gen_staged_raster
-import com.accord.hhtransfer.resources.gen_staged_vector
+import com.accord.hhtransfer.ui.components.TooltipIconButton
+import com.accord.hhtransfer.ui.components.dialog.ConfirmationDialog
+import com.accord.hhtransfer.ui.smartnav.common.Card
+import com.accord.hhtransfer.ui.smartnav.common.CardHeader
+import com.accord.hhtransfer.ui.smartnav.common.Muted
+import com.accord.hhtransfer.ui.smartnav.common.PrimaryButton
+import com.accord.hhtransfer.ui.smartnav.common.SecondaryButton
+import com.accord.hhtransfer.ui.smartnav.common.TextAction
+import com.accord.hhtransfer.ui.smartnav.common.countOf
+import com.accord.hhtransfer.ui.theme.CodeTextStyle
+import com.accord.hhtransfer.ui.theme.HHTheme
+import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 
 /** The map being made: its steps, the tools' output, and once made, where it is and staging it. */
 @Composable

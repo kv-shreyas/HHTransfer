@@ -7,31 +7,17 @@ import com.accord.hhtransfer.domain.model.OfflineMap
 import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.OfflineMapKind
 import com.accord.hhtransfer.domain.repository.OfflineMapRepository
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.map_couldnt_open
+import com.accord.hhtransfer.resources.map_not_a_map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.accord.hhtransfer.presentation.common.UiText
-import com.accord.hhtransfer.presentation.common.toUiText
-import com.accord.hhtransfer.presentation.common.uiText
-import com.accord.hhtransfer.presentation.common.asUiText
-import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.map_couldnt_open
-import com.accord.hhtransfer.resources.map_not_a_map
-
-/**
- * [file] is the map chosen; [map] is set once it has opened. [style] names the theme a vector map is
- * drawn with when it isn't the map's own (a saved theme, or the one being edited).
- */
-data class MapViewerUiState(
-    val file: OfflineMapFile? = null,
-    val style: String? = null,
-    val map: OfflineMap? = null,
-    val isOpening: Boolean = false,
-    val error: UiText? = null,
-)
 
 /** Opens one offline map at a time for the Maps screen's preview. */
 class MapViewerViewModel(

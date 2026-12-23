@@ -33,9 +33,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.presentation.auth.ChangePasswordViewModel
-import com.accord.hhtransfer.ui.components.ErrorBanner
-import com.accord.hhtransfer.ui.smartnav.Muted
-import com.accord.hhtransfer.ui.smartnav.PrimaryButton
+import com.accord.hhtransfer.presentation.common.asString
+import com.accord.hhtransfer.presentation.common.labelRes
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.account_account
 import com.accord.hhtransfer.resources.account_account_desc
@@ -53,9 +52,10 @@ import com.accord.hhtransfer.resources.account_signed_in
 import com.accord.hhtransfer.resources.account_your_role_password
 import com.accord.hhtransfer.resources.login_hide_password
 import com.accord.hhtransfer.resources.login_show_password
+import com.accord.hhtransfer.ui.components.ErrorBanner
+import com.accord.hhtransfer.ui.smartnav.common.Muted
+import com.accord.hhtransfer.ui.smartnav.common.PrimaryButton
 import org.jetbrains.compose.resources.stringResource
-import com.accord.hhtransfer.presentation.common.asString
-import com.accord.hhtransfer.presentation.common.labelRes
 
 /** Who is signed in, and changing a password: one's own, or (for a Developer) the User's too. */
 @Composable

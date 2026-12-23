@@ -1,9 +1,5 @@
 package com.accord.hhtransfer.presentation.transfer
 
-import com.accord.hhtransfer.resources.transfer_failed_fallback
-import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.presentation.common.toUiText
-import com.accord.hhtransfer.presentation.common.UiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.accord.hhtransfer.domain.model.HostError
@@ -12,7 +8,10 @@ import com.accord.hhtransfer.domain.model.TransferDirection
 import com.accord.hhtransfer.domain.model.TransferProgress
 import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.repository.FileTransferRepository
+import com.accord.hhtransfer.presentation.common.toUiText
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.transfer_failed_fallback
 import kotlin.time.TimeSource
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -23,40 +22,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-sealed interface TransferStatus {
-    data object Queued : TransferStatus
-    data class Running(val progress: TransferProgress, val elapsedMs: Long) : TransferStatus
-    data class Completed(val elapsedMs: Long) : TransferStatus
-    data class Failed(val reason: UiText) : TransferStatus
-    data object Cancelled : TransferStatus
-
-    val isFinished: Boolean get() = this is Completed || this is Failed || this is Cancelled
-}
-
-/** Accepts transfers to run in the shared queue shown on the Transfers screen. */
-interface TransferScheduler {
-    /** Every transfer this session, oldest first. */
-    val items: StateFlow<List<TransferItem>>
-
-    /** Queues [request] on [deviceId] and returns the new item's [TransferItem.id]. */
-    fun enqueue(deviceId: String, request: TransferRequest): Long
-}
-
-/**
- * [deviceName] is captured when queued, so the row still makes sense after that phone is unplugged.
- * [queuedAtEpochMs] is when it was queued; [finishedAtEpochMs] is set once the transfer completes,
- * fails or is cancelled. Together they tell which transfers ran in the same go (see [DeviceTransferActivity.batch]).
- */
-data class TransferItem(
-    val id: Long,
-    val deviceId: String,
-    val deviceName: String,
-    val request: TransferRequest,
-    val status: TransferStatus = TransferStatus.Queued,
-    val finishedAtEpochMs: Long? = null,
-    val queuedAtEpochMs: Long = 0L,
-)
 
 /**
  * Each device has its own queue. Transfers to one device run one at a time, in order, while

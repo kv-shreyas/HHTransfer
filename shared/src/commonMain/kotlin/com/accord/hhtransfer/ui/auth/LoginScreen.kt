@@ -27,14 +27,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Timer
@@ -58,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -69,10 +73,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -82,6 +84,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -89,6 +93,7 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -97,6 +102,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -105,6 +111,10 @@ import com.accord.hhtransfer.presentation.auth.LoginViewModel
 import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.brand_accord_mark
+import com.accord.hhtransfer.resources.inter_bold
+import com.accord.hhtransfer.resources.inter_medium
+import com.accord.hhtransfer.resources.inter_regular
+import com.accord.hhtransfer.resources.inter_semibold
 import com.accord.hhtransfer.resources.login_app_version
 import com.accord.hhtransfer.resources.login_hide_password
 import com.accord.hhtransfer.resources.login_password
@@ -115,36 +125,28 @@ import com.accord.hhtransfer.resources.login_welcome
 import com.accord.hhtransfer.ui.components.BrandLogo
 import com.accord.hhtransfer.ui.components.HHTransferIcon
 import com.accord.hhtransfer.ui.theme.brandHeadingFont
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.stringResource
 import kotlin.math.max
 import kotlin.math.roundToInt
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
-import com.accord.hhtransfer.resources.inter_bold
-import com.accord.hhtransfer.resources.inter_medium
-import com.accord.hhtransfer.resources.inter_regular
-import com.accord.hhtransfer.resources.inter_semibold
 import org.jetbrains.compose.resources.Font
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 // The sign-in scene's colours: deep teal ground, mint accent, as in the design's "Sign in" artboard.
 private val Ground = Color(0xFF0F2A26)
+
 private val GroundLight = Color(0xFF134239)
+
 private val GroundDeep = Color(0xFF091715)
+
 private val Mint = Color(0xFF5FD3B5)
+
 private val MutedMint = Color(0xFFA9C4BF)
+
 private val NorthRed = Color(0xFFE0483E)
 
 /** The design's drawing space: every background shape is placed in this box, scaled to cover the window. */
 private const val VIEW_W = 900f
+
 private const val VIEW_H = 560f
 
 /** Height over width of the Accord mark (brand_accord_mark.png, 711×431). */
@@ -152,9 +154,6 @@ private const val MARK_ASPECT = 431f / 711f
 
 /** The compass and the satellite orbits turn about this point of the drawing space. */
 private val Hub = Offset(620f, 280f)
-
-/** The design's typefaces: Space Grotesk for headings and the wordmark, Inter for everything else. */
-private class LoginFonts(val heading: FontFamily, val body: FontFamily)
 
 @Composable
 private fun rememberLoginFonts(): LoginFonts {
@@ -166,27 +165,6 @@ private fun rememberLoginFonts(): LoginFonts {
         Font(Res.font.inter_bold, FontWeight.Bold),
     )
     return remember(heading, body) { LoginFonts(heading, body) }
-}
-
-/**
- * Sizes for the current window. The design's sizes are for a 1920×1080 window; they grow and shrink with
- * the window by [k] (between 0.8 and 1.25), so the page keeps its proportions from a laptop to a large
- * monitor. A [compact] (narrow) window centres the form and tightens the margins.
- */
-private class LoginSizes(val k: Float, val compact: Boolean) {
-    fun dp(design: Float): Dp = (design * k).dp
-    fun sp(design: Float): TextUnit = (design * k).sp
-
-    /** The gap between the window's edge and the marks in its corners. */
-    val edgeX: Dp get() = if (compact) 24.dp else dp(80f)
-    val edgeY: Dp get() = if (compact) 24.dp else dp(64f)
-
-    companion object {
-        fun forWindow(width: Dp, height: Dp): LoginSizes {
-            val k = minOf(width / 1920.dp, height / 1080.dp).coerceIn(0.8f, 1.25f)
-            return LoginSizes(k, compact = width < 960.dp)
-        }
-    }
 }
 
 /**
@@ -672,7 +650,6 @@ private fun ErrorBanner(message: String?, locked: Boolean, fonts: LoginFonts, si
         }
     }
 }
-
 
 /** Runs [action] on Enter (either Enter key), so the form submits from the keyboard on the desktop. */
 private fun Modifier.onEnter(action: () -> Unit): Modifier = onPreviewKeyEvent { event ->

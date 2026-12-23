@@ -22,26 +22,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.accord.hhtransfer.domain.model.FileExtensions
 import com.accord.hhtransfer.domain.model.MapTool
 import com.accord.hhtransfer.domain.model.RasterTileFormat
+import com.accord.hhtransfer.presentation.common.labelRes
 import com.accord.hhtransfer.presentation.maps.MapGenerationUiState
 import com.accord.hhtransfer.presentation.maps.MapGenerationViewModel
-import com.accord.hhtransfer.ui.components.TooltipIconButton
-import com.accord.hhtransfer.ui.smartnav.Card
-import com.accord.hhtransfer.ui.smartnav.CardHeader
-import com.accord.hhtransfer.ui.smartnav.Muted
-import com.accord.hhtransfer.ui.smartnav.SecondaryButton
-import com.accord.hhtransfer.ui.smartnav.Tile
-import com.accord.hhtransfer.ui.theme.CodeTextStyle
-import com.accord.hhtransfer.domain.model.FileExtensions
-import com.accord.hhtransfer.presentation.common.labelRes
-import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.count_image
-import com.accord.hhtransfer.ui.smartnav.countOf
 import com.accord.hhtransfer.resources.gen_1_images
 import com.accord.hhtransfer.resources.gen_2_tiles
 import com.accord.hhtransfer.resources.gen_add_image
+import com.accord.hhtransfer.resources.gen_detail_joined
 import com.accord.hhtransfer.resources.gen_each_level_more_four_times
 import com.accord.hhtransfer.resources.gen_highest_zoom
 import com.accord.hhtransfer.resources.gen_how_far_out_map_goes
@@ -53,10 +45,18 @@ import com.accord.hhtransfer.resources.gen_move_down
 import com.accord.hhtransfer.resources.gen_move_up_shown_over_images
 import com.accord.hhtransfer.resources.gen_name
 import com.accord.hhtransfer.resources.gen_scan_without_position_needs_placing
-import com.accord.hhtransfer.resources.gen_tile_format
 import com.accord.hhtransfer.resources.gen_smartnavs_json
-import com.accord.hhtransfer.resources.gen_detail_joined
+import com.accord.hhtransfer.resources.gen_tile_format
 import com.accord.hhtransfer.resources.gen_your_map
+import com.accord.hhtransfer.ui.components.TooltipIconButton
+import com.accord.hhtransfer.ui.smartnav.common.Card
+import com.accord.hhtransfer.ui.smartnav.common.CardHeader
+import com.accord.hhtransfer.ui.smartnav.common.Muted
+import com.accord.hhtransfer.ui.smartnav.common.SecondaryButton
+import com.accord.hhtransfer.ui.smartnav.common.Tile
+import com.accord.hhtransfer.ui.smartnav.common.countOf
+import com.accord.hhtransfer.ui.theme.CodeTextStyle
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun RasterTab(state: MapGenerationUiState, viewModel: MapGenerationViewModel, workDirectory: String, onOpenTools: () -> Unit) {

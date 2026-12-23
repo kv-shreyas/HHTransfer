@@ -32,13 +32,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.client.R
 import com.accord.hhtransfer.client.presentation.theme.HHTheme
-import androidx.compose.ui.res.stringResource
 
 /**
  * A large status icon. While the app is working a ring spins around it; while it is only waiting for
@@ -140,8 +140,6 @@ internal fun StepTracker(step: LinkStep, cable: Boolean, failed: Boolean, busy: 
         }
     }
 }
-
-private enum class NodeState { Done, Active, Next, Failed, Pending }
 
 private val NodeSize = 24.dp
 

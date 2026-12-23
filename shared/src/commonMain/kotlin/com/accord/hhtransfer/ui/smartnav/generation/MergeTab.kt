@@ -1,7 +1,5 @@
 package com.accord.hhtransfer.ui.smartnav.generation
 
-import com.accord.hhtransfer.ui.components.dialog.SuccessDialog
-import com.accord.hhtransfer.ui.components.dialog.ErrorDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,21 +25,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.domain.model.OfflineMapFile
+import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.maps.CombineViewModel
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
-import com.accord.hhtransfer.ui.smartnav.Muted
-import com.accord.hhtransfer.ui.smartnav.TextAction
-import com.accord.hhtransfer.ui.smartnav.combine.CombinePanel
-import com.accord.hhtransfer.ui.smartnav.combine.combineOutlines
-import com.accord.hhtransfer.ui.smartnav.map.MapViewport
-import com.accord.hhtransfer.ui.theme.HHTheme
-import com.accord.hhtransfer.presentation.common.asString
-import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.gen_merge_vector_maps
-import com.accord.hhtransfer.resources.gen_tick_maps_left_see_them
 import com.accord.hhtransfer.resources.gen_raster_raster_vector_raster_tick
+import com.accord.hhtransfer.resources.gen_tick_maps_left_see_them
+import com.accord.hhtransfer.ui.components.dialog.ErrorDialog
+import com.accord.hhtransfer.ui.components.dialog.SuccessDialog
+import com.accord.hhtransfer.ui.smartnav.combine.CombinePanel
+import com.accord.hhtransfer.ui.smartnav.combine.combineOutlines
+import com.accord.hhtransfer.ui.smartnav.common.Muted
+import com.accord.hhtransfer.ui.smartnav.common.TextAction
+import com.accord.hhtransfer.ui.smartnav.map.MapViewport
+import com.accord.hhtransfer.ui.theme.HHTheme
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Merging: raster + raster and vector + raster are the Combine panel, beside a live preview; vector +

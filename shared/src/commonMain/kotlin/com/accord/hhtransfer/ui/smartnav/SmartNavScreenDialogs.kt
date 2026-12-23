@@ -18,17 +18,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.smartnav.SmartNavConfirmation
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
-import com.accord.hhtransfer.ui.components.TooltipIconButton
-import com.accord.hhtransfer.ui.theme.HHTheme
-import com.accord.hhtransfer.ui.components.dialog.AppDialog
-import com.accord.hhtransfer.ui.components.dialog.AppDialogHost
-import com.accord.hhtransfer.ui.components.dialog.DialogAction
 import com.accord.hhtransfer.presentation.smartnav.TaskState
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.common_dismiss
+import com.accord.hhtransfer.resources.count_file
+import com.accord.hhtransfer.resources.count_transfer
 import com.accord.hhtransfer.resources.settings_base_exists_title
 import com.accord.hhtransfer.resources.settings_keep_existing
 import com.accord.hhtransfer.resources.settings_keep_existing_hint
@@ -41,12 +39,21 @@ import com.accord.hhtransfer.resources.smartnav_transfers_not_finished
 import com.accord.hhtransfer.resources.smartnav_view_in_transfers
 import com.accord.hhtransfer.resources.smartnav_workspace
 import com.accord.hhtransfer.resources.smartnav_workspace_has_files
+import com.accord.hhtransfer.ui.components.TooltipIconButton
+import com.accord.hhtransfer.ui.components.dialog.AppDialog
+import com.accord.hhtransfer.ui.components.dialog.AppDialogHost
+import com.accord.hhtransfer.ui.components.dialog.DialogAction
+import com.accord.hhtransfer.ui.smartnav.common.ConflictDialog
+import com.accord.hhtransfer.ui.smartnav.common.TransferInProgressDialog
+import com.accord.hhtransfer.ui.smartnav.common.countOf
+import com.accord.hhtransfer.ui.smartnav.common.displayPath
+import com.accord.hhtransfer.ui.smartnav.common.doneTitle
+import com.accord.hhtransfer.ui.smartnav.common.failedTitle
+import com.accord.hhtransfer.ui.smartnav.navigation.color
+import com.accord.hhtransfer.ui.theme.HHTheme
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.getPluralString
-import com.accord.hhtransfer.resources.count_transfer
-import com.accord.hhtransfer.resources.count_file
-import com.accord.hhtransfer.presentation.common.asString
 
 /**
  * When a job started this session finishes, says so in a dialog: Completed when every transfer

@@ -1,22 +1,18 @@
 package com.accord.hhtransfer.ui
 
-import com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -24,83 +20,55 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.foundation.focusable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.layout
+import com.accord.hhtransfer.domain.auth.AccessPolicy
+import com.accord.hhtransfer.domain.auth.SessionManager
+import com.accord.hhtransfer.domain.model.ThemeMode
+import com.accord.hhtransfer.presentation.auth.ChangePasswordViewModel
+import com.accord.hhtransfer.presentation.auth.LoginViewModel
+import com.accord.hhtransfer.presentation.command.CommandViewModel
+import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
+import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
+import com.accord.hhtransfer.presentation.maps.CombineViewModel
+import com.accord.hhtransfer.presentation.maps.MapGenerationViewModel
+import com.accord.hhtransfer.presentation.maps.MapInfoViewModel
+import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
+import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
+import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
+import com.accord.hhtransfer.presentation.port.DisplayFormatter
+import com.accord.hhtransfer.presentation.settings.SettingsViewModel
+import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
+import com.accord.hhtransfer.presentation.tools.FlashStationViewModel
+import com.accord.hhtransfer.presentation.tracks.TracksViewModel
+import com.accord.hhtransfer.presentation.transfer.TransferViewModel
+import com.accord.hhtransfer.presentation.transfer.byDevice
+import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
+import com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel
+import com.accord.hhtransfer.ui.auth.LocalSignedIn
+import com.accord.hhtransfer.ui.auth.LoginScreen
+import com.accord.hhtransfer.ui.auth.SignedIn
+import com.accord.hhtransfer.ui.command.CommandScreen
+import com.accord.hhtransfer.ui.dock.DockSide
+import com.accord.hhtransfer.ui.dock.DockedSidebar
+import com.accord.hhtransfer.ui.dock.SidebarLayout
+import com.accord.hhtransfer.ui.dock.SidebarLayoutStore
+import com.accord.hhtransfer.ui.files.FileBrowserScreen
 import com.accord.hhtransfer.ui.navigation.BackDispatcher
 import com.accord.hhtransfer.ui.navigation.BackHandler
 import com.accord.hhtransfer.ui.navigation.LocalBackDispatcher
 import com.accord.hhtransfer.ui.navigation.LocalPageActive
 import com.accord.hhtransfer.ui.navigation.handleBackInput
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import com.accord.hhtransfer.presentation.command.CommandViewModel
-import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
-import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
-import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
-import com.accord.hhtransfer.presentation.maps.MapGenerationViewModel
-import com.accord.hhtransfer.presentation.maps.MapInfoViewModel
-import com.accord.hhtransfer.presentation.maps.CombineViewModel
-import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
-import com.accord.hhtransfer.presentation.tracks.TracksViewModel
-import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
-import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
-import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
-import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
-import com.accord.hhtransfer.presentation.port.DisplayFormatter
-import com.accord.hhtransfer.domain.model.ThemeMode
-import com.accord.hhtransfer.presentation.settings.SettingsViewModel
-import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
-import com.accord.hhtransfer.presentation.tools.FlashStationViewModel
-import com.accord.hhtransfer.presentation.transfer.TransferViewModel
-import com.accord.hhtransfer.presentation.transfer.byDevice
-import com.accord.hhtransfer.presentation.auth.ChangePasswordViewModel
-import com.accord.hhtransfer.presentation.auth.LoginViewModel
-import com.accord.hhtransfer.domain.auth.AccessPolicy
-import com.accord.hhtransfer.domain.auth.SessionManager
-import com.accord.hhtransfer.ui.auth.LocalSignedIn
-import com.accord.hhtransfer.ui.auth.canUse
-import com.accord.hhtransfer.domain.model.Feature
-import com.accord.hhtransfer.ui.auth.LoginScreen
-import com.accord.hhtransfer.ui.auth.SignedIn
-import com.accord.hhtransfer.ui.command.CommandScreen
-import androidx.compose.runtime.CompositionLocalProvider
-import com.accord.hhtransfer.ui.dock.DockSide
-import com.accord.hhtransfer.ui.dock.SidebarLayout
-import com.accord.hhtransfer.ui.dock.SidebarLayoutStore
-import com.accord.hhtransfer.ui.files.FileBrowserScreen
 import com.accord.hhtransfer.ui.settings.SettingsScreen
 import com.accord.hhtransfer.ui.smartnav.SmartNavScreen
 import com.accord.hhtransfer.ui.theme.HHTransferTheme
 import com.accord.hhtransfer.ui.transfer.TransferScreen
-import androidx.compose.ui.graphics.Brush
-import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.app_nav_commands
-import com.accord.hhtransfer.resources.app_nav_files
-import com.accord.hhtransfer.resources.app_nav_settings
-import com.accord.hhtransfer.resources.app_nav_smartnav
-import com.accord.hhtransfer.resources.app_nav_transfers
-import org.jetbrains.compose.resources.StringResource
-
-/**
- * The pages of the app. A page with a [feature] is only shown to roles that may use it (see
- * [availableDestinations]); the others are always shown.
- */
-internal enum class Destination(val title: StringResource, val icon: ImageVector, val feature: Feature? = null) {
-    Files(Res.string.app_nav_files, Icons.Outlined.FolderOpen, Feature.FileExplorer),
-    SmartNav(Res.string.app_nav_smartnav, Icons.Outlined.Explore),
-
-    Transfers(Res.string.app_nav_transfers, Icons.Outlined.SwapVert),
-    //Commands(Res.string.app_nav_commands, Icons.Outlined.Terminal),
-    Settings(Res.string.app_nav_settings, Icons.Outlined.Settings),
-}
-
-/** The pages the signed-in role may use, in order. */
-@Composable
-internal fun availableDestinations(): List<Destination> =
-    Destination.entries.filter { it.feature == null || canUse(it.feature) }
 
 /** How many earlier pages Back can return through. */
 private const val MAX_PAGE_HISTORY = 50

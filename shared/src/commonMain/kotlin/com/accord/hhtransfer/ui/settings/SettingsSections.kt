@@ -1,7 +1,5 @@
 package com.accord.hhtransfer.ui.settings
 
-import com.accord.hhtransfer.presentation.common.asString
-import com.accord.hhtransfer.presentation.common.labelRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,27 +45,18 @@ import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.domain.model.AccentColor
 import com.accord.hhtransfer.domain.model.AppSettings
 import com.accord.hhtransfer.domain.model.ThemeMode
+import com.accord.hhtransfer.presentation.common.asString
+import com.accord.hhtransfer.presentation.common.labelRes
 import com.accord.hhtransfer.presentation.settings.AppInfo
 import com.accord.hhtransfer.presentation.settings.SettingsViewModel
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
-import com.accord.hhtransfer.ui.components.BrandLogo
-import com.accord.hhtransfer.ui.components.ErrorBanner
-import com.accord.hhtransfer.ui.smartnav.Card
-import com.accord.hhtransfer.ui.smartnav.Eyebrow
-import com.accord.hhtransfer.ui.smartnav.Muted
-import com.accord.hhtransfer.ui.smartnav.Pill
-import com.accord.hhtransfer.ui.smartnav.SecondaryButton
-import com.accord.hhtransfer.ui.theme.CodeTextStyle
-import com.accord.hhtransfer.ui.theme.HHTheme
-import com.accord.hhtransfer.ui.theme.onSwatch
-import com.accord.hhtransfer.ui.theme.swatch
-import androidx.compose.runtime.setValue
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.common_choose
 import com.accord.hhtransfer.resources.common_open_folder
 import com.accord.hhtransfer.resources.settings_accent
 import com.accord.hhtransfer.resources.settings_accent_colour
+import com.accord.hhtransfer.resources.settings_accent_content_description
 import com.accord.hhtransfer.resources.settings_application
 import com.accord.hhtransfer.resources.settings_base_ready
 import com.accord.hhtransfer.resources.settings_colour_mode
@@ -87,8 +77,18 @@ import com.accord.hhtransfer.resources.settings_work_directory_desc
 import com.accord.hhtransfer.resources.settings_work_directory_move_hint
 import com.accord.hhtransfer.resources.settings_work_directory_title
 import com.accord.hhtransfer.resources.settings_work_directory_used_by
+import com.accord.hhtransfer.ui.components.BrandLogo
+import com.accord.hhtransfer.ui.components.ErrorBanner
+import com.accord.hhtransfer.ui.smartnav.common.Card
+import com.accord.hhtransfer.ui.smartnav.common.Eyebrow
+import com.accord.hhtransfer.ui.smartnav.common.Muted
+import com.accord.hhtransfer.ui.smartnav.common.Pill
+import com.accord.hhtransfer.ui.smartnav.common.SecondaryButton
+import com.accord.hhtransfer.ui.theme.CodeTextStyle
+import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.ui.theme.onSwatch
+import com.accord.hhtransfer.ui.theme.swatch
 import org.jetbrains.compose.resources.stringResource
-import com.accord.hhtransfer.resources.settings_accent_content_description
 
 @Composable
 internal fun AppearanceSection(settings: AppSettings, darkTheme: Boolean, viewModel: SettingsViewModel) {

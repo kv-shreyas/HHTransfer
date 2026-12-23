@@ -31,9 +31,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.client.presentation.theme.InkColors
 
-/** What the header's status line says about the link to the host. */
-enum class LinkStatus { Offline, Pending, Online, Error }
-
 /**
  * The dark ink band at the top of every screen, drawn under the status bar. It carries the app's
  * mark like the desktop's sidebar does, and a one-line [status] of the link to the host.

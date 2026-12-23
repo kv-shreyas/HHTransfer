@@ -33,35 +33,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.domain.model.OfflineMapFile
+import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.maps.CombineViewModel
 import com.accord.hhtransfer.presentation.maps.MapGenerationViewModel
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
-import com.accord.hhtransfer.ui.components.TooltipIconButton
-import com.accord.hhtransfer.ui.components.dialog.ErrorDialog
-import com.accord.hhtransfer.ui.smartnav.Muted
-import com.accord.hhtransfer.ui.smartnav.Pill
-import com.accord.hhtransfer.ui.smartnav.Tile
-import com.accord.hhtransfer.ui.theme.HHTheme
-import com.accord.hhtransfer.presentation.common.asString
-import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.gen_back_maps
 import com.accord.hhtransfer.resources.gen_build_vector_raster_maps_merge
 import com.accord.hhtransfer.resources.gen_map_generation
 import com.accord.hhtransfer.resources.gen_tools_ready
-import com.accord.hhtransfer.resources.gen_raster_map
-import com.accord.hhtransfer.resources.gen_tab_merge
-import com.accord.hhtransfer.resources.gen_tab_tools
-import com.accord.hhtransfer.resources.gen_vector_map
-import org.jetbrains.compose.resources.StringResource
-
-private enum class GenerationTab(val title: StringResource) {
-    Vector(Res.string.gen_vector_map),
-    Raster(Res.string.gen_raster_map),
-    Merge(Res.string.gen_tab_merge),
-    Tools(Res.string.gen_tab_tools),
-}
+import com.accord.hhtransfer.ui.components.TooltipIconButton
+import com.accord.hhtransfer.ui.components.dialog.ErrorDialog
+import com.accord.hhtransfer.ui.smartnav.common.Muted
+import com.accord.hhtransfer.ui.smartnav.common.Pill
+import com.accord.hhtransfer.ui.smartnav.common.Tile
+import com.accord.hhtransfer.ui.theme.HHTheme
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Map generation, opened from Maps: build a vector map from OpenStreetMap data, make a raster map from

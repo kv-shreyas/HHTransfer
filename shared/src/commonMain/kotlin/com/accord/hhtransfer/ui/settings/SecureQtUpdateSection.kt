@@ -41,20 +41,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.updates.SecureQtUpdateUiState
 import com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel
 import com.accord.hhtransfer.presentation.updates.SelfUpdatePhone
 import com.accord.hhtransfer.presentation.updates.SelfUpdateStage
 import com.accord.hhtransfer.presentation.updates.SelfUpdateStatus
-import com.accord.hhtransfer.ui.smartnav.ConfirmDialog
-import com.accord.hhtransfer.ui.smartnav.Muted
-import com.accord.hhtransfer.ui.smartnav.Pill
-import com.accord.hhtransfer.ui.smartnav.PrimaryButton
-import com.accord.hhtransfer.ui.smartnav.SecondaryButton
-import com.accord.hhtransfer.ui.smartnav.TextAction
-import com.accord.hhtransfer.ui.smartnav.TransferInProgressDialog
-import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.common_change
 import com.accord.hhtransfer.resources.common_clear
@@ -66,9 +59,12 @@ import com.accord.hhtransfer.resources.phone_app_check_versions
 import com.accord.hhtransfer.resources.phone_app_checking
 import com.accord.hhtransfer.resources.phone_app_choose_apk
 import com.accord.hhtransfer.resources.phone_app_choose_apk_hint
+import com.accord.hhtransfer.resources.phone_app_confirm_body
+import com.accord.hhtransfer.resources.phone_app_confirm_title
 import com.accord.hhtransfer.resources.phone_app_failed_at
 import com.accord.hhtransfer.resources.phone_app_failed_count
 import com.accord.hhtransfer.resources.phone_app_file_detail
+import com.accord.hhtransfer.resources.phone_app_finished
 import com.accord.hhtransfer.resources.phone_app_in_progress_count
 import com.accord.hhtransfer.resources.phone_app_installing
 import com.accord.hhtransfer.resources.phone_app_installing_hint
@@ -91,18 +87,22 @@ import com.accord.hhtransfer.resources.phone_app_starting_transfer
 import com.accord.hhtransfer.resources.phone_app_update
 import com.accord.hhtransfer.resources.phone_app_update_action
 import com.accord.hhtransfer.resources.phone_app_update_on_the_go
+import com.accord.hhtransfer.resources.phone_app_update_phones
 import com.accord.hhtransfer.resources.phone_app_updated_count
 import com.accord.hhtransfer.resources.phone_app_updated_from_to
+import com.accord.hhtransfer.resources.phone_app_updating_phones
 import com.accord.hhtransfer.resources.phone_app_version
 import com.accord.hhtransfer.resources.phone_app_version_unread
-import org.jetbrains.compose.resources.stringResource
-import com.accord.hhtransfer.resources.phone_app_confirm_title
-import com.accord.hhtransfer.resources.phone_app_confirm_body
+import com.accord.hhtransfer.ui.smartnav.common.ConfirmDialog
+import com.accord.hhtransfer.ui.smartnav.common.Muted
+import com.accord.hhtransfer.ui.smartnav.common.Pill
+import com.accord.hhtransfer.ui.smartnav.common.PrimaryButton
+import com.accord.hhtransfer.ui.smartnav.common.SecondaryButton
+import com.accord.hhtransfer.ui.smartnav.common.TextAction
+import com.accord.hhtransfer.ui.smartnav.common.TransferInProgressDialog
+import com.accord.hhtransfer.ui.theme.HHTheme
 import org.jetbrains.compose.resources.pluralStringResource
-import com.accord.hhtransfer.resources.phone_app_update_phones
-import com.accord.hhtransfer.resources.phone_app_updating_phones
-import com.accord.hhtransfer.resources.phone_app_finished
-import com.accord.hhtransfer.presentation.common.asString
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Update on the Go for the HHTransfer app itself: pick its APK, tick the phones, and each

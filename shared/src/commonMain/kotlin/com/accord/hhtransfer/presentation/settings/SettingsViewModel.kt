@@ -6,8 +6,12 @@ import com.accord.hhtransfer.domain.model.AccentColor
 import com.accord.hhtransfer.domain.model.AppSettings
 import com.accord.hhtransfer.domain.model.ThemeMode
 import com.accord.hhtransfer.domain.repository.SettingsRepository
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.presentation.port.LocalFolderOpener
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.settings_couldnt_open
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,26 +19,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.accord.hhtransfer.presentation.common.UiText
-import com.accord.hhtransfer.presentation.common.toUiText
-import com.accord.hhtransfer.presentation.common.uiText
-import com.accord.hhtransfer.presentation.common.asUiText
-import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.settings_couldnt_open
-
-/** What the About section shows. */
-data class AppInfo(val name: String, val version: String)
-
-data class SettingsUiState(
-    val settings: AppSettings,
-    val app: AppInfo,
-    /** Where the work directory is when none has been chosen. */
-    val defaultWorkDirectory: String = "",
-    val error: UiText? = null,
-) {
-    /** The folder for this computer's own data: the chosen one, or the default. */
-    val workDirectory: String get() = settings.workDirectory ?: defaultWorkDirectory
-}
 
 /**
  * The Settings screen: appearance, the two folders, and app details.

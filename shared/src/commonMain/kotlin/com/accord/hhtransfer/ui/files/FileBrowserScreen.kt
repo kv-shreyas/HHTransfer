@@ -68,19 +68,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.domain.model.RemoteFile
 import com.accord.hhtransfer.domain.model.UsbDevice
+import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
-import com.accord.hhtransfer.ui.navigation.BackHandler
-import com.accord.hhtransfer.ui.components.EmptyState
-import com.accord.hhtransfer.ui.components.ErrorBanner
-import com.accord.hhtransfer.ui.components.ScreenHeader
-import com.accord.hhtransfer.ui.components.SectionCard
-import com.accord.hhtransfer.ui.components.TooltipIconButton
-import com.accord.hhtransfer.ui.components.dialog.InputDialog
-import com.accord.hhtransfer.ui.components.dialog.ConfirmationDialog
-import com.accord.hhtransfer.presentation.common.asString
-import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.files_create
 import com.accord.hhtransfer.resources.files_delete
@@ -106,12 +97,15 @@ import com.accord.hhtransfer.resources.files_send_file_folder_add_here
 import com.accord.hhtransfer.resources.files_send_folder
 import com.accord.hhtransfer.resources.files_size
 import com.accord.hhtransfer.resources.files_type_path
-
-private sealed interface FileDialog {
-    data object NewFolder : FileDialog
-    data class Rename(val file: RemoteFile) : FileDialog
-    data class Delete(val file: RemoteFile) : FileDialog
-}
+import com.accord.hhtransfer.ui.components.EmptyState
+import com.accord.hhtransfer.ui.components.ErrorBanner
+import com.accord.hhtransfer.ui.components.ScreenHeader
+import com.accord.hhtransfer.ui.components.SectionCard
+import com.accord.hhtransfer.ui.components.TooltipIconButton
+import com.accord.hhtransfer.ui.components.dialog.ConfirmationDialog
+import com.accord.hhtransfer.ui.components.dialog.InputDialog
+import com.accord.hhtransfer.ui.navigation.BackHandler
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun FileBrowserScreen(
@@ -395,5 +389,7 @@ private fun Modifier.onEnterOrEscape(onEnter: () -> Unit, onEscape: () -> Unit) 
 }
 
 private val SizeColumnWidth = 96.dp
+
 private val DateColumnWidth = 150.dp
+
 private val ActionsColumnWidth = 92.dp

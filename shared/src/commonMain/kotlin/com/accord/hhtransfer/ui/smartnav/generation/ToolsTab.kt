@@ -27,22 +27,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.accord.hhtransfer.domain.model.MapTool
 import com.accord.hhtransfer.domain.model.ToolStatus
+import com.accord.hhtransfer.presentation.common.asString
+import com.accord.hhtransfer.presentation.common.labelRes
+import com.accord.hhtransfer.presentation.common.toUiText
 import com.accord.hhtransfer.presentation.maps.MapGenerationUiState
 import com.accord.hhtransfer.presentation.maps.MapGenerationViewModel
-import com.accord.hhtransfer.ui.smartnav.Card
-import com.accord.hhtransfer.ui.smartnav.CardHeader
-import com.accord.hhtransfer.ui.smartnav.InfoCallout
-import com.accord.hhtransfer.ui.smartnav.Muted
-import com.accord.hhtransfer.ui.smartnav.Pill
-import com.accord.hhtransfer.ui.smartnav.SecondaryButton
-import com.accord.hhtransfer.ui.smartnav.TextAction
-import com.accord.hhtransfer.ui.theme.CodeTextStyle
-import com.accord.hhtransfer.ui.theme.HHTheme
-import com.accord.hhtransfer.ui.theme.cardBorder
-import com.accord.hhtransfer.presentation.common.labelRes
-import org.jetbrains.compose.resources.stringResource
-import com.accord.hhtransfer.presentation.common.toUiText
-import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.common_choose
 import com.accord.hhtransfer.resources.gen_add_jar
@@ -66,6 +55,17 @@ import com.accord.hhtransfer.resources.gen_routing_data
 import com.accord.hhtransfer.resources.gen_search_data
 import com.accord.hhtransfer.resources.gen_tools
 import com.accord.hhtransfer.resources.gen_vector_map
+import com.accord.hhtransfer.ui.smartnav.common.Card
+import com.accord.hhtransfer.ui.smartnav.common.CardHeader
+import com.accord.hhtransfer.ui.smartnav.common.InfoCallout
+import com.accord.hhtransfer.ui.smartnav.common.Muted
+import com.accord.hhtransfer.ui.smartnav.common.Pill
+import com.accord.hhtransfer.ui.smartnav.common.SecondaryButton
+import com.accord.hhtransfer.ui.smartnav.common.TextAction
+import com.accord.hhtransfer.ui.theme.CodeTextStyle
+import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.ui.theme.cardBorder
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun ToolsTab(state: MapGenerationUiState, viewModel: MapGenerationViewModel) {

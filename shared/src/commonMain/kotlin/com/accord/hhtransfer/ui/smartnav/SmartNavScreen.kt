@@ -1,6 +1,5 @@
 package com.accord.hhtransfer.ui.smartnav
 
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,70 +22,43 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import com.accord.hhtransfer.ui.navigation.BackHandler
-import com.accord.hhtransfer.ui.navigation.LocalPageActive
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
-import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
+import com.accord.hhtransfer.presentation.maps.CombineViewModel
 import com.accord.hhtransfer.presentation.maps.MapGenerationViewModel
 import com.accord.hhtransfer.presentation.maps.MapInfoViewModel
-import com.accord.hhtransfer.ui.smartnav.generation.MapGenerationPage
-import com.accord.hhtransfer.presentation.maps.CombineViewModel
+import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
 import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
-import com.accord.hhtransfer.presentation.tracks.TracksViewModel
-import com.accord.hhtransfer.ui.tracks.TracksPage
 import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
-import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
+import com.accord.hhtransfer.presentation.tracks.TracksViewModel
+import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.accord.hhtransfer.ui.components.ErrorBanner
-import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.smartnav_page_clone
-import com.accord.hhtransfer.resources.smartnav_page_credentials
-import com.accord.hhtransfer.resources.smartnav_page_device_management
-import com.accord.hhtransfer.resources.smartnav_page_logs
-import com.accord.hhtransfer.resources.smartnav_page_map_generation
-import com.accord.hhtransfer.resources.smartnav_page_map_preview
-import com.accord.hhtransfer.resources.smartnav_page_map_transfer
-import com.accord.hhtransfer.resources.smartnav_page_maps
-import com.accord.hhtransfer.resources.smartnav_page_navigation
-import com.accord.hhtransfer.resources.smartnav_page_overview
-import com.accord.hhtransfer.resources.smartnav_page_tracks
-import com.accord.hhtransfer.resources.smartnav_page_updates
+import com.accord.hhtransfer.ui.navigation.BackHandler
+import com.accord.hhtransfer.ui.navigation.LocalPageActive
+import com.accord.hhtransfer.ui.smartnav.clone.ClonePage
+import com.accord.hhtransfer.ui.smartnav.common.LocalBackLabel
+import com.accord.hhtransfer.ui.smartnav.credentials.CredentialsPage
+import com.accord.hhtransfer.ui.smartnav.device.DeviceManagementPage
+import com.accord.hhtransfer.ui.smartnav.generation.MapGenerationPage
+import com.accord.hhtransfer.ui.smartnav.logs.LogsPage
+import com.accord.hhtransfer.ui.smartnav.maps.MapPreviewPage
+import com.accord.hhtransfer.ui.smartnav.maps.MapTransferPage
+import com.accord.hhtransfer.ui.smartnav.maps.MapsPage
+import com.accord.hhtransfer.ui.smartnav.navigation.NavigationPage
+import com.accord.hhtransfer.ui.smartnav.navigation.color
+import com.accord.hhtransfer.ui.smartnav.overview.OverviewPage
+import com.accord.hhtransfer.ui.smartnav.updates.UpdatesPage
+import com.accord.hhtransfer.ui.tracks.TracksPage
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.StringResource
-import com.accord.hhtransfer.presentation.common.asString
-
-/** Hub and spoke: the overview is the hub, and every task screen has a breadcrumb and a way back to it. */
-internal enum class SmartNavPage(val title: StringResource) {
-    Overview(Res.string.smartnav_page_overview),
-    Clone(Res.string.smartnav_page_clone),
-    Maps(Res.string.smartnav_page_maps),
-    MapTransfer(Res.string.smartnav_page_map_transfer),
-    Credentials(Res.string.smartnav_page_credentials),
-    Updates(Res.string.smartnav_page_updates),
-    Logs(Res.string.smartnav_page_logs),
-    MapPreview(Res.string.smartnav_page_map_preview),
-    MapGeneration(Res.string.smartnav_page_map_generation),
-    Navigation(Res.string.smartnav_page_navigation),
-    Tracks(Res.string.smartnav_page_tracks),
-    DeviceManagement(Res.string.smartnav_page_device_management);
-
-    /**
-     * The page one level up. Every page opens from the Overview, except Map file transfer, Map preview
-     * and Map generation, which open from Maps; so no breadcrumb is deeper than SmartNav › Maps › Map preview.
-     */
-    val parent: SmartNavPage? get() = when (this) {
-        Overview -> null
-        MapTransfer, MapPreview, MapGeneration -> Maps
-        else -> Overview
-    }
-}
 
 /** The workspace tools work with no device connected; anything that touches a device needs a target. */
 @Composable

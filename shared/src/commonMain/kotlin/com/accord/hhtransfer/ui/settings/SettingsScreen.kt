@@ -1,16 +1,14 @@
 package com.accord.hhtransfer.ui.settings
 
-import com.accord.hhtransfer.presentation.common.asString
-import com.accord.hhtransfer.presentation.common.labelRes
-import com.accord.hhtransfer.presentation.port.DisplayFormatter
-import com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,60 +24,42 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import com.accord.hhtransfer.presentation.settings.SettingsViewModel
-import com.accord.hhtransfer.presentation.smartnav.SmartNavConfirmation
-import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
-import com.accord.hhtransfer.ui.components.ErrorBanner
-import com.accord.hhtransfer.ui.components.ScreenHeader
-import com.accord.hhtransfer.ui.components.TooltipIconButton
-import com.accord.hhtransfer.ui.smartnav.ConflictDialog
-import com.accord.hhtransfer.ui.smartnav.Muted
-import com.accord.hhtransfer.ui.theme.HHTheme
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Key
-import com.accord.hhtransfer.presentation.auth.ChangePasswordViewModel
-import com.accord.hhtransfer.ui.auth.LocalSignedIn
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
-import com.accord.hhtransfer.ui.smartnav.Tile
-import com.accord.hhtransfer.ui.theme.CardBorderWidth
-import com.accord.hhtransfer.ui.theme.Tone
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.accord.hhtransfer.presentation.auth.ChangePasswordViewModel
+import com.accord.hhtransfer.presentation.common.asString
+import com.accord.hhtransfer.presentation.common.labelRes
+import com.accord.hhtransfer.presentation.port.DisplayFormatter
+import com.accord.hhtransfer.presentation.settings.SettingsViewModel
+import com.accord.hhtransfer.presentation.smartnav.SmartNavConfirmation
+import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
+import com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.common_dismiss
 import com.accord.hhtransfer.resources.settings_base_exists_intro
 import com.accord.hhtransfer.resources.settings_base_exists_title
-import com.accord.hhtransfer.resources.settings_cat_about
-import com.accord.hhtransfer.resources.settings_cat_about_desc
-import com.accord.hhtransfer.resources.settings_cat_account
-import com.accord.hhtransfer.resources.settings_cat_account_desc
-import com.accord.hhtransfer.resources.settings_cat_appearance
-import com.accord.hhtransfer.resources.settings_cat_appearance_desc
-import com.accord.hhtransfer.resources.settings_cat_folders
-import com.accord.hhtransfer.resources.settings_cat_folders_desc
-import com.accord.hhtransfer.resources.settings_cat_phone_app
-import com.accord.hhtransfer.resources.settings_cat_phone_app_desc
 import com.accord.hhtransfer.resources.settings_choose_category
 import com.accord.hhtransfer.resources.settings_keep_existing
 import com.accord.hhtransfer.resources.settings_keep_existing_hint
@@ -92,17 +72,17 @@ import com.accord.hhtransfer.resources.settings_summary_signed_in_as
 import com.accord.hhtransfer.resources.settings_summary_staging_ready
 import com.accord.hhtransfer.resources.settings_summary_version
 import com.accord.hhtransfer.resources.settings_title
+import com.accord.hhtransfer.ui.auth.LocalSignedIn
+import com.accord.hhtransfer.ui.components.ErrorBanner
+import com.accord.hhtransfer.ui.components.ScreenHeader
+import com.accord.hhtransfer.ui.components.TooltipIconButton
+import com.accord.hhtransfer.ui.smartnav.common.ConflictDialog
+import com.accord.hhtransfer.ui.smartnav.common.Muted
+import com.accord.hhtransfer.ui.smartnav.common.Tile
+import com.accord.hhtransfer.ui.theme.CardBorderWidth
+import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.ui.theme.Tone
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.StringResource
-
-/** The groups Settings is split into, each listed on the left with a summary of what it holds. */
-enum class SettingsCategory(val title: StringResource, val description: StringResource) {
-    Appearance(Res.string.settings_cat_appearance, Res.string.settings_cat_appearance_desc),
-    Folders(Res.string.settings_cat_folders, Res.string.settings_cat_folders_desc),
-    PhoneApp(Res.string.settings_cat_phone_app, Res.string.settings_cat_phone_app_desc),
-    Account(Res.string.settings_cat_account, Res.string.settings_cat_account_desc),
-    About(Res.string.settings_cat_about, Res.string.settings_cat_about_desc),
-}
 
 /**
  * Settings, split into categories: a list on the left (a row of tabs when the window is narrow)
@@ -300,6 +280,7 @@ private val SIDE_LIST_MIN_WIDTH = 860.dp
 private val SIDE_LIST_WIDTH = 300.dp
 
 private val COMPACT_MAX_WIDTH = 600.dp
+
 // A card narrower than this stacks each setting's control under its description.
 
 internal val STACKED_ROW_MAX_WIDTH = 460.dp

@@ -1,7 +1,5 @@
 package com.accord.hhtransfer.ui.tracks
 
-import com.accord.hhtransfer.ui.navigation.BackHandler
-import com.accord.hhtransfer.ui.theme.cardBorder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +67,7 @@ import com.accord.hhtransfer.domain.model.Track
 import com.accord.hhtransfer.domain.model.TrackFile
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.usecase.TrackReplayTiming
+import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.maps.MapViewerUiState
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
@@ -76,27 +75,10 @@ import com.accord.hhtransfer.presentation.tracks.ReplaySession
 import com.accord.hhtransfer.presentation.tracks.TrackFetchState
 import com.accord.hhtransfer.presentation.tracks.TracksUiState
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
-import com.accord.hhtransfer.ui.components.TooltipIconButton
-import com.accord.hhtransfer.ui.smartnav.ConfirmDialog
-import com.accord.hhtransfer.ui.smartnav.InfoCallout
-import com.accord.hhtransfer.ui.smartnav.Muted
-import com.accord.hhtransfer.ui.smartnav.Pill
-import com.accord.hhtransfer.ui.smartnav.SecondaryButton
-import com.accord.hhtransfer.ui.smartnav.TextAction
-import com.accord.hhtransfer.ui.smartnav.Tile
-import com.accord.hhtransfer.ui.smartnav.map.BaseMapChooser
-import com.accord.hhtransfer.ui.smartnav.map.BlankMap
-import com.accord.hhtransfer.ui.smartnav.map.MapFocus
-import com.accord.hhtransfer.ui.smartnav.map.MapViewport
-import com.accord.hhtransfer.ui.theme.CodeTextStyle
-import com.accord.hhtransfer.ui.theme.HHTheme
-import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.count_phone
 import com.accord.hhtransfer.resources.count_point
 import com.accord.hhtransfer.resources.count_track
-import com.accord.hhtransfer.ui.smartnav.countOf
-import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.resources.tracks_couldnt_fetch_tracks_from_see
 import com.accord.hhtransfer.resources.tracks_delete
 import com.accord.hhtransfer.resources.tracks_delete_2
@@ -113,10 +95,13 @@ import com.accord.hhtransfer.resources.tracks_paused
 import com.accord.hhtransfer.resources.tracks_play
 import com.accord.hhtransfer.resources.tracks_reading
 import com.accord.hhtransfer.resources.tracks_remove_from_list_file_stays
+import com.accord.hhtransfer.resources.tracks_replay_again
+import com.accord.hhtransfer.resources.tracks_replay_finished
 import com.accord.hhtransfer.resources.tracks_replay_one_pick_base_map
 import com.accord.hhtransfer.resources.tracks_replay_track
 import com.accord.hhtransfer.resources.tracks_replaying
 import com.accord.hhtransfer.resources.tracks_resume_replay
+import com.accord.hhtransfer.resources.tracks_show_on_map
 import com.accord.hhtransfer.resources.tracks_smartnav_track_logs_viewed_replayed
 import com.accord.hhtransfer.resources.tracks_stop_replay
 import com.accord.hhtransfer.resources.tracks_switch_see_replay
@@ -125,10 +110,25 @@ import com.accord.hhtransfer.resources.tracks_they_deleted_from_work_directory
 import com.accord.hhtransfer.resources.tracks_tick_connected_phone_overview_fetch
 import com.accord.hhtransfer.resources.tracks_tracks
 import com.accord.hhtransfer.resources.tracks_tracks_fetched_into_work_directorys
-import com.accord.hhtransfer.resources.tracks_replay_again
-import com.accord.hhtransfer.resources.tracks_replay_finished
-import com.accord.hhtransfer.resources.tracks_show_on_map
+import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.components.describedAs
+import com.accord.hhtransfer.ui.navigation.BackHandler
+import com.accord.hhtransfer.ui.smartnav.common.ConfirmDialog
+import com.accord.hhtransfer.ui.smartnav.common.InfoCallout
+import com.accord.hhtransfer.ui.smartnav.common.Muted
+import com.accord.hhtransfer.ui.smartnav.common.Pill
+import com.accord.hhtransfer.ui.smartnav.common.SecondaryButton
+import com.accord.hhtransfer.ui.smartnav.common.TextAction
+import com.accord.hhtransfer.ui.smartnav.common.Tile
+import com.accord.hhtransfer.ui.smartnav.common.countOf
+import com.accord.hhtransfer.ui.smartnav.map.BaseMapChooser
+import com.accord.hhtransfer.ui.smartnav.map.BlankMap
+import com.accord.hhtransfer.ui.smartnav.map.MapFocus
+import com.accord.hhtransfer.ui.smartnav.map.MapViewport
+import com.accord.hhtransfer.ui.theme.CodeTextStyle
+import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.ui.theme.cardBorder
+import org.jetbrains.compose.resources.stringResource
 
 /** About 50 m: frames even a short track closely, unlike the ~1 km a waypoint gets. */
 private const val TRACK_MIN_PAD = 0.0005

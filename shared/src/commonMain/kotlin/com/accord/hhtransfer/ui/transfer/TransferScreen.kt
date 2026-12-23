@@ -1,6 +1,5 @@
 package com.accord.hhtransfer.ui.transfer
 
-import com.accord.hhtransfer.presentation.common.asString
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,26 +49,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.domain.model.TransferDirection
 import com.accord.hhtransfer.domain.model.UsbDevice
+import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.transfer.DeviceTransferActivity
 import com.accord.hhtransfer.presentation.transfer.TransferItem
 import com.accord.hhtransfer.presentation.transfer.TransferStatus
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.presentation.transfer.byDevice
-import com.accord.hhtransfer.ui.components.EmptyState
-import com.accord.hhtransfer.ui.components.ScreenHeader
-import com.accord.hhtransfer.ui.components.TooltipIconButton
-import com.accord.hhtransfer.ui.smartnav.Card
-import com.accord.hhtransfer.ui.smartnav.Pill
-import com.accord.hhtransfer.ui.smartnav.TextAction
-import com.accord.hhtransfer.ui.smartnav.Tile
-import com.accord.hhtransfer.ui.theme.CodeTextStyle
-import com.accord.hhtransfer.ui.theme.HHTheme
-import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.count_device
-import com.accord.hhtransfer.ui.smartnav.countOf
 import com.accord.hhtransfer.resources.common_failed_count
+import com.accord.hhtransfer.resources.count_device
 import com.accord.hhtransfer.resources.transfer_active
 import com.accord.hhtransfer.resources.transfer_cancel
 import com.accord.hhtransfer.resources.transfer_clear_finished
@@ -92,17 +81,17 @@ import com.accord.hhtransfer.resources.transfer_status_cancelled
 import com.accord.hhtransfer.resources.transfer_status_queued
 import com.accord.hhtransfer.resources.transfer_transfers
 import com.accord.hhtransfer.resources.transfer_waiting
-import com.accord.hhtransfer.resources.transfer_filter_active
-import com.accord.hhtransfer.resources.transfer_filter_all
-import com.accord.hhtransfer.resources.transfer_filter_finished
-import org.jetbrains.compose.resources.StringResource
-
-/** Which transfers the screen lists. */
-private enum class TransferFilter(val label: StringResource) {
-    All(Res.string.transfer_filter_all),
-    Active(Res.string.transfer_filter_active),
-    Finished(Res.string.transfer_filter_finished),
-}
+import com.accord.hhtransfer.ui.components.EmptyState
+import com.accord.hhtransfer.ui.components.ScreenHeader
+import com.accord.hhtransfer.ui.components.TooltipIconButton
+import com.accord.hhtransfer.ui.smartnav.common.Card
+import com.accord.hhtransfer.ui.smartnav.common.Pill
+import com.accord.hhtransfer.ui.smartnav.common.TextAction
+import com.accord.hhtransfer.ui.smartnav.common.Tile
+import com.accord.hhtransfer.ui.smartnav.common.countOf
+import com.accord.hhtransfer.ui.theme.CodeTextStyle
+import com.accord.hhtransfer.ui.theme.HHTheme
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The transfer queue, one card per device ID: the device's progress at the top, then one compact
@@ -334,6 +323,5 @@ private fun TransferStatus.detail(formatter: DisplayFormatter): String = when (t
         if (perSecond > 0) "$amount · ${formatter.size(perSecond)}/s" else amount
     }
 }
-
 
 private val STATUS_WIDTH = 96.dp

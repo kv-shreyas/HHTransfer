@@ -37,15 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.accord.hhtransfer.domain.model.SavedTheme
-import com.accord.hhtransfer.ui.components.TooltipIconButton
-import com.accord.hhtransfer.ui.smartnav.ConfirmDialog
-import com.accord.hhtransfer.ui.smartnav.Pill
-import com.accord.hhtransfer.ui.smartnav.Tile
-import com.accord.hhtransfer.ui.theme.CodeTextStyle
-import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.domain.model.FileExtensions
-import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.domain.model.SavedTheme
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.theme_already_handhelds
 import com.accord.hhtransfer.resources.theme_delete
@@ -59,6 +52,13 @@ import com.accord.hhtransfer.resources.theme_removed_from_library_copy_staged
 import com.accord.hhtransfer.resources.theme_removed_from_theme_library_cant
 import com.accord.hhtransfer.resources.theme_use_handhelds
 import com.accord.hhtransfer.resources.theme_use_handhelds_map_not_staged
+import com.accord.hhtransfer.ui.components.TooltipIconButton
+import com.accord.hhtransfer.ui.smartnav.common.ConfirmDialog
+import com.accord.hhtransfer.ui.smartnav.common.Pill
+import com.accord.hhtransfer.ui.smartnav.common.Tile
+import com.accord.hhtransfer.ui.theme.CodeTextStyle
+import com.accord.hhtransfer.ui.theme.HHTheme
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * A saved theme in the Map preview's list. A click shows its map drawn with it; the menu edits it,

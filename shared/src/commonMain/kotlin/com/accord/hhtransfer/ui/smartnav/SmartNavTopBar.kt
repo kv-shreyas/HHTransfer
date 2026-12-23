@@ -1,21 +1,14 @@
 package com.accord.hhtransfer.ui.smartnav
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material.icons.outlined.DoneAll
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.border
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,11 +16,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -41,15 +40,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
-import com.accord.hhtransfer.ui.theme.HHTheme
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import com.accord.hhtransfer.ui.theme.Tone
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.common_clear
 import com.accord.hhtransfer.resources.common_select_all
@@ -60,6 +58,11 @@ import com.accord.hhtransfer.resources.smartnav_none_selected
 import com.accord.hhtransfer.resources.smartnav_send_to
 import com.accord.hhtransfer.resources.smartnav_targeted_count
 import com.accord.hhtransfer.resources.smartnav_transfers
+import com.accord.hhtransfer.ui.smartnav.common.SMARTNAV_BRAND
+import com.accord.hhtransfer.ui.smartnav.navigation.color
+import com.accord.hhtransfer.ui.smartnav.navigation.icon
+import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.ui.theme.Tone
 import org.jetbrains.compose.resources.stringResource
 
 /**

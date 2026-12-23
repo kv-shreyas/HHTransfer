@@ -5,15 +5,22 @@ import androidx.lifecycle.viewModelScope
 import com.accord.hhtransfer.domain.logging.AppLogger
 import com.accord.hhtransfer.domain.logging.NoOpLogger
 import com.accord.hhtransfer.domain.model.AppUpdateTarget
-import com.accord.hhtransfer.domain.model.InstalledApp
+import com.accord.hhtransfer.domain.model.FileExtensions
 import com.accord.hhtransfer.domain.model.LocalFile
 import com.accord.hhtransfer.domain.model.UpdateStep
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.repository.AppInstallRepository
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.usecase.UpdateSecureQtOnTheGoUseCase
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.transfer.TransferScheduler
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.phone_app_not_apk
+import com.accord.hhtransfer.resources.phone_app_picker_title
+import com.accord.hhtransfer.resources.update_couldnt_ask
+import com.accord.hhtransfer.resources.update_failed
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -22,96 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.accord.hhtransfer.domain.model.FileExtensions
-import com.accord.hhtransfer.presentation.common.UiText
-import com.accord.hhtransfer.presentation.common.uiText
-import com.accord.hhtransfer.presentation.common.toUiText
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
-import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.stage_check
-import com.accord.hhtransfer.resources.stage_send
-import com.accord.hhtransfer.resources.stage_install
-import com.accord.hhtransfer.resources.stage_reconnect
-import com.accord.hhtransfer.resources.update_couldnt_ask
-import com.accord.hhtransfer.resources.phone_app_picker_title
-import com.accord.hhtransfer.resources.phone_app_not_apk
-import com.accord.hhtransfer.resources.update_failed
-
-/** The four steps of a HHTransfer self-update on a phone, in order. */
-enum class SelfUpdateStage(val label: StringResource) {
-    Check(Res.string.stage_check),
-    Send(Res.string.stage_send),
-    Install(Res.string.stage_install),
-    Reconnect(Res.string.stage_reconnect),
-}
-
-/** Where a HHTransfer update is on one phone. */
-sealed interface SelfUpdateStatus {
-    data object Idle : SelfUpdateStatus
-    data object ReadingVersion : SelfUpdateStatus
-    data object Checking : SelfUpdateStatus
-
-    /** [totalBytes] is 0 until the size is known. */
-    data class Sending(val sentBytes: Long, val totalBytes: Long) : SelfUpdateStatus {
-        val fraction: Float? get() = totalBytes.takeIf { it > 0 }?.let { (sentBytes.toFloat() / it).coerceIn(0f, 1f) }
-    }
-
-    data object Installing : SelfUpdateStatus
-
-    /** The app was replaced and is starting again; the phone is being reconnected. */
-    data object Reconnecting : SelfUpdateStatus
-
-    /** [changed] is false when the phone came back with the version it had before. */
-    data class Updated(val from: String, val to: String, val changed: Boolean) : SelfUpdateStatus
-
-    /** [at] is null when it wasn't part of an update (a version check). */
-    data class Failed(val reason: UiText, val at: SelfUpdateStage? = null) : SelfUpdateStatus
-
-    val isBusy: Boolean get() = this is ReadingVersion || this is Checking || this is Sending || this is Installing || this is Reconnecting
-
-    val stage: SelfUpdateStage?
-        get() = when (this) {
-            Checking -> SelfUpdateStage.Check
-            is Sending -> SelfUpdateStage.Send
-            Installing -> SelfUpdateStage.Install
-            Reconnecting -> SelfUpdateStage.Reconnect
-            is Failed -> at
-            else -> null
-        }
-}
-
-/** A phone in the list: connected now, or taking part in an update while it restarts. */
-data class SelfUpdatePhone(val id: String, val label: String, val connected: Boolean)
-
-data class SecureQtUpdateUiState(
-    val connected: List<UsbDevice> = emptyList(),
-    /** Every phone seen this session, so one restarting mid-update keeps its name and row. */
-    val labels: Map<String, String> = emptyMap(),
-    val selected: Set<String> = emptySet(),
-    val versions: Map<String, InstalledApp> = emptyMap(),
-    val progress: Map<String, SelfUpdateStatus> = emptyMap(),
-    val apk: LocalFile? = null,
-    val pickError: UiText? = null,
-    /** Phones waiting for the "are you sure" answer. */
-    val confirm: List<SelfUpdatePhone>? = null,
-    /** Phones (by label) that kept the update from starting because they are transferring data; it only explains. */
-    val blockedByTransfer: List<String>? = null,
-) {
-    fun statusOf(id: String): SelfUpdateStatus = progress[id] ?: SelfUpdateStatus.Idle
-
-    val isBusy: Boolean get() = progress.values.any { it.isBusy }
-
-    /** Connected phones, then any that left mid-update or finished one, so their result stays in view. */
-    val phones: List<SelfUpdatePhone>
-        get() {
-            val ids = connected.map { it.id }.toSet()
-            val inRun = progress.filter { (id, status) -> id !in ids && (status.stage != null || status is SelfUpdateStatus.Updated) }.keys
-            return connected.map { SelfUpdatePhone(it.id, it.label, true) } + inRun.map { SelfUpdatePhone(it, labels[it] ?: it, false) }
-        }
-
-    val targets: List<SelfUpdatePhone> get() = phones.filter { it.connected && it.id in selected }
-}
 
 /**
  * Updates the HHTransfer app on connected phones from Settings, with no taps on the phones.

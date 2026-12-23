@@ -4,25 +4,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.accord.hhtransfer.domain.repository.DeviceCommandRepository
 import com.accord.hhtransfer.domain.usecase.SendDeviceIdUseCase
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.command_completed
+import com.accord.hhtransfer.resources.command_device_id_sent
+import com.accord.hhtransfer.resources.command_enter_hex
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.accord.hhtransfer.presentation.common.UiText
-import com.accord.hhtransfer.presentation.common.uiText
-import com.accord.hhtransfer.presentation.common.toUiText
-import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.command_device_id_sent
-import com.accord.hhtransfer.resources.command_enter_hex
-import com.accord.hhtransfer.resources.command_completed
-
-data class CommandUiState(
-    val isBusy: Boolean = false,
-    val message: UiText? = null,
-    val responseHex: String? = null,
-    val responseText: String? = null,
-)
 
 class CommandViewModel(
     private val sendDeviceId: SendDeviceIdUseCase,

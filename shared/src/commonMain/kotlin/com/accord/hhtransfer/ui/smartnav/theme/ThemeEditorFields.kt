@@ -1,7 +1,5 @@
 package com.accord.hhtransfer.ui.smartnav.theme
 
-import com.accord.hhtransfer.presentation.common.labelRes
-import com.accord.hhtransfer.presentation.common.labelResOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,20 +46,22 @@ import com.accord.hhtransfer.domain.model.ThemeFeature
 import com.accord.hhtransfer.domain.model.ThemeNumbers
 import com.accord.hhtransfer.domain.model.ThemeProperty
 import com.accord.hhtransfer.domain.model.ThemeStyle
-import com.accord.hhtransfer.ui.components.TooltipIconButton
-import com.accord.hhtransfer.ui.smartnav.Pill
-import com.accord.hhtransfer.ui.theme.CodeTextStyle
-import com.accord.hhtransfer.ui.theme.HHTheme
-import com.accord.hhtransfer.ui.theme.cardBorder
-import org.jetbrains.compose.resources.stringResource
+import com.accord.hhtransfer.presentation.common.labelRes
+import com.accord.hhtransfer.presentation.common.labelResOf
 import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.theme_clear_search
 import com.accord.hhtransfer.resources.theme_less
 import com.accord.hhtransfer.resources.theme_more_2
 import com.accord.hhtransfer.resources.theme_none
 import com.accord.hhtransfer.resources.theme_not_set
 import com.accord.hhtransfer.resources.theme_rules
 import com.accord.hhtransfer.resources.theme_zoom
-import com.accord.hhtransfer.resources.theme_clear_search
+import com.accord.hhtransfer.ui.components.TooltipIconButton
+import com.accord.hhtransfer.ui.smartnav.common.Pill
+import com.accord.hhtransfer.ui.theme.CodeTextStyle
+import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.ui.theme.cardBorder
+import org.jetbrains.compose.resources.stringResource
 
 /** Every property of one style: a swatch for each colour, a stepper for each size. */
 @Composable

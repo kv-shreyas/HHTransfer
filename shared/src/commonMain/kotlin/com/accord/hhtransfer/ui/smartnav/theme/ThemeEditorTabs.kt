@@ -1,6 +1,5 @@
 package com.accord.hhtransfer.ui.smartnav.theme
 
-import com.accord.hhtransfer.presentation.common.labelRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,13 +25,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CropSquare
-import androidx.compose.material.icons.outlined.PinDrop
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.PinDrop
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -56,27 +55,18 @@ import androidx.compose.ui.unit.sp
 import com.accord.hhtransfer.domain.model.MapHit
 import com.accord.hhtransfer.domain.model.MapHitKind
 import com.accord.hhtransfer.domain.model.MapTheme
-import com.accord.hhtransfer.domain.model.featuresFor
 import com.accord.hhtransfer.domain.model.ThemeCategory
 import com.accord.hhtransfer.domain.model.ThemeEdit
 import com.accord.hhtransfer.domain.model.ThemeFeature
 import com.accord.hhtransfer.domain.model.ThemeStyle
+import com.accord.hhtransfer.domain.model.featuresFor
+import com.accord.hhtransfer.presentation.common.labelRes
 import com.accord.hhtransfer.presentation.maps.MapPick
 import com.accord.hhtransfer.presentation.maps.ThemeSession
-import com.accord.hhtransfer.ui.components.TooltipIconButton
-import com.accord.hhtransfer.ui.smartnav.Muted
-import com.accord.hhtransfer.ui.smartnav.Tile
-import com.accord.hhtransfer.ui.theme.CodeTextStyle
-import com.accord.hhtransfer.ui.theme.HHTheme
-import com.accord.hhtransfer.ui.theme.cardBorder
-import com.accord.hhtransfer.ui.smartnav.map.formatLatitude
-import com.accord.hhtransfer.ui.smartnav.map.formatLongitude
-import kotlin.math.roundToInt
 import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.count_style
-import com.accord.hhtransfer.ui.smartnav.countOf
-import org.jetbrains.compose.resources.stringResource
 import com.accord.hhtransfer.resources.common_close
+import com.accord.hhtransfer.resources.count_style
+import com.accord.hhtransfer.resources.count_time
 import com.accord.hhtransfer.resources.theme_all
 import com.accord.hhtransfer.resources.theme_back_tabs
 import com.accord.hhtransfer.resources.theme_background
@@ -94,6 +84,11 @@ import com.accord.hhtransfer.resources.theme_map_file_has_nothing_right
 import com.accord.hhtransfer.resources.theme_nothing_matches_try_another_word
 import com.accord.hhtransfer.resources.theme_open
 import com.accord.hhtransfer.resources.theme_outside_map
+import com.accord.hhtransfer.resources.theme_pick_change_message
+import com.accord.hhtransfer.resources.theme_pick_change_title
+import com.accord.hhtransfer.resources.theme_pick_map_background
+import com.accord.hhtransfer.resources.theme_pick_outside_message
+import com.accord.hhtransfer.resources.theme_pick_outside_title
 import com.accord.hhtransfer.resources.theme_search_features_e_g_motorway
 import com.accord.hhtransfer.resources.theme_search_labels_e_g_city
 import com.accord.hhtransfer.resources.theme_shows_wherever_map_has_nothing
@@ -102,12 +97,17 @@ import com.accord.hhtransfer.resources.theme_text_colour_halo_size_one
 import com.accord.hhtransfer.resources.theme_text_size
 import com.accord.hhtransfer.resources.theme_theme_doesnt_draw_anything_thats
 import com.accord.hhtransfer.resources.theme_used_times
-import com.accord.hhtransfer.resources.count_time
-import com.accord.hhtransfer.resources.theme_pick_change_message
-import com.accord.hhtransfer.resources.theme_pick_change_title
-import com.accord.hhtransfer.resources.theme_pick_map_background
-import com.accord.hhtransfer.resources.theme_pick_outside_message
-import com.accord.hhtransfer.resources.theme_pick_outside_title
+import com.accord.hhtransfer.ui.components.TooltipIconButton
+import com.accord.hhtransfer.ui.smartnav.common.Muted
+import com.accord.hhtransfer.ui.smartnav.common.Tile
+import com.accord.hhtransfer.ui.smartnav.common.countOf
+import com.accord.hhtransfer.ui.smartnav.map.formatLatitude
+import com.accord.hhtransfer.ui.smartnav.map.formatLongitude
+import com.accord.hhtransfer.ui.theme.CodeTextStyle
+import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.ui.theme.cardBorder
+import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun ColoursTab(theme: MapTheme, palette: List<String>, onEdit: (ThemeEdit) -> Unit, pick: (ColorRequest) -> Unit) {

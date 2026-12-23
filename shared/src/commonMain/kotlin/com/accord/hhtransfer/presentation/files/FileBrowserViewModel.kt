@@ -8,23 +8,13 @@ import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import com.accord.hhtransfer.domain.usecase.CreateRemoteFolderUseCase
 import com.accord.hhtransfer.domain.usecase.ListRemoteFilesUseCase
 import com.accord.hhtransfer.domain.usecase.RenameRemoteFileUseCase
+import com.accord.hhtransfer.presentation.common.toUiText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.accord.hhtransfer.presentation.common.UiText
-import com.accord.hhtransfer.presentation.common.toUiText
-
-/** [deviceId] is the device being browsed, or null when none is connected. */
-data class FileBrowserUiState(
-    val currentPath: String,
-    val deviceId: String? = null,
-    val files: List<RemoteFile> = emptyList(),
-    val isLoading: Boolean = false,
-    val message: UiText? = null,
-)
 
 class FileBrowserViewModel(
     private val initialPath: String,
