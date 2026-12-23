@@ -202,7 +202,8 @@ private fun SidebarIconButton(icon: ImageVector, description: String, onClick: (
 @Composable
 internal fun SidebarLogo(compact: Boolean = false) {
     // The sidebar is always ink, so the logo with light text, straight on it; smaller on the rail.
-    BrandLogo(maxWidth = if (compact) 48.dp else 92.dp, onDark = true)
+    // Too small here for the tagline to read, so the logo without it.
+    BrandLogo(maxWidth = if (compact) 48.dp else 92.dp, onDark = true, tagline = false)
 }
 
 /** A count on the ink, in the accent: the Transfers badge. */
