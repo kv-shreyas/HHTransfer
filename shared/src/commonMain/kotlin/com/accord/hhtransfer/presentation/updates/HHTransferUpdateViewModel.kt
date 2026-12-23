@@ -11,7 +11,7 @@ import com.accord.hhtransfer.domain.model.UpdateStep
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.repository.AppInstallRepository
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
-import com.accord.hhtransfer.domain.usecase.UpdateSecureQtOnTheGoUseCase
+import com.accord.hhtransfer.domain.usecase.UpdateHHTransferOnTheGoUseCase
 import com.accord.hhtransfer.presentation.common.toUiText
 import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
@@ -35,8 +35,8 @@ import org.jetbrains.compose.resources.getString
  * Updates the HHTransfer app on connected phones from Settings, with no taps on the phones.
  * Phones update side by side; each restarts its app and reconnects on its own.
  */
-class SecureQtUpdateViewModel(
-    private val update: UpdateSecureQtOnTheGoUseCase,
+class HHTransferUpdateViewModel(
+    private val update: UpdateHHTransferOnTheGoUseCase,
     private val installs: AppInstallRepository,
     private val picker: LocalPathPicker,
     connections: ConnectionRepository,
@@ -45,8 +45,8 @@ class SecureQtUpdateViewModel(
     private val transfers: TransferScheduler? = null,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(SecureQtUpdateUiState())
-    val state: StateFlow<SecureQtUpdateUiState> = _state.asStateFlow()
+    private val _state = MutableStateFlow(HHTransferUpdateUiState())
+    val state: StateFlow<HHTransferUpdateUiState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch { connections.devices.collect { all -> onDevicesChanged(all.filter { it.isConnected }) } }
@@ -82,7 +82,7 @@ class SecureQtUpdateViewModel(
             coroutineScope {
                 ids.map { id ->
                     async {
-                        installs.installedApp(id, AppUpdateTarget.SECUREQT_PACKAGE).fold(
+                        installs.installedApp(id, AppUpdateTarget.HHTRANSFER_PACKAGE).fold(
                             onSuccess = { app -> _state.update { it.copy(versions = it.versions + (id to app), progress = it.progress + (id to SelfUpdateStatus.Idle)) } },
                             onFailure = { error -> set(listOf(id), SelfUpdateStatus.Failed(error.toUiText(Res.string.update_couldnt_ask))) },
                         )
@@ -158,6 +158,6 @@ class SecureQtUpdateViewModel(
         _state.update { it.copy(progress = it.progress + ids.associateWith { status }) }
 
     private companion object {
-        const val TAG = "SecureQtUpdateVM"
+        const val TAG = "HHTransferUpdateVM"
     }
 }

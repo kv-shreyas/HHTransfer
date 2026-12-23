@@ -55,7 +55,7 @@ import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.settings.SettingsViewModel
 import com.accord.hhtransfer.presentation.smartnav.SmartNavConfirmation
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
-import com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel
+import com.accord.hhtransfer.presentation.updates.HHTransferUpdateViewModel
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.common_dismiss
 import com.accord.hhtransfer.resources.settings_base_exists_intro
@@ -96,7 +96,7 @@ fun SettingsScreen(
     darkTheme: Boolean,
     onExit: () -> Unit,
     /** Update on the Go for the HHTransfer app on the phones; left out where it isn't wired up. */
-    secureQtUpdate: SecureQtUpdateViewModel? = null,
+    hhTransferUpdate: HHTransferUpdateViewModel? = null,
     formatter: DisplayFormatter? = null,
     /** Changing passwords; left out where sign-in isn't wired up. */
     changePassword: ChangePasswordViewModel? = null,
@@ -117,7 +117,7 @@ fun SettingsScreen(
         )
     }
 
-    val phoneAppAvailable = secureQtUpdate != null && formatter != null
+    val phoneAppAvailable = hhTransferUpdate != null && formatter != null
     val signedIn = LocalSignedIn.current
     val accountAvailable = changePassword != null && signedIn != null
     val categories = SettingsCategory.entries.filter {
@@ -149,7 +149,7 @@ fun SettingsScreen(
                         WorkspaceSection(smartNav, smartNavViewModel, onOpenFolder = { viewModel.openFolder(smartNav.workspacePath) })
                         WorkDirectorySection(state.workDirectory, viewModel)
                     }
-                    SettingsCategory.PhoneApp -> if (secureQtUpdate != null && formatter != null) SecureQtUpdateSection(secureQtUpdate, formatter)
+                    SettingsCategory.PhoneApp -> if (hhTransferUpdate != null && formatter != null) HHTransferUpdateSection(hhTransferUpdate, formatter)
                     SettingsCategory.Account -> if (changePassword != null) AccountSection(changePassword)
                     SettingsCategory.About -> AboutSection(state.app, onExit)
                 }

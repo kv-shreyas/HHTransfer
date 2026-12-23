@@ -58,7 +58,7 @@ sealed interface SelfUpdateStatus {
 /** A phone in the list: connected now, or taking part in an update while it restarts. */
 data class SelfUpdatePhone(val id: String, val label: String, val connected: Boolean)
 
-data class SecureQtUpdateUiState(
+data class HHTransferUpdateUiState(
     val connected: List<UsbDevice> = emptyList(),
     /** Every phone seen this session, so one restarting mid-update keeps its name and row. */
     val labels: Map<String, String> = emptyMap(),

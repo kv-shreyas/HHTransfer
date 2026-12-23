@@ -23,10 +23,10 @@ object AppUpdateTarget {
     const val APK_NAME = "smartnav_update.apk"
 
     /** The HHTransfer app itself: it can update itself, restarting as Android replaces it. */
-    const val SECUREQT_PACKAGE = "com.accord.hhtransfer.client"
+    const val HHTRANSFER_PACKAGE = "com.accord.hhtransfer.client"
 
     /** The name a HHTransfer update is uploaded under, in [INBOX]. */
-    const val SECUREQT_APK_NAME = "hhtransfer_update.apk"
+    const val HHTRANSFER_APK_NAME = "hhtransfer_update.apk"
 
     /** The name the receiver firmware is uploaded under, in [INBOX]. */
     const val FIRMWARE_NAME = "receiver_firmware.bin"

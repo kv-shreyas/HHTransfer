@@ -43,8 +43,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
-import com.accord.hhtransfer.presentation.updates.SecureQtUpdateUiState
-import com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel
+import com.accord.hhtransfer.presentation.updates.HHTransferUpdateUiState
+import com.accord.hhtransfer.presentation.updates.HHTransferUpdateViewModel
 import com.accord.hhtransfer.presentation.updates.SelfUpdatePhone
 import com.accord.hhtransfer.presentation.updates.SelfUpdateStage
 import com.accord.hhtransfer.presentation.updates.SelfUpdateStatus
@@ -109,7 +109,7 @@ import org.jetbrains.compose.resources.stringResource
  * installs the update with no taps, restarts, and reconnects on its own.
  */
 @Composable
-internal fun SecureQtUpdateSection(viewModel: SecureQtUpdateViewModel, formatter: DisplayFormatter) {
+internal fun HHTransferUpdateSection(viewModel: HHTransferUpdateViewModel, formatter: DisplayFormatter) {
     val state by viewModel.state.collectAsState()
 
     state.blockedByTransfer?.let { busy ->
@@ -174,7 +174,7 @@ internal fun SecureQtUpdateSection(viewModel: SecureQtUpdateViewModel, formatter
 
 /** The APK that would go on the phones, or a prompt to choose one. */
 @Composable
-private fun ApkPicker(state: SecureQtUpdateUiState, formatter: DisplayFormatter, viewModel: SecureQtUpdateViewModel) {
+private fun ApkPicker(state: HHTransferUpdateUiState, formatter: DisplayFormatter, viewModel: HHTransferUpdateViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -206,7 +206,7 @@ private fun ApkPicker(state: SecureQtUpdateUiState, formatter: DisplayFormatter,
 
 /** How the whole run is going, once one has started. */
 @Composable
-private fun RunSummary(state: SecureQtUpdateUiState) {
+private fun RunSummary(state: HHTransferUpdateUiState) {
     val statuses = state.phones.map { state.statusOf(it.id) }.filter { it.stage != null || it is SelfUpdateStatus.Updated }
     if (statuses.isEmpty()) return
     val updated = statuses.count { it is SelfUpdateStatus.Updated }
@@ -251,7 +251,7 @@ private fun SelfUpdateStatus.fraction(): Float = when (this) {
 }
 
 @Composable
-private fun PhoneRow(phone: SelfUpdatePhone, state: SecureQtUpdateUiState, formatter: DisplayFormatter, viewModel: SecureQtUpdateViewModel) {
+private fun PhoneRow(phone: SelfUpdatePhone, state: HHTransferUpdateUiState, formatter: DisplayFormatter, viewModel: HHTransferUpdateViewModel) {
     val status = state.statusOf(phone.id)
     val version = state.versions[phone.id]
     Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

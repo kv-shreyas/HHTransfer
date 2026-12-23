@@ -56,7 +56,7 @@ import com.accord.hhtransfer.domain.usecase.RenameRemoteFileUseCase
 import com.accord.hhtransfer.domain.usecase.SendDeviceIdUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateFirmwareOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
-import com.accord.hhtransfer.domain.usecase.UpdateSecureQtOnTheGoUseCase
+import com.accord.hhtransfer.domain.usecase.UpdateHHTransferOnTheGoUseCase
 import com.accord.hhtransfer.platform.DesktopFolderOpener
 import com.accord.hhtransfer.platform.FlashStationLauncher
 import com.accord.hhtransfer.presentation.port.ExternalToolLauncher
@@ -114,7 +114,7 @@ import com.accord.hhtransfer.domain.usecase.SignInUseCase
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
-import com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel
+import com.accord.hhtransfer.presentation.updates.HHTransferUpdateViewModel
 import com.example.secureqt.sdk.SecureQtSdk
 import com.example.secureqt.sdk.createDesktopSessionManager
 import com.example.secureqt.sdk.host.DesktopSessionState
@@ -237,7 +237,7 @@ private val useCaseModule = module {
     factoryOf(::PullNavigationDatabaseUseCase)
     factoryOf(::PushSelectedNavigationUseCase)
     factoryOf(::UpdateOnTheGoUseCase)
-    factory { UpdateSecureQtOnTheGoUseCase(transfers = get(), installs = get(), connections = get(), remoteFiles = get(), logger = get()) }
+    factory { UpdateHHTransferOnTheGoUseCase(transfers = get(), installs = get(), connections = get(), remoteFiles = get(), logger = get()) }
     factoryOf(::UpdateFirmwareOnTheGoUseCase)
     factory { UpdateOsOnTheGoUseCase(transfers = get(), os = get(), remoteFiles = get(), logger = get()) }
     factoryOf(::ListWorkspaceTracksUseCase)
@@ -273,7 +273,7 @@ private val viewModelModule = module {
         )
     }
     single {
-        SecureQtUpdateViewModel(
+        HHTransferUpdateViewModel(
             update = get(), installs = get(), picker = get(), connections = get(), logger = get(), transfers = get<TransferViewModel>(),
         )
     }

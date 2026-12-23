@@ -50,7 +50,7 @@ import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.presentation.transfer.byDevice
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
-import com.accord.hhtransfer.presentation.updates.SecureQtUpdateViewModel
+import com.accord.hhtransfer.presentation.updates.HHTransferUpdateViewModel
 import com.accord.hhtransfer.ui.auth.LocalSignedIn
 import com.accord.hhtransfer.ui.auth.LoginScreen
 import com.accord.hhtransfer.ui.auth.SignedIn
@@ -101,7 +101,7 @@ fun App(
     settingsViewModel: SettingsViewModel,
     deviceDatabaseViewModel: DeviceDatabaseViewModel,
     deviceFilesViewModel: DeviceFilesViewModel,
-    secureQtUpdateViewModel: SecureQtUpdateViewModel,
+    hhTransferUpdateViewModel: HHTransferUpdateViewModel,
     flashStationViewModel: FlashStationViewModel,
     formatter: DisplayFormatter,
     /** The sign-in form, shown until someone is signed in. */
@@ -262,7 +262,7 @@ fun App(
                                                 onOpenSettings = { navigate(Destination.Settings) },
                                                 workDirectory = settings.workDirectory,
                                             )
-                                            Destination.Settings -> SettingsScreen(settingsViewModel, smartNavViewModel, darkTheme, onExit, secureQtUpdateViewModel, formatter, changePasswordViewModel)
+                                            Destination.Settings -> SettingsScreen(settingsViewModel, smartNavViewModel, darkTheme, onExit, hhTransferUpdateViewModel, formatter, changePasswordViewModel)
                                         }
                                     }
                                 }

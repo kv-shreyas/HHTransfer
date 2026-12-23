@@ -16,7 +16,7 @@
     <string name="update_updated">Updated</string>
     <string name="update_updated_to">Updated to %1$s</string>
 
-    <!-- Phone app self-update (SecureQtUpdateViewModel) -->
+    <!-- Phone app self-update (HHTransferUpdateViewModel) -->
     <string name="stage_check">Check</string>
     <string name="stage_send">Send</string>
     <string name="stage_install">Install</string>

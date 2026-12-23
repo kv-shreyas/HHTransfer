@@ -39,7 +39,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *
  * Once the new version is confirmed, the uploaded APK is deleted from the phone.
  */
-class UpdateSecureQtOnTheGoUseCase(
+class UpdateHHTransferOnTheGoUseCase(
     private val transfers: FileTransferRepository,
     private val installs: AppInstallRepository,
     private val connections: ConnectionRepository,
@@ -66,7 +66,7 @@ class UpdateSecureQtOnTheGoUseCase(
         onStep: (UpdateStep) -> Unit = {},
     ): Result<SelfUpdateOutcome> {
         val started = TimeSource.Monotonic.markNow()
-        val packageName = AppUpdateTarget.SECUREQT_PACKAGE
+        val packageName = AppUpdateTarget.HHTRANSFER_PACKAGE
         fun fail(phase: String, error: Throwable): Result<SelfUpdateOutcome> {
             logger.e(TAG, "[$deviceId] HHTransfer update FAILED at $phase after ${started.elapsedNow()}: ${error.message}", error)
             return Result.failure(error)
@@ -78,10 +78,10 @@ class UpdateSecureQtOnTheGoUseCase(
         logger.i(TAG, "[$deviceId] [1/4] Installed now: ${before.versionName} (${before.versionCode})")
 
         onStep(UpdateStep.Uploading(0, 0))
-        val remote = RemotePath.join(AppUpdateTarget.INBOX, AppUpdateTarget.SECUREQT_APK_NAME)
+        val remote = RemotePath.join(AppUpdateTarget.INBOX, AppUpdateTarget.HHTRANSFER_APK_NAME)
         logger.i(TAG, "[$deviceId] [2/4] Uploading to $remote")
         val upload = UploadProgressLog(logger, TAG, deviceId)
-        transfers.execute(deviceId, TransferRequest.SendFile(apkPath, AppUpdateTarget.INBOX, AppUpdateTarget.SECUREQT_APK_NAME)) { progress ->
+        transfers.execute(deviceId, TransferRequest.SendFile(apkPath, AppUpdateTarget.INBOX, AppUpdateTarget.HHTRANSFER_APK_NAME)) { progress ->
             upload.onProgress(progress.transferredBytes, progress.totalBytes)
             onStep(UpdateStep.Uploading(progress.transferredBytes, progress.totalBytes))
         }.getOrElse { return fail("upload", it) }
@@ -152,12 +152,12 @@ class UpdateSecureQtOnTheGoUseCase(
                 connections.connect(deviceId)
                 if (connections.devices.value.none { it.id == deviceId && it.isConnected }) continue
             }
-            installs.installedApp(deviceId, AppUpdateTarget.SECUREQT_PACKAGE).getOrNull()?.let { return it }
+            installs.installedApp(deviceId, AppUpdateTarget.HHTRANSFER_PACKAGE).getOrNull()?.let { return it }
         }
         return null
     }
 
     private companion object {
-        const val TAG = "SecureQtUpdate"
+        const val TAG = "HHTransferUpdate"
     }
 }
