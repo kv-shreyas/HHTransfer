@@ -155,20 +155,7 @@ class UpdateProgressReporter @Inject constructor(
         private const val MIN_POST_INTERVAL_MS = 500L
 
         /** The firmware runner's step names, as the phone shows them. */
-        private val FIRMWARE_            "IDLE" to R.string.fw_step_starting,
-            "PREPARING" to R.string.fw_step_preparing,
-            "VALIDATING_FILE" to R.string.fw_step_validating,
-            "INITIALIZING" to R.string.fw_step_initializing,
-            "FACTORY_CONNECTING" to R.string.fw_step_factory_connecting,
-            "FACTORY_LOADING" to R.string.fw_step_factory_loading,
-            "REQUESTING_UPGRADE" to R.string.fw_step_requesting_upgrade,
-            "ENTERING_SWUG_MODE" to R.string.fw_step_entering_swug,
-            "REQUESTING_CRC" to R.string.fw_step_requesting_crc,
-            "SENDING_CRC" to R.string.fw_step_sending_crc,
-            "TRANSFERRING_DATA" to R.string.fw_step_transferring,
-            "COMPLETING" to R.string.fw_step_completing,
-            "SUCCESS" to R.string.fw_step_success,
-            "FAILED" to R.string.fw_step_failed, = mapOf(
+        private val FIRMWARE_STEPS = mapOf(
             "IDLE" to R.string.fw_step_starting,
             "PREPARING" to R.string.fw_step_preparing,
             "VALIDATING_FILE" to R.string.fw_step_validating,
