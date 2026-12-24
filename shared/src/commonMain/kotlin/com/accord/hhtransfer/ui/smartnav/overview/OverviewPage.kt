@@ -36,18 +36,11 @@ import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -398,7 +391,7 @@ private fun StagingPill(state: SmartNavUiState, onOpenSettings: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Outlined.Folder, contentDescription = null, tint = Color(0xFFCFE3DE), modifier = Modifier.size(15.dp))
+            Icon(OverviewIcons.Folder, contentDescription = null, tint = Color(0xFFCFE3DE), modifier = Modifier.size(15.dp))
             if (name.isNotEmpty()) {
                 Text(name, color = Color(0xFFCFE3DE), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
             }
@@ -619,7 +612,7 @@ private fun prepareTiles(state: SmartNavUiState, formatter: DisplayFormatter, op
 
     return listOf(
         PrepareTileData(
-            Icons.Outlined.Map, stringResource(Res.string.smartnav_page_maps),
+            OverviewIcons.Maps, stringResource(Res.string.smartnav_page_maps),
             taskStatus(maps, stringResource(Res.string.overview_uploaded), notStarted),
             "${sets.size}",
             "${pluralStringResource(Res.plurals.overview_unit_map_sets, sets.size)} · ${formatter.size(sets.sumOf { it.sizeBytes })}",
@@ -627,7 +620,7 @@ private fun prepareTiles(state: SmartNavUiState, formatter: DisplayFormatter, op
             stringResource(Res.string.overview_action_maps),
         ) { open(SmartNavPage.Maps) },
         PrepareTileData(
-            Icons.Outlined.Key, stringResource(Res.string.smartnav_page_credentials),
+            OverviewIcons.Credentials, stringResource(Res.string.smartnav_page_credentials),
             if (state.credentialsAreDefaults) StatusMark(stringResource(Res.string.overview_defaults), StatusKind.Attention)
             else taskStatus(credentialTask, stringResource(Res.string.overview_written), StatusMark(stringResource(Res.string.overview_not_written), StatusKind.Idle)),
             "$changed/${credentials.size}",
@@ -636,7 +629,7 @@ private fun prepareTiles(state: SmartNavUiState, formatter: DisplayFormatter, op
             stringResource(Res.string.overview_action_credentials),
         ) { open(SmartNavPage.Credentials) },
         PrepareTileData(
-            Icons.Outlined.Inventory2, stringResource(Res.string.overview_app_firmware),
+            OverviewIcons.AppFirmware, stringResource(Res.string.overview_app_firmware),
             taskStatus(
                 updates, stringResource(Res.string.overview_pushed),
                 if (ready == 0) notStarted else StatusMark(stringResource(Res.string.overview_ready_count, ready), StatusKind.Good),
@@ -712,7 +705,7 @@ private fun PrepareTile(tile: PrepareTileData, heading: FontFamily, modifier: Mo
                     ProgressLine(tile.progress)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tile.action, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Icon(OverviewIcons.Arrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -824,7 +817,7 @@ private fun NavigationAndTools(
     val trackCount = tracks.workspaceTracks.size
     val navTiles = listOf(
         NavTileData(
-            Icons.Outlined.Place, stringResource(Res.string.overview_waypoints),
+            OverviewIcons.Waypoints, stringResource(Res.string.overview_waypoints),
             when {
                 pushing -> stringResource(Res.string.overview_pushing)
                 navigation.hasDatabase -> countOf(Res.plurals.count_waypoint, navigation.waypoints.size)
@@ -833,7 +826,7 @@ private fun NavigationAndTools(
             Illustration.Waypoints,
         ) { open(SmartNavPage.Navigation) },
         NavTileData(
-            Icons.Outlined.Route, stringResource(Res.string.overview_routes),
+            OverviewIcons.Routes, stringResource(Res.string.overview_routes),
             when {
                 pushing -> stringResource(Res.string.overview_pushing)
                 navigation.hasDatabase -> countOf(Res.plurals.count_route, navigation.routes.size)
@@ -936,7 +929,7 @@ private fun NavTile(tile: NavTileData, modifier: Modifier) {
                     }
                 }
                 Icon(
-                    Icons.AutoMirrored.Outlined.ArrowForward,
+                    OverviewIcons.Arrow,
                     contentDescription = null,
                     tint = if (look.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                     modifier = Modifier.size(18.dp),
@@ -1061,7 +1054,7 @@ private fun TransfersAndActivity(state: SmartNavUiState, activeTransfers: Int, o
     val latest = state.recentActivity.firstOrNull()
     val transfers = @Composable { mod: Modifier ->
         SummaryRow(
-            Icons.Outlined.SwapVert,
+            OverviewIcons.Transfers,
             stringResource(Res.string.smartnav_transfers),
             if (activeTransfers > 0) pluralStringResource(Res.plurals.overview_transfers_running, activeTransfers, activeTransfers)
             else stringResource(Res.string.overview_queue_empty),
@@ -1073,7 +1066,7 @@ private fun TransfersAndActivity(state: SmartNavUiState, activeTransfers: Int, o
     }
     val activity = @Composable { mod: Modifier ->
         SummaryRow(
-            Icons.Outlined.History,
+            OverviewIcons.History,
             stringResource(Res.string.overview_recent_activity),
             latest?.let { stringResource(Res.string.overview_latest, it.request.displayName, statusText(it.status)) } ?: stringResource(Res.string.overview_nothing_yet),
             stringResource(Res.string.overview_history),
