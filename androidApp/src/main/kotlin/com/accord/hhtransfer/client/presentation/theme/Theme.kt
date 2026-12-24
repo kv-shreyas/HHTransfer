@@ -179,6 +179,13 @@ fun cardBorder(): BorderStroke = BorderStroke(CardBorderWidth, MaterialTheme.col
 val CodeTextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp)
 
 private val AccentPalettes = mapOf(
+    // The design's green, the same tones as the desktop's Jade: #0E7C6B on light pages, its bright
+    // twin #4FD1B2 with dark ink on it in dark mode, and the Overview hero's greens on the ink header.
+    AccentColor.Jade to AccentPalette(
+        AccentTones(Color(0xFF0E7C6B), Color(0xFFFFFFFF), Color(0xFFE3F1EE), Color(0xFF0A5E51)),
+        AccentTones(Color(0xFF4FD1B2), Color(0xFF0A1F1B), Color(0xFF12332D), Color(0xFF7BE0C6)),
+        InkAccent(Color(0xFF0E7C6B), Color(0xFF5FD3B5)),
+    ),
     AccentColor.Cobalt to AccentPalette(
         AccentTones(Color(0xFF2453C4), Color(0xFFFFFFFF), Color(0xFFD9E4FB), Color(0xFF1C42A0)),
         AccentTones(Color(0xFF8DB0FF), Color(0xFF0B2466), Color(0xFF1D2B4D), Color(0xFFDCE6FB)),
@@ -211,7 +218,7 @@ private val AccentPalettes = mapOf(
     ),
 )
 
-private val LocalInkAccent = staticCompositionLocalOf { AccentPalettes.getValue(AccentColor.Cobalt).ink }
+private val LocalInkAccent = staticCompositionLocalOf { AccentPalettes.getValue(AccentColor.Jade).ink }
 
 private fun AccentColor.tones(darkTheme: Boolean): AccentTones =
     AccentPalettes.getValue(this).let { if (darkTheme) it.dark else it.light }
@@ -234,7 +241,7 @@ private fun ColorScheme.withAccent(tones: AccentTones) = copy(
 @Composable
 fun SecureTransferTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    accent: AccentColor = AccentColor.Cobalt,
+    accent: AccentColor = AccentColor.Jade,
     content: @Composable () -> Unit,
 ) {
     val base = if (darkTheme) DarkColors else LightColors

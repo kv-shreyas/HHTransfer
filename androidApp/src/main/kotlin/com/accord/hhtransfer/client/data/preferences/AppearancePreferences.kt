@@ -24,7 +24,7 @@ class AppearancePreferences @Inject constructor(
     private val _appearance = MutableStateFlow(
         Appearance(
             themeMode = prefs.getString(KEY_MODE, null)?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.System,
-            accent = prefs.getString(KEY_ACCENT, null)?.let { name -> AccentColor.entries.firstOrNull { it.name == name } } ?: AccentColor.Cobalt,
+            accent = prefs.getString(KEY_ACCENT, null)?.let { name -> AccentColor.entries.firstOrNull { it.name == name } } ?: AccentColor.Jade,
         ),
     )
     override val appearance: StateFlow<Appearance> = _appearance.asStateFlow()

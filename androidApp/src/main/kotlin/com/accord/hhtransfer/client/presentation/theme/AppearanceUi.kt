@@ -21,6 +21,7 @@ val ThemeMode.labelRes: Int
 @get:StringRes
 val AccentColor.labelRes: Int
     get() = when (this) {
+        AccentColor.Jade -> R.string.accent_jade
         AccentColor.Cobalt -> R.string.accent_cobalt
         AccentColor.Teal -> R.string.accent_teal
         AccentColor.Violet -> R.string.accent_violet

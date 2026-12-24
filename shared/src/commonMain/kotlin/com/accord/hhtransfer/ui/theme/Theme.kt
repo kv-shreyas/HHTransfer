@@ -21,106 +21,122 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.accord.hhtransfer.domain.model.AccentColor
 
-// "Field Console" design system: calm grey canvas, white cards, one cobalt accent.
-// Tertiary is the success colour, since Material 3 has no success role of its own.
+// The design's light mode: a soft green-grey page, white cards, green-black text and quiet green-grey
+// fills and borders. Each colour is the one the design uses in that place; the dark scheme below holds
+// the design's dark twin of each. Tertiary is the success colour, since Material 3 has no success role.
+// Primary and its container are replaced by the accent picked in Settings (see withAccent).
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF2453C4),
+    primary = Color(0xFF0E7C6B),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFD9E4FB),
-    onPrimaryContainer = Color(0xFF1C42A0),
-    secondary = Color(0xFF344054),
+    primaryContainer = Color(0xFFE3F1EE),
+    onPrimaryContainer = Color(0xFF0A5E51),
+    // The design's ink: icons and picture strokes.
+    secondary = Color(0xFF22302E),
     onSecondary = Color(0xFFFFFFFF),
-    // Selected chips and segments, icon badges: must show on a white card.
-    secondaryContainer = Color(0xFFCDD5E0),
-    onSecondaryContainer = Color(0xFF344054),
-    tertiary = Color(0xFF067647),
+    // Selected chips and segments: must show on a white card.
+    secondaryContainer = Color(0xFFDCE3E1),
+    onSecondaryContainer = Color(0xFF22302E),
+    tertiary = Color(0xFF0A5E51),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFD3F5E1),
-    onTertiaryContainer = Color(0xFF067647),
-    error = Color(0xFFB42318),
+    tertiaryContainer = Color(0xFFE3F1EE),
+    onTertiaryContainer = Color(0xFF0A5E51),
+    error = Color(0xFF8E2418),
     onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFDE0DD),
-    onErrorContainer = Color(0xFFB42318),
-    // A grey deep enough that white cards stand out from it on any screen.
-    background = Color(0xFFE2E7EE),
-    onBackground = Color(0xFF101828),
-    surface = Color(0xFFE2E7EE),
-    onSurface = Color(0xFF101828),
-    surfaceVariant = Color(0xFFD4DBE4),
-    // Secondary text: dark enough to read comfortably on the greys below.
-    onSurfaceVariant = Color(0xFF3D4A5C),
+    errorContainer = Color(0xFFF6DEDA),
+    onErrorContainer = Color(0xFF8E2418),
+    // The page.
+    background = Color(0xFFF3F5F4),
+    onBackground = Color(0xFF10201E),
+    surface = Color(0xFFF3F5F4),
+    onSurface = Color(0xFF10201E),
+    surfaceVariant = Color(0xFFEEF1F0),
+    // Secondary text.
+    onSurfaceVariant = Color(0xFF5B6B68),
+    // Cards.
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    // Each step below is visibly darker than the white cards (surfaceContainerLowest) it sits on.
-    // Bars and footers inside white cards.
-    surfaceContainerLow = Color(0xFFE0E5EC),
-    // Path boxes, dividers and menus inside white cards.
-    surfaceContainer = Color(0xFFD4DBE4),
-    // Dialogs and menus use this, and the design draws them white.
+    // Bars and footers inside cards.
+    surfaceContainerLow = Color(0xFFF8FAF9),
+    // Icon tiles, path boxes and tile pictures.
+    surfaceContainer = Color(0xFFEEF1F0),
+    // Dialogs and menus, which the design draws white.
     surfaceContainerHigh = Color(0xFFFFFFFF),
     // The switch's off track and filled fields.
-    surfaceContainerHighest = Color(0xFFC7D0DB),
-    outline = Color(0xFFB4BDCA),
-    // Card borders: visible against both the page and the card.
-    outlineVariant = Color(0xFFB3BDCB),
+    surfaceContainerHighest = Color(0xFFDCE3E1),
+    // Lines and quiet strokes.
+    outline = Color(0xFF9AA8A4),
+    // Card borders.
+    outlineVariant = Color(0xFFDDE5E2),
 )
 
+// The design's dark mode (the "… · dark" artboards): a deep green-black page, cards one step lighter,
+// soft green-grey text, and borders and fills a step or two above the cards. Each colour is the one the
+// design puts where light mode has its light twin.
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF8DB0FF),
-    onPrimary = Color(0xFF0B2466),
-    primaryContainer = Color(0xFF1D2B4D),
-    onPrimaryContainer = Color(0xFFDCE6FB),
-    secondary = Color(0xFFC9D1E0),
-    onSecondary = Color(0xFF1F2A40),
-    secondaryContainer = Color(0xFF24324F),
-    onSecondaryContainer = Color(0xFFDCE1EE),
-    tertiary = Color(0xFF6EE7B7),
-    onTertiary = Color(0xFF003924),
-    tertiaryContainer = Color(0xFF10372B),
-    onTertiaryContainer = Color(0xFF6EE7B7),
-    error = Color(0xFFFDA29B),
-    onError = Color(0xFF55160C),
-    errorContainer = Color(0xFF55160C),
-    onErrorContainer = Color(0xFFFEE4E2),
-    background = Color(0xFF0B1120),
-    onBackground = Color(0xFFE4E9F2),
-    surface = Color(0xFF0B1120),
-    onSurface = Color(0xFFE4E9F2),
-    surfaceVariant = Color(0xFF1B2538),
-    onSurfaceVariant = Color(0xFFA6B1C6),
-    surfaceContainerLowest = Color(0xFF131C2E),
-    surfaceContainerLow = Color(0xFF172135),
-    surfaceContainer = Color(0xFF1B2538),
-    surfaceContainerHigh = Color(0xFF1F2A40),
-    surfaceContainerHighest = Color(0xFF24324F),
-    outline = Color(0xFF3A4A6B),
-    // Card borders: clearly visible around cards on the dark canvas.
-    outlineVariant = Color(0xFF34466A),
+    primary = Color(0xFF4FD1B2),
+    onPrimary = Color(0xFF0A1F1B),
+    primaryContainer = Color(0xFF12332D),
+    onPrimaryContainer = Color(0xFF7BE0C6),
+    // The design's ink (#22302E in light mode).
+    secondary = Color(0xFFC5D2CF),
+    onSecondary = Color(0xFF0A1F1B),
+    secondaryContainer = Color(0xFF2C3D39),
+    onSecondaryContainer = Color(0xFFC5D2CF),
+    tertiary = Color(0xFF7BE0C6),
+    onTertiary = Color(0xFF0A1F1B),
+    tertiaryContainer = Color(0xFF12332D),
+    onTertiaryContainer = Color(0xFF7BE0C6),
+    error = Color(0xFFF2958A),
+    onError = Color(0xFF3A1D19),
+    errorContainer = Color(0xFF3A1D19),
+    onErrorContainer = Color(0xFFF2958A),
+    // The page (#F3F5F4 in light mode).
+    background = Color(0xFF0C1514),
+    onBackground = Color(0xFFE7EFED),
+    surface = Color(0xFF0C1514),
+    onSurface = Color(0xFFE7EFED),
+    surfaceVariant = Color(0xFF1C2A27),
+    // Secondary text (#5B6B68 in light mode).
+    onSurfaceVariant = Color(0xFF93A4A0),
+    // Cards (white in light mode).
+    surfaceContainerLowest = Color(0xFF131E1C),
+    // Bars and footers inside cards (#F8FAF9).
+    surfaceContainerLow = Color(0xFF17231F),
+    // Icon tiles, path boxes and tile pictures (#EEF1F0).
+    surfaceContainer = Color(0xFF1C2A27),
+    // Dialogs and menus, raised a step off the cards (#F1F4F3).
+    surfaceContainerHigh = Color(0xFF1F2C29),
+    // The switch's off track and filled fields (#DCE3E1).
+    surfaceContainerHighest = Color(0xFF2B3A37),
+    // Lines and quiet strokes (#9AA8A4).
+    outline = Color(0xFF566965),
+    // Card borders (#DDE5E2).
+    outlineVariant = Color(0xFF2B3A37),
 )
 
 private val LightExtended = HHColors(
-    success = Tone(Color(0xFFD3F5E1), Color(0xFF067647)),
-    warning = Tone(Color(0xFFFDEFC7), Color(0xFFB54708)),
-    danger = Tone(Color(0xFFFDE0DD), Color(0xFFB42318)),
-    neutral = Tone(Color(0xFFDCE2EA), Color(0xFF344054)),
-    info = Tone(Color(0xFFD9E4FB), Color(0xFF1C42A0)),
-    transferTile = Tone(Color(0xFFD9E4FB), Color(0xFF2453C4)),
+    success = Tone(Color(0xFFE3F1EE), Color(0xFF0A5E51)),
+    warning = Tone(Color(0xFFF6E7D6), Color(0xFF7A3E09)),
+    danger = Tone(Color(0xFFF6DEDA), Color(0xFF8E2418)),
+    neutral = Tone(Color(0xFFEEF1F0), Color(0xFF22302E)),
+    info = Tone(Color(0xFFE3F1EE), Color(0xFF0A5E51)),
+    transferTile = Tone(Color(0xFFE3F1EE), Color(0xFF0E7C6B)),
     mapsTile = Tone(Color(0xFFCDEDF1), Color(0xFF0E6D80)),
     updatesTile = Tone(Color(0xFFE2DAF9), Color(0xFF5B3AB8)),
-    credentialsTile = Tone(Color(0xFFFDE6C8), Color(0xFF9A4A06)),
-    logsTile = Tone(Color(0xFFDCE2EA), Color(0xFF344054)),
+    credentialsTile = Tone(Color(0xFFF6E7D6), Color(0xFF7A3E09)),
+    logsTile = Tone(Color(0xFFEEF1F0), Color(0xFF22302E)),
 )
 
 private val DarkExtended = HHColors(
-    success = Tone(Color(0xFF10372B), Color(0xFF6EE7B7)),
-    warning = Tone(Color(0xFF3D2A08), Color(0xFFFEC84B)),
-    danger = Tone(Color(0xFF55160C), Color(0xFFFDA29B)),
-    neutral = Tone(Color(0xFF24324F), Color(0xFFC9D1E0)),
-    info = Tone(Color(0xFF1D2B4D), Color(0xFFA9BCFF)),
-    transferTile = Tone(Color(0xFF1D2B4D), Color(0xFF8DB0FF)),
+    success = Tone(Color(0xFF12332D), Color(0xFF7BE0C6)),
+    warning = Tone(Color(0xFF3A2A17), Color(0xFFF0B678)),
+    danger = Tone(Color(0xFF3A1D19), Color(0xFFF2958A)),
+    neutral = Tone(Color(0xFF1C2A27), Color(0xFFC5D2CF)),
+    info = Tone(Color(0xFF12332D), Color(0xFF7BE0C6)),
+    transferTile = Tone(Color(0xFF12332D), Color(0xFF4FD1B2)),
     mapsTile = Tone(Color(0xFF0E3239), Color(0xFF67D4E4)),
     updatesTile = Tone(Color(0xFF2A2150), Color(0xFFBBA6F5)),
-    credentialsTile = Tone(Color(0xFF3D2A08), Color(0xFFFDB863)),
-    logsTile = Tone(Color(0xFF24324F), Color(0xFFC9D1E0)),
+    credentialsTile = Tone(Color(0xFF3A2A17), Color(0xFFF0B678)),
+    logsTile = Tone(Color(0xFF1C2A27), Color(0xFFC5D2CF)),
 )
 
 /**
@@ -212,6 +228,13 @@ val CodeTextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.s
 // white and on the canvas, text on each container, dark-mode primary on its cards, and on the ink
 // sidebar white on the logo and selected item, the active icon and links on the ink.
 private val AccentPalettes = mapOf(
+    // The design's green: #0E7C6B on light pages; in dark mode its bright twin #4FD1B2, with dark ink on
+    // it. On the sidebar, the Overview hero's greens.
+    AccentColor.Jade to AccentPalette(
+        AccentTones(Color(0xFF0E7C6B), Color(0xFFFFFFFF), Color(0xFFE3F1EE), Color(0xFF0A5E51)),
+        AccentTones(Color(0xFF4FD1B2), Color(0xFF0A1F1B), Color(0xFF12332D), Color(0xFF7BE0C6)),
+        SidebarAccent(Color(0xFF0E7C6B), Color(0xFF5FD3B5), Color(0xFF17493F), Color(0xFF7BE0C6), Color(0xFF2C4A45)),
+    ),
     // Matte blue.
     AccentColor.Cobalt to AccentPalette(
         AccentTones(Color(0xFF3A5A9F), Color(0xFFFFFFFF), Color(0xFFDEE4F0), Color(0xFF2C4680)),
@@ -286,7 +309,7 @@ private val AccentPalettes = mapOf(
     ),
 )
 
-private val LocalSidebarAccent = staticCompositionLocalOf { AccentPalettes.getValue(AccentColor.Graphite).sidebar }
+private val LocalSidebarAccent = staticCompositionLocalOf { AccentPalettes.getValue(AccentColor.Jade).sidebar }
 
 private fun AccentColor.tones(darkTheme: Boolean): AccentTones =
     AccentPalettes.getValue(this).let { if (darkTheme) it.dark else it.light }
@@ -309,7 +332,7 @@ private fun ColorScheme.withAccent(tones: AccentTones) = copy(
 @Composable
 fun HHTransferTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    accent: AccentColor = AccentColor.Graphite,
+    accent: AccentColor = AccentColor.Jade,
     content: @Composable () -> Unit,
 ) {
     val base = if (darkTheme) DarkColors else LightColors

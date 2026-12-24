@@ -145,6 +145,7 @@
     <string name="theme_mode_system">System</string>
     <string name="theme_mode_light">Light</string>
     <string name="theme_mode_dark">Dark</string>
+    <string name="accent_jade">Jade</string>
     <string name="accent_cobalt">Cobalt</string>
     <string name="accent_teal">Teal</string>
     <string name="accent_violet">Violet</string>

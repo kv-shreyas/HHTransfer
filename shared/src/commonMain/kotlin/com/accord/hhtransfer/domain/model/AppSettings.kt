@@ -5,6 +5,8 @@ enum class ThemeMode { System, Light, Dark }
 
 /** The app's accent colour: buttons, links, selection and focus. */
 enum class AccentColor {
+    // The design's own green, and the default.
+    Jade,
     Cobalt,
     Teal,
     Violet,
@@ -29,7 +31,7 @@ enum class AccentColor {
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.System,
-    val accent: AccentColor = AccentColor.Teal,
+    val accent: AccentColor = AccentColor.Jade,
     val workspacePath: String? = null,
     val workDirectory: String? = null,
 )

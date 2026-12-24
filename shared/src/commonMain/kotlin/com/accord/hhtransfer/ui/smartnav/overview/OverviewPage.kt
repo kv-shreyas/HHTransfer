@@ -909,7 +909,8 @@ private fun NavTile(tile: NavTileData, modifier: Modifier) {
                 ground = MaterialTheme.colorScheme.surfaceContainer,
                 faint = MaterialTheme.colorScheme.outlineVariant,
                 line = MaterialTheme.colorScheme.outline,
-                ink = MaterialTheme.colorScheme.onSurface,
+                // The design's ink, in light and dark mode alike.
+                ink = MaterialTheme.colorScheme.secondary,
                 accent = MaterialTheme.colorScheme.primary,
                 onInk = MaterialTheme.colorScheme.surfaceContainerLowest,
             )

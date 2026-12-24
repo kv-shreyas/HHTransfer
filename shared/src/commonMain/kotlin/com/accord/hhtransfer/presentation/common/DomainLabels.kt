@@ -58,6 +58,7 @@ import com.accord.hhtransfer.resources.tool_problem_java_too_old
 import com.accord.hhtransfer.resources.tool_problem_did_not_start
 import com.accord.hhtransfer.resources.tool_problem_not_found
 import com.accord.hhtransfer.resources.accent_graphite
+import com.accord.hhtransfer.resources.accent_jade
 import com.accord.hhtransfer.resources.accent_copper
 import com.accord.hhtransfer.resources.accent_wine
 import com.accord.hhtransfer.resources.accent_bronze
@@ -226,6 +227,7 @@ val ThemeMode.labelRes: StringResource
 /** What each accent colour is called on screen. */
 val AccentColor.labelRes: StringResource
     get() = when (this) {
+        AccentColor.Jade -> Res.string.accent_jade
         AccentColor.Cobalt -> Res.string.accent_cobalt
         AccentColor.Teal -> Res.string.accent_teal
         AccentColor.Violet -> Res.string.accent_violet

@@ -4,10 +4,14 @@ package com.accord.hhtransfer.client.domain.model
 enum class ThemeMode { System, Light, Dark }
 
 /** The app's accent colour: buttons, links, selection and focus. Same choices as the desktop. */
-enum class AccentColor { Cobalt, Teal, Violet, Magenta, Orange, Slate }
+enum class AccentColor {
+    // The design's own green, and the default, as on the desktop.
+    Jade,
+    Cobalt, Teal, Violet, Magenta, Orange, Slate,
+}
 
 /** The appearance choices on the Settings screen. */
 data class Appearance(
     val themeMode: ThemeMode = ThemeMode.System,
-    val accent: AccentColor = AccentColor.Cobalt,
+    val accent: AccentColor = AccentColor.Jade,
 )
