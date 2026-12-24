@@ -1,11 +1,15 @@
 package com.accord.hhtransfer.domain.usecase
 
-import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.DeviceDataLayout
+import com.accord.hhtransfer.domain.model.DeviceInfo
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.RemotePath
 import com.accord.hhtransfer.domain.model.SmartNavDatabase
+import com.accord.hhtransfer.domain.model.SmartNavLayout
+import com.accord.hhtransfer.domain.model.StorageReport
 import com.accord.hhtransfer.domain.model.TransferRequest
+import com.accord.hhtransfer.domain.model.ValidationProblem
+import com.accord.hhtransfer.domain.repository.DeviceInfoRepository
 import com.accord.hhtransfer.domain.repository.FileTransferRepository
 import com.accord.hhtransfer.domain.repository.LocalFileRepository
 
@@ -44,4 +48,14 @@ class FetchDeviceDatabaseUseCase(
 class SaveDeviceDatabaseUseCase(private val push: PushNavigationDatabaseUseCase) {
     suspend operator fun invoke(deviceId: String, cacheRoot: String): Result<Unit> =
         push(deviceId, DeviceDataLayout.phoneCopy(cacheRoot, deviceId))
+}
+
+/** A connected phone's details, as SmartNav's About screen shows them: versions, serial and battery. */
+class GetDeviceInfoUseCase(private val repository: DeviceInfoRepository) {
+    suspend operator fun invoke(deviceId: String): Result<DeviceInfo> = repository.deviceInfo(deviceId)
+}
+
+/** How much of a phone SmartNav takes: its whole app folder, folder by folder. */
+class CalculateDeviceStorageUseCase(private val calculate: CalculateRemoteStorageUseCase) {
+    suspend operator fun invoke(deviceId: String): Result<StorageReport> = calculate(deviceId, SmartNavLayout.APP_ROOT)
 }

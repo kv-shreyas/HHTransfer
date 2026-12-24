@@ -1,6 +1,7 @@
 package com.accord.hhtransfer.domain.repository
 
 import com.accord.hhtransfer.domain.model.AppSettings
+import com.accord.hhtransfer.domain.model.DeviceInfo
 import com.accord.hhtransfer.domain.model.FileEntry
 import com.accord.hhtransfer.domain.model.GenerationEvent
 import com.accord.hhtransfer.domain.model.MapTool
@@ -266,6 +267,11 @@ interface AppInstallRepository {
     suspend fun installedApp(deviceId: String, packageName: String): Result<InstalledApp>
 
     suspend fun install(deviceId: String, apkPath: String, packageName: String): Result<InstallOutcome>
+}
+
+/** Asks the HHTransfer app on a phone for the handheld's details: versions, serial and battery. */
+interface DeviceInfoRepository {
+    suspend fun deviceInfo(deviceId: String): Result<DeviceInfo>
 }
 
 /**

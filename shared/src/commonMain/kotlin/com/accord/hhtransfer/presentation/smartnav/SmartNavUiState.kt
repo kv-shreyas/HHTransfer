@@ -9,13 +9,12 @@ import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.SmartNavCredential
 import com.accord.hhtransfer.domain.model.SmartNavLayout
 import com.accord.hhtransfer.domain.model.SmartNavPackage
-import com.accord.hhtransfer.domain.model.StorageReport
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.model.groupMapEntries
 import com.accord.hhtransfer.domain.model.offlineMaps
-import com.accord.hhtransfer.presentation.transfer.TransferItem
 import com.accord.hhtransfer.presentation.common.UiText
 import com.accord.hhtransfer.presentation.common.plus
+import com.accord.hhtransfer.presentation.transfer.TransferItem
 import org.jetbrains.compose.resources.StringResource
 
 /** A question the screen must answer before anything is overwritten. */
@@ -39,9 +38,6 @@ sealed interface SmartNavConfirmation {
 }
 
 enum class ConflictChoice { Replace, Skip, Cancel }
-
-/** One device's storage, or why it could not be read. */
-data class DeviceStorage(val deviceName: String, val report: StorageReport?, val error: UiText?)
 
 /** The setup tasks the overview tracks. Progress is for this session, from the transfers each one queued. */
 enum class SmartNavTask { Clone, Maps, Updates, Credentials, Logs }
@@ -93,12 +89,10 @@ data class SmartNavUiState(
     /** Null until the maps on a device have been checked. */
     val deviceMaps: DeviceMaps? = null,
     val isCheckingMaps: Boolean = false,
-    val storage: Map<String, DeviceStorage> = emptyMap(),
     val tasks: Map<SmartNavTask, TaskState> = emptyMap(),
     /** The newest transfers of any kind, newest first. */
     val recentActivity: List<TransferItem> = emptyList(),
     val isWorking: Boolean = false,
-    val isCalculatingStorage: Boolean = false,
     val confirmation: SmartNavConfirmation? = null,
     /** A confirmation that something happened. */
     val message: UiText? = null,

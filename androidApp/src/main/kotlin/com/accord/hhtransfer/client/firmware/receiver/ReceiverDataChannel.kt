@@ -7,7 +7,10 @@ import com.accord.hhtransfer.client.data.logging.UsbLogger
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -25,6 +28,10 @@ class ReceiverDataChannel @Inject constructor(
 
     private val _receiverData = MutableStateFlow<ByteArray?>(null)
     override val receiverData: StateFlow<ByteArray?> = _receiverData.asStateFlow()
+
+    // Every block in order, for readers that piece sentences together (a StateFlow may skip some).
+    private val _receiverBlocks = MutableSharedFlow<ByteArray>(extraBufferCapacity = 256)
+    val receiverBlocks: SharedFlow<ByteArray> = _receiverBlocks.asSharedFlow()
 
     @get:SuppressLint("WrongConstant")
     private val manager: Any? by lazy {
@@ -50,7 +57,10 @@ class ReceiverDataChannel @Inject constructor(
         return try {
             val stub = object : IReceiverDataCallback.Stub() {
                 override fun onReceiverCallback(data: ByteArray?) {
-                    if (data != null) _receiverData.value = data
+                    if (data != null) {
+                        _receiverData.value = data
+                        _receiverBlocks.tryEmit(data)
+                    }
                 }
             }
             if (!invoke("registerCallback", stub)) {

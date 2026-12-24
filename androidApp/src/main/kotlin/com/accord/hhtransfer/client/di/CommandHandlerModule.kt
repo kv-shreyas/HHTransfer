@@ -12,6 +12,7 @@ import com.accord.hhtransfer.client.data.usb.command.handlers.ReceiveDirHandler
 import com.accord.hhtransfer.client.data.usb.command.handlers.ReceiveFileHandler
 import com.accord.hhtransfer.client.data.usb.command.handlers.RenameHandler
 import com.accord.hhtransfer.client.data.usb.command.handlers.SetDeviceIdHandler
+import com.accord.hhtransfer.client.data.usb.command.handlers.GetDeviceInfoHandler
 import com.accord.hhtransfer.client.data.usb.command.handlers.GetPackageInfoHandler
 import com.accord.hhtransfer.client.data.usb.command.handlers.UpdateFirmwareHandler
 import com.accord.hhtransfer.client.data.usb.command.handlers.StartFirmwareUpdateHandler
@@ -78,6 +79,10 @@ abstract class CommandHandlerModule {
     @Binds
     @IntoSet
     abstract fun bindGetPackageInfoHandler(impl: GetPackageInfoHandler): ICommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindGetDeviceInfoHandler(impl: GetDeviceInfoHandler): ICommandHandler
 
     @Binds
     @IntoSet

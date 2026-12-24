@@ -104,4 +104,11 @@ object AppCommandIds {
 
     /** Restart the phone (to boot into an applied OS update). Answers first, then restarts. */
     const val CMD_REBOOT: Byte = 0x19
+
+    /**
+     * The handheld's details, as SmartNav's About screen shows them: SmartNav's version, the OS
+     * version, the receiver firmware version, the serial number, and the battery. No request
+     * payload; reply [DeviceInfoCommandCodec]. Can take about 2 s while the receiver answers.
+     */
+    const val CMD_GET_DEVICE_INFO: Byte = 0x1A
 }

@@ -55,8 +55,9 @@ import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseUiState
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesUiState
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceInfoViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceStorageViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
-import com.accord.hhtransfer.presentation.smartnav.DeviceStorage
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.common_dismiss
 import com.accord.hhtransfer.resources.count_phone
@@ -101,23 +102,23 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * Device management opens on two cards: This Computer (the work directory) and Connected devices (the
  * phones). Each opens a screen with SmartNav's database and folders, with add, edit and delete; a phone
- * also has a Storage tab, with how much of it SmartNav takes.
+ * also has Info: its versions, serial and battery, and how much of it SmartNav takes.
  */
 @Composable
 internal fun DeviceManagementPage(
     database: DeviceDatabaseViewModel,
     files: DeviceFilesViewModel,
+    deviceInfo: DeviceInfoViewModel,
+    deviceStorage: DeviceStorageViewModel,
     workDirectory: String,
     formatter: DisplayFormatter,
-    /** Each phone's storage as last read, by device ID. */
-    storage: Map<String, DeviceStorage>,
-    isCalculatingStorage: Boolean,
-    onCalculateStorage: (deviceId: String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val dbState by database.state.collectAsState()
     val fileState by files.state.collectAsState()
+    val infoState by deviceInfo.state.collectAsState()
+    val storageState by deviceStorage.state.collectAsState()
     var screen by remember { mutableStateOf(DeviceScreen.Home) }
     var tab by remember { mutableStateOf(DeviceManagementTab.Database) }
     // Back leaves This Computer or Connected devices for the two cards; from the cards the page goes back.
@@ -161,9 +162,9 @@ internal fun DeviceManagementPage(
                         Icons.Outlined.Computer, HHTheme.colors.info, stringResource(Res.string.devices_computer),
                         stringResource(Res.string.devices_edits_saved_straight_away),
                     ) { screen = DeviceScreen.Home }
-                    // This Computer has no Storage tab; coming back from a phone's, show its database.
+                    // This Computer has no Info tab; coming back from a phone's, show its database.
                     val shown = if (tab.phoneOnly) DeviceManagementTab.Database else tab
-                    ManagementTabs(shown, { tab = it }, dbState, fileState, database, files, formatter, phone = null)
+                    ManagementTabs(shown, { tab = it }, dbState, fileState, database, files, formatter, storage = null, info = null)
                 }
                 DeviceScreen.ConnectedDevices -> CompositionLocalProvider(LocalBackLabel provides stringResource(Res.string.devices_device_management)) {
                     PageHeading(
@@ -180,14 +181,13 @@ internal fun DeviceManagementPage(
                         else -> {
                             val id = (dbState.source as DataSource.Phone).deviceId
                             val label = dbState.devices.firstOrNull { it.id == id }?.label ?: dbState.phoneLabel.orEmpty()
-                            val phone = PhoneStorage(
-                                label = label,
-                                storage = storage[id],
-                                calculating = isCalculatingStorage,
-                                // A phone that has been unplugged can't be read.
-                                onCalculate = if (dbState.devices.any { it.id == id }) ({ onCalculateStorage(id) }) else null,
-                            )
-                            ManagementTabs(tab, { tab = it }, dbState, fileState, database, files, formatter, phone)
+                            // A phone that has been unplugged can't be read.
+                            val connected = dbState.devices.any { it.id == id }
+                            val phoneStorage = PhoneStorage(label, storageState.phones[id], onCalculate = if (connected) ({ deviceStorage.calculate(id) }) else null)
+                            val info = PhoneInfo(label, infoState.phones[id], onRefresh = if (connected) ({ deviceInfo.refresh(id) }) else null)
+                            // Read the first time the Info tab shows this phone.
+                            if (tab == DeviceManagementTab.Info && connected) LaunchedEffect(id) { deviceInfo.load(id) }
+                            ManagementTabs(tab, { tab = it }, dbState, fileState, database, files, formatter, phoneStorage, info)
                         }
                     }
                 }
@@ -321,8 +321,8 @@ private fun PhoneChip(label: String, connected: Boolean, selected: Boolean, onCl
 }
 
 /**
- * Database and Files (and Storage, for a [phone]), with the banners of whichever is showing. Storage
- * has no banners of its own.
+ * Database and Files (and Info, for a phone), with the banners of whichever is showing. Info has no
+ * banners of its own.
  */
 @Composable
 private fun ColumnScope.ManagementTabs(
@@ -333,9 +333,10 @@ private fun ColumnScope.ManagementTabs(
     database: DeviceDatabaseViewModel,
     files: DeviceFilesViewModel,
     formatter: DisplayFormatter,
-    phone: PhoneStorage?,
+    storage: PhoneStorage?,
+    info: PhoneInfo?,
 ) {
-    val tabs = DeviceManagementTab.entries.filter { phone != null || !it.phoneOnly }
+    val tabs = DeviceManagementTab.entries.filter { info != null || !it.phoneOnly }
     SingleChoiceSegmentedButtonRow {
         tabs.forEachIndexed { i, item ->
             SegmentedButton(
@@ -346,7 +347,7 @@ private fun ColumnScope.ManagementTabs(
             ) { Text(stringResource(item.title), style = MaterialTheme.typography.labelLarge) }
         }
     }
-    if (tab != DeviceManagementTab.Storage) {
+    if (tab == DeviceManagementTab.Database || tab == DeviceManagementTab.Files) {
         val onDatabase = tab == DeviceManagementTab.Database
         val dismiss = if (onDatabase) database::dismissMessage else files::dismissMessage
         (if (onDatabase) dbState.error else fileState.error)?.let { ErrorBanner(it.asString(), onDismiss = dismiss) }
@@ -357,9 +358,7 @@ private fun ColumnScope.ManagementTabs(
         when (tab) {
             DeviceManagementTab.Database -> DatabaseTab(dbState, database, formatter)
             DeviceManagementTab.Files -> FilesTab(fileState, files, formatter)
-            DeviceManagementTab.Storage -> phone?.let {
-                StorageTab(it.label, it.storage, it.calculating, onCalculate = { it.onCalculate?.invoke() }, formatter, canCalculate = it.onCalculate != null)
-            }
+            DeviceManagementTab.Info -> if (info != null && storage != null) DeviceInfoTab(info, storage, formatter)
         }
     }
 }

@@ -5,17 +5,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Folder
@@ -40,7 +37,6 @@ import androidx.compose.ui.unit.sp
 import com.accord.hhtransfer.domain.model.StorageReport
 import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
-import com.accord.hhtransfer.presentation.smartnav.DeviceStorage
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.devices_0_b_128_gb
 import com.accord.hhtransfer.resources.devices_0_b_128_gb_used
@@ -62,7 +58,6 @@ import com.accord.hhtransfer.resources.devices_smartnav_root_has_no_folders
 import com.accord.hhtransfer.resources.devices_storage_description
 import com.accord.hhtransfer.resources.devices_total_device_storage
 import com.accord.hhtransfer.ui.components.describedAs
-import com.accord.hhtransfer.ui.smartnav.common.CardHeader
 import com.accord.hhtransfer.ui.smartnav.common.Muted
 import com.accord.hhtransfer.ui.smartnav.common.SecondaryButton
 import com.accord.hhtransfer.ui.smartnav.common.Tile
@@ -70,61 +65,58 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * How much of the chosen phone SmartNav takes: the total against the phone's 128 GB, and each folder.
- * It isn't read until asked, since walking the folders over USB can take a while; what was last read for
- * each phone is kept while the app runs.
+ * The Info tab's storage section: how much of the chosen phone SmartNav takes, the total against the
+ * phone's 128 GB, and each folder. It isn't read until asked, since walking the folders over USB can
+ * take a while; what was last read for each phone is kept while the app runs, and stays shown (but
+ * can't be read again) once the phone is unplugged.
  */
 @Composable
-internal fun StorageTab(
-    deviceLabel: String,
-    storage: DeviceStorage?,
-    calculating: Boolean,
-    onCalculate: () -> Unit,
-    formatter: DisplayFormatter,
-    /** False once the phone is unplugged: what was read stays, but it can't be read again. */
-    canCalculate: Boolean = true,
-) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        CardHeader(stringResource(Res.string.devices_device_storage), stringResource(Res.string.devices_128_gb_total, deviceLabel)) {
+internal fun StorageSection(phone: PhoneStorage, formatter: DisplayFormatter) {
+    val storage = phone.state
+    val calculating = storage?.isCalculating == true
+    InfoSection(
+        stringResource(Res.string.devices_device_storage),
+        actions = {
             SecondaryButton(
-                if (storage == null) stringResource(Res.string.devices_calculate) else stringResource(Res.string.devices_recalculate),
-                onCalculate,
-                enabled = canCalculate && !calculating,
+                if (storage?.report == null) stringResource(Res.string.devices_calculate) else stringResource(Res.string.devices_recalculate),
+                { phone.onCalculate?.invoke() },
+                enabled = phone.onCalculate != null && !calculating,
                 icon = Icons.Outlined.Refresh,
             )
-        }
-        if (calculating) LinearProgressIndicator(Modifier.fillMaxWidth())
-        val report = storage?.report
-        when {
-            storage == null -> if (!calculating) {
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Tile(Icons.Outlined.Storage, HHTheme.colors.logsTile, size = 44.dp)
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(stringResource(Res.string.devices_0_b_128_gb), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Muted(stringResource(Res.string.devices_not_calculated_yet_can_take))
+        },
+    ) {
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Muted(stringResource(Res.string.devices_128_gb_total, phone.label))
+            if (calculating) LinearProgressIndicator(Modifier.fillMaxWidth())
+            val report = storage?.report
+            when {
+                report == null && storage?.error == null -> if (!calculating) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Tile(Icons.Outlined.Storage, HHTheme.colors.logsTile, size = 44.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stringResource(Res.string.devices_0_b_128_gb), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Muted(stringResource(Res.string.devices_not_calculated_yet_can_take))
+                        }
                     }
                 }
-            }
-            report == null -> Text(
-                stringResource(Res.string.devices_couldnt_read_device, storage.error?.asString().orEmpty()),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
-            report.folders.isEmpty() && report.totalBytes == 0L -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(Res.string.devices_0_b_128_gb_used_2), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Muted("· " + stringResource(Res.string.devices_0_b_128_gb_used))
+                report == null -> Text(
+                    stringResource(Res.string.devices_couldnt_read_device, storage?.error?.asString().orEmpty()),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                report.folders.isEmpty() && report.totalBytes == 0L -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(Res.string.devices_0_b_128_gb_used_2), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Muted("· " + stringResource(Res.string.devices_0_b_128_gb_used))
+                    }
+                    Muted(stringResource(Res.string.devices_smartnav_root_has_no_folders))
                 }
-                Muted(stringResource(Res.string.devices_smartnav_root_has_no_folders))
+                else -> StorageBreakdown(report, formatter)
             }
-            else -> StorageBreakdown(report, formatter)
         }
     }
 }

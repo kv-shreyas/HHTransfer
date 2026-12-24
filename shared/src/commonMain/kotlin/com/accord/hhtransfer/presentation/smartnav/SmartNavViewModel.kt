@@ -13,14 +13,48 @@ import com.accord.hhtransfer.domain.model.SmartNavPackage
 import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UploadItem
 import com.accord.hhtransfer.domain.model.UsbDevice
-import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.labelRes
+import com.accord.hhtransfer.presentation.common.plus
+import com.accord.hhtransfer.presentation.common.titleRes
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.toUiTextOrNull
+import com.accord.hhtransfer.presentation.common.uiPlural
+import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.transfer.TransferItem
 import com.accord.hhtransfer.presentation.transfer.TransferScheduler
 import com.accord.hhtransfer.presentation.transfer.TransferStatus
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.count_device
+import com.accord.hhtransfer.resources.count_folder
+import com.accord.hhtransfer.resources.count_map_set
+import com.accord.hhtransfer.resources.count_package
+import com.accord.hhtransfer.resources.count_password
+import com.accord.hhtransfer.resources.smartnav_action_clone
+import com.accord.hhtransfer.resources.smartnav_action_map_upload
+import com.accord.hhtransfer.resources.smartnav_base_ready
+import com.accord.hhtransfer.resources.smartnav_couldnt_check_device
+import com.accord.hhtransfer.resources.smartnav_couldnt_check_maps
+import com.accord.hhtransfer.resources.smartnav_dry_run_found
+import com.accord.hhtransfer.resources.smartnav_dry_run_none
+import com.accord.hhtransfer.resources.smartnav_enter_value
+import com.accord.hhtransfer.resources.smartnav_logs_queued
+import com.accord.hhtransfer.resources.smartnav_nothing_staged
+import com.accord.hhtransfer.resources.smartnav_nothing_to_upload
+import com.accord.hhtransfer.resources.smartnav_queued_note
+import com.accord.hhtransfer.resources.smartnav_sending_to
+import com.accord.hhtransfer.resources.smartnav_staged
+import com.accord.hhtransfer.resources.smartnav_summary_cloning
+import com.accord.hhtransfer.resources.smartnav_summary_pushing
+import com.accord.hhtransfer.resources.smartnav_summary_uploading
+import com.accord.hhtransfer.resources.smartnav_summary_writing
+import com.accord.hhtransfer.resources.smartnav_uploads_queued
+import com.accord.hhtransfer.resources.smartnav_uploads_queued_across
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -29,41 +63,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.accord.hhtransfer.presentation.common.UiText
-import com.accord.hhtransfer.presentation.common.uiText
-import com.accord.hhtransfer.presentation.common.uiPlural
-import com.accord.hhtransfer.presentation.common.plus
-import com.accord.hhtransfer.presentation.common.toUiText
-import com.accord.hhtransfer.presentation.common.toUiTextOrNull
-import com.accord.hhtransfer.presentation.common.labelRes
-import com.accord.hhtransfer.presentation.common.titleRes
 import org.jetbrains.compose.resources.StringResource
-import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.smartnav_action_clone
-import com.accord.hhtransfer.resources.smartnav_action_map_upload
-import com.accord.hhtransfer.resources.smartnav_summary_cloning
-import com.accord.hhtransfer.resources.smartnav_summary_uploading
-import com.accord.hhtransfer.resources.smartnav_summary_pushing
-import com.accord.hhtransfer.resources.smartnav_summary_writing
-import com.accord.hhtransfer.resources.smartnav_couldnt_check_maps
-import com.accord.hhtransfer.resources.smartnav_couldnt_check_device
-import com.accord.hhtransfer.resources.smartnav_nothing_staged
-import com.accord.hhtransfer.resources.smartnav_enter_value
-import com.accord.hhtransfer.resources.smartnav_logs_queued
-import com.accord.hhtransfer.resources.smartnav_base_ready
-import com.accord.hhtransfer.resources.smartnav_staged
-import com.accord.hhtransfer.resources.smartnav_queued_note
-import com.accord.hhtransfer.resources.smartnav_dry_run_none
-import com.accord.hhtransfer.resources.smartnav_dry_run_found
-import com.accord.hhtransfer.resources.smartnav_sending_to
-import com.accord.hhtransfer.resources.smartnav_nothing_to_upload
-import com.accord.hhtransfer.resources.smartnav_uploads_queued_across
-import com.accord.hhtransfer.resources.smartnav_uploads_queued
-import com.accord.hhtransfer.resources.count_folder
-import com.accord.hhtransfer.resources.count_map_set
-import com.accord.hhtransfer.resources.count_package
-import com.accord.hhtransfer.resources.count_password
-import com.accord.hhtransfer.resources.count_device
 
 class SmartNavViewModel(
     initialWorkspace: String,
@@ -72,7 +72,7 @@ class SmartNavViewModel(
     private val calculateStorage: CalculateRemoteStorageUseCase,
     private val pathPicker: LocalPathPicker,
     private val transfers: TransferScheduler,
-    connections: ConnectionRepository,
+    observeConnectedPhones: ObserveConnectedPhonesUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SmartNavUiState(workspacePath = initialWorkspace))
@@ -95,7 +95,7 @@ class SmartNavViewModel(
     init {
         reloadWorkspace(selectAll = true)
         viewModelScope.launch {
-            connections.devices.collect { all -> onDevicesChanged(all.filter { it.isConnected }) }
+            observeConnectedPhones().collect(::onDevicesChanged)
         }
         viewModelScope.launch {
             transfers.items.collect { items -> onTransfersChanged(items) }
@@ -121,7 +121,6 @@ class SmartNavViewModel(
             it.copy(
                 devices = connected,
                 targetDeviceIds = (it.targetDeviceIds intersect ids) + newlySeen,
-                storage = it.storage.filterKeys { id -> id in ids },
             )
         }
     }
@@ -304,21 +303,6 @@ class SmartNavViewModel(
             }
             recordRun(SmartNavTask.Logs, ids)
             _state.update { it.copy(message = uiText(Res.string.smartnav_logs_queued, uiText(log.titleRes), devicesLabel(targets.size))) }
-        }
-    }
-
-    /**
-     * Reads how much of [deviceId]'s storage SmartNav takes, for Device management's Storage tab. Other
-     * phones' results are kept, so switching between phones shows what was last read for each.
-     */
-    fun calculateStorage(deviceId: String) {
-        val device = _state.value.devices.firstOrNull { it.id == deviceId } ?: return
-        if (_state.value.isCalculatingStorage) return
-        viewModelScope.launch {
-            _state.update { it.copy(isCalculatingStorage = true, message = null, error = null) }
-            val result = calculateStorage(device.id, SmartNavLayout.APP_ROOT)
-            val read = DeviceStorage(device.label, result.getOrNull(), result.exceptionOrNull().toUiTextOrNull())
-            _state.update { it.copy(storage = it.storage + (device.id to read), isCalculatingStorage = false) }
         }
     }
 

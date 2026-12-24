@@ -3,21 +3,28 @@ package com.accord.hhtransfer.presentation.connection
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.accord.hhtransfer.domain.model.UsbDevice
-import com.accord.hhtransfer.domain.repository.ConnectionRepository
+import com.accord.hhtransfer.domain.usecase.ConnectPhoneUseCase
+import com.accord.hhtransfer.domain.usecase.DisconnectPhoneUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveUsbDevicesUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class ConnectionViewModel(private val repository: ConnectionRepository) : ViewModel() {
+/** The phones on USB for the sidebar rail: which one is selected, and connecting and disconnecting them. */
+class ConnectionViewModel(
+    observeUsbDevices: ObserveUsbDevicesUseCase,
+    private val connectPhone: ConnectPhoneUseCase,
+    private val disconnectPhone: DisconnectPhoneUseCase,
+) : ViewModel() {
 
     private val _state = MutableStateFlow(ConnectionUiState())
     val state: StateFlow<ConnectionUiState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
-            repository.devices.collect { devices ->
+            observeUsbDevices().collect { devices ->
                 _state.update { current -> current.copy(devices = devices, selectedDeviceId = pickSelection(current, devices)) }
             }
         }
@@ -28,14 +35,15 @@ class ConnectionViewModel(private val repository: ConnectionRepository) : ViewMo
     fun connect(deviceId: String) {
         val device = _state.value.devices.firstOrNull { it.id == deviceId } ?: return
         if (device.isConnected) return
+        // The first phone connected becomes the one Files and Commands work on.
         if (_state.value.activeDevice == null) selectDevice(deviceId)
-        viewModelScope.launch { repository.connect(deviceId) }
+        viewModelScope.launch { connectPhone(deviceId) }
     }
 
     fun connectAll() = _state.value.devices.filterNot { it.isConnected }.forEach { connect(it.id) }
 
     fun disconnect(deviceId: String) {
-        viewModelScope.launch { repository.disconnect(deviceId) }
+        viewModelScope.launch { disconnectPhone(deviceId) }
     }
 
     // Keep the user's choice while that phone is plugged in. Otherwise prefer one that is connected,

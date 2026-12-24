@@ -10,7 +10,7 @@ import com.accord.hhtransfer.domain.model.LocalFile
 import com.accord.hhtransfer.domain.model.UpdateStep
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.repository.AppInstallRepository
-import com.accord.hhtransfer.domain.repository.ConnectionRepository
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateHHTransferOnTheGoUseCase
 import com.accord.hhtransfer.presentation.common.toUiText
 import com.accord.hhtransfer.presentation.common.uiText
@@ -39,7 +39,7 @@ class HHTransferUpdateViewModel(
     private val update: UpdateHHTransferOnTheGoUseCase,
     private val installs: AppInstallRepository,
     private val picker: LocalPathPicker,
-    connections: ConnectionRepository,
+    observeConnectedPhones: ObserveConnectedPhonesUseCase,
     private val logger: AppLogger = NoOpLogger,
     /** The Transfers screen's queue, to tell when a phone is busy; null leaves the check out. */
     private val transfers: TransferScheduler? = null,
@@ -49,7 +49,7 @@ class HHTransferUpdateViewModel(
     val state: StateFlow<HHTransferUpdateUiState> = _state.asStateFlow()
 
     init {
-        viewModelScope.launch { connections.devices.collect { all -> onDevicesChanged(all.filter { it.isConnected }) } }
+        viewModelScope.launch { observeConnectedPhones().collect(::onDevicesChanged) }
     }
 
     /** New phones are ticked and asked their version; a phone restarting mid-update is left alone. */

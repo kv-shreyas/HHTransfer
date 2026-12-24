@@ -11,10 +11,10 @@ import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UploadItem
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.model.ValidationProblem
-import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.repository.LocalFileRepository
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
 import com.accord.hhtransfer.presentation.common.UiText
 import com.accord.hhtransfer.presentation.common.toUiText
 import com.accord.hhtransfer.presentation.common.uiPlural
@@ -54,14 +54,14 @@ class DeviceFilesViewModel(
     private val remote: RemoteFileRepository,
     private val transfers: TransferScheduler,
     private val pathPicker: LocalPathPicker,
-    connections: ConnectionRepository,
+    observeConnectedPhones: ObserveConnectedPhonesUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DeviceFilesUiState())
     val state: StateFlow<DeviceFilesUiState> = _state.asStateFlow()
 
     init {
-        viewModelScope.launch { connections.devices.collect { all -> onDevicesChanged(all.filter { it.isConnected }) } }
+        viewModelScope.launch { observeConnectedPhones().collect(::onDevicesChanged) }
         viewModelScope.launch { transfers.items.collect(::onTransfersChanged) }
     }
 

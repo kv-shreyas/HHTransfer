@@ -4,45 +4,45 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.accord.hhtransfer.domain.model.DataSource
 import com.accord.hhtransfer.domain.model.DeviceDataLayout
+import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.IgrsZone
 import com.accord.hhtransfer.domain.model.NavRoute
 import com.accord.hhtransfer.domain.model.NavigationRules
 import com.accord.hhtransfer.domain.model.ProjectionZone
 import com.accord.hhtransfer.domain.model.RouteStop
 import com.accord.hhtransfer.domain.model.UsbDevice
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.Waypoint
 import com.accord.hhtransfer.domain.model.ZoneRules
-import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.repository.LocalFileRepository
 import com.accord.hhtransfer.domain.repository.NavigationDataRepository
 import com.accord.hhtransfer.domain.repository.SmartNavExtrasRepository
 import com.accord.hhtransfer.domain.usecase.FetchDeviceDatabaseUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
 import com.accord.hhtransfer.domain.usecase.SaveDeviceDatabaseUseCase
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.toUiTextOrNull
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.db_busy_creating
+import com.accord.hhtransfer.resources.db_busy_deleting
+import com.accord.hhtransfer.resources.db_busy_fetching
+import com.accord.hhtransfer.resources.db_busy_saving
+import com.accord.hhtransfer.resources.db_busy_saving_computer
+import com.accord.hhtransfer.resources.db_busy_saving_phone
+import com.accord.hhtransfer.resources.db_phone_disconnected
+import com.accord.hhtransfer.resources.db_routes_deleted_too
+import com.accord.hhtransfer.resources.db_routes_lose_point
+import com.accord.hhtransfer.resources.db_saved_computer
+import com.accord.hhtransfer.resources.db_saved_phone
+import com.accord.hhtransfer.resources.db_waypoints_kept
+import com.accord.hhtransfer.resources.db_zone_in_use
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.accord.hhtransfer.presentation.common.UiText
-import com.accord.hhtransfer.presentation.common.uiText
-import com.accord.hhtransfer.presentation.common.toUiText
-import com.accord.hhtransfer.presentation.common.toUiTextOrNull
-import com.accord.hhtransfer.domain.model.ValidationProblem
-import com.accord.hhtransfer.domain.model.HostError
-import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.db_phone_disconnected
-import com.accord.hhtransfer.resources.db_busy_creating
-import com.accord.hhtransfer.resources.db_busy_fetching
-import com.accord.hhtransfer.resources.db_busy_saving_computer
-import com.accord.hhtransfer.resources.db_saved_computer
-import com.accord.hhtransfer.resources.db_busy_saving_phone
-import com.accord.hhtransfer.resources.db_saved_phone
-import com.accord.hhtransfer.resources.db_busy_saving
-import com.accord.hhtransfer.resources.db_routes_lose_point
-import com.accord.hhtransfer.resources.db_routes_deleted_too
-import com.accord.hhtransfer.resources.db_waypoints_kept
-import com.accord.hhtransfer.resources.db_zone_in_use
-import com.accord.hhtransfer.resources.db_busy_deleting
 
 /**
  * Device management's database half: everything in smartnav.db, on this computer or on a phone.
@@ -61,7 +61,7 @@ class DeviceDatabaseViewModel(
     private val fetch: FetchDeviceDatabaseUseCase,
     private val save: SaveDeviceDatabaseUseCase,
     private val localFiles: LocalFileRepository,
-    connections: ConnectionRepository,
+    observeConnectedPhones: ObserveConnectedPhonesUseCase,
     private val cacheRoot: String,
     private val now: () -> Long = { 0L },
 ) : ViewModel() {
@@ -73,7 +73,7 @@ class DeviceDatabaseViewModel(
         viewModelScope.launch {
             // Whatever an earlier run fetched is stale: start with nothing.
             localFiles.delete(cacheRoot)
-            connections.devices.collect { all -> onDevicesChanged(all.filter { it.isConnected }) }
+            observeConnectedPhones().collect(::onDevicesChanged)
         }
     }
 

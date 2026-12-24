@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.domain.model.SmartNavLog
 import com.accord.hhtransfer.presentation.common.titleRes
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceStorageUiState
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
@@ -37,7 +38,14 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun LogsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, formatter: DisplayFormatter, onOverview: () -> Unit) {
+internal fun LogsPage(
+    state: SmartNavUiState,
+    /** Device management's storage reads, for each log folder's size. */
+    storage: DeviceStorageUiState,
+    viewModel: SmartNavViewModel,
+    formatter: DisplayFormatter,
+    onOverview: () -> Unit,
+) {
     PageHeading(
         Icons.AutoMirrored.Outlined.Article, HHTheme.colors.logsTile, stringResource(Res.string.overview_logs),
         null,
@@ -46,7 +54,7 @@ internal fun LogsPage(state: SmartNavUiState, viewModel: SmartNavViewModel, form
     if (state.targets.size > 1) InfoCallout(stringResource(Res.string.devices_logs_from_each_device_saved))
 
     // Each log's size, once its phone's storage has been read in Device management (only with one target).
-    val single = state.targets.singleOrNull()?.let { state.storage[it.id]?.report }
+    val single = state.targets.singleOrNull()?.let { storage.phones[it.id]?.report }
     Columns(minWidth = 320) {
         SmartNavLog.entries.map { log ->
             @Composable {

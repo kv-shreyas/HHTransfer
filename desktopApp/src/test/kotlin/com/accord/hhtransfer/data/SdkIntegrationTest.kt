@@ -9,6 +9,11 @@ import com.accord.hhtransfer.domain.model.InstalledApp
 import com.accord.hhtransfer.domain.model.FirmwareProgress
 import com.accord.hhtransfer.domain.model.InstallResult
 import com.accord.hhtransfer.data.repository.SdkAppInstallRepository
+import com.accord.hhtransfer.data.repository.SdkDeviceInfoRepository
+import com.accord.hhtransfer.domain.model.BatteryHealth
+import com.accord.hhtransfer.domain.model.BatteryInfo
+import com.accord.hhtransfer.domain.model.BatteryStatus
+import com.accord.hhtransfer.domain.model.PowerSource
 import com.accord.hhtransfer.data.repository.SdkFirmwareUpdateRepository
 import com.accord.hhtransfer.data.repository.SdkDeviceCommandRepository
 import com.accord.hhtransfer.data.repository.SdkFileTransferRepository
@@ -307,6 +312,26 @@ class SdkIntegrationTest {
         val request = TransferRequest.SendFile("/l/a", "/r", "a")
         val error = SdkFileTransferRepository { null }.execute("a", request) {}.exceptionOrNull()
         assertIs<HostError.NotConnected>(error)
+    }
+
+    @Test
+    fun deviceInfoIsDecodedAsThePhoneSendsIt() = runBlocking<Unit> {
+        // As the phone's DeviceInfoCommandCodec writes it; the serial couldn't be read (empty).
+        val strings = listOf("3.1.0", "SN.2026.06", "4.0.7", "").map { it.toByteArray() }
+        val reply = ByteBuffer.allocate(strings.sumOf { 4 + it.size } + 4 + 3 + 4).apply {
+            strings.forEach { putInt(it.size).put(it) }
+            putInt(82).put(1).put(2).put(1).putInt(10_000)
+        }.array()
+        var asked: Byte = 0
+        val client = object : FakeClient() {
+            override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? = reply.also { asked = commandId }
+        }
+        val info = SdkDeviceInfoRepository(client = { client }).deviceInfo("a").getOrThrow()
+        assertEquals(0x1A.toByte(), asked)
+        assertEquals("3.1.0", info.smartNavVersion)
+        assertEquals("4.0.7", info.firmwareVersion)
+        assertEquals(null, info.serialNumber)
+        assertEquals(BatteryInfo(82, BatteryStatus.Charging, PowerSource.Usb, BatteryHealth.Good, 10_000), info.battery)
     }
 
     @Test

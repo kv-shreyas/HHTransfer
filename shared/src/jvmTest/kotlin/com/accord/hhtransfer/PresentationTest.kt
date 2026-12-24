@@ -1,10 +1,5 @@
 package com.accord.hhtransfer
 
-import com.accord.hhtransfer.resources.error_not_connected
-import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.presentation.common.uiText
-import com.accord.hhtransfer.presentation.common.toUiText
-import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.ConnectionState
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.RemoteFile
@@ -12,21 +7,29 @@ import com.accord.hhtransfer.domain.model.RemotePath
 import com.accord.hhtransfer.domain.model.TransferProgress
 import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UsbDevice
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
-import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
 import com.accord.hhtransfer.domain.repository.DeviceCommandRepository
 import com.accord.hhtransfer.domain.repository.FileTransferRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
+import com.accord.hhtransfer.domain.usecase.ConnectPhoneUseCase
 import com.accord.hhtransfer.domain.usecase.CreateRemoteFolderUseCase
+import com.accord.hhtransfer.domain.usecase.DisconnectPhoneUseCase
 import com.accord.hhtransfer.domain.usecase.ListRemoteFilesUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveUsbDevicesUseCase
 import com.accord.hhtransfer.domain.usecase.RenameRemoteFileUseCase
 import com.accord.hhtransfer.domain.usecase.SendDeviceIdUseCase
 import com.accord.hhtransfer.presentation.command.CommandViewModel
+import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
 import com.accord.hhtransfer.presentation.port.LocalPath
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.transfer.TransferStatus
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.error_not_connected
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -224,9 +227,28 @@ class PresentationTest {
         assertEquals(TransferRequest.SendDirectory("/local/photos", "/root", "photos"), item.request)
     }
 
+    private fun connectionViewModel(connections: ConnectionRepository) = ConnectionViewModel(
+        ObserveUsbDevicesUseCase(connections), ConnectPhoneUseCase(connections), DisconnectPhoneUseCase(connections),
+    )
+
+    @Test
+    fun onlyAPluggedInPhoneThatIsNotConnectedIsConnected() = runTest {
+        val asked = mutableListOf<String>()
+        val connections = object : ConnectionRepository {
+            override val devices = MutableStateFlow(listOf(phone("a"), phone("b", connected = true)))
+            override suspend fun connect(deviceId: String) = Result.success(Unit).also { asked += deviceId }
+            override suspend fun disconnect(deviceId: String) = Unit
+        }
+        val connect = ConnectPhoneUseCase(connections)
+        connect("a")
+        connect("b") // already connected
+        connect("gone") // not plugged in
+        assertEquals(listOf("a"), asked)
+    }
+
     @Test
     fun aSingleDeviceIsSelectedAutomatically() = runTest {
-        val viewModel = ConnectionViewModel(FakeConnections(listOf(phone("usb-1"))))
+        val viewModel = connectionViewModel(FakeConnections(listOf(phone("usb-1"))))
         assertEquals("usb-1", viewModel.state.value.selectedDeviceId)
         assertEquals(null, viewModel.state.value.activeDevice)
     }
@@ -234,7 +256,7 @@ class PresentationTest {
     @Test
     fun selectionMovesToAConnectedDeviceAndStaysPutAfterThat() = runTest {
         val connections = FakeConnections(listOf(phone("a"), phone("b")))
-        val viewModel = ConnectionViewModel(connections)
+        val viewModel = connectionViewModel(connections)
         assertEquals(null, viewModel.state.value.selectedDeviceId)
 
         connections.devices.value = listOf(phone("a"), phone("b", connected = true))

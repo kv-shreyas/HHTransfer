@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceInfoViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceStorageViewModel
 import com.accord.hhtransfer.presentation.maps.CombineViewModel
 import com.accord.hhtransfer.presentation.maps.MapGenerationViewModel
 import com.accord.hhtransfer.presentation.maps.MapInfoViewModel
@@ -77,6 +79,8 @@ fun SmartNavScreen(
     appUpdates: AppUpdateViewModel,
     deviceDatabase: DeviceDatabaseViewModel,
     deviceFiles: DeviceFilesViewModel,
+    deviceInfo: DeviceInfoViewModel,
+    deviceStorage: DeviceStorageViewModel,
     formatter: DisplayFormatter,
     activeTransfers: Int,
     onOpenTransfers: () -> Unit,
@@ -86,6 +90,7 @@ fun SmartNavScreen(
     workDirectory: String,
 ) {
     val state by viewModel.state.collectAsState()
+    val storageState by deviceStorage.state.collectAsState()
     var page by remember { mutableStateOf(SmartNavPage.Overview) }
     // The pages passed through to get here, newest last, so Back returns to where you came from: Map
     // preview opened from Map generation goes back to it, not to Maps.
@@ -133,7 +138,7 @@ fun SmartNavScreen(
         // edge to edge, so it has no bar above it and scrolls by itself.
         if (page == SmartNavPage.Overview) {
             OverviewPage(
-                state, formatter, open, onOpenTransfers, navigationState, tracksState, onOpenSettings,
+                state, formatter, open, onOpenTransfers, navigationState, tracksState, storageState, onOpenSettings,
                 onToggleTarget = viewModel::toggleTarget,
                 onTickAll = viewModel::selectAllTargets,
                 onUntickAll = viewModel::clearTargets,
@@ -173,10 +178,7 @@ fun SmartNavScreen(
         }
         if (page == SmartNavPage.DeviceManagement) {
             DeviceManagementPage(
-                deviceDatabase, deviceFiles, workDirectory, formatter,
-                storage = state.storage,
-                isCalculatingStorage = state.isCalculatingStorage,
-                onCalculateStorage = viewModel::calculateStorage,
+                deviceDatabase, deviceFiles, deviceInfo, deviceStorage, workDirectory, formatter,
                 onBack = back,
                 modifier = Modifier.weight(1f),
             )
@@ -209,7 +211,7 @@ fun SmartNavScreen(
                     SmartNavPage.MapTransfer -> MapTransferPage(state, viewModel, formatter, back, onOpenTransfers)
                     SmartNavPage.Credentials -> CredentialsPage(state, viewModel, back, onOpenTransfers)
                     SmartNavPage.Updates -> UpdatesPage(state, viewModel, appUpdates, formatter, back)
-                    SmartNavPage.Logs -> LogsPage(state, viewModel, formatter, back)
+                    SmartNavPage.Logs -> LogsPage(state, storageState, viewModel, formatter, back)
                 }
                 }
             }

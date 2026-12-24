@@ -35,6 +35,8 @@ import com.accord.hhtransfer.presentation.command.CommandViewModel
 import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceInfoViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceStorageViewModel
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
 import com.accord.hhtransfer.presentation.maps.CombineViewModel
 import com.accord.hhtransfer.presentation.maps.MapGenerationViewModel
@@ -101,6 +103,8 @@ fun App(
     settingsViewModel: SettingsViewModel,
     deviceDatabaseViewModel: DeviceDatabaseViewModel,
     deviceFilesViewModel: DeviceFilesViewModel,
+    deviceInfoViewModel: DeviceInfoViewModel,
+    deviceStorageViewModel: DeviceStorageViewModel,
     hhTransferUpdateViewModel: HHTransferUpdateViewModel,
     flashStationViewModel: FlashStationViewModel,
     formatter: DisplayFormatter,
@@ -256,6 +260,8 @@ fun App(
                                                 appUpdateViewModel,
                                                 deviceDatabaseViewModel,
                                                 deviceFilesViewModel,
+                                                deviceInfoViewModel,
+                                                deviceStorageViewModel,
                                                 formatter,
                                                 activeTransfers = activeTransfers,
                                                 onOpenTransfers = { navigate(Destination.Transfers) },

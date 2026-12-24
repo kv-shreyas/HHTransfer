@@ -34,6 +34,7 @@
     <string name="input_os_update_pending_restart">An OS update is already applied on this phone and waits for a restart. Restart it first.</string>
     <string name="input_phone_app_too_old_os">The HHTransfer app on this phone doesn't support OS Update on the Go. Update HHTransfer first (Settings → HHTransfer on the phones).</string>
     <string name="input_phone_app_too_old_updates">The HHTransfer app on this phone doesn't support Update on the Go. Install its latest version on the phone first.</string>
+    <string name="input_phone_app_too_old_device_info">The HHTransfer app on this phone can't report its device details. Install its latest version on the phone first.</string>
     <string name="input_self_update_no_reconnect">The update was sent and HHTransfer was told to install it, but it hasn't reconnected. Open HHTransfer on the phone, or plug the cable in again, then check the version.</string>
     <string name="input_self_update_not_installed">HHTransfer came back as %1$s (%2$s), so the update wasn't installed. The phone's own log (usb_transfer_debug.log in Downloads) says why.</string>
     <string name="input_combine_no_tiles_area">The area chosen has none of the raster maps' tiles at the zoom levels chosen. Move it over the maps.</string>

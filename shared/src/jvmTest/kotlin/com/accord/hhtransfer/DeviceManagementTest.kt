@@ -4,6 +4,7 @@ import com.accord.hhtransfer.domain.model.ConnectionState
 import com.accord.hhtransfer.domain.model.DataSource
 import com.accord.hhtransfer.domain.model.DeviceDataLayout
 import com.accord.hhtransfer.domain.model.FileEntry
+import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.IgrsZone
 import com.accord.hhtransfer.domain.model.LocalFile
 import com.accord.hhtransfer.domain.model.LocalFolder
@@ -18,6 +19,7 @@ import com.accord.hhtransfer.domain.model.SmartNavLayout
 import com.accord.hhtransfer.domain.model.TransferProgress
 import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UsbDevice
+import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.Waypoint
 import com.accord.hhtransfer.domain.model.WorkspaceFile
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
@@ -28,8 +30,11 @@ import com.accord.hhtransfer.domain.repository.NavigationDataRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import com.accord.hhtransfer.domain.repository.SmartNavExtrasRepository
 import com.accord.hhtransfer.domain.usecase.FetchDeviceDatabaseUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
 import com.accord.hhtransfer.domain.usecase.PushNavigationDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.SaveDeviceDatabaseUseCase
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.presentation.devicemanagement.DatabaseCategory
 import com.accord.hhtransfer.presentation.devicemanagement.DatabaseConfirmation
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
@@ -41,6 +46,8 @@ import com.accord.hhtransfer.presentation.port.LocalPath
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.transfer.TransferItem
 import com.accord.hhtransfer.presentation.transfer.TransferScheduler
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.files_work_directory
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -56,12 +63,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import com.accord.hhtransfer.domain.model.ValidationProblem
-import com.accord.hhtransfer.domain.model.HostError
-import com.accord.hhtransfer.presentation.common.UiText
-import com.accord.hhtransfer.presentation.common.uiText
-import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.files_work_directory
 
 /** Databases by path, in memory: enough of SQLite's behaviour for the screen's logic. */
 private class MemoryDatabases : NavigationDataRepository, SmartNavExtrasRepository {
@@ -215,7 +216,7 @@ class DeviceManagementTest {
     private fun databaseViewModel(): DeviceDatabaseViewModel {
         val push = PushNavigationDatabaseUseCase(databases, phone, phone)
         return DeviceDatabaseViewModel(
-            databases, databases, FetchDeviceDatabaseUseCase(phone, localFiles), SaveDeviceDatabaseUseCase(push), localFiles, phones, cache, now = { 42 },
+            databases, databases, FetchDeviceDatabaseUseCase(phone, localFiles), SaveDeviceDatabaseUseCase(push), localFiles, ObserveConnectedPhonesUseCase(phones), cache, now = { 42 },
         ).also { it.setWorkDirectory(ws) }
     }
 
@@ -347,7 +348,7 @@ class DeviceManagementTest {
 
     private val queue = QueueRecorder()
 
-    private fun filesViewModel() = DeviceFilesViewModel(localFiles, FolderReader(), phone, queue, NoPathPicker, phones).also { it.setWorkDirectory(ws) }
+    private fun filesViewModel() = DeviceFilesViewModel(localFiles, FolderReader(), phone, queue, NoPathPicker, ObserveConnectedPhonesUseCase(phones)).also { it.setWorkDirectory(ws) }
 
     @Test
     fun browsingStaysInsideTheRoot() {

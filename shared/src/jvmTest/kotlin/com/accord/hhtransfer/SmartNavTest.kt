@@ -1,6 +1,5 @@
 package com.accord.hhtransfer
 
-import com.accord.hhtransfer.presentation.common.asUiText
 import com.accord.hhtransfer.domain.model.ConnectionState
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.LocalFile
@@ -23,17 +22,30 @@ import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.asUiText
+import com.accord.hhtransfer.presentation.common.uiPlural
+import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.presentation.port.LocalPath
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.smartnav.ConflictChoice
 import com.accord.hhtransfer.presentation.smartnav.MapPresence
 import com.accord.hhtransfer.presentation.smartnav.SmartNavConfirmation
 import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
+import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.smartnav.TaskState
 import com.accord.hhtransfer.presentation.transfer.TransferItem
 import com.accord.hhtransfer.presentation.transfer.TransferScheduler
 import com.accord.hhtransfer.presentation.transfer.TransferStatus
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.count_device
+import com.accord.hhtransfer.resources.credential_password
+import com.accord.hhtransfer.resources.smartnav_action_map_upload
+import com.accord.hhtransfer.resources.smartnav_dry_run_found
+import com.accord.hhtransfer.resources.smartnav_enter_value
+import com.accord.hhtransfer.resources.smartnav_nothing_staged
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -41,7 +53,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,17 +60,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import com.accord.hhtransfer.presentation.common.UiText
-import com.accord.hhtransfer.resources.count_device
-import com.accord.hhtransfer.resources.smartnav_dry_run_found
-import com.accord.hhtransfer.presentation.common.uiPlural
-import com.accord.hhtransfer.presentation.common.uiText
-import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.smartnav_enter_value
-import com.accord.hhtransfer.resources.credential_password
-import com.accord.hhtransfer.resources.error_connection_lost
-import com.accord.hhtransfer.resources.smartnav_nothing_staged
-import com.accord.hhtransfer.resources.smartnav_action_map_upload
 
 private const val ROOT = SmartNavLayout.APP_ROOT
 
@@ -162,7 +162,7 @@ class SmartNavTest {
         connections: SmartNavConnections = SmartNavConnections("a"),
     ) = SmartNavViewModel(
         "/ws", workspace, FindRemoteConflictsUseCase(devices), CalculateRemoteStorageUseCase(devices),
-        FolderPicker(), scheduler, connections,
+        FolderPicker(), scheduler, ObserveConnectedPhonesUseCase(connections),
     )
 
     @Test
@@ -373,21 +373,6 @@ class SmartNavTest {
         val report = CalculateRemoteStorageUseCase(FakeDevices(mapOf("a" to tree)))("a", ROOT).getOrThrow()
         assertEquals(listOf("maps" to 500L, "password" to 7L), report.folders.map { it.name to it.sizeBytes })
         assertEquals(512L, report.totalBytes)
-    }
-
-    @Test
-    fun storageIsReportedPerDeviceIncludingOnesThatFail() = runTest {
-        val devices = FakeDevices(mapOf("a" to mapOf(ROOT to listOf(remote(ROOT, "f.txt", 9))))).apply {
-            failing["b"] = HostError.ConnectionLost()
-        }
-        val vm = viewModel(devices, FakeWorkspace(), RecordingScheduler(), SmartNavConnections("a", "b"))
-        // Read one phone, then the other: the first one's result is kept.
-        vm.calculateStorage("a")
-        vm.calculateStorage("b")
-        val storage = vm.state.value.storage
-        assertEquals(9L, storage.getValue("a").report!!.totalBytes)
-        assertNull(storage.getValue("b").report)
-        assertEquals(uiText(Res.string.error_connection_lost), storage.getValue("b").error)
     }
 
     @Test

@@ -35,6 +35,7 @@ import com.accord.hhtransfer.resources.input_not_mapsforge_detail
 import com.accord.hhtransfer.resources.input_not_mbtiles
 import com.accord.hhtransfer.resources.input_os_update_pending_restart
 import com.accord.hhtransfer.resources.input_phone_app_too_old_os
+import com.accord.hhtransfer.resources.input_phone_app_too_old_device_info
 import com.accord.hhtransfer.resources.input_phone_app_too_old_updates
 import com.accord.hhtransfer.resources.input_phone_db_fetch_failed
 import com.accord.hhtransfer.resources.input_phone_db_merge_failed
@@ -143,6 +144,7 @@ fun ValidationProblem.toUiText(): UiText = when (this) {
     ValidationProblem.OsUpdatePendingRestart -> uiText(Res.string.input_os_update_pending_restart)
     ValidationProblem.PhoneAppTooOldForOsUpdate -> uiText(Res.string.input_phone_app_too_old_os)
     ValidationProblem.PhoneAppTooOldForUpdates -> uiText(Res.string.input_phone_app_too_old_updates)
+    ValidationProblem.PhoneAppTooOldForDeviceInfo -> uiText(Res.string.input_phone_app_too_old_device_info)
     ValidationProblem.SelfUpdateNoReconnect -> uiText(Res.string.input_self_update_no_reconnect)
     is ValidationProblem.SelfUpdateNotInstalled -> if (expectedName == null) uiText(Res.string.input_self_update_not_installed, versionName, versionCode) else uiText(Res.string.input_self_update_not_installed_expected, versionName, versionCode, expectedName, expectedCode ?: "")
     ValidationProblem.CombineNoTilesInArea -> uiText(Res.string.input_combine_no_tiles_area)

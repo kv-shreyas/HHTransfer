@@ -100,6 +100,7 @@ import androidx.compose.ui.unit.sp
 import com.accord.hhtransfer.domain.model.SmartNavCredential
 import com.accord.hhtransfer.domain.model.SmartNavPackage
 import com.accord.hhtransfer.domain.model.UsbDevice
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceStorageUiState
 import com.accord.hhtransfer.presentation.navigation.NavigationUiState
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
@@ -241,6 +242,8 @@ internal fun OverviewPage(
     onOpenTransfers: () -> Unit,
     navigation: NavigationUiState,
     tracks: TracksUiState,
+    /** Device management's storage reads, for the Device tile. */
+    storage: DeviceStorageUiState,
     onOpenSettings: () -> Unit,
     onToggleTarget: (String) -> Unit,
     onTickAll: () -> Unit,
@@ -266,7 +269,7 @@ internal fun OverviewPage(
                         Row(Modifier.weight(1.35f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GAP)) {
                             prepareTiles(state, formatter, open).forEach { PrepareTile(it, heading, Modifier.weight(1f).fillMaxHeight()) }
                         }
-                        NavigationAndTools(state, formatter, navigation, tracks, open, Modifier.weight(1f).fillMaxWidth())
+                        NavigationAndTools(state, formatter, navigation, tracks, storage, open, Modifier.weight(1f).fillMaxWidth())
                         TransfersAndActivity(state, activeTransfers, onOpenTransfers)
                     }
                 }
@@ -802,6 +805,7 @@ private fun NavigationAndTools(
     formatter: DisplayFormatter,
     navigation: NavigationUiState,
     tracks: TracksUiState,
+    storage: DeviceStorageUiState,
     open: (SmartNavPage) -> Unit,
     modifier: Modifier,
 ) {
@@ -839,7 +843,7 @@ private fun NavigationAndTools(
         ) { open(SmartNavPage.Tracks) },
     )
     // Storage is read per phone in Device management; with one phone read, the tile shows what it uses.
-    val used = state.storage.values.mapNotNull { it.report }.singleOrNull()?.totalBytes
+    val used = storage.singleUsedBytes
     val logs = state.task(SmartNavTask.Logs)
     val toolTiles = listOf(
         NavTileData(

@@ -19,6 +19,10 @@
 
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- The hardware serial for Device info, when SmartNav has no deviceID.txt; granted by the platform key. -->
+    <uses-permission
+        android:name="android.permission.READ_PRIVILEGED_PHONE_STATE"
+        tools:ignore="ProtectedPermissions" />
     <!-- Granted because release builds are signed with the handheld's platform key (SQT-APK-Signer):
          lets "Update on the Go" install SmartNav updates with no prompt on the phone. -->
     <uses-permission

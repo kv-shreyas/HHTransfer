@@ -1,117 +1,125 @@
 package com.accord.hhtransfer.di
 
-import com.accord.hhtransfer.domain.usecase.UpdateOsOnTheGoUseCase
-import com.accord.hhtransfer.domain.repository.OsUpdateRepository
-import com.accord.hhtransfer.data.repository.SdkOsUpdateRepository
-import com.accord.hhtransfer.data.map.FileMapMetadataReader
-import com.accord.hhtransfer.data.map.FileMapThemeRepository
-import com.accord.hhtransfer.data.map.MbTilesCombiner
-import com.accord.hhtransfer.data.map.FileOfflineMapRepository
-import com.accord.hhtransfer.data.track.CachingTrackRepository
-import com.accord.hhtransfer.data.track.FileTrackRemover
-import com.accord.hhtransfer.data.track.FileTrackRepository
-import com.accord.hhtransfer.data.navigation.SqliteNavigationDataRepository
-import com.accord.hhtransfer.data.repository.FileLocalFileRepository
-import com.accord.hhtransfer.data.repository.FileLocalWorkspaceRepository
-import com.accord.hhtransfer.data.repository.PreferencesSettingsRepository
-import com.accord.hhtransfer.data.repository.SdkAppInstallRepository
-import com.accord.hhtransfer.data.repository.SdkFirmwareUpdateRepository
-import com.accord.hhtransfer.data.repository.SdkConnectionRepository
-import com.accord.hhtransfer.data.repository.SdkDeviceCommandRepository
-import com.accord.hhtransfer.data.repository.SdkFileTransferRepository
-import com.accord.hhtransfer.data.repository.SdkRemoteFileRepository
-import com.accord.hhtransfer.data.repository.DeviceLinks
-import com.accord.hhtransfer.domain.logging.AppLogger
-import com.accord.hhtransfer.domain.repository.AppInstallRepository
-import com.accord.hhtransfer.domain.repository.ConnectionRepository
-import com.accord.hhtransfer.domain.repository.DeviceCommandRepository
-import com.accord.hhtransfer.domain.repository.FileTransferRepository
-import com.accord.hhtransfer.domain.repository.FirmwareUpdateRepository
-import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
-import com.accord.hhtransfer.domain.repository.NavigationDataRepository
-import com.accord.hhtransfer.domain.repository.MapGenerator
-import com.accord.hhtransfer.domain.repository.MapMetadataReader
-import com.accord.hhtransfer.domain.repository.MapToolsRepository
-import com.accord.hhtransfer.mapgen.CommandMapGenerator
-import com.accord.hhtransfer.mapgen.FileMapToolsRepository
-import com.accord.hhtransfer.domain.repository.MapThemeRepository
-import com.accord.hhtransfer.domain.repository.MapCombiner
-import com.accord.hhtransfer.domain.repository.OfflineMapRepository
-import com.accord.hhtransfer.domain.repository.TrackFileRemover
-import com.accord.hhtransfer.domain.repository.TrackRepository
-import com.accord.hhtransfer.domain.repository.LocalFileRepository
-import com.accord.hhtransfer.domain.repository.RemoteFileRepository
-import com.accord.hhtransfer.domain.repository.SmartNavExtrasRepository
-import com.accord.hhtransfer.domain.repository.SettingsRepository
-import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
-import com.accord.hhtransfer.domain.usecase.CreateRemoteFolderUseCase
-import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
-import com.accord.hhtransfer.domain.usecase.ListRemoteFilesUseCase
-import com.accord.hhtransfer.domain.usecase.PullNavigationDatabaseUseCase
-import com.accord.hhtransfer.domain.usecase.FetchDeviceDatabaseUseCase
-import com.accord.hhtransfer.domain.usecase.PushNavigationDatabaseUseCase
-import com.accord.hhtransfer.domain.usecase.SaveDeviceDatabaseUseCase
-import com.accord.hhtransfer.domain.usecase.PushSelectedNavigationUseCase
-import com.accord.hhtransfer.domain.usecase.RenameRemoteFileUseCase
-import com.accord.hhtransfer.domain.usecase.SendDeviceIdUseCase
-import com.accord.hhtransfer.domain.usecase.UpdateFirmwareOnTheGoUseCase
-import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
-import com.accord.hhtransfer.domain.usecase.UpdateHHTransferOnTheGoUseCase
-import com.accord.hhtransfer.platform.DesktopFolderOpener
-import com.accord.hhtransfer.platform.FlashStationLauncher
-import com.accord.hhtransfer.presentation.port.ExternalToolLauncher
-import com.accord.hhtransfer.presentation.tools.FlashStationViewModel
-import com.accord.hhtransfer.platform.FileAppLogger
-import com.accord.hhtransfer.platform.InstallerDriverSupport
-import com.accord.hhtransfer.platform.ProcessConflictHelper
-import com.accord.hhtransfer.platform.SdkDisplayFormatter
-import com.accord.hhtransfer.platform.SdkLoggerAdapter
-import com.accord.hhtransfer.platform.SwingLocalPathPicker
-import com.example.secureqt.sdk.logging.ILogger
-import com.example.usbdriverinstaller.api.IUsbDriverInstallManager
-import com.example.usbdriverinstaller.api.UsbDriverInstallerFactory
-import com.accord.hhtransfer.presentation.command.CommandViewModel
-import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
-import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
-import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
-import com.accord.hhtransfer.presentation.maps.MapGenerationViewModel
-import com.accord.hhtransfer.presentation.maps.MapInfoViewModel
-import com.accord.hhtransfer.presentation.maps.CombineViewModel
-import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
-import com.accord.hhtransfer.presentation.tracks.TracksViewModel
-import com.accord.hhtransfer.domain.usecase.ListWorkspaceTracksUseCase
-import com.accord.hhtransfer.domain.usecase.LoadTrackUseCase
-import com.accord.hhtransfer.domain.usecase.PlanTrackFetchUseCase
-import com.accord.hhtransfer.domain.usecase.DeleteWorkspaceTracksUseCase
-import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
-import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
-import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
-import com.accord.hhtransfer.presentation.port.DisplayFormatter
-import com.accord.hhtransfer.presentation.port.LocalFolderOpener
-import com.accord.hhtransfer.presentation.port.LocalPathPicker
-import com.accord.hhtransfer.presentation.settings.AppInfo
-import com.accord.hhtransfer.presentation.settings.SettingsViewModel
-import com.accord.hhtransfer.presentation.auth.LoginViewModel
-import com.accord.hhtransfer.presentation.auth.ChangePasswordViewModel
 import com.accord.hhtransfer.data.auth.LocalPasswordStore
 import com.accord.hhtransfer.data.auth.PasswordHasher
 import com.accord.hhtransfer.data.auth.Pbkdf2PasswordHasher
 import com.accord.hhtransfer.data.auth.PreferencesAccountStore
 import com.accord.hhtransfer.data.auth.WritableAccountStore
+import com.accord.hhtransfer.data.map.FileMapMetadataReader
+import com.accord.hhtransfer.data.map.FileMapThemeRepository
+import com.accord.hhtransfer.data.map.FileOfflineMapRepository
+import com.accord.hhtransfer.data.map.MbTilesCombiner
+import com.accord.hhtransfer.data.navigation.SqliteNavigationDataRepository
+import com.accord.hhtransfer.data.repository.DeviceLinks
+import com.accord.hhtransfer.data.repository.FileLocalFileRepository
+import com.accord.hhtransfer.data.repository.FileLocalWorkspaceRepository
+import com.accord.hhtransfer.data.repository.PreferencesSettingsRepository
+import com.accord.hhtransfer.data.repository.SdkAppInstallRepository
+import com.accord.hhtransfer.data.repository.SdkConnectionRepository
+import com.accord.hhtransfer.data.repository.SdkDeviceCommandRepository
+import com.accord.hhtransfer.data.repository.SdkDeviceInfoRepository
+import com.accord.hhtransfer.data.repository.SdkFileTransferRepository
+import com.accord.hhtransfer.data.repository.SdkFirmwareUpdateRepository
+import com.accord.hhtransfer.data.repository.SdkOsUpdateRepository
+import com.accord.hhtransfer.data.repository.SdkRemoteFileRepository
+import com.accord.hhtransfer.data.track.CachingTrackRepository
+import com.accord.hhtransfer.data.track.FileTrackRemover
+import com.accord.hhtransfer.data.track.FileTrackRepository
 import com.accord.hhtransfer.domain.auth.AccessPolicy
 import com.accord.hhtransfer.domain.auth.DefaultPasswordRules
-import com.accord.hhtransfer.domain.auth.PasswordRules
-import com.accord.hhtransfer.domain.auth.RoleByPasswordAuthenticator
 import com.accord.hhtransfer.domain.auth.InMemorySessionManager
+import com.accord.hhtransfer.domain.auth.PasswordRules
 import com.accord.hhtransfer.domain.auth.RoleAccessPolicy
+import com.accord.hhtransfer.domain.auth.RoleByPasswordAuthenticator
 import com.accord.hhtransfer.domain.auth.SessionManager
+import com.accord.hhtransfer.domain.logging.AppLogger
+import com.accord.hhtransfer.domain.model.SmartNavLayout
+import com.accord.hhtransfer.domain.repository.AppInstallRepository
 import com.accord.hhtransfer.domain.repository.Authenticator
+import com.accord.hhtransfer.domain.repository.ConnectionRepository
+import com.accord.hhtransfer.domain.repository.DeviceCommandRepository
+import com.accord.hhtransfer.domain.repository.DeviceInfoRepository
+import com.accord.hhtransfer.domain.repository.FileTransferRepository
+import com.accord.hhtransfer.domain.repository.FirmwareUpdateRepository
+import com.accord.hhtransfer.domain.repository.LocalFileRepository
+import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
+import com.accord.hhtransfer.domain.repository.MapCombiner
+import com.accord.hhtransfer.domain.repository.MapGenerator
+import com.accord.hhtransfer.domain.repository.MapMetadataReader
+import com.accord.hhtransfer.domain.repository.MapThemeRepository
+import com.accord.hhtransfer.domain.repository.MapToolsRepository
+import com.accord.hhtransfer.domain.repository.NavigationDataRepository
+import com.accord.hhtransfer.domain.repository.OfflineMapRepository
+import com.accord.hhtransfer.domain.repository.OsUpdateRepository
 import com.accord.hhtransfer.domain.repository.PasswordVerifier
 import com.accord.hhtransfer.domain.repository.PasswordWriter
+import com.accord.hhtransfer.domain.repository.RemoteFileRepository
+import com.accord.hhtransfer.domain.repository.SettingsRepository
+import com.accord.hhtransfer.domain.repository.SmartNavExtrasRepository
+import com.accord.hhtransfer.domain.repository.TrackFileRemover
+import com.accord.hhtransfer.domain.repository.TrackRepository
+import com.accord.hhtransfer.domain.usecase.CalculateDeviceStorageUseCase
+import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.ChangePasswordUseCase
+import com.accord.hhtransfer.domain.usecase.ConnectPhoneUseCase
+import com.accord.hhtransfer.domain.usecase.CreateRemoteFolderUseCase
+import com.accord.hhtransfer.domain.usecase.DeleteWorkspaceTracksUseCase
+import com.accord.hhtransfer.domain.usecase.DisconnectPhoneUseCase
+import com.accord.hhtransfer.domain.usecase.FetchDeviceDatabaseUseCase
+import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
+import com.accord.hhtransfer.domain.usecase.GetDeviceInfoUseCase
+import com.accord.hhtransfer.domain.usecase.ListRemoteFilesUseCase
+import com.accord.hhtransfer.domain.usecase.ListWorkspaceTracksUseCase
+import com.accord.hhtransfer.domain.usecase.LoadTrackUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveUsbDevicesUseCase
 import com.accord.hhtransfer.domain.usecase.PasswordTargetsUseCase
+import com.accord.hhtransfer.domain.usecase.PlanTrackFetchUseCase
+import com.accord.hhtransfer.domain.usecase.PullNavigationDatabaseUseCase
+import com.accord.hhtransfer.domain.usecase.PushNavigationDatabaseUseCase
+import com.accord.hhtransfer.domain.usecase.PushSelectedNavigationUseCase
+import com.accord.hhtransfer.domain.usecase.RenameRemoteFileUseCase
+import com.accord.hhtransfer.domain.usecase.SaveDeviceDatabaseUseCase
+import com.accord.hhtransfer.domain.usecase.SendDeviceIdUseCase
 import com.accord.hhtransfer.domain.usecase.SignInUseCase
+import com.accord.hhtransfer.domain.usecase.UpdateFirmwareOnTheGoUseCase
+import com.accord.hhtransfer.domain.usecase.UpdateHHTransferOnTheGoUseCase
+import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
+import com.accord.hhtransfer.domain.usecase.UpdateOsOnTheGoUseCase
+import com.accord.hhtransfer.mapgen.CommandMapGenerator
+import com.accord.hhtransfer.mapgen.FileMapToolsRepository
+import com.accord.hhtransfer.platform.DesktopFolderOpener
+import com.accord.hhtransfer.platform.FileAppLogger
+import com.accord.hhtransfer.platform.FlashStationLauncher
+import com.accord.hhtransfer.platform.InstallerDriverSupport
+import com.accord.hhtransfer.platform.ProcessConflictHelper
+import com.accord.hhtransfer.platform.SdkDisplayFormatter
+import com.accord.hhtransfer.platform.SdkLoggerAdapter
+import com.accord.hhtransfer.platform.SwingLocalPathPicker
+import com.accord.hhtransfer.presentation.auth.ChangePasswordViewModel
+import com.accord.hhtransfer.presentation.auth.LoginViewModel
+import com.accord.hhtransfer.presentation.command.CommandViewModel
+import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceInfoViewModel
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceStorageViewModel
+import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
+import com.accord.hhtransfer.presentation.maps.CombineViewModel
+import com.accord.hhtransfer.presentation.maps.MapGenerationViewModel
+import com.accord.hhtransfer.presentation.maps.MapInfoViewModel
+import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
+import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
+import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
+import com.accord.hhtransfer.presentation.port.DisplayFormatter
+import com.accord.hhtransfer.presentation.port.ExternalToolLauncher
+import com.accord.hhtransfer.presentation.port.LocalFolderOpener
+import com.accord.hhtransfer.presentation.port.LocalPathPicker
+import com.accord.hhtransfer.presentation.settings.AppInfo
+import com.accord.hhtransfer.presentation.settings.SettingsViewModel
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
+import com.accord.hhtransfer.presentation.tools.FlashStationViewModel
+import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.accord.hhtransfer.presentation.updates.HHTransferUpdateViewModel
@@ -122,15 +130,17 @@ import com.example.secureqt.sdk.host.DesktopUsbConnection
 import com.example.secureqt.sdk.host.DesktopUsbDeviceManager
 import com.example.secureqt.sdk.host.DesktopUsbSession
 import com.example.secureqt.sdk.host.DesktopUsbSessionManager
+import com.example.secureqt.sdk.logging.ILogger
+import com.example.usbdriverinstaller.api.IUsbDriverInstallManager
+import com.example.usbdriverinstaller.api.UsbDriverInstallerFactory
 import java.io.File
+import kotlinx.coroutines.flow.map
 import org.koin.core.module.dsl.bind as bindAs
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.bind
-import kotlinx.coroutines.flow.map
 import org.koin.dsl.module
-import com.accord.hhtransfer.domain.model.SmartNavLayout
 
 typealias HostSessions = DesktopUsbSessionManager<DesktopUsbSession, DesktopSessionState>
 
@@ -196,6 +206,7 @@ private val repositoryModule = module {
     single<SmartNavExtrasRepository> { get<SqliteNavigationDataRepository>() }
     single<LocalFileRepository> { FileLocalFileRepository() }
     single<AppInstallRepository> { SdkAppInstallRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
+    single<DeviceInfoRepository> { SdkDeviceInfoRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<FirmwareUpdateRepository> { SdkFirmwareUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<OsUpdateRepository> { SdkOsUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<SettingsRepository> { PreferencesSettingsRepository() }
@@ -233,6 +244,12 @@ private val useCaseModule = module {
     factoryOf(::CalculateRemoteStorageUseCase)
     factoryOf(::PushNavigationDatabaseUseCase)
     factoryOf(::FetchDeviceDatabaseUseCase)
+    factoryOf(::GetDeviceInfoUseCase)
+    factoryOf(::CalculateDeviceStorageUseCase)
+    factoryOf(::ObserveConnectedPhonesUseCase)
+    factoryOf(::ObserveUsbDevicesUseCase)
+    factoryOf(::ConnectPhoneUseCase)
+    factoryOf(::DisconnectPhoneUseCase)
     factoryOf(::SaveDeviceDatabaseUseCase)
     factoryOf(::PullNavigationDatabaseUseCase)
     factoryOf(::PushSelectedNavigationUseCase)
@@ -274,17 +291,19 @@ private val viewModelModule = module {
     }
     single {
         HHTransferUpdateViewModel(
-            update = get(), installs = get(), picker = get(), connections = get(), logger = get(), transfers = get<TransferViewModel>(),
+            update = get(), installs = get(), picker = get(), observeConnectedPhones = get(), logger = get(), transfers = get<TransferViewModel>(),
         )
     }
     single { NavigationDataViewModel(get(), get(), get(), get(), get(), get<TransferViewModel>()) { System.currentTimeMillis() } }
     single {
         DeviceDatabaseViewModel(
-            navigation = get(), extras = get(), fetch = get(), save = get(), localFiles = get(), connections = get(),
+            navigation = get(), extras = get(), fetch = get(), save = get(), localFiles = get(), observeConnectedPhones = get(),
             cacheRoot = DEVICE_DATA_CACHE, now = System::currentTimeMillis,
         )
     }
     single { DeviceFilesViewModel(get(), get(), get(), get<TransferViewModel>(), get(), get()) }
+    single { DeviceInfoViewModel(getDeviceInfo = get(), observeConnectedPhones = get()) }
+    single { DeviceStorageViewModel(calculateStorage = get(), observeConnectedPhones = get()) }
     single {
         val workspace = get<SettingsRepository>().load().workspacePath ?: DEFAULT_SMARTNAV_WORKSPACE
         SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get())
