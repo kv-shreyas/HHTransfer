@@ -10,6 +10,7 @@ import com.accord.hhtransfer.di.HostSessions
 import com.accord.hhtransfer.di.appModules
 import com.accord.hhtransfer.di.DEFAULT_SMARTNAV_WORKSPACE
 import com.accord.hhtransfer.di.DEFAULT_WORK_DIRECTORY
+import com.accord.hhtransfer.di.MAP_COMBINE
 import com.accord.hhtransfer.di.MAP_GENERATION
 import com.accord.hhtransfer.platform.FileAppLogger
 import com.accord.hhtransfer.platform.WorkDirectorySetup
@@ -51,6 +52,7 @@ fun main() {
                 mapViewerViewModel = koin.get(),
                 themeEditorViewModel = koin.get(),
                 combineViewModel = koin.get(),
+                combineMapViewerViewModel = koin.get(MAP_COMBINE),
                 mapInfoViewModel = koin.get(),
                 mapGenerationViewModel = koin.get(),
                 mergeCombineViewModel = koin.get(MAP_GENERATION),

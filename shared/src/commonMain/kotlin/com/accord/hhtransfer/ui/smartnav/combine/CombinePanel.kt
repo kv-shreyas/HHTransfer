@@ -2,46 +2,45 @@ package com.accord.hhtransfer.ui.smartnav.combine
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.MenuOpen
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.accord.hhtransfer.domain.model.CombineProgress
 import com.accord.hhtransfer.domain.model.FileExtensions
 import com.accord.hhtransfer.domain.model.LayerVisibility
 import com.accord.hhtransfer.domain.model.OfflineMapFile
 import com.accord.hhtransfer.domain.model.OfflineMapInfo
 import com.accord.hhtransfer.domain.model.OfflineMapKind
+import com.accord.hhtransfer.domain.model.SmartNavLayout
 import com.accord.hhtransfer.domain.model.VectorFill
 import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.common.toUiText
@@ -56,11 +55,9 @@ import com.accord.hhtransfer.resources.combine_combining_needs_least_one_raster
 import com.accord.hhtransfer.resources.combine_copying_tiles_from
 import com.accord.hhtransfer.resources.combine_drawing_into_tiles
 import com.accord.hhtransfer.resources.combine_filling_makes_tiles_past_meant
-import com.accord.hhtransfer.resources.combine_hide_panel_so_map_fills
 import com.accord.hhtransfer.resources.combine_make_smaller_lower_vector_maps
 import com.accord.hhtransfer.resources.combine_maps_selected
 import com.accord.hhtransfer.resources.combine_mixing_maps_below
-import com.accord.hhtransfer.resources.combine_name_new_map
 import com.accord.hhtransfer.resources.combine_needs_about_space_staging_folder
 import com.accord.hhtransfer.resources.combine_of
 import com.accord.hhtransfer.resources.combine_overlaps_mixed_so_saving_takes
@@ -69,166 +66,138 @@ import com.accord.hhtransfer.resources.combine_raster_maps_vector_maps_drawn
 import com.accord.hhtransfer.resources.combine_save
 import com.accord.hhtransfer.resources.combine_save_anyway
 import com.accord.hhtransfer.resources.combine_save_very_large_map
-import com.accord.hhtransfer.resources.combine_saved_next_other_raster_maps
 import com.accord.hhtransfer.resources.combine_stage_copying
 import com.accord.hhtransfer.resources.combine_stage_drawing
 import com.accord.hhtransfer.resources.combine_stop_combining
 import com.accord.hhtransfer.resources.combine_takes_roughly_computer_busy_all
 import com.accord.hhtransfer.resources.combine_tick_two_more_maps_least
+import com.accord.hhtransfer.resources.combine_top_is_drawn_over
 import com.accord.hhtransfer.resources.combine_vector_maps
+import com.accord.hhtransfer.resources.combine_will_saved
 import com.accord.hhtransfer.resources.common_cancel
-import com.accord.hhtransfer.resources.count_map
 import com.accord.hhtransfer.resources.count_tile
-import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.components.dialog.ConfirmationDialog
 import com.accord.hhtransfer.ui.navigation.BackHandler
-import com.accord.hhtransfer.ui.smartnav.common.InfoCallout
-import com.accord.hhtransfer.ui.smartnav.common.Muted
-import com.accord.hhtransfer.ui.smartnav.common.PrimaryButton
-import com.accord.hhtransfer.ui.smartnav.common.SecondaryButton
-import com.accord.hhtransfer.ui.smartnav.common.Tile
+import com.accord.hhtransfer.ui.smartnav.common.FormButton
+import com.accord.hhtransfer.ui.smartnav.common.FormButtonStyle
+import com.accord.hhtransfer.ui.smartnav.common.FormField
+import com.accord.hhtransfer.ui.smartnav.common.HelpText
+import com.accord.hhtransfer.ui.smartnav.common.ListCaption
+import com.accord.hhtransfer.ui.smartnav.common.SmallTickBox
+import com.accord.hhtransfer.ui.smartnav.common.WarningNote
 import com.accord.hhtransfer.ui.smartnav.common.countOf
-import com.accord.hhtransfer.ui.theme.CodeTextStyle
-import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.ui.theme.brandHeadingFont
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Combining raster maps, in place of the map list. Tick maps to add them; the list order decides
- * which map shows where they overlap. The map beside it shows the result as it will be saved.
- * [preview] is the info of the map on screen when it is the combination, for the area and zooms.
+ * Combine maps, as the design's panel: its title, the maps in the combination top first (each a card),
+ * the maps to add, Tile resolution and Area to save; and at its foot the name it will be saved as, what
+ * saving takes, Stop combining and Save. The map beside it shows the result as it will be saved.
  */
 @Composable
 internal fun CombinePanel(
     state: CombineUiState,
     viewModel: CombineViewModel,
-    preview: OfflineMapInfo?,
     formatter: DisplayFormatter,
     onSaved: () -> Unit,
-    onHide: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Back does what the arrow does: stops a save in progress, or leaves combining.
+    // Back does what Stop combining does: stops a save in progress, or leaves combining.
     BackHandler(!state.isSaving) { viewModel.cancel() }
-    Column(modifier.background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
-        Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            TooltipIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(Res.string.combine_stop_combining), viewModel::cancel, enabled = !state.isSaving)
-            Tile(Icons.Outlined.Layers, HHTheme.colors.updatesTile, size = 36.dp)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(Res.string.combine_combine_maps), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(Res.string.combine_raster_maps_vector_maps_drawn), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            TooltipIconButton(Icons.AutoMirrored.Outlined.MenuOpen, stringResource(Res.string.combine_hide_panel_so_map_fills), onHide)
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    val colors = MaterialTheme.colorScheme
+    Column(modifier.background(colors.surfaceContainerLowest)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 18.dp)) {
+            Text(stringResource(Res.string.combine_combine_maps), fontFamily = brandHeadingFont(), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            HelpText(stringResource(Res.string.combine_raster_maps_vector_maps_drawn))
 
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Muted(stringResource(Res.string.combine_tick_two_more_maps_least))
-
-            if (state.selected.isNotEmpty()) {
-                Label(stringResource(Res.string.combine_combined_map, state.selected.size))
-                val view = state.view
-                view?.let { ViewLine(it, state) }
-                state.selected.forEachIndexed { index, file ->
-                    val visibility = state.visibilityOf(file)
-                    // A fully opaque map above that also shows here covers this one where they overlap.
-                    val coveredBy = state.selected.take(index).withIndex().firstOrNull { (_, above) ->
-                        state.layers.first { it.file.path == above.path }.covers && state.visibilityOf(above) == LayerVisibility.Showing
-                    }?.index
-                    SelectedRow(
-                        index, state.selected.size, file, state.opacityOf(file), formatter, enabled = !state.isSaving, viewModel,
-                        info = state.coverage[file.path], view = view, visibility = visibility, coveredBy = coveredBy,
-                        labelsOnly = file.path in state.labelsOnly, zoomRange = state.zoomRanges[file.path], bounds = state.rangeBoundsOf(file), fill = state.fillOf(file),
-                        unsetLevels = state.rasterLevels.takeIf { state.fillOf(file) != VectorFill.None },
-                    )
+            if (state.selected.isEmpty()) {
+                HelpText(stringResource(Res.string.combine_tick_two_more_maps_least), Modifier.padding(top = 14.dp))
+            } else {
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ListCaption(stringResource(Res.string.combine_combined_map, stringResource(Res.string.combine_maps_selected, state.selected.size)), Modifier.weight(1f))
+                    Text(stringResource(Res.string.combine_top_is_drawn_over), fontSize = 12.sp, color = colors.onSurfaceVariant)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.selected.forEachIndexed { index, file ->
+                        key(file.path) {
+                            val visibility = state.visibilityOf(file)
+                            // A fully opaque map above that also shows here covers this one where they overlap.
+                            val coveredBy = state.selected.take(index).withIndex().firstOrNull { (_, above) ->
+                                state.layers.first { it.file.path == above.path }.covers && state.visibilityOf(above) == LayerVisibility.Showing
+                            }?.index
+                            SelectedRow(
+                                index, state.selected.size, file, state.opacityOf(file), enabled = !state.isSaving, viewModel,
+                                info = state.coverage[file.path], view = state.view, visibility = visibility, coveredBy = coveredBy,
+                                labelsOnly = file.path in state.labelsOnly, zoomRange = state.zoomRanges[file.path], bounds = state.rangeBoundsOf(file), fill = state.fillOf(file),
+                                unsetLevels = state.rasterLevels.takeIf { state.fillOf(file) != VectorFill.None },
+                            )
+                        }
+                    }
                 }
             }
-            state.selectionProblem?.let { InfoCallout(it.toUiText().asString(), tone = HHTheme.colors.warning) }
-            OfflineMapKind.entries.forEach { kind ->
-                val choices = state.unselected.filter { it.kind == kind }
-                if (choices.isNotEmpty()) {
-                    Label(if (kind == OfflineMapKind.Raster) stringResource(Res.string.combine_raster_maps) else stringResource(Res.string.combine_vector_maps))
-                    choices.forEach { file -> AvailableRow(file, formatter, enabled = !state.isSaving) { viewModel.toggle(file) } }
+            state.selectionProblem?.let { WarningNote(it.toUiText().asString(), Modifier.padding(top = 10.dp)) }
+
+            // The maps to add: raster first, then vector.
+            Column(Modifier.padding(top = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                OfflineMapKind.entries.forEach { kind ->
+                    val choices = state.unselected.filter { it.kind == kind }
+                    if (choices.isNotEmpty()) {
+                        ListCaption(if (kind == OfflineMapKind.Raster) stringResource(Res.string.combine_raster_maps) else stringResource(Res.string.combine_vector_maps), Modifier.padding(top = 6.dp))
+                        choices.forEach { file -> AvailableRow(file, state.coverage[file.path], formatter, enabled = !state.isSaving) { viewModel.toggle(file) } }
+                    }
                 }
-            }
-            if (state.available.none { it.kind == OfflineMapKind.Raster }) {
-                Muted(stringResource(Res.string.combine_combining_needs_least_one_raster))
+                if (state.available.none { it.kind == OfflineMapKind.Raster }) {
+                    HelpText(stringResource(Res.string.combine_combining_needs_least_one_raster))
+                }
             }
 
-            if (state.selected.size >= 2) {
-                Spacer(Modifier.size(4.dp))
-                Summary(state, preview)
-                if (state.selectionProblem == null) CropSection(state, viewModel)
-                if (state.hasVector && state.selectionProblem == null) {
-                    ResolutionChoice(state.resolution, enabled = !state.isSaving, onChoose = viewModel::setResolution)
-                    EstimateCard(state)
-                }
-                OutlinedTextField(
-                    value = state.name,
-                    onValueChange = viewModel::rename,
-                    label = { Text(stringResource(Res.string.combine_name_new_map)) },
-                    suffix = { Text(FileExtensions.RASTER_MAP_SUFFIX, style = CodeTextStyle) },
-                    singleLine = true,
-                    enabled = !state.isSaving,
-                    isError = state.nameProblem != null,
-                    supportingText = { Text(state.nameProblem?.toUiText()?.asString() ?: stringResource(Res.string.combine_saved_next_other_raster_maps)) },
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            if (state.selected.size >= 2 && state.selectionProblem == null) {
+                if (state.hasVector) ResolutionChoice(state.resolution, enabled = !state.isSaving, onChoose = viewModel::setResolution)
+                CropSection(state, viewModel)
             }
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(color = colors.outlineVariant)
         Column(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 20.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().background(colors.surfaceContainerLow).padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             val progress = state.progress
             if (state.isSaving && progress != null) {
-                val blending = progress.blending
-                val copying = progress.copying
-                if (blending == null) {
-                    Text(
-                        stringResource(Res.string.combine_copying_tiles_from, progress.sourceName, progress.index, progress.count) +
-                            (copying?.let { stringResource(Res.string.combine_of, "%,d".format(it.done), countOf(Res.plurals.count_tile, it.total)) } ?: ""),
-                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                SavingProgress(state, progress, viewModel)
+            } else {
+                if (state.selected.size >= 2) {
+                    FormField(
+                        stringResource(Res.string.combine_will_saved),
+                        state.name,
+                        viewModel::rename,
+                        error = state.nameProblem?.toUiText()?.asString(),
                     )
-                    LinearProgressIndicator(
-                        progress = { copying?.let { if (it.total == 0) 1f else it.done.toFloat() / it.total } ?: ((progress.index - 1f) / progress.count) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else {
                     Text(
-                        if (state.hasVector) stringResource(Res.string.combine_drawing_into_tiles, progress.sourceName, "%,d".format(blending.done), countOf(Res.plurals.count_tile, blending.total))
-                        else stringResource(Res.string.combine_mixing_maps_below, progress.sourceName, blending.done, countOf(Res.plurals.count_tile, blending.total)),
-                        style = MaterialTheme.typography.bodySmall,
+                        "${SmartNavLayout.MAPS_DIR}/raster/${state.name.trim()}${FileExtensions.RASTER_MAP_SUFFIX} + .json",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.5.sp,
+                        color = colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    LinearProgressIndicator(progress = { if (blending.total == 0) 1f else blending.done.toFloat() / blending.total }, modifier = Modifier.fillMaxWidth())
+                    if (state.hasVector && state.selectionProblem == null) EstimateCard(state)
+                    if (state.blends) HelpText(stringResource(Res.string.combine_overlaps_mixed_so_saving_takes))
+                    state.gapWarning?.let { WarningNote(it.asString()) }
+                } else {
+                    Text(stringResource(Res.string.combine_choose_least_two_maps), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Muted(saveTimeText(state.saveStartedAt, blending ?: progress.copying, stage = stringResource(if (blending != null) Res.string.combine_stage_drawing else Res.string.combine_stage_copying)), Modifier.weight(1f))
-                    SecondaryButton(stringResource(Res.string.common_cancel), viewModel::cancel, icon = Icons.Outlined.Close)
-                }
-            } else {
-                // How each map will be used, so nothing set by accident goes unnoticed.
-                if (state.selected.size >= 2 && state.selectionProblem == null) SaveSummary(state)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            if (state.selected.size >= 2) "${state.name.trim()}${FileExtensions.RASTER_MAP_SUFFIX}" else stringResource(Res.string.combine_choose_least_two_maps),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Muted(stringResource(Res.string.combine_maps_selected, countOf(Res.plurals.count_map, state.selected.size)) + if (state.blends) " · " + stringResource(Res.string.combine_overlaps_mixed_so_saving_takes) else "")
-                    }
-                    PrimaryButton(stringResource(Res.string.combine_save), { viewModel.save(onSaved) }, enabled = state.canSave, icon = Icons.Outlined.Save)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FormButton(stringResource(Res.string.combine_stop_combining), viewModel::cancel, height = 36.dp)
+                    Spacer(Modifier.weight(1f))
+                    FormButton(
+                        stringResource(Res.string.combine_save),
+                        { viewModel.save(onSaved) },
+                        icon = Icons.Outlined.Save,
+                        enabled = state.canSave,
+                        style = FormButtonStyle.Dark,
+                        height = 40.dp,
+                    )
                 }
             }
         }
@@ -251,33 +220,56 @@ internal fun CombinePanel(
     }
 }
 
+/** A save in progress: what it is doing, how far it is, the time it has run and has left, and Cancel. */
 @Composable
-private fun Label(text: String) {
-    Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
-}
-
-@Composable
-private fun AvailableRow(file: OfflineMapFile, formatter: DisplayFormatter, enabled: Boolean, onToggle: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).toggleable(false, enabled = enabled, role = Role.Checkbox) { onToggle() }.padding(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(checked = false, onCheckedChange = null, enabled = enabled)
-        Spacer(Modifier.width(8.dp))
-        FileText(file, formatter, Modifier.weight(1f))
+private fun SavingProgress(state: CombineUiState, progress: CombineProgress, viewModel: CombineViewModel) {
+    val blending = progress.blending
+    val copying = progress.copying
+    Text(
+        if (blending == null) {
+            stringResource(Res.string.combine_copying_tiles_from, progress.sourceName, progress.index, progress.count) +
+                (copying?.let { stringResource(Res.string.combine_of, "%,d".format(it.done), countOf(Res.plurals.count_tile, it.total)) } ?: "")
+        } else if (state.hasVector) {
+            stringResource(Res.string.combine_drawing_into_tiles, progress.sourceName, "%,d".format(blending.done), countOf(Res.plurals.count_tile, blending.total))
+        } else {
+            stringResource(Res.string.combine_mixing_maps_below, progress.sourceName, blending.done, countOf(Res.plurals.count_tile, blending.total))
+        },
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    val fraction = when {
+        blending != null -> if (blending.total == 0) 1f else blending.done.toFloat() / blending.total
+        copying != null -> if (copying.total == 0) 1f else copying.done.toFloat() / copying.total
+        else -> (progress.index - 1f) / progress.count
+    }
+    Box(Modifier.fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(3.dp))) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(6.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(3.dp)))
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        HelpText(
+            saveTimeText(state.saveStartedAt, blending ?: copying, stage = stringResource(if (blending != null) Res.string.combine_stage_drawing else Res.string.combine_stage_copying)),
+            Modifier.weight(1f),
+        )
+        FormButton(stringResource(Res.string.common_cancel), viewModel::cancel, icon = Icons.Outlined.Close, height = 36.dp)
     }
 }
 
+/** A map to add: its box, its name in monospace, and its zoom levels (raster) or size (vector). */
 @Composable
-internal fun FileText(file: OfflineMapFile, formatter: DisplayFormatter, modifier: Modifier, hint: String? = null) {
-    Column(modifier) {
-        Text(file.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            listOfNotNull(hint, file.sizeBytes.takeIf { it > 0 }?.let(formatter::size)).joinToString(" · "),
-            style = CodeTextStyle.copy(fontSize = 11.sp, lineHeight = 15.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+private fun AvailableRow(file: OfflineMapFile, info: OfflineMapInfo?, formatter: DisplayFormatter, enabled: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).toggleable(false, enabled = enabled, role = Role.Checkbox) { onToggle() }.padding(horizontal = 4.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SmallTickBox(false)
+        Text(file.name, fontFamily = FontFamily.Monospace, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        val meta = when {
+            file.kind == OfflineMapKind.Raster && info != null -> "z ${info.minZoom}–${info.maxZoom}"
+            else -> file.sizeBytes.takeIf { it > 0 }?.let(formatter::size)
+        }
+        meta?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }

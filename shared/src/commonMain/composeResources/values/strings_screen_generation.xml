@@ -21,10 +21,8 @@
     <string name="gen_replace_staged_map">Replace the staged map?</string>
     <string name="gen_staging_folder_already_has_map">The staging folder already has a map called %1$s. Its files are replaced by the new ones, and the next Clone sends them.</string>
     <string name="gen_replace">Replace</string>
-    <string name="gen_back_maps">Back to Maps</string>
     <string name="gen_map_generation">Map generation</string>
     <string name="gen_build_vector_raster_maps_merge">Build vector and raster maps, merge them, and stage them for the handhelds.</string>
-    <string name="gen_tools_ready">%1$s of %2$s tools ready</string>
     <string name="gen_merge_vector_maps">Merge vector maps</string>
     <string name="gen_tick_maps_left_see_them">Tick maps on the left to see them merged here.</string>
     <string name="gen_1_images">1 · Images</string>
@@ -80,7 +78,6 @@
     <string name="gen_start_latitude">Start latitude</string>
     <string name="gen_start_longitude">Start longitude</string>
     <string name="gen_start_zoom">Start zoom</string>
-    <string name="gen_which_openstreetmap_tags_go_into">Which OpenStreetMap tags go into the map. Leave it to use the map-writer's own; a theme like Elevate needs the tags it was written for.</string>
     <string name="gen_work">Work</string>
     <string name="gen_disk_country">On disk: for a country</string>
     <string name="gen_memory_faster_city">In memory: faster, a city</string>
@@ -114,10 +111,7 @@
     <string name="gen_tool_install_graphhopper">graphhopper-web-&lt;version&gt;.jar from github.com/graphhopper/graphhopper/releases. It must be the version the SmartNav app uses, or the handhelds can't read the routing data.</string>
     <string name="gen_raster_raster_vector_raster_tick">Raster + raster and vector + raster: tick the maps below. Vector + vector: finished .map files can't be merged, so merge their OpenStreetMap data instead.</string>
     <string name="gen_smartnavs_json">with SmartNav's .json</string>
-    <string name="gen_osm_pbf_files_build_from">The .osm.pbf files to build from. Two or more are merged into one map: that's how vector maps are joined.</string>
     <string name="gen_add_osm_pbf_file">Add .osm.pbf file…</string>
-    <string name="gen_what_map_called_how_written">What the .map is called and how it is written.</string>
-    <string name="gen_put_beside_map_xml_icon">Put beside the map as its .xml, with the icon folders it uses, so the handhelds draw it with this theme.</string>
     <string name="gen_your_map">Your map</string>
     <string name="gen_detail_joined">joined</string>
     <string name="gen_detail_merged">merged</string>
@@ -125,4 +119,11 @@
     <string name="gen_detail_routing">routing</string>
     <string name="gen_staged_vector">In the staging folder's maps/vector. Clone the maps to send it to the handhelds.</string>
     <string name="gen_staged_raster">In the staging folder's maps/raster. Clone the maps to send it to the handhelds.</string>
+    <string name="gen_count_of">%1$s of %2$s</string>
+    <string name="gen_tools_of_ready">%1$s of %2$s ready</string>
+    <string name="gen_whole_of_data">The whole of the data</string>
+    <string name="gen_just_rectangle">Just a rectangle</string>
+    <string name="gen_mapwriters_own">Map-writer's own</string>
+    <string name="gen_no_theme">None: the handhelds' own</string>
+    <string name="gen_job_steps">%1$s · %2$s of %3$s steps</string>
 </resources>

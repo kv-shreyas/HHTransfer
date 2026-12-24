@@ -92,6 +92,8 @@ fun App(
     mapViewerViewModel: MapViewerViewModel,
     themeEditorViewModel: ThemeEditorViewModel,
     combineViewModel: CombineViewModel,
+    /** Combine maps' own map viewer, apart from Map preview's. */
+    combineMapViewerViewModel: MapViewerViewModel,
     mapInfoViewModel: MapInfoViewModel,
     mapGenerationViewModel: MapGenerationViewModel,
     /** Map generation's Merge tab: its own combine state and map viewer, apart from Map preview's. */
@@ -251,6 +253,7 @@ fun App(
                                                 mapViewerViewModel,
                                                 themeEditorViewModel,
                                                 combineViewModel,
+                                                combineMapViewerViewModel,
                                                 mapInfoViewModel,
                                                 mapGenerationViewModel,
                                                 mergeCombineViewModel,

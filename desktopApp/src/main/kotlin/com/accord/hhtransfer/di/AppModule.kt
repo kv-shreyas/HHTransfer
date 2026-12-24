@@ -154,6 +154,9 @@ internal val DEFAULT_WORK_DIRECTORY = File(System.getProperty("user.home"), "Doc
 /** Map generation's Merge tab has its own map viewer and combine state, so it never changes Map preview's. */
 internal val MAP_GENERATION = named("mapGeneration")
 
+/** Maps › Combine maps draws the maps it combines in a map viewer of its own, apart from Map preview's. */
+internal val MAP_COMBINE = named("mapCombine")
+
 // What Device management fetches from phones. Temporary storage of its own, outside the workspace, so
 // nothing fetched becomes This Computer's data unless saved there on purpose; it is emptied at start.
 private val DEVICE_DATA_CACHE = File(System.getProperty("java.io.tmpdir"), "hhtransfer-${System.getProperty("user.name")}/device-data").path
@@ -277,7 +280,8 @@ private val viewModelModule = module {
     singleOf(::CommandViewModel)
     singleOf(::MapViewerViewModel)
     singleOf(::ThemeEditorViewModel)
-    singleOf(::CombineViewModel)
+    single(MAP_COMBINE) { MapViewerViewModel(get(), get()) }
+    single { CombineViewModel(get(), get(MAP_COMBINE)) }
     single(MAP_GENERATION) { MapViewerViewModel(get(), get()) }
     single(MAP_GENERATION) { CombineViewModel(get(), get(MAP_GENERATION)) }
     singleOf(::MapInfoViewModel)

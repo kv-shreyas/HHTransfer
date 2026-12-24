@@ -60,10 +60,11 @@ internal object OverviewIcons {
     val Arrow: ImageVector by lazy { outlined("Arrow", "M5 12h14", "m13 6 6 6-6 6") }
 
     /** An SVG `<circle>` as path data: two half arcs. */
-    private fun circle(cx: Float, cy: Float, r: Float) =
+    internal fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"
 
-    private fun outlined(name: String, vararg paths: String): ImageVector =
+    /** An icon from the design's SVG paths: 24 × 24, outlined at 1.8 with round ends and joins. */
+    internal fun outlined(name: String, vararg paths: String): ImageVector =
         ImageVector.Builder(name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
             paths.forEach { d ->
                 addPath(

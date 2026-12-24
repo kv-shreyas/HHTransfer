@@ -3,7 +3,6 @@
     <string name="smartnav_page_overview">Overview</string>
     <string name="smartnav_page_clone">Clone to device</string>
     <string name="smartnav_page_maps">Maps</string>
-    <string name="smartnav_page_map_transfer">Map file transfer</string>
     <string name="smartnav_page_credentials">Credentials</string>
     <string name="smartnav_page_updates">App &amp; firmware updates</string>
     <string name="smartnav_page_tools">Tools</string>
@@ -146,4 +145,5 @@
     <string name="overview_open">Open</string>
     <string name="overview_history">History</string>
     <string name="overview_latest">%1$s · %2$s</string>
+    <string name="smartnav_page_map_combine">Combine maps</string>
 </resources>

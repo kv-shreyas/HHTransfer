@@ -40,6 +40,7 @@ import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
 import com.accord.hhtransfer.presentation.maps.ThemeEditorViewModel
 import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
+import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
@@ -48,11 +49,17 @@ import com.accord.hhtransfer.ui.navigation.BackHandler
 import com.accord.hhtransfer.ui.navigation.LocalPageActive
 import com.accord.hhtransfer.ui.smartnav.clone.ClonePage
 import com.accord.hhtransfer.ui.smartnav.common.LocalBackLabel
+import com.accord.hhtransfer.ui.smartnav.common.TaskBanner
 import com.accord.hhtransfer.ui.smartnav.credentials.CredentialsPage
 import com.accord.hhtransfer.ui.smartnav.device.DeviceManagementPage
 import com.accord.hhtransfer.ui.smartnav.generation.MapGenerationPage
-import com.accord.hhtransfer.ui.smartnav.maps.MapPreviewPage
-import com.accord.hhtransfer.ui.smartnav.maps.MapTransferPage
+import com.accord.hhtransfer.ui.smartnav.maps.CombineMapsPage
+import com.accord.hhtransfer.ui.smartnav.maps.CombineNoticeDialog
+import com.accord.hhtransfer.ui.smartnav.maps.CombineSummary
+import com.accord.hhtransfer.ui.smartnav.maps.MapsBand
+import com.accord.hhtransfer.ui.smartnav.maps.StagedSummary
+import com.accord.hhtransfer.ui.smartnav.maps.rememberDockState
+import com.accord.hhtransfer.ui.smartnav.generation.GenerationSummary
 import com.accord.hhtransfer.ui.smartnav.maps.MapsPage
 import com.accord.hhtransfer.ui.smartnav.navigation.NavigationPage
 import com.accord.hhtransfer.ui.smartnav.navigation.color
@@ -69,6 +76,8 @@ fun SmartNavScreen(
     mapViewer: MapViewerViewModel,
     themes: ThemeEditorViewModel,
     combine: CombineViewModel,
+    /** Combine maps' own map viewer, apart from Map preview's. */
+    combineViewer: MapViewerViewModel,
     mapInfo: MapInfoViewModel,
     generation: MapGenerationViewModel,
     /** Map generation's Merge tab: its own combine state and map viewer, apart from Map preview's. */
@@ -92,8 +101,7 @@ fun SmartNavScreen(
     val state by viewModel.state.collectAsState()
     val storageState by deviceStorage.state.collectAsState()
     var page by remember { mutableStateOf(SmartNavPage.Overview) }
-    // The pages passed through to get here, newest last, so Back returns to where you came from: Map
-    // preview opened from Map generation goes back to it, not to Maps.
+    // The pages passed through to get here, newest last, so Back returns to where you came from.
     val trail = remember { mutableStateListOf<SmartNavPage>() }
     val open: (SmartNavPage) -> Unit = { next ->
         if (next != page) {
@@ -108,7 +116,7 @@ fun SmartNavScreen(
         if (at >= 0) while (trail.size > at) trail.removeAt(trail.lastIndex) else trail.clear()
         page = target
     }
-    // The Back buttons go one level up: to the Overview, or from Map preview to Maps.
+    // The Back buttons go one level up, to the Overview.
     val back = { goUp(page.parent ?: SmartNavPage.Overview) }
     // Alt+Left and the mouse's Back button go back through where you have been. Anything open inside a
     // page (an editor, a replay) answers first; on the Overview it is left to the app.
@@ -116,6 +124,10 @@ fun SmartNavScreen(
         if (trail.isNotEmpty()) page = trail.removeAt(trail.lastIndex) else page = page.parent ?: SmartNavPage.Overview
     }
     val mapViewerState by mapViewer.state.collectAsState()
+    val combineViewerState by combineViewer.state.collectAsState()
+    // The Maps pages' side panels: each page keeps where its panel is docked and how wide it is.
+    val mapSetsDock = rememberDockState()
+    val combineDock = rememberDockState()
     val navigationState by navigation.state.collectAsState()
     val tracksState by tracks.state.collectAsState()
 
@@ -152,26 +164,53 @@ fun SmartNavScreen(
             )
             return@Column
         }
+        // Maps' three pages (Map preview, Combine maps, Map generation) share their own dark band, with the
+        // pages' tabs and the target devices in it, and lay out the whole area. Switching tabs doesn't add
+        // to the way back: Back from any of them returns to where Maps was opened from.
+        if (page == SmartNavPage.Maps || page == SmartNavPage.MapCombine || page == SmartNavPage.MapGeneration) {
+            MapsBand(
+                page, state, viewModel,
+                onTab = { page = it },
+                onOpenOverview = { goUp(SmartNavPage.Overview) },
+                onOpenSettings = onOpenSettings,
+            ) {
+                when (page) {
+                    SmartNavPage.MapCombine -> CombineSummary(combine)
+                    SmartNavPage.MapGeneration -> GenerationSummary(generation)
+                    else -> StagedSummary(state, formatter)
+                }
+            }
+            state.error?.let { Box(Modifier.padding(horizontal = 40.dp).padding(top = 12.dp)) { ErrorBanner(it.asString(), onDismiss = viewModel::dismissMessage) } }
+            state.message?.let { Box(Modifier.padding(horizontal = 40.dp).padding(top = 12.dp)) { Message(it.asString(), viewModel::dismissMessage) } }
+            Box(Modifier.padding(horizontal = 40.dp)) { TaskBanner(state, SmartNavTask.Maps, onOpenTransfers) }
+            if (state.isWorking) LinearProgressIndicator(Modifier.fillMaxWidth())
+            when (page) {
+                SmartNavPage.MapCombine -> CombineMapsPage(
+                    state.offlineMaps, combine, combineViewerState, combineDock, formatter,
+                    onMapsChanged = viewModel::reloadWorkspace,
+                    // Back to Map preview, showing the map just saved.
+                    onFinished = { saved ->
+                        saved?.let(mapViewer::open)
+                        page = SmartNavPage.Maps
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                SmartNavPage.MapGeneration -> MapGenerationPage(
+                    generation, mergeCombine, mergeViewer, state.offlineMaps, state.workspacePath, workDirectory, formatter,
+                    onMapsChanged = viewModel::reloadWorkspace,
+                    // A made map is previewed like any other, on Map preview.
+                    onPreview = { file -> mapViewer.open(file); page = SmartNavPage.Maps },
+                    modifier = Modifier.weight(1f),
+                )
+                else -> MapsPage(state, viewModel, mapViewerState, mapViewer, themes, mapInfo, mapSetsDock, workDirectory, formatter, Modifier.weight(1f))
+            }
+            CombineNoticeDialog(combine)
+            return@Column
+        }
         TopBar(
             page, state, activeTransfers, onOpen = goUp, onOpenTransfers = onOpenTransfers,
             onToggleTarget = viewModel::toggleTarget, onTickAll = viewModel::selectAllTargets, onUntickAll = viewModel::clearTargets,
         )
-        // The map needs the whole area, so it doesn't sit in the scrolling page column.
-        if (page == SmartNavPage.MapPreview) {
-            MapPreviewPage(state.offlineMaps, mapViewerState, mapViewer, themes, combine, mapInfo, workDirectory, formatter, onMapsChanged = viewModel::reloadWorkspace, modifier = Modifier.weight(1f))
-            return@Column
-        }
-        if (page == SmartNavPage.MapGeneration) {
-            MapGenerationPage(
-                generation, mergeCombine, mergeViewer, state.offlineMaps, state.workspacePath, workDirectory, formatter,
-                onBack = back,
-                onMapsChanged = viewModel::reloadWorkspace,
-                // A made map is previewed like any other, on Map preview.
-                onPreview = { file -> mapViewer.open(file); open(SmartNavPage.MapPreview) },
-                modifier = Modifier.weight(1f),
-            )
-            return@Column
-        }
         if (page == SmartNavPage.Tracks) {
             TracksPage(tracks, workDirectory, state.targets, state.offlineMaps, mapViewerState, mapViewer, formatter, Modifier.weight(1f))
             return@Column
@@ -200,15 +239,8 @@ fun SmartNavScreen(
                 val backLabel = stringResource(page.parent?.takeIf { it != SmartNavPage.Overview }?.title ?: SmartNavPage.Overview.title)
                 CompositionLocalProvider(LocalBackLabel provides backLabel) {
                 when (page) {
-                    SmartNavPage.Overview, SmartNavPage.MapPreview, SmartNavPage.MapGeneration, SmartNavPage.Navigation, SmartNavPage.Tracks, SmartNavPage.DeviceManagement -> Unit
+                    SmartNavPage.Overview, SmartNavPage.Maps, SmartNavPage.MapCombine, SmartNavPage.MapGeneration, SmartNavPage.Navigation, SmartNavPage.Tracks, SmartNavPage.DeviceManagement -> Unit
                     SmartNavPage.Clone -> ClonePage(state, viewModel, back, onOpenTransfers, onOpenSettings)
-                    SmartNavPage.Maps -> MapsPage(
-                        state, formatter, back, onOpenTransfers,
-                        onOpenTransfer = { open(SmartNavPage.MapTransfer) },
-                        onOpenPreview = { open(SmartNavPage.MapPreview) },
-                        onOpenGeneration = { open(SmartNavPage.MapGeneration) },
-                    )
-                    SmartNavPage.MapTransfer -> MapTransferPage(state, viewModel, formatter, back, onOpenTransfers)
                     SmartNavPage.Credentials -> CredentialsPage(state, viewModel, back, onOpenTransfers)
                     SmartNavPage.Updates -> UpdatesPage(state, viewModel, appUpdates, formatter, back)
                     SmartNavPage.Tools -> ToolsPage(state, storageState, viewModel, formatter, back)

@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,7 +36,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Storage
@@ -153,7 +151,6 @@ import com.accord.hhtransfer.resources.overview_section_navigation
 import com.accord.hhtransfer.resources.overview_section_tools
 import com.accord.hhtransfer.resources.overview_slot_bus
 import com.accord.hhtransfer.resources.overview_slot_port
-import com.accord.hhtransfer.resources.overview_staging_a11y
 import com.accord.hhtransfer.resources.overview_storage_used
 import com.accord.hhtransfer.resources.overview_tick_all
 import com.accord.hhtransfer.resources.overview_tools
@@ -170,11 +167,13 @@ import com.accord.hhtransfer.resources.settings_no_base
 import com.accord.hhtransfer.resources.smartnav_page_clone
 import com.accord.hhtransfer.resources.smartnav_page_credentials
 import com.accord.hhtransfer.resources.smartnav_page_maps
-import com.accord.hhtransfer.resources.smartnav_ready
 import com.accord.hhtransfer.resources.smartnav_transfers
 import com.accord.hhtransfer.ui.smartnav.SmartNavPage
+import com.accord.hhtransfer.ui.smartnav.common.HeroColors
 import com.accord.hhtransfer.ui.smartnav.common.SMARTNAV_BRAND
+import com.accord.hhtransfer.ui.smartnav.common.StagingPill
 import com.accord.hhtransfer.ui.smartnav.common.countOf
+import com.accord.hhtransfer.ui.smartnav.common.drawHeroGrid
 import com.accord.hhtransfer.ui.smartnav.navigation.color
 import com.accord.hhtransfer.ui.smartnav.navigation.icon
 import com.accord.hhtransfer.ui.theme.HHTheme
@@ -183,23 +182,6 @@ import kotlin.math.max
 import kotlin.math.min
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-
-// The hero band is always dark ink, whatever the theme, as in the design.
-private val HeroInk = Color(0xFF0F2A26)
-
-private val HeroLine = Color(0xFF2C4A45)
-
-private val HeroMint = Color(0xFF5FD3B5)
-
-private val HeroAmber = Color(0xFFF2B33D)
-
-private val HeroMuted = Color(0xFFA9C4BF)
-
-private val HeroSlot = Color(0xFF4A746D)
-
-private val HeroSlotLabel = Color(0xFF7FA59D)
-
-private val HeroSlash = Color(0xFF5E8A82)
 
 /** How far the "Prepare the devices" tiles reach up into the hero band. */
 private val TILE_OVERLAP = 72.dp
@@ -314,7 +296,7 @@ private fun HeroBand(
 ) {
     Column(
         Modifier.fillMaxWidth()
-            .background(HeroInk)
+            .background(HeroColors.Ink)
             .drawBehind { drawHeroBackdrop() }
             .padding(start = EDGE, end = EDGE, top = 22.dp, bottom = TILE_OVERLAP + 24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -341,12 +323,7 @@ private fun HeroBand(
 
 /** A faint 40 dp grid, and contour rings around a mint point to the upper right, as in the design. */
 private fun DrawScope.drawHeroBackdrop() {
-    val gridLine = Color.White.copy(alpha = 0.035f)
-    val step = 40.dp.toPx()
-    var x = 0f
-    while (x < size.width) { drawLine(gridLine, Offset(x, 0f), Offset(x, size.height), 1f); x += step }
-    var y = 0f
-    while (y < size.height) { drawLine(gridLine, Offset(0f, y), Offset(size.width, y), 1f); y += step }
+    drawHeroGrid()
 
     // The design's 1800×420 drawing, scaled to cover the band and kept to its right edge.
     val s = max(size.width / 1800f, size.height / 420f)
@@ -362,42 +339,8 @@ private fun DrawScope.drawHeroBackdrop() {
                 drawOval(Color.White.copy(alpha = 0.07f), Offset(centre.x - rx, centre.y - ry), Size(rx * 2, ry * 2), style = Stroke(1.5f))
             }
         }
-        drawCircle(HeroMint, 6f, centre)
-        drawCircle(HeroMint.copy(alpha = 0.35f), 16f, centre, style = Stroke(2f))
-    }
-}
-
-/** The staging folder as a pill: its name and a dot (mint when ready). Opens Settings, where it is chosen. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun StagingPill(state: SmartNavUiState, onOpenSettings: () -> Unit) {
-    val path = state.workspacePath.trimEnd('/')
-    val name = path.substringAfterLast('/').ifEmpty { path }
-    val ready = state.baseStructureReady
-    val status = if (ready) stringResource(Res.string.smartnav_ready) else stringResource(Res.string.settings_no_base)
-    val a11y = stringResource(Res.string.overview_staging_a11y, name, status)
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-        tooltip = { PlainTooltip { Text(if (path.isEmpty()) status else "$path · $status") } },
-        state = rememberTooltipState(),
-    ) {
-        Row(
-            Modifier.heightIn(min = 34.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.06f))
-                .border(1.dp, HeroLine, CircleShape)
-                .clickable(onClick = onOpenSettings)
-                .semantics { contentDescription = a11y }
-                .padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(OverviewIcons.Folder, contentDescription = null, tint = Color(0xFFCFE3DE), modifier = Modifier.size(15.dp))
-            if (name.isNotEmpty()) {
-                Text(name, color = Color(0xFFCFE3DE), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
-            }
-            Box(Modifier.size(7.dp).background(if (ready) HeroMint else HeroAmber, CircleShape))
-        }
+        drawCircle(HeroColors.Mint, 6f, centre)
+        drawCircle(HeroColors.Mint.copy(alpha = 0.35f), 16f, centre, style = Stroke(2f))
     }
 }
 
@@ -418,7 +361,7 @@ private fun DevicesHeadline(state: SmartNavUiState, heading: FontFamily) {
         )
         Text(
             if (count == 0) stringResource(Res.string.overview_devices_hint_none) else stringResource(Res.string.overview_devices_hint),
-            color = HeroMuted,
+            color = HeroColors.Muted,
             fontSize = 15.sp,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -472,8 +415,8 @@ private fun DeviceSlots(state: SmartNavUiState, onToggleTarget: (String) -> Unit
                     adapter = rememberScrollbarAdapter(scroll),
                     modifier = Modifier.fillMaxSize(),
                     style = defaultScrollbarStyle().copy(
-                        unhoverColor = HeroLine,
-                        hoverColor = HeroMint,
+                        unhoverColor = HeroColors.Line,
+                        hoverColor = HeroColors.Mint,
                         thickness = 4.dp,
                         shape = CircleShape,
                     ),
@@ -495,15 +438,15 @@ private fun slotLines(device: UsbDevice): List<String> {
 @Composable
 private fun DeviceSlot(number: Int, device: UsbDevice?, ticked: Boolean, onClick: (() -> Unit)?) {
     val shape = RoundedCornerShape(12.dp)
-    val outline by animateColorAsState(if (ticked) HeroMint else if (device != null) Color(0xFFCFE3DE) else HeroSlot, label = "slotOutline")
-    val ink = if (ticked) HeroMint else if (device != null) Color.White else HeroSlotLabel
+    val outline by animateColorAsState(if (ticked) HeroColors.Mint else if (device != null) HeroColors.Soft else HeroColors.Slot, label = "slotOutline")
+    val ink = if (ticked) HeroColors.Mint else if (device != null) Color.White else HeroColors.SlotLabel
     val lines = device?.let { slotLines(it) }.orEmpty()
     val body = @Composable {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Column(
             Modifier.size(width = SLOT_WIDTH, height = 96.dp)
                 .clip(shape)
-                .then(if (ticked) Modifier.background(HeroMint.copy(alpha = 0.14f)) else Modifier)
+                .then(if (ticked) Modifier.background(HeroColors.Mint.copy(alpha = 0.14f)) else Modifier)
                 .then(
                     if (device == null) Modifier.dashedBorder(outline, width = 1.5.dp, radius = 12.dp, dash = 5.dp, gap = 4.dp)
                     else Modifier.border(1.5.dp, outline, shape),
@@ -525,7 +468,7 @@ private fun DeviceSlot(number: Int, device: UsbDevice?, ticked: Boolean, onClick
             Box(Modifier.size(width = 14.dp, height = 5.dp).border(1.5.dp, outline, RoundedCornerShape(2.dp)))
         }
         // The slot number, under the phone.
-        Text(number.toString().padStart(2, '0'), color = if (ticked) HeroMint else HeroSlotLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(number.toString().padStart(2, '0'), color = if (ticked) HeroColors.Mint else HeroColors.SlotLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
     }
     if (device == null) {
@@ -551,17 +494,17 @@ private fun DeviceCount(state: SmartNavUiState, heading: FontFamily, onTickAll: 
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("$connected", color = Color.White, fontFamily = heading, fontSize = 56.sp, lineHeight = 56.sp, fontWeight = FontWeight.SemiBold)
-            Text("/ $ticked", color = HeroSlash, fontFamily = heading, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
+            Text("/ $ticked", color = HeroColors.Slash, fontFamily = heading, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
         }
-        Text(stringResource(Res.string.overview_connected_ticked), color = HeroMuted, fontSize = 13.sp)
+        Text(stringResource(Res.string.overview_connected_ticked), color = HeroColors.Muted, fontSize = 13.sp)
         OutlinedButton(
             onClick = if (allTicked) onUntickAll else onTickAll,
             enabled = connected > 0,
             shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, HeroLine),
+            border = BorderStroke(1.dp, HeroColors.Line),
             colors = ButtonDefaults.outlinedButtonColors(
                 contentColor = Color.White,
-                disabledContentColor = HeroMuted,
+                disabledContentColor = HeroColors.Muted,
             ),
             contentPadding = PaddingValues(horizontal = 16.dp),
             modifier = Modifier.height(34.dp),

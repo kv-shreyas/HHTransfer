@@ -106,6 +106,11 @@ internal fun MapViewport(
     onAreaDrawn: ((GeoBounds) -> Unit)? = null,
     /** An area to pick out, such as the part to save: outlined, with the rest of the map dimmed. */
     focusArea: GeoBounds? = null,
+    /**
+     * Where the zoom buttons sit: the top right by default, or the bottom right (above the attribution)
+     * where something else is laid over the top of the map, as on Maps.
+     */
+    controlsAtBottom: Boolean = false,
 ) {
     val info = map.info
     val textMeasurer = rememberTextMeasurer()
@@ -325,7 +330,11 @@ internal fun MapViewport(
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter))
 
         val current = camera
-        Column(Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            if (controlsAtBottom) Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 48.dp)
+            else Modifier.align(Alignment.TopEnd).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             MapControlGroup {
                 TooltipIconButton(
                     Icons.Outlined.Add, stringResource(Res.string.maps_zoom),

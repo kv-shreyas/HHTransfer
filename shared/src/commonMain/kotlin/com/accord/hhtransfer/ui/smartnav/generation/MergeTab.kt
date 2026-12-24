@@ -87,8 +87,7 @@ internal fun MergeTab(
             TextAction(stringResource(Res.string.gen_merge_vector_maps), onUseVector)
         }
         Row(Modifier.weight(1f).fillMaxWidth()) {
-            val preview = viewer.map?.takeIf { viewer.file?.path?.startsWith("combined:") == true }?.info
-            CombinePanel(combining, combine, preview, formatter, onSaved = onMapsChanged, onHide = {}, Modifier.width(400.dp).fillMaxHeight())
+            CombinePanel(combining, combine, formatter, onSaved = onMapsChanged, modifier = Modifier.width(440.dp).fillMaxHeight())
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Box(Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer), contentAlignment = Alignment.Center) {
                 val map = viewer.map
