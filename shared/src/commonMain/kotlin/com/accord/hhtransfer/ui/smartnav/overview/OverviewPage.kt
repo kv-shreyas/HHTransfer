@@ -39,11 +39,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.PhonelinkSetup
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Storage
@@ -89,8 +89,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -134,12 +138,10 @@ import com.accord.hhtransfer.resources.overview_devices_connected
 import com.accord.hhtransfer.resources.overview_devices_hint
 import com.accord.hhtransfer.resources.overview_devices_hint_none
 import com.accord.hhtransfer.resources.overview_devices_none
-import com.accord.hhtransfer.resources.overview_downloaded
 import com.accord.hhtransfer.resources.overview_files_and_database
 import com.accord.hhtransfer.resources.overview_history
 import com.accord.hhtransfer.resources.overview_latest
 import com.accord.hhtransfer.resources.overview_logs
-import com.accord.hhtransfer.resources.overview_logs_hint
 import com.accord.hhtransfer.resources.overview_no_database
 import com.accord.hhtransfer.resources.overview_no_tracks
 import com.accord.hhtransfer.resources.overview_not_started
@@ -160,6 +162,9 @@ import com.accord.hhtransfer.resources.overview_slot_port
 import com.accord.hhtransfer.resources.overview_staging_a11y
 import com.accord.hhtransfer.resources.overview_storage_used
 import com.accord.hhtransfer.resources.overview_tick_all
+import com.accord.hhtransfer.resources.overview_tools
+import com.accord.hhtransfer.resources.overview_tools_logs_downloaded
+import com.accord.hhtransfer.resources.overview_tools_logs_running
 import com.accord.hhtransfer.resources.overview_tracks
 import com.accord.hhtransfer.resources.overview_transfers_running
 import com.accord.hhtransfer.resources.overview_unit_folders
@@ -181,6 +186,7 @@ import com.accord.hhtransfer.ui.smartnav.navigation.icon
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.brandHeadingFont
 import kotlin.math.max
+import kotlin.math.min
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -205,8 +211,9 @@ private val HeroSlash = Color(0xFF5E8A82)
 private val TILE_OVERLAP = 72.dp
 
 /**
- * The page is laid out for at least this much room. In a smaller window everything is drawn smaller,
- * in proportion, so the whole page still fits without scrolling; in a larger one the tiles grow.
+ * The page is laid out for this much room. In another size of window everything (icons, pictures and
+ * type with the tiles) is drawn in proportion to it, smaller or larger, so the page always fills the
+ * window without scrolling.
  */
 private val FIT_WIDTH = 1200.dp
 
@@ -214,6 +221,9 @@ private val FIT_HEIGHT = 860.dp
 
 /** The smallest the page is drawn, against [FIT_WIDTH] × [FIT_HEIGHT]. */
 private const val MIN_FIT_SCALE = 0.55f
+
+/** The largest: the design's own 1920-wide artboard, so a big monitor gets its sizes, not more. */
+private const val MAX_FIT_SCALE = 1.6f
 
 private val EDGE = 40.dp
 
@@ -255,8 +265,8 @@ internal fun OverviewPage(
 ) {
     val heading = brandHeadingFont()
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        // Draw everything smaller, dp and sp alike, when the window is smaller than the page needs.
-        val scale = minOf(1f, maxWidth / FIT_WIDTH, maxHeight / FIT_HEIGHT).coerceAtLeast(MIN_FIT_SCALE)
+        // Draw everything, dp and sp alike, in proportion to the window: smaller in a small one, larger in a big one.
+        val scale = minOf(maxWidth / FIT_WIDTH, maxHeight / FIT_HEIGHT).coerceIn(MIN_FIT_SCALE, MAX_FIT_SCALE)
         val density = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
             Box(Modifier.fillMaxSize()) {
@@ -847,19 +857,20 @@ private fun NavigationAndTools(
     val logs = state.task(SmartNavTask.Logs)
     val toolTiles = listOf(
         NavTileData(
-            Icons.Outlined.PhonelinkSetup, stringResource(Res.string.overview_device),
+            OverviewIcons.Device, stringResource(Res.string.overview_device),
             used?.let { stringResource(Res.string.overview_storage_used, formatter.size(it)) } ?: stringResource(Res.string.overview_files_and_database),
             Illustration.Device,
         ) { open(SmartNavPage.DeviceManagement) },
+        // Tools, with Logs under it: the subtitle follows the logs' download.
         NavTileData(
-            Icons.Outlined.Storage, stringResource(Res.string.overview_logs),
+            Icons.Outlined.Handyman, stringResource(Res.string.overview_tools),
             when (logs) {
-                is TaskState.Running -> stringResource(Res.string.common_x_of_y, logs.finished, logs.total)
-                is TaskState.Done -> stringResource(Res.string.overview_downloaded)
-                else -> stringResource(Res.string.overview_logs_hint)
+                is TaskState.Running -> stringResource(Res.string.overview_tools_logs_running, stringResource(Res.string.common_x_of_y, logs.finished, logs.total))
+                is TaskState.Done -> stringResource(Res.string.overview_tools_logs_downloaded)
+                else -> stringResource(Res.string.overview_logs)
             },
-            Illustration.Logs,
-        ) { open(SmartNavPage.Logs) },
+            Illustration.Tools,
+        ) { open(SmartNavPage.Tools) },
     )
 
     // Three and two tiles, so weights of 3 and 2 give every tile the same width.
@@ -909,7 +920,8 @@ private fun NavTile(tile: NavTileData, modifier: Modifier) {
                 onInk = MaterialTheme.colorScheme.surfaceContainerLowest,
             )
             // The picture takes whatever height the tile has beyond its name.
-            Canvas(Modifier.fillMaxWidth().weight(1f)) { drawIllustration(tile.art, art) }
+            val numbers = rememberTextMeasurer()
+            Canvas(Modifier.fillMaxWidth().weight(1f)) { drawIllustration(tile.art, art, numbers) }
             Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
@@ -934,10 +946,14 @@ private fun NavTile(tile: NavTileData, modifier: Modifier) {
     }
 }
 
-/** The small picture at the top of a Navigation or Tools tile, drawn in the design's 220×72 box. */
-private fun DrawScope.drawIllustration(kind: Illustration, c: Art) {
+/**
+ * The small picture at the top of a Navigation or Tools tile, drawn in the design's 220×72 box. The box
+ * is fitted whole and centred, so as the window (and so the tile) changes shape the picture grows or
+ * shrinks with it and nothing is cut off; the ground fills the rest.
+ */
+private fun DrawScope.drawIllustration(kind: Illustration, c: Art, numbers: TextMeasurer) {
     drawRect(c.ground)
-    val s = max(size.width / 220f, size.height / 72f)
+    val s = min(size.width / 220f, size.height / 72f)
     withTransform({
         translate((size.width - 220f * s) / 2f, (size.height - 72f * s) / 2f)
         scale(s, s, pivot = Offset.Zero)
@@ -971,10 +987,18 @@ private fun DrawScope.drawIllustration(kind: Illustration, c: Art) {
                     points.drop(1).forEach { lineTo(it.x, it.y) }
                 }
                 drawPath(route, c.accent, style = Stroke(3f, join = StrokeJoin.Round))
+                // Each stop numbered, as in the design: the two ends filled, with light numbers.
+                val number = TextStyle(fontSize = 8f.toSp(), fontWeight = FontWeight.Bold)
                 points.forEachIndexed { i, p ->
                     val ends = i == 0 || i == points.lastIndex
                     drawCircle(if (ends) c.ink else c.onInk, 7f, p)
                     drawCircle(c.ink, 7f, p, style = Stroke(2f))
+                    val label = numbers.measure("${i + 1}", number)
+                    drawText(
+                        label,
+                        color = if (ends) c.onInk else c.ink,
+                        topLeft = Offset(p.x - label.size.width / 2f, p.y - label.size.height / 2f),
+                    )
                 }
             }
             Illustration.Tracks -> {
@@ -992,14 +1016,33 @@ private fun DrawScope.drawIllustration(kind: Illustration, c: Art) {
                 }
                 drawPath(second, c.accent, style = Stroke(2f))
             }
+            // A phone linked to its files and database, centred in the box (the group spans x 46..168).
             Illustration.Device -> {
-                for ((i, w) in listOf(120f, 90f, 140f).withIndex()) {
-                    val y = 10f + 20f * i
-                    drawRoundRect(c.faint, Offset(16f, y), Size(10f, 10f), CornerRadius(2f))
-                    drawRoundRect(c.faint.copy(alpha = c.faint.alpha * 0.7f), Offset(34f, y + 2f), Size(w, 6f), CornerRadius(3f))
+                // The phone: outline, screen lines and home button.
+                drawRoundRect(c.onInk, Offset(46f, 12f), Size(30f, 48f), CornerRadius(6f))
+                drawRoundRect(c.ink, Offset(46f, 12f), Size(30f, 48f), CornerRadius(6f), style = Stroke(2f))
+                drawRoundRect(c.accent, Offset(52f, 20f), Size(18f, 4f), CornerRadius(2f))
+                drawRoundRect(c.faint, Offset(52f, 28f), Size(14f, 4f), CornerRadius(2f))
+                drawRoundRect(c.faint, Offset(52f, 36f), Size(16f, 4f), CornerRadius(2f))
+                drawCircle(c.ink, 2f, Offset(61f, 53f))
+                // The link from the phone to its data.
+                drawLine(c.line, Offset(82f, 36f), Offset(106f, 36f), 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 4f)))
+                drawCircle(c.accent, 3f, Offset(94f, 36f))
+                // Files: a folder.
+                val folder = Path().apply {
+                    moveTo(112f, 22f); lineTo(122f, 22f); lineTo(125f, 26f); lineTo(138f, 26f)
+                    lineTo(138f, 48f); lineTo(112f, 48f); close()
+                }
+                drawPath(folder, c.faint)
+                drawPath(folder, c.line, style = Stroke(1.5f, join = StrokeJoin.Round))
+                // Database: a stack of three discs.
+                for (n in 0..2) {
+                    val y = 24f + 9f * n
+                    drawOval(c.onInk, Offset(146f, y), Size(22f, 8f))
+                    drawOval(c.ink, Offset(146f, y), Size(22f, 8f), style = Stroke(1.5f))
                 }
             }
-            Illustration.Logs -> {
+            Illustration.Tools -> {
                 val heights = listOf(20f, 34f, 26f, 44f, 30f, 52f, 38f, 60f, 28f)
                 heights.forEachIndexed { i, h ->
                     drawRoundRect(if (i == 7) c.accent else c.faint, Offset(16f + 20f * i, 72f - h), Size(12f, h), CornerRadius(2f))

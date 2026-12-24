@@ -29,7 +29,7 @@ internal class PrepareTileData(
 /** How a tile stands out: it lifts and its border darkens on hover, and the border turns the accent on keyboard focus. */
 internal class TileLook(val elevation: Dp, val border: BorderStroke, val active: Boolean)
 
-internal enum class Illustration { Waypoints, Routes, Tracks, Device, Logs }
+internal enum class Illustration { Waypoints, Routes, Tracks, Device, Tools }
 
 internal class NavTileData(val icon: ImageVector, val title: String, val subtitle: String, val art: Illustration, val onClick: () -> Unit)
 

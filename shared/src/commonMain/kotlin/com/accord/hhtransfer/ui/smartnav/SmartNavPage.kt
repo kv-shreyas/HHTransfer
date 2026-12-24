@@ -6,13 +6,13 @@ import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.smartnav_page_clone
 import com.accord.hhtransfer.resources.smartnav_page_credentials
 import com.accord.hhtransfer.resources.smartnav_page_device_management
-import com.accord.hhtransfer.resources.smartnav_page_logs
 import com.accord.hhtransfer.resources.smartnav_page_map_generation
 import com.accord.hhtransfer.resources.smartnav_page_map_preview
 import com.accord.hhtransfer.resources.smartnav_page_map_transfer
 import com.accord.hhtransfer.resources.smartnav_page_maps
 import com.accord.hhtransfer.resources.smartnav_page_navigation
 import com.accord.hhtransfer.resources.smartnav_page_overview
+import com.accord.hhtransfer.resources.smartnav_page_tools
 import com.accord.hhtransfer.resources.smartnav_page_tracks
 import com.accord.hhtransfer.resources.smartnav_page_updates
 import org.jetbrains.compose.resources.StringResource
@@ -25,7 +25,7 @@ internal enum class SmartNavPage(val title: StringResource) {
     MapTransfer(Res.string.smartnav_page_map_transfer),
     Credentials(Res.string.smartnav_page_credentials),
     Updates(Res.string.smartnav_page_updates),
-    Logs(Res.string.smartnav_page_logs),
+    Tools(Res.string.smartnav_page_tools),
     MapPreview(Res.string.smartnav_page_map_preview),
     MapGeneration(Res.string.smartnav_page_map_generation),
     Navigation(Res.string.smartnav_page_navigation),

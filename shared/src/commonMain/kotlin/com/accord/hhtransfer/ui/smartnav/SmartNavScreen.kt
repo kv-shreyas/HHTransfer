@@ -51,13 +51,13 @@ import com.accord.hhtransfer.ui.smartnav.common.LocalBackLabel
 import com.accord.hhtransfer.ui.smartnav.credentials.CredentialsPage
 import com.accord.hhtransfer.ui.smartnav.device.DeviceManagementPage
 import com.accord.hhtransfer.ui.smartnav.generation.MapGenerationPage
-import com.accord.hhtransfer.ui.smartnav.logs.LogsPage
 import com.accord.hhtransfer.ui.smartnav.maps.MapPreviewPage
 import com.accord.hhtransfer.ui.smartnav.maps.MapTransferPage
 import com.accord.hhtransfer.ui.smartnav.maps.MapsPage
 import com.accord.hhtransfer.ui.smartnav.navigation.NavigationPage
 import com.accord.hhtransfer.ui.smartnav.navigation.color
 import com.accord.hhtransfer.ui.smartnav.overview.OverviewPage
+import com.accord.hhtransfer.ui.smartnav.tools.ToolsPage
 import com.accord.hhtransfer.ui.smartnav.updates.UpdatesPage
 import com.accord.hhtransfer.ui.tracks.TracksPage
 import org.jetbrains.compose.resources.stringResource
@@ -211,7 +211,7 @@ fun SmartNavScreen(
                     SmartNavPage.MapTransfer -> MapTransferPage(state, viewModel, formatter, back, onOpenTransfers)
                     SmartNavPage.Credentials -> CredentialsPage(state, viewModel, back, onOpenTransfers)
                     SmartNavPage.Updates -> UpdatesPage(state, viewModel, appUpdates, formatter, back)
-                    SmartNavPage.Logs -> LogsPage(state, storageState, viewModel, formatter, back)
+                    SmartNavPage.Tools -> ToolsPage(state, storageState, viewModel, formatter, back)
                 }
                 }
             }

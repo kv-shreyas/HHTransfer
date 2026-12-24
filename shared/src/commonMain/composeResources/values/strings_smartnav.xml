@@ -6,7 +6,7 @@
     <string name="smartnav_page_map_transfer">Map file transfer</string>
     <string name="smartnav_page_credentials">Credentials</string>
     <string name="smartnav_page_updates">App &amp; firmware updates</string>
-    <string name="smartnav_page_logs">Logs &amp; storage</string>
+    <string name="smartnav_page_tools">Tools</string>
     <string name="smartnav_page_map_preview">Map preview</string>
     <string name="smartnav_page_map_generation">Map generation</string>
     <string name="smartnav_page_navigation">Waypoints &amp; routes</string>
@@ -66,7 +66,6 @@
     <string name="overview_files_and_database">Files, database and storage</string>
     <string name="overview_storage_used">%1$s / 128 GB used</string>
     <string name="overview_logs_hint">Dev and GNSS logs</string>
-    <string name="overview_downloaded">Downloaded</string>
     <string name="overview_recent_activity">Recent activity</string>
     <string name="overview_nothing_yet">Nothing yet</string>
     <string name="transfer_status_queued">Queued</string>
@@ -139,6 +138,10 @@
     <string name="overview_routes">Routes</string>
     <string name="overview_device">Device</string>
     <string name="overview_logs">Logs</string>
+    <string name="overview_tools">Tools</string>
+    <string name="overview_tools_logs_running">Logs · %1$s</string>
+    <string name="overview_tools_logs_downloaded">Logs · downloaded</string>
+    <string name="tools_subtitle">SmartNav's logs, from every target phone</string>
     <string name="overview_queue_empty">Queue empty</string>
     <string name="overview_open">Open</string>
     <string name="overview_history">History</string>
