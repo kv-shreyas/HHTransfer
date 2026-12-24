@@ -13,8 +13,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Device management's storage section (on the Info tab): how much of a phone SmartNav's folder takes,
- * folder by folder. Only read when asked, since walking the folders over USB takes a while. Each
- * phone's result is kept while it stays connected, so switching phones shows what was last read.
+ * folder by folder. Read once when Connected devices first shows a phone, and again on Recalculate.
+ * Each phone's result is kept while it stays connected, so switching phones shows what was last read.
  */
 class DeviceStorageViewModel(
     private val calculateStorage: CalculateDeviceStorageUseCase,
@@ -31,6 +31,12 @@ class DeviceStorageViewModel(
                 _state.update { it.copy(phones = it.phones.filterKeys(connected::contains)) }
             }
         }
+    }
+
+    /** Reads [deviceId]'s SmartNav folder unless it has been read already or is being read. */
+    fun load(deviceId: String) {
+        if (_state.value.phones[deviceId] != null) return
+        calculate(deviceId)
     }
 
     /** Reads [deviceId]'s SmartNav folder again, keeping what was shown until the answer comes. */

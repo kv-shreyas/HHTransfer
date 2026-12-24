@@ -40,6 +40,15 @@ private class OnePhoneFiles : RemoteFileRepository {
     override suspend fun delete(deviceId: String, path: String) = Result.success(Unit)
 }
 
+/** Counts how many times SmartNav's folder is listed. */
+private class CountingFiles : RemoteFileRepository {
+    var listed = 0
+    override suspend fun list(deviceId: String, path: String): Result<List<RemoteFile>> = Result.success(emptyList<RemoteFile>()).also { listed++ }
+    override suspend fun createFolder(deviceId: String, path: String) = Result.success(Unit)
+    override suspend fun rename(deviceId: String, path: String, newName: String) = Result.success(Unit)
+    override suspend fun delete(deviceId: String, path: String) = Result.success(Unit)
+}
+
 private class StoragePhones(vararg ids: String) : ConnectionRepository {
     override val devices = MutableStateFlow(ids.map { UsbDevice(it, "Phone $it", false, ConnectionState.Connected) })
     override suspend fun connect(deviceId: String) = Result.success(Unit)
@@ -64,6 +73,17 @@ class DeviceStorageTest {
         assertEquals(uiText(Res.string.error_connection_lost), phones.getValue("b").error)
         // Only one phone has a total, so the Overview can show it.
         assertEquals(9L, vm.state.value.singleUsedBytes)
+    }
+
+    @Test
+    fun loadReadsAPhoneOnceAndRecalculateReadsItAgain() = runTest {
+        val files = CountingFiles()
+        val vm = DeviceStorageViewModel(CalculateDeviceStorageUseCase(CalculateRemoteStorageUseCase(files)), ObserveConnectedPhonesUseCase(StoragePhones("a")))
+        vm.load("a")
+        vm.load("a")
+        assertEquals(1, files.listed)
+        vm.calculate("a")
+        assertEquals(2, files.listed)
     }
 
     @Test

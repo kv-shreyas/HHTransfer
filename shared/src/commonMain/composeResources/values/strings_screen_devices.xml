@@ -42,7 +42,6 @@
     <string name="devices_download">Download to…</string>
     <string name="devices_device_storage">Device storage</string>
     <string name="devices_128_gb_total">%1$s · 128 GB total</string>
-    <string name="devices_calculate">Calculate</string>
     <string name="devices_recalculate">Recalculate</string>
     <string name="devices_not_calculated_yet_can_take">Not calculated yet. Can take a while with large maps.</string>
     <string name="devices_couldnt_read_device">Couldn't read this device: %1$s</string>
@@ -82,6 +81,9 @@
     <string name="devices_info_percent">%1$s%</string>
     <string name="devices_info_unavailable">Not available</string>
     <string name="devices_info_refresh">Refresh</string>
+    <string name="devices_storage_calculating">Calculating storage… this can take a while with large maps.</string>
+    <string name="devices_storage_show_details">Show storage details</string>
+    <string name="devices_storage_hide_details">Hide storage details</string>
     <string name="devices_info_reading">Reading the phone's details…</string>
     <string name="devices_info_status_charging">Charging</string>
     <string name="devices_info_status_discharging">Discharging</string>

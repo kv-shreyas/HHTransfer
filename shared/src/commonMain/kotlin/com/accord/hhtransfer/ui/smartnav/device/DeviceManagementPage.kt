@@ -187,6 +187,8 @@ internal fun DeviceManagementPage(
                             val info = PhoneInfo(label, infoState.phones[id], onRefresh = if (connected) ({ deviceInfo.refresh(id) }) else null)
                             // Read the first time the Info tab shows this phone.
                             if (tab == DeviceManagementTab.Info && connected) LaunchedEffect(id) { deviceInfo.load(id) }
+                            // Storage is read as soon as a phone is shown here, whichever tab is open, so it is ready by the time it's looked at.
+                            if (connected) LaunchedEffect(id) { deviceStorage.load(id) }
                             ManagementTabs(tab, { tab = it }, dbState, fileState, database, files, formatter, phoneStorage, info)
                         }
                     }

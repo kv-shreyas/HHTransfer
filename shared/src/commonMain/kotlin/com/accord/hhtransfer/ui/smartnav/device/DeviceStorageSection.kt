@@ -1,5 +1,10 @@
 package com.accord.hhtransfer.ui.smartnav.device
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.HorizontalDivider
@@ -24,6 +31,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,7 +57,6 @@ import com.accord.hhtransfer.resources.devices_128_gb_total
 import com.accord.hhtransfer.resources.devices_128_gb_used_available
 import com.accord.hhtransfer.resources.devices_128_gb_used_available_2
 import com.accord.hhtransfer.resources.devices_available
-import com.accord.hhtransfer.resources.devices_calculate
 import com.accord.hhtransfer.resources.devices_couldnt_read_device
 import com.accord.hhtransfer.resources.devices_device_storage
 import com.accord.hhtransfer.resources.devices_files_root
@@ -55,8 +65,12 @@ import com.accord.hhtransfer.resources.devices_occupied_smartnav
 import com.accord.hhtransfer.resources.devices_other_smartnav
 import com.accord.hhtransfer.resources.devices_recalculate
 import com.accord.hhtransfer.resources.devices_smartnav_root_has_no_folders
+import com.accord.hhtransfer.resources.devices_storage_calculating
 import com.accord.hhtransfer.resources.devices_storage_description
+import com.accord.hhtransfer.resources.devices_storage_hide_details
+import com.accord.hhtransfer.resources.devices_storage_show_details
 import com.accord.hhtransfer.resources.devices_total_device_storage
+import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.components.describedAs
 import com.accord.hhtransfer.ui.smartnav.common.Muted
 import com.accord.hhtransfer.ui.smartnav.common.SecondaryButton
@@ -65,30 +79,37 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The Info tab's storage section: how much of the chosen phone SmartNav takes, the total against the
- * phone's 128 GB, and each folder. It isn't read until asked, since walking the folders over USB can
- * take a while; what was last read for each phone is kept while the app runs, and stays shown (but
- * can't be read again) once the phone is unplugged.
+ * The Info tab's storage section: how much of the chosen phone SmartNav takes against its 128 GB. It is
+ * read when Connected devices first shows the phone (Recalculate reads it again). Collapsed, it shows
+ * the total and the bar; the arrow opens the folder-by-folder details. What was last read for each
+ * phone stays shown, but can't be read again, once the phone is unplugged.
  */
 @Composable
 internal fun StorageSection(phone: PhoneStorage, formatter: DisplayFormatter) {
     val storage = phone.state
     val calculating = storage?.isCalculating == true
+    val report = storage?.report
+    val hasDetails = report != null && (report.folders.isNotEmpty() || report.files.isNotEmpty())
+    // Closed for each phone until opened; a view choice only, so it lives here rather than in a ViewModel.
+    var expanded by rememberSaveable(phone.label) { mutableStateOf(false) }
     InfoSection(
         stringResource(Res.string.devices_device_storage),
         actions = {
             SecondaryButton(
-                if (storage?.report == null) stringResource(Res.string.devices_calculate) else stringResource(Res.string.devices_recalculate),
+                stringResource(Res.string.devices_recalculate),
                 { phone.onCalculate?.invoke() },
                 enabled = phone.onCalculate != null && !calculating,
                 icon = Icons.Outlined.Refresh,
             )
+            if (hasDetails) ExpandButton(expanded) { expanded = !expanded }
         },
     ) {
         Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Muted(stringResource(Res.string.devices_128_gb_total, phone.label))
-            if (calculating) LinearProgressIndicator(Modifier.fillMaxWidth())
-            val report = storage?.report
+            if (calculating) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (report == null) Muted(stringResource(Res.string.devices_storage_calculating))
+            }
             when {
                 report == null && storage?.error == null -> if (!calculating) {
                     Row(
@@ -108,24 +129,38 @@ internal fun StorageSection(phone: PhoneStorage, formatter: DisplayFormatter) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
-                report.folders.isEmpty() && report.totalBytes == 0L -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                !hasDetails && report.totalBytes == 0L -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(Res.string.devices_0_b_128_gb_used_2), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Muted("· " + stringResource(Res.string.devices_0_b_128_gb_used))
                     }
                     Muted(stringResource(Res.string.devices_smartnav_root_has_no_folders))
                 }
-                else -> StorageBreakdown(report, formatter)
+                else -> {
+                    StorageSummary(report, formatter)
+                    AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                        StorageDetails(report, formatter)
+                    }
+                }
             }
         }
     }
 }
 
+/** The down arrow that opens the details; it points up while they are open. */
+@Composable
+private fun ExpandButton(expanded: Boolean, onToggle: () -> Unit) = TooltipIconButton(
+    if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+    stringResource(if (expanded) Res.string.devices_storage_hide_details else Res.string.devices_storage_show_details),
+    onToggle,
+    tint = MaterialTheme.colorScheme.onSurface,
+)
+
 private const val TOTAL_DEVICE_STORAGE_BYTES = 128L * 1024L * 1024L * 1024L // 128 GB
 
-/** Total device storage (128 GB), occupied storage by SmartNav, available space, and folder breakdown. */
+/** What SmartNav takes of the phone's 128 GB: the total, a bar of the largest folders, and its legend. */
 @Composable
-private fun StorageBreakdown(report: StorageReport, formatter: DisplayFormatter) {
+private fun StorageSummary(report: StorageReport, formatter: DisplayFormatter) {
     val totalDeviceBytes = TOTAL_DEVICE_STORAGE_BYTES
     val occupiedBytes = report.totalBytes
     val availableBytes = (totalDeviceBytes - occupiedBytes).coerceAtLeast(0L)
@@ -172,6 +207,17 @@ private fun StorageBreakdown(report: StorageReport, formatter: DisplayFormatter)
             }
         }
     }
+}
+
+/** Each folder (and the loose files) against SmartNav's total, then SmartNav against the phone's 128 GB. */
+@Composable
+private fun StorageDetails(report: StorageReport, formatter: DisplayFormatter) {
+    val totalDeviceBytes = TOTAL_DEVICE_STORAGE_BYTES
+    val occupiedBytes = report.totalBytes
+    val availableBytes = (totalDeviceBytes - occupiedBytes).coerceAtLeast(0L)
+    val primary = MaterialTheme.colorScheme.primary
+    val teal = HHTheme.colors.mapsTile.content
+    val other = MaterialTheme.colorScheme.outline
     Column {
         report.folders.forEachIndexed { index, folder ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
