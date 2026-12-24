@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -1009,31 +1010,39 @@ private fun DrawScope.drawIllustration(kind: Illustration, c: Art, numbers: Text
                 }
                 drawPath(second, c.accent, style = Stroke(2f))
             }
-            // A phone linked to its files and database, centred in the box (the group spans x 46..168).
+            // As the design draws it: a phone, linked by dashed lines to a folder (files) and a stack of
+            // discs (database), all in the design's own coordinates.
             Illustration.Device -> {
-                // The phone: outline, screen lines and home button.
-                drawRoundRect(c.onInk, Offset(46f, 12f), Size(30f, 48f), CornerRadius(6f))
-                drawRoundRect(c.ink, Offset(46f, 12f), Size(30f, 48f), CornerRadius(6f), style = Stroke(2f))
-                drawRoundRect(c.accent, Offset(52f, 20f), Size(18f, 4f), CornerRadius(2f))
-                drawRoundRect(c.faint, Offset(52f, 28f), Size(14f, 4f), CornerRadius(2f))
-                drawRoundRect(c.faint, Offset(52f, 36f), Size(16f, 4f), CornerRadius(2f))
-                drawCircle(c.ink, 2f, Offset(61f, 53f))
-                // The link from the phone to its data.
-                drawLine(c.line, Offset(82f, 36f), Offset(106f, 36f), 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 4f)))
-                drawCircle(c.accent, 3f, Offset(94f, 36f))
-                // Files: a folder.
-                val folder = Path().apply {
-                    moveTo(112f, 22f); lineTo(122f, 22f); lineTo(125f, 26f); lineTo(138f, 26f)
-                    lineTo(138f, 48f); lineTo(112f, 48f); close()
+                // The phone: white, outlined, with three faint screen lines and a home button.
+                drawRoundRect(c.onInk, Offset(46f, 9f), Size(26f, 54f), CornerRadius(5f))
+                drawRoundRect(c.ink, Offset(46f, 9f), Size(26f, 54f), CornerRadius(5f), style = Stroke(1.6f))
+                drawRoundRect(c.faint, Offset(51f, 16f), Size(16f, 3f), CornerRadius(1.5f))
+                drawRoundRect(c.faint, Offset(51f, 22f), Size(12f, 3f), CornerRadius(1.5f))
+                drawRoundRect(c.faint, Offset(51f, 28f), Size(14f, 3f), CornerRadius(1.5f))
+                drawCircle(c.ink, 2f, Offset(59f, 56f))
+                // The links: out of the phone, then up to the folder and along to the database.
+                drawPath(
+                    svgPath("M74 36 H92 M92 24 V48 M92 24 H104 M92 48 H136"),
+                    c.accent,
+                    style = Stroke(1.6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 3f))),
+                )
+                // Files: a solid folder.
+                drawPath(
+                    svgPath("M106 16 h9 l3 3 h12 a2 2 0 0 1 2 2 v10 a2 2 0 0 1 -2 2 h-24 a2 2 0 0 1 -2 -2 v-13 a2 2 0 0 1 2 -2z"),
+                    c.accent,
+                )
+                // Database: two disc sides and the top, each filled then outlined, then the stack's outline.
+                for (d in listOf(
+                    "M138 56 v-4 a14 4 0 0 0 28 0 v4 a14 4 0 0 1 -28 0z",
+                    "M138 48 v-4 a14 4 0 0 0 28 0 v4 a14 4 0 0 1 -28 0z",
+                )) {
+                    val disc = svgPath(d)
+                    drawPath(disc, c.faint)
+                    drawPath(disc, c.line, style = Stroke(1f))
                 }
-                drawPath(folder, c.faint)
-                drawPath(folder, c.line, style = Stroke(1.5f, join = StrokeJoin.Round))
-                // Database: a stack of three discs.
-                for (n in 0..2) {
-                    val y = 24f + 9f * n
-                    drawOval(c.onInk, Offset(146f, y), Size(22f, 8f))
-                    drawOval(c.ink, Offset(146f, y), Size(22f, 8f), style = Stroke(1.5f))
-                }
+                drawOval(c.faint, Offset(138f, 38f), Size(28f, 8f))
+                drawOval(c.line, Offset(138f, 38f), Size(28f, 8f), style = Stroke(1f))
+                drawPath(svgPath("M138 44 v12 a14 4 0 0 0 28 0 v-12"), c.line, style = Stroke(1f))
             }
             Illustration.Tools -> {
                 val heights = listOf(20f, 34f, 26f, 44f, 30f, 52f, 38f, 60f, 28f)
@@ -1117,3 +1126,6 @@ private fun SummaryRow(
         }
     }
 }
+
+/** A path from the design's SVG path data, in its own coordinates. */
+private fun svgPath(d: String): Path = PathParser().parsePathString(d).toPath()
