@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.client.presentation.ui
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -46,14 +47,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.accord.hhtransfer.client.domain.model.UsbRole
-import com.accord.hhtransfer.client.domain.model.LinkState
 import com.accord.hhtransfer.client.R
 import com.accord.hhtransfer.client.domain.constants.Constants
+import com.accord.hhtransfer.client.domain.model.LinkState
+import com.accord.hhtransfer.client.domain.model.SelfUpdateResult
+import com.accord.hhtransfer.client.domain.model.UsbRole
 import com.accord.hhtransfer.client.presentation.theme.Tone
 import com.accord.hhtransfer.client.presentation.ui.components.Card
 import com.accord.hhtransfer.client.presentation.ui.components.ConfirmDialog
@@ -63,14 +70,8 @@ import com.accord.hhtransfer.client.presentation.ui.components.InkIconButton
 import com.accord.hhtransfer.client.presentation.ui.components.Muted
 import com.accord.hhtransfer.client.presentation.ui.components.PrimaryButton
 import com.accord.hhtransfer.client.presentation.ui.components.SecondaryButton
+import com.accord.hhtransfer.client.presentation.viewmodel.AppearanceViewModel
 import com.accord.hhtransfer.client.presentation.viewmodel.UsbTransferViewModel
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.res.stringResource
-import com.accord.hhtransfer.client.domain.model.SelfUpdateResult
-import android.widget.Toast
 
 // Layout rhythm for the home screen: one gutter, one gap between sections, one gap under a section label.
 
@@ -84,7 +85,11 @@ internal val CardInset = 20.dp
 
 /** The client's home: the link to the desktop host, what it is doing, and diagnostics. */
 @Composable
-fun TransferScreen(viewModel: UsbTransferViewModel = hiltViewModel()) {
+fun TransferScreen(
+    viewModel: UsbTransferViewModel = hiltViewModel(),
+    appearanceViewModel: AppearanceViewModel = hiltViewModel(),
+) {
+    val appearance by appearanceViewModel.appearance.collectAsState()
     val state by viewModel.uiState.collectAsState()
     val isCableConnected by viewModel.isCablePhysicallyConnected.collectAsState()
     val role by viewModel.usbRole.collectAsState()
@@ -133,6 +138,9 @@ fun TransferScreen(viewModel: UsbTransferViewModel = hiltViewModel()) {
     if (showSettings) {
         BackHandler { showSettings = false }
         SettingsScreen(
+            appearance = appearance,
+            onThemeMode = appearanceViewModel::setThemeMode,
+            onAccent = appearanceViewModel::setAccent,
             link = link.header,
             // Resetting mid-session would cut off whatever the host is doing, so it waits for the cable to come out.
             canReset = !isCableConnected || state is LinkState.NoDevice,

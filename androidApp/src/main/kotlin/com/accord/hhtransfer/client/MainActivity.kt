@@ -1,19 +1,22 @@
 package com.accord.hhtransfer.client
 
-import com.accord.hhtransfer.client.data.usb.broadcast.AppUpdatedReceiver
 import android.content.Intent
 import android.hardware.usb.UsbManager
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.activity.SystemBarStyle
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.accord.hhtransfer.client.data.usb.broadcast.AppUpdatedReceiver
 import com.accord.hhtransfer.client.presentation.theme.SecureTransferTheme
-import com.accord.hhtransfer.client.presentation.theme.ThemeManager
+import com.accord.hhtransfer.client.presentation.theme.isDark
 import com.accord.hhtransfer.client.presentation.ui.TransferScreen
+import com.accord.hhtransfer.client.presentation.viewmodel.AppearanceViewModel
 import com.accord.hhtransfer.client.presentation.viewmodel.UsbTransferViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlin.getValue
@@ -22,6 +25,7 @@ import kotlin.getValue
 class MainActivity : ComponentActivity() {
 
     private val viewModel: UsbTransferViewModel by viewModels()
+    private val appearanceViewModel: AppearanceViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,9 +34,9 @@ class MainActivity : ComponentActivity() {
         
         checkStoragePermissions()
 
-        ThemeManager.init(this)
         setContent {
-            val dark = ThemeManager.isDark()
+            val appearance by appearanceViewModel.appearance.collectAsState()
+            val dark = appearance.isDark()
             // The ink header sits under the status bar in both themes, so its icons are always light.
             // The navigation bar follows the canvas.
             DisposableEffect(dark) {
@@ -43,8 +47,8 @@ class MainActivity : ComponentActivity() {
                 )
                 onDispose {}
             }
-            SecureTransferTheme(darkTheme = dark, accent = ThemeManager.accent) {
-                TransferScreen(viewModel = viewModel)
+            SecureTransferTheme(darkTheme = dark, accent = appearance.accent) {
+                TransferScreen(viewModel = viewModel, appearanceViewModel = appearanceViewModel)
             }
         }
     }

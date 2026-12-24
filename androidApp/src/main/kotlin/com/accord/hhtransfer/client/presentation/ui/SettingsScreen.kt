@@ -44,14 +44,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.accord.hhtransfer.client.R
 import com.accord.hhtransfer.client.domain.constants.Constants
-import com.accord.hhtransfer.client.presentation.theme.AccentColor
-import com.accord.hhtransfer.client.presentation.theme.ThemeManager
-import com.accord.hhtransfer.client.presentation.theme.ThemeMode
+import com.accord.hhtransfer.client.domain.model.AccentColor
+import com.accord.hhtransfer.client.domain.model.Appearance
+import com.accord.hhtransfer.client.domain.model.ThemeMode
+import com.accord.hhtransfer.client.presentation.theme.isDark
+import com.accord.hhtransfer.client.presentation.theme.labelRes
 import com.accord.hhtransfer.client.presentation.theme.onSwatch
 import com.accord.hhtransfer.client.presentation.theme.swatch
 import com.accord.hhtransfer.client.presentation.ui.components.Card
@@ -63,12 +67,13 @@ import com.accord.hhtransfer.client.presentation.ui.components.InkIconButton
 import com.accord.hhtransfer.client.presentation.ui.components.LinkStatus
 import com.accord.hhtransfer.client.presentation.ui.components.Muted
 import com.accord.hhtransfer.client.presentation.ui.components.SecondaryButton
-import androidx.compose.ui.res.stringResource
-import com.accord.hhtransfer.client.R
 
 /** Appearance, the connection reset, and app details: the desktop's Settings, sized for a phone. */
 @Composable
 fun SettingsScreen(
+    appearance: Appearance,
+    onThemeMode: (ThemeMode) -> Unit,
+    onAccent: (AccentColor) -> Unit,
     link: Pair<LinkStatus, String>,
     canReset: Boolean,
     onReset: () -> Unit,
@@ -118,8 +123,8 @@ fun SettingsScreen(
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                         ThemeMode.entries.forEachIndexed { i, mode ->
                             SegmentedButton(
-                                selected = ThemeManager.themeMode == mode,
-                                onClick = { ThemeManager.updateThemeMode(mode) },
+                                selected = appearance.themeMode == mode,
+                                onClick = { onThemeMode(mode) },
                                 shape = SegmentedButtonDefaults.itemShape(i, ThemeMode.entries.size),
                                 modifier = Modifier.height(40.dp),
                             ) { Text(stringResource(mode.labelRes), style = MaterialTheme.typography.labelLarge, maxLines = 1) }
@@ -127,7 +132,7 @@ fun SettingsScreen(
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingRow(stringResource(R.string.settings_accent), stringResource(R.string.settings_accent_description))
-                    AccentPicker(ThemeManager.accent, ThemeManager.isDark(), ThemeManager::updateAccent)
+                    AccentPicker(appearance.accent, appearance.isDark(), onAccent)
                 }
 
                 Section(stringResource(R.string.settings_section_connection)) {

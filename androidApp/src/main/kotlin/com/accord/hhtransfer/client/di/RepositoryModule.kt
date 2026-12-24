@@ -1,12 +1,14 @@
 package com.accord.hhtransfer.client.di
 
 import com.accord.hhtransfer.client.data.logging.UsbLogger
+import com.accord.hhtransfer.client.data.preferences.AppearancePreferences
 import com.accord.hhtransfer.client.data.preferences.UsbPreferencesManager
 import com.accord.hhtransfer.client.data.update.ApkSelfUpdateInstaller
 import com.accord.hhtransfer.client.data.update.UpdateProgressReporter
 import com.accord.hhtransfer.client.data.usb.connection.UsbLinkRepositoryImpl
 import com.accord.hhtransfer.client.domain.repo.ClientLog
 import com.accord.hhtransfer.client.domain.repo.SelfUpdateInstaller
+import com.accord.hhtransfer.client.domain.repo.AppearanceStore
 import com.accord.hhtransfer.client.domain.repo.SessionStore
 import com.accord.hhtransfer.client.domain.repo.UpdateActivitySource
 import com.accord.hhtransfer.client.domain.repo.UsbLinkRepository
@@ -25,6 +27,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindSessionStore(impl: UsbPreferencesManager): SessionStore
+
+    @Binds
+    abstract fun bindAppearanceStore(impl: AppearancePreferences): AppearanceStore
 
     @Binds
     abstract fun bindClientLog(impl: UsbLogger): ClientLog

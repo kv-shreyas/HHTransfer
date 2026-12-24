@@ -172,7 +172,14 @@ fun SmartNavScreen(
             return@Column
         }
         if (page == SmartNavPage.DeviceManagement) {
-            DeviceManagementPage(deviceDatabase, deviceFiles, workDirectory, formatter, onBack = back, modifier = Modifier.weight(1f))
+            DeviceManagementPage(
+                deviceDatabase, deviceFiles, workDirectory, formatter,
+                storage = state.storage,
+                isCalculatingStorage = state.isCalculatingStorage,
+                onCalculateStorage = viewModel::calculateStorage,
+                onBack = back,
+                modifier = Modifier.weight(1f),
+            )
             return@Column
         }
         if (page == SmartNavPage.Navigation) {

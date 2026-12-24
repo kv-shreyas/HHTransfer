@@ -307,21 +307,18 @@ class SmartNavViewModel(
         }
     }
 
-    fun calculateStorage() {
-        val targets = _state.value.targets
-        if (_state.value.isCalculatingStorage || targets.isEmpty()) return
+    /**
+     * Reads how much of [deviceId]'s storage SmartNav takes, for Device management's Storage tab. Other
+     * phones' results are kept, so switching between phones shows what was last read for each.
+     */
+    fun calculateStorage(deviceId: String) {
+        val device = _state.value.devices.firstOrNull { it.id == deviceId } ?: return
+        if (_state.value.isCalculatingStorage) return
         viewModelScope.launch {
             _state.update { it.copy(isCalculatingStorage = true, message = null, error = null) }
-            // Each device has its own USB link, so they can be read at the same time.
-            val results = coroutineScope {
-                targets.map { device ->
-                    async {
-                        val result = calculateStorage(device.id, SmartNavLayout.APP_ROOT)
-                        device.id to DeviceStorage(device.label, result.getOrNull(), result.exceptionOrNull().toUiTextOrNull())
-                    }
-                }.awaitAll()
-            }
-            _state.update { it.copy(storage = results.toMap(), isCalculatingStorage = false) }
+            val result = calculateStorage(device.id, SmartNavLayout.APP_ROOT)
+            val read = DeviceStorage(device.label, result.getOrNull(), result.exceptionOrNull().toUiTextOrNull())
+            _state.update { it.copy(storage = it.storage + (device.id to read), isCalculatingStorage = false) }
         }
     }
 

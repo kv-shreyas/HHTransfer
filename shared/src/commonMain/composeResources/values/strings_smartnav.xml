@@ -63,9 +63,9 @@
     <string name="overview_tracks">Tracks</string>
     <string name="overview_no_tracks">No tracks yet</string>
     <string name="overview_replaying">Replaying</string>
-    <string name="overview_files_and_database">Files and database</string>
+    <string name="overview_files_and_database">Files, database and storage</string>
     <string name="overview_storage_used">%1$s / 128 GB used</string>
-    <string name="overview_storage_total">128 GB storage</string>
+    <string name="overview_logs_hint">Dev and GNSS logs</string>
     <string name="overview_downloaded">Downloaded</string>
     <string name="overview_recent_activity">Recent activity</string>
     <string name="overview_nothing_yet">Nothing yet</string>

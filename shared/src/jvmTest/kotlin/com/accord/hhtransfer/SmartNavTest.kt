@@ -381,7 +381,9 @@ class SmartNavTest {
             failing["b"] = HostError.ConnectionLost()
         }
         val vm = viewModel(devices, FakeWorkspace(), RecordingScheduler(), SmartNavConnections("a", "b"))
-        vm.calculateStorage()
+        // Read one phone, then the other: the first one's result is kept.
+        vm.calculateStorage("a")
+        vm.calculateStorage("b")
         val storage = vm.state.value.storage
         assertEquals(9L, storage.getValue("a").report!!.totalBytes)
         assertNull(storage.getValue("b").report)

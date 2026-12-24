@@ -138,6 +138,7 @@ import com.accord.hhtransfer.resources.overview_files_and_database
 import com.accord.hhtransfer.resources.overview_history
 import com.accord.hhtransfer.resources.overview_latest
 import com.accord.hhtransfer.resources.overview_logs
+import com.accord.hhtransfer.resources.overview_logs_hint
 import com.accord.hhtransfer.resources.overview_no_database
 import com.accord.hhtransfer.resources.overview_no_tracks
 import com.accord.hhtransfer.resources.overview_not_started
@@ -156,7 +157,6 @@ import com.accord.hhtransfer.resources.overview_section_tools
 import com.accord.hhtransfer.resources.overview_slot_bus
 import com.accord.hhtransfer.resources.overview_slot_port
 import com.accord.hhtransfer.resources.overview_staging_a11y
-import com.accord.hhtransfer.resources.overview_storage_total
 import com.accord.hhtransfer.resources.overview_storage_used
 import com.accord.hhtransfer.resources.overview_tick_all
 import com.accord.hhtransfer.resources.overview_tracks
@@ -838,11 +838,13 @@ private fun NavigationAndTools(
             Illustration.Tracks,
         ) { open(SmartNavPage.Tracks) },
     )
-    val used = state.storage.values.firstNotNullOfOrNull { it.report }?.totalBytes
+    // Storage is read per phone in Device management; with one phone read, the tile shows what it uses.
+    val used = state.storage.values.mapNotNull { it.report }.singleOrNull()?.totalBytes
     val logs = state.task(SmartNavTask.Logs)
     val toolTiles = listOf(
         NavTileData(
-            Icons.Outlined.PhonelinkSetup, stringResource(Res.string.overview_device), stringResource(Res.string.overview_files_and_database),
+            Icons.Outlined.PhonelinkSetup, stringResource(Res.string.overview_device),
+            used?.let { stringResource(Res.string.overview_storage_used, formatter.size(it)) } ?: stringResource(Res.string.overview_files_and_database),
             Illustration.Device,
         ) { open(SmartNavPage.DeviceManagement) },
         NavTileData(
@@ -850,7 +852,7 @@ private fun NavigationAndTools(
             when (logs) {
                 is TaskState.Running -> stringResource(Res.string.common_x_of_y, logs.finished, logs.total)
                 is TaskState.Done -> stringResource(Res.string.overview_downloaded)
-                else -> used?.let { stringResource(Res.string.overview_storage_used, formatter.size(it)) } ?: stringResource(Res.string.overview_storage_total)
+                else -> stringResource(Res.string.overview_logs_hint)
             },
             Illustration.Logs,
         ) { open(SmartNavPage.Logs) },

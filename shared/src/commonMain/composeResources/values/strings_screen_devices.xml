@@ -38,13 +38,10 @@
     <string name="devices_phones_data_cleared_when_unplugged">A phone's data is cleared when it is unplugged. To keep it, use Save or Copy to this computer.</string>
     <string name="devices_more">and %1$s more</string>
     <string name="devices_disconnected">%1$s · disconnected</string>
-    <string name="devices_logs_amp_storage">Logs &amp; storage</string>
     <string name="devices_logs_from_each_device_saved">Logs from each device are saved in a folder named after that device.</string>
     <string name="devices_download">Download to…</string>
     <string name="devices_device_storage">Device storage</string>
-    <string name="devices_tick_target_device_overview_check">Tick a target device on the overview to check its storage.</string>
     <string name="devices_128_gb_total">%1$s · 128 GB total</string>
-    <string name="devices_128_gb_total_each_device">128 GB total on each device</string>
     <string name="devices_calculate">Calculate</string>
     <string name="devices_recalculate">Recalculate</string>
     <string name="devices_not_calculated_yet_can_take">Not calculated yet. Can take a while with large maps.</string>
@@ -66,10 +63,10 @@
     <string name="devices_connected">%1$s connected</string>
     <string name="devices_tab_database">Database</string>
     <string name="devices_tab_files">Files</string>
+    <string name="devices_tab_storage">Storage</string>
     <string name="devices_computer_description">The work directory on this computer: its smartnav.db with waypoints, routes and zones, fetched tracks, and files saved from phones.</string>
     <string name="devices_storage_description">Total device storage 128 GB: %1$s of 128 GB is used, %2$s available</string>
     <string name="devices_0_b_128_gb">0 B / 128 GB</string>
-    <string name="devices_128_gb_used">%1$s · %2$s / 128 GB used</string>
     <string name="devices_0_b_128_gb_used_2">0 B / 128 GB used</string>
     <string name="devices_128_gb">%1$s / 128 GB</string>
 </resources>

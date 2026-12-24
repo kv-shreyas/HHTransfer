@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.accord.hhtransfer.client.domain.model.AccentColor
 
 // The desktop host's "Field Console" design system (shared/.../ui/theme/Theme.kt), ported here because
 // :shared is JVM only. Keep the two in step: same canvas, cards, accents and type scale.
