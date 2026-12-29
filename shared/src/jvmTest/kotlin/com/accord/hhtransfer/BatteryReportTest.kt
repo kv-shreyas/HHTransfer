@@ -1,29 +1,37 @@
 package com.accord.hhtransfer
 
-import com.accord.hhtransfer.domain.usecase.SaveBatteryRefreshRateUseCase
-import com.accord.hhtransfer.domain.usecase.LoadBatteryRefreshRateUseCase
-import com.accord.hhtransfer.domain.repository.BatteryReportPreferencesRepository
-import com.accord.hhtransfer.domain.model.BatteryRefreshRate
-import com.accord.hhtransfer.presentation.tools.BatteryInfoField
-import com.accord.hhtransfer.presentation.tools.BatteryInfoFormat
-import com.accord.hhtransfer.presentation.tools.batteryInfoItems
+import com.accord.hhtransfer.domain.model.AntennaInfo
+import com.accord.hhtransfer.domain.model.AntennaUsed
 import com.accord.hhtransfer.domain.model.BatteryHealth
 import com.accord.hhtransfer.domain.model.BatteryInfo
 import com.accord.hhtransfer.domain.model.BatteryReport
+import com.accord.hhtransfer.domain.model.BatteryReportCsv
 import com.accord.hhtransfer.domain.model.BatteryStatus
 import com.accord.hhtransfer.domain.model.ConnectionState
-import com.accord.hhtransfer.domain.model.PowerSource
-import com.accord.hhtransfer.domain.model.UsbDevice
-import com.accord.hhtransfer.domain.repository.BatteryReportRepository
-import com.accord.hhtransfer.domain.usecase.ExportBatteryReportUseCase
 import com.accord.hhtransfer.domain.model.NamedBatteryReport
-import com.accord.hhtransfer.domain.model.BatteryReportCsv
+import com.accord.hhtransfer.domain.model.PowerSource
+import com.accord.hhtransfer.domain.model.RefreshRate
+import com.accord.hhtransfer.domain.model.Tool
+import com.accord.hhtransfer.domain.model.UsbDevice
+import com.accord.hhtransfer.domain.repository.AntennaInfoRepository
+import com.accord.hhtransfer.domain.repository.BatteryReportRepository
+import com.accord.hhtransfer.domain.repository.RefreshRatePreferencesRepository
 import com.accord.hhtransfer.domain.repository.TextFileWriter
+import com.accord.hhtransfer.domain.usecase.ExportBatteryReportUseCase
+import com.accord.hhtransfer.domain.usecase.LoadRefreshRateUseCase
+import com.accord.hhtransfer.domain.usecase.SaveRefreshRateUseCase
+import com.accord.hhtransfer.domain.usecase.WatchAntennaInfoUseCase
 import com.accord.hhtransfer.domain.usecase.WatchBatteryReportUseCase
 import com.accord.hhtransfer.presentation.port.LocalPath
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
-import com.accord.hhtransfer.presentation.tools.BatteryRead
+import com.accord.hhtransfer.presentation.tools.AntennaInfoField
+import com.accord.hhtransfer.presentation.tools.AntennaInfoViewModel
+import com.accord.hhtransfer.presentation.tools.BatteryInfoField
+import com.accord.hhtransfer.presentation.tools.BatteryInfoFormat
 import com.accord.hhtransfer.presentation.tools.BatteryReportViewModel
+import com.accord.hhtransfer.presentation.tools.LiveRead
+import com.accord.hhtransfer.presentation.tools.antennaInfoItems
+import com.accord.hhtransfer.presentation.tools.batteryInfoItems
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -60,15 +68,20 @@ private class Batteries(val reports: MutableMap<String, BatteryReport>) : Batter
     }
 }
 
+private class Antennas(val infos: MutableMap<String, AntennaInfo> = mutableMapOf()) : AntennaInfoRepository {
+    override suspend fun antennaInfo(deviceId: String): Result<AntennaInfo> =
+        infos[deviceId]?.let { Result.success(it) } ?: Result.failure(IllegalStateException("No antenna service."))
+}
+
 private class Written : TextFileWriter {
     val files = mutableMapOf<String, String>()
     override suspend fun writeText(path: String, text: String) = Result.success(Unit).also { files[path] = text }
 }
 
-private class RatePreferences(var saved: BatteryRefreshRate? = null) : BatteryReportPreferencesRepository {
-    override fun refreshRate() = saved
-    override fun saveRefreshRate(rate: BatteryRefreshRate) {
-        saved = rate
+private class RatePreferences(val saved: MutableMap<Tool, RefreshRate> = mutableMapOf()) : RefreshRatePreferencesRepository {
+    override fun refreshRate(tool: Tool) = saved[tool]
+    override fun saveRefreshRate(tool: Tool, rate: RefreshRate) {
+        saved[tool] = rate
     }
 }
 
@@ -88,11 +101,18 @@ class BatteryReportTest {
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
-    private fun tool(batteries: Batteries, workspace: Written = Written(), preferences: RatePreferences = RatePreferences()) =
+    private fun tool(
+        batteries: Batteries,
+        workspace: Written = Written(),
+        preferences: RatePreferences = RatePreferences(),
+    ) =
         BatteryReportViewModel(
-            WatchBatteryReportUseCase(batteries), LoadBatteryRefreshRateUseCase(preferences), SaveBatteryRefreshRateUseCase(preferences),
+            WatchBatteryReportUseCase(batteries), LoadRefreshRateUseCase(preferences), SaveRefreshRateUseCase(preferences),
             ExportBatteryReportUseCase(workspace), SaveHere(),
         ) { now }
+
+    private fun antennaTool(antennas: Antennas, preferences: RatePreferences = RatePreferences()) =
+        AntennaInfoViewModel(WatchAntennaInfoUseCase(antennas), LoadRefreshRateUseCase(preferences), SaveRefreshRateUseCase(preferences)) { now }
 
     @Test
     fun belowFifteenPercentIsLowAndAnUnwellBatteryNeedsAttention() {
@@ -112,34 +132,35 @@ class BatteryReportTest {
         tool.watch(listOf(handheld("a")))
         tool.watch(listOf(handheld("a")))
         assertEquals(listOf("a"), batteries.asked, "ticking again doesn't start a second watch")
-        assertEquals(5_000L, assertIs<BatteryRead.Read>(tool.state.value.reads["a"]).atEpochMs)
-        assertTrue(tool.state.value.isLive("a"))
+        assertEquals(5_000L, assertIs<LiveRead.Read<BatteryReport>>(tool.state.value.live.reads["a"]).atEpochMs)
+        assertTrue(tool.state.value.live.isLive("a"))
 
         now = 6_000L
         main.scheduler.advanceTimeBy(1_001)
         assertEquals(listOf("a", "a"), batteries.asked)
-        assertEquals(5_000L, assertIs<BatteryRead.Read>(tool.state.value.reads["a"]).atEpochMs, "nothing changed")
+        assertEquals(5_000L, assertIs<LiveRead.Read<BatteryReport>>(tool.state.value.live.reads["a"]).atEpochMs, "nothing changed")
 
         batteries.reports["a"] = report(77)
         now = 7_000L
         main.scheduler.advanceTimeBy(1_000)
-        val read = assertIs<BatteryRead.Read>(tool.state.value.reads["a"])
-        assertEquals(77, read.report.summary.levelPercent)
+        val read = assertIs<LiveRead.Read<BatteryReport>>(tool.state.value.live.reads["a"])
+        assertEquals(77, read.value.summary.levelPercent)
         assertEquals(7_000L, read.atEpochMs)
 
         tool.stopWatching()
         main.scheduler.advanceTimeBy(30_000)
         assertEquals(3, batteries.asked.size, "leaving the tool stops asking")
-        assertFalse(tool.state.value.isLive("a"))
-        assertEquals(77, tool.state.value.reportOf("a")?.summary?.levelPercent, "what was read stays")
+        assertFalse(tool.state.value.live.isLive("a"))
+        assertEquals(77, tool.state.value.live.valueOf("a")?.summary?.levelPercent, "what was read stays")
     }
 
     @Test
     fun everySecondUnlessAnotherRateWasChosenWhichIsKeptAndUsedAtOnce() {
-        assertEquals(BatteryRefreshRate.OneSecond, tool(Batteries(mutableMapOf())).state.value.refreshRate)
+        assertEquals(RefreshRate.OneSecond, tool(Batteries(mutableMapOf())).state.value.live.refreshRate)
         assertEquals(
-            BatteryRefreshRate.TenSeconds,
-            tool(Batteries(mutableMapOf()), preferences = RatePreferences(BatteryRefreshRate.TenSeconds)).state.value.refreshRate,
+            RefreshRate.TenSeconds,
+            tool(Batteries(mutableMapOf()), preferences = RatePreferences(mutableMapOf(Tool.BatteryReport to RefreshRate.TenSeconds)))
+                .state.value.live.refreshRate,
         )
 
         val preferences = RatePreferences()
@@ -147,11 +168,11 @@ class BatteryReportTest {
         val tool = tool(batteries, preferences = preferences)
         tool.watch(listOf(handheld("a")))
         now = 9_000L
-        tool.setRefreshRate(BatteryRefreshRate.FiveSeconds)
-        assertEquals(BatteryRefreshRate.FiveSeconds, preferences.saved)
-        assertEquals(BatteryRefreshRate.FiveSeconds, tool.state.value.refreshRate)
+        tool.setRefreshRate(RefreshRate.FiveSeconds)
+        assertEquals(mapOf(Tool.BatteryReport to RefreshRate.FiveSeconds), preferences.saved, "kept for this tool alone")
+        assertEquals(RefreshRate.FiveSeconds, tool.state.value.live.refreshRate)
         assertEquals(listOf("a", "a"), batteries.asked, "the watch starts again at the new rate")
-        assertEquals(5_000L, assertIs<BatteryRead.Read>(tool.state.value.reads["a"]).atEpochMs, "unchanged, so not updated")
+        assertEquals(5_000L, assertIs<LiveRead.Read<BatteryReport>>(tool.state.value.live.reads["a"]).atEpochMs, "unchanged, so not updated")
 
         main.scheduler.advanceTimeBy(4_000)
         assertEquals(2, batteries.asked.size, "nothing before five seconds")
@@ -165,18 +186,50 @@ class BatteryReportTest {
         val batteries = Batteries(mutableMapOf("a" to report(78)))
         val tool = tool(batteries)
         tool.watch(listOf(handheld("a"), handheld("b")))
-        assertIs<BatteryRead.Failed>(tool.state.value.reads["b"])
-        assertFalse(tool.state.value.isLive("b"))
+        assertIs<LiveRead.Failed>(tool.state.value.live.reads["b"])
+        assertFalse(tool.state.value.live.isLive("b"))
 
         tool.watch(listOf(handheld("b")))
-        assertFalse("a" in tool.state.value.watching)
+        assertFalse("a" in tool.state.value.live.watching)
         assertEquals(listOf("a", "b"), batteries.asked, "a failed device isn't asked again by itself")
 
         batteries.reports["b"] = report(40)
         tool.read(handheld("b"))
-        assertEquals(40, tool.state.value.reportOf("b")?.summary?.levelPercent)
-        assertTrue(tool.state.value.isLive("b"))
+        assertEquals(40, tool.state.value.live.valueOf("b")?.summary?.levelPercent)
+        assertTrue(tool.state.value.live.isLive("b"))
         tool.stopWatching()
+    }
+
+    @Test
+    fun theAntennaToolWatchesEachDeviceAtItsOwnRate() {
+        val antennas = Antennas(mutableMapOf("a" to AntennaInfo(AntennaUsed.Internal, internalShorted = false, externalShorted = false)))
+        val preferences = RatePreferences(mutableMapOf(Tool.BatteryReport to RefreshRate.TenSeconds))
+        val tool = antennaTool(antennas, preferences)
+        assertEquals(RefreshRate.OneSecond, tool.state.value.refreshRate, "the battery's rate is its own")
+        tool.watch(listOf(handheld("a"), handheld("b")))
+        assertEquals(AntennaUsed.Internal, tool.state.value.valueOf("a")?.antennaUsed)
+        assertIs<LiveRead.Failed>(tool.state.value.reads["b"])
+        assertTrue(tool.state.value.isLive("a"))
+
+        antennas.infos["a"] = AntennaInfo(AntennaUsed.External, internalShorted = false, externalShorted = true)
+        now = 6_000L
+        main.scheduler.advanceTimeBy(1_001)
+        assertTrue(tool.state.value.valueOf("a")?.anyShorted == true)
+        assertEquals(6_000L, assertIs<LiveRead.Read<AntennaInfo>>(tool.state.value.reads["a"]).atEpochMs)
+
+        tool.setRefreshRate(RefreshRate.TwoSeconds)
+        assertEquals(RefreshRate.TwoSeconds, preferences.saved[Tool.AntennaInfo])
+        assertEquals(RefreshRate.TenSeconds, preferences.saved[Tool.BatteryReport])
+        tool.stopWatching()
+    }
+
+    @Test
+    fun theAntennaSectionIsWrittenAsSmartNavWritesIt() {
+        assertEquals(
+            listOf("external", "true", null),
+            antennaInfoItems(AntennaInfo(AntennaUsed.External, internalShorted = true, externalShorted = null)).map { it.value },
+        )
+        assertEquals(AntennaInfoField.entries, antennaInfoItems(AntennaInfo(AntennaUsed.Unknown, null, null)).map { it.field })
     }
 
     @Test

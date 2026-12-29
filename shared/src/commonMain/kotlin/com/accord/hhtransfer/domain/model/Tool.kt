@@ -5,6 +5,7 @@ enum class Tool(val category: ToolCategory) {
     Logs(ToolCategory.Device),
     Screenshot(ToolCategory.Device),
     BatteryReport(ToolCategory.Device),
+    AntennaInfo(ToolCategory.Device),
     CoordinateConverter(ToolCategory.Calculators),
     DistanceBearing(ToolCategory.Calculators),
     Calculator(ToolCategory.Calculators),

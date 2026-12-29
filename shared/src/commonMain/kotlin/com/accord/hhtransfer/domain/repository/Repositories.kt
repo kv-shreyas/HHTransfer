@@ -1,6 +1,7 @@
 package com.accord.hhtransfer.domain.repository
 
-import com.accord.hhtransfer.domain.model.BatteryRefreshRate
+import com.accord.hhtransfer.domain.model.AntennaInfo
+import com.accord.hhtransfer.domain.model.RefreshRate
 import com.accord.hhtransfer.domain.model.BatteryReport
 import com.accord.hhtransfer.domain.model.AppSettings
 import com.accord.hhtransfer.domain.model.CombineEstimate
@@ -287,9 +288,14 @@ interface DeviceInfoRepository {
     suspend fun deviceInfo(deviceId: String): Result<DeviceInfo>
 }
 
-/** A handheld's battery report: the readings SmartNav's Battery test shows, and the last day's charge. */
+/** A handheld's battery report: the readings SmartNav's Battery test shows. */
 interface BatteryReportRepository {
     suspend fun report(deviceId: String): Result<BatteryReport>
+}
+
+/** A handheld's antenna: the Antenna section of SmartNav's Battery test. */
+interface AntennaInfoRepository {
+    suspend fun antennaInfo(deviceId: String): Result<AntennaInfo>
 }
 
 /**
@@ -309,12 +315,12 @@ interface SettingsRepository {
 }
 
 /** Which tools are pinned to the top of the Tools page, kept between runs. */
-/** The Battery report's own setting, kept between runs. */
-interface BatteryReportPreferencesRepository {
-    /** The chosen refresh rate, or null when it was never changed. */
-    fun refreshRate(): BatteryRefreshRate?
+/** How often each live tool reads its devices, kept between runs. */
+interface RefreshRatePreferencesRepository {
+    /** [tool]'s chosen refresh rate, or null when it was never changed. */
+    fun refreshRate(tool: Tool): RefreshRate?
 
-    fun saveRefreshRate(rate: BatteryRefreshRate)
+    fun saveRefreshRate(tool: Tool, rate: RefreshRate)
 }
 
 interface ToolPreferencesRepository {

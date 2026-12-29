@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What the live tools (Battery report, Antenna info) share: each ticked device read again and again -->
+    <!-- The refresh-rate menu: how often each ticked device is read again. -->
+    <string name="lv_refresh_title">Update every</string>
+    <plurals name="lv_every_seconds">
+        <item quantity="one">Every second</item>
+        <item quantity="other">Every %1$d seconds</item>
+    </plurals>
+    <string name="lv_read_again">Read again</string>
+    <string name="lv_not_read">Not read</string>
+    <string name="lv_not_read_body">Not read yet.</string>
+    <string name="lv_read_device">Read %1$s</string>
+    <string name="lv_reading">Reading…</string>
+    <string name="lv_reading_body">Reading %1$s…</string>
+    <string name="lv_read">Read</string>
+    <string name="lv_live">Live</string>
+    <string name="lv_updated_at">Updated %1$s</string>
+    <string name="lv_failed">Couldn’t read</string>
+    <string name="lv_try_again">Try again</string>
+    <string name="lv_start_title">Tick a device to start</string>
+</resources>

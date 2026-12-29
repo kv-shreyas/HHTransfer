@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tools › Antenna info: each ticked device's antenna, as SmartNav's Battery test shows it -->
+    <string name="an_subtitle">Live antenna in use and shorts for each ticked device</string>
+    <string name="an_note">Read from the device’s antenna service, as SmartNav’s Battery test shows it, and kept up to date while this page is open. Nothing on the device changes.</string>
+    <!-- SmartNav_V3's Battery test, its Antenna section's labels -->
+    <string name="an_antenna_used">Antenna Used</string>
+    <string name="an_internal_short">Internal Antenna is Short</string>
+    <string name="an_external_short">External Antenna is Short</string>
+    <string name="an_short_note">%1$s has a shorted antenna. Check its antenna and cable before relying on its position.</string>
+    <string name="an_start_body">Tick devices under Target devices to read their antennas.</string>
+    <string name="an_no_devices">Connect a device to read its antenna.</string>
+    <string name="an_footer">antenna is read from each.</string>
+</resources>

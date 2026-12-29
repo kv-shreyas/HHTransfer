@@ -35,6 +35,7 @@ object AppCommandRegistry {
         put(AppCommandIds.CMD_REBOOT, "CMD_REBOOT")
         put(AppCommandIds.CMD_GET_DEVICE_INFO, "CMD_GET_DEVICE_INFO")
         put(AppCommandIds.CMD_GET_BATTERY_REPORT, "CMD_GET_BATTERY_REPORT")
+        put(AppCommandIds.CMD_GET_ANTENNA_INFO, "CMD_GET_ANTENNA_INFO")
     }
 
     /**

@@ -6,14 +6,11 @@ import com.accord.hhtransfer.domain.model.BatteryHealth
 import com.accord.hhtransfer.domain.model.BatteryInfo
 import com.accord.hhtransfer.domain.model.BatteryStatus
 import com.accord.hhtransfer.domain.model.DeviceInfo
-import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.PowerSource
 import com.accord.hhtransfer.domain.model.StorageSpace
 import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.repository.DeviceInfoRepository
 import java.nio.ByteBuffer
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The HHTransfer app's `0x1A` device info command (its AppCommandIds and DeviceInfoCommandCodec):
@@ -29,25 +26,10 @@ class SdkDeviceInfoRepository(
 ) : DeviceInfoRepository {
 
     override suspend fun deviceInfo(deviceId: String): Result<DeviceInfo> = sdkResult {
-        logger.d(TAG, "[$deviceId] >>> 0x1A GET_DEVICE_INFO (timeout $TIMEOUT_MS ms)")
-        val started = System.currentTimeMillis()
-        val reply = links.exclusive(deviceId, "0x1A GET_DEVICE_INFO") {
-            withTimeoutOrNull(TIMEOUT_MS.milliseconds) {
-                val device = client(deviceId) ?: throw HostError.NotConnected()
-                device.executeCustomCommand(CMD_GET_DEVICE_INFO, ByteArray(0))
-            }
-        } ?: run {
-            logger.w(TAG, "[$deviceId] 0x1A GET_DEVICE_INFO: no answer in $TIMEOUT_MS ms; the transfer app is probably too old")
-            throw HostError.Invalid(ValidationProblem.DeviceAppTooOldForDeviceInfo)
-        }
-        try {
-            decode(ByteBuffer.wrap(reply)).also {
-                logger.d(TAG, "[$deviceId] <<< 0x1A ${reply.size} bytes in ${System.currentTimeMillis() - started} ms: $it")
-            }
-        } catch (error: Exception) {
-            logger.e(TAG, "[$deviceId] Malformed 0x1A reply (${reply.size} bytes)", error)
-            throw error
-        }
+        links.appCommand(
+            client, logger, TAG, deviceId, CMD_GET_DEVICE_INFO, "0x1A GET_DEVICE_INFO", TIMEOUT_MS,
+            ValidationProblem.DeviceAppTooOldForDeviceInfo,
+        ) { decode(ByteBuffer.wrap(it)) }
     }
 
     private fun decode(buffer: ByteBuffer): DeviceInfo {

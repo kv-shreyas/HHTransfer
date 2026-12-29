@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui
 
+import com.accord.hhtransfer.presentation.tools.AntennaInfoViewModel
 import com.accord.hhtransfer.presentation.tools.BatteryReportViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -127,6 +128,7 @@ fun App(
     toolsViewModel: ToolsViewModel,
     screenshotToolViewModel: ScreenshotToolViewModel,
     batteryReportViewModel: BatteryReportViewModel,
+    antennaInfoViewModel: AntennaInfoViewModel,
     hhTransferUpdateViewModel: HHTransferUpdateViewModel,
     flashStationViewModel: FlashStationViewModel,
     formatter: DisplayFormatter,
@@ -312,6 +314,7 @@ fun App(
                                                 toolsViewModel,
                                                 screenshotToolViewModel,
                                                 batteryReportViewModel,
+                                                antennaInfoViewModel,
                                                 formatter,
                                                 activeTransfers = activeTransfers,
                                                 onOpenTransfers = { navigate(Destination.Transfers) },

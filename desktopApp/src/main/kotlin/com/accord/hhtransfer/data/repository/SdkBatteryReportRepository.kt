@@ -6,13 +6,10 @@ import com.accord.hhtransfer.domain.model.BatteryHealth
 import com.accord.hhtransfer.domain.model.BatteryInfo
 import com.accord.hhtransfer.domain.model.BatteryReport
 import com.accord.hhtransfer.domain.model.BatteryStatus
-import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.PowerSource
 import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.repository.BatteryReportRepository
 import java.nio.ByteBuffer
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The HHTransfer app's `0x1B` battery report command (its AppCommandIds and BatteryReportCommandCodec):
@@ -29,22 +26,10 @@ class SdkBatteryReportRepository(
 ) : BatteryReportRepository {
 
     override suspend fun report(deviceId: String): Result<BatteryReport> = sdkResult {
-        logger.d(TAG, "[$deviceId] >>> 0x1B GET_BATTERY_REPORT")
-        val reply = links.exclusive(deviceId, "0x1B GET_BATTERY_REPORT") {
-            withTimeoutOrNull(TIMEOUT_MS.milliseconds) {
-                val device = client(deviceId) ?: throw HostError.NotConnected()
-                device.executeCustomCommand(CMD_GET_BATTERY_REPORT, ByteArray(0))
-            }
-        } ?: run {
-            logger.w(TAG, "[$deviceId] 0x1B GET_BATTERY_REPORT: no answer in $TIMEOUT_MS ms; the transfer app is probably too old")
-            throw HostError.Invalid(ValidationProblem.DeviceAppTooOldForBatteryReport)
-        }
-        try {
-            decode(reply).also { logger.d(TAG, "[$deviceId] <<< 0x1B ${reply.size} bytes: ${it.summary}") }
-        } catch (error: Exception) {
-            logger.e(TAG, "[$deviceId] Malformed 0x1B reply (${reply.size} bytes)", error)
-            throw error
-        }
+        links.appCommand(
+            client, logger, TAG, deviceId, CMD_GET_BATTERY_REPORT, "0x1B GET_BATTERY_REPORT", TIMEOUT_MS,
+            ValidationProblem.DeviceAppTooOldForBatteryReport, ::decode,
+        )
     }
 
     internal fun decode(bytes: ByteArray): BatteryReport {

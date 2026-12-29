@@ -1,5 +1,7 @@
 package com.accord.hhtransfer.client.di
 
+import com.accord.hhtransfer.client.domain.repo.AntennaInfoSource
+import com.accord.hhtransfer.client.data.antenna.AndroidAntennaInfoSource
 import com.accord.hhtransfer.client.domain.repo.BatteryRepository
 import com.accord.hhtransfer.client.data.battery.BatteryRepositoryImpl
 import com.accord.hhtransfer.client.domain.repo.BatteryReportSource
@@ -45,6 +47,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindBatteryRepository(impl: BatteryRepositoryImpl): BatteryRepository
+
+    @Binds
+    abstract fun bindAntennaInfoSource(impl: AndroidAntennaInfoSource): AntennaInfoSource
 
     @Binds
     abstract fun bindClientLog(impl: UsbLogger): ClientLog

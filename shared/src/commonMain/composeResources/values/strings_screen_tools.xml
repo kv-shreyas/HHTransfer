@@ -33,6 +33,8 @@
     <string name="tl_screenshot_hint">Fetch screenshots and save them</string>
     <string name="tl_battery">Battery report</string>
     <string name="tl_battery_hint">Live charge and health</string>
+    <string name="tl_antenna">Antenna info</string>
+    <string name="tl_antenna_hint">Antenna in use and shorts</string>
     <string name="tl_coordinates">Coordinate converter</string>
     <string name="tl_coordinates_hint">Decimal, DMS, UTM and MGRS</string>
     <string name="tl_distance">Distance &amp; bearing</string>

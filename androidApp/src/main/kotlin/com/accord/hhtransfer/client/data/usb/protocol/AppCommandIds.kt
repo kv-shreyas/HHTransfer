@@ -117,4 +117,10 @@ object AppCommandIds {
      * readings). No request payload; reply [BatteryReportCommandCodec].
      */
     const val CMD_GET_BATTERY_REPORT: Byte = 0x1B
+
+    /**
+     * The antenna as SmartNav_V3's Battery test shows it (the ROM's antenna service): the antenna in
+     * use and whether each is shorted. No request payload; reply [AntennaInfoCommandCodec].
+     */
+    const val CMD_GET_ANTENNA_INFO: Byte = 0x1C
 }

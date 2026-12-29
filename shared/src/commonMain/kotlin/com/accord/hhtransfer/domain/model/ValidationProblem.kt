@@ -107,6 +107,7 @@ sealed interface ValidationProblem {
     data object DeviceAppTooOldForUpdates : ValidationProblem
     data object DeviceAppTooOldForDeviceInfo : ValidationProblem
     data object DeviceAppTooOldForBatteryReport : ValidationProblem
+    data object DeviceAppTooOldForAntenna : ValidationProblem
     data object SelfUpdateNoReconnect : ValidationProblem
     data class SelfUpdateNotInstalled(val versionName: String, val versionCode: Long, val expectedName: String?, val expectedCode: Long?) : ValidationProblem
     data object CombineNoTilesInArea : ValidationProblem

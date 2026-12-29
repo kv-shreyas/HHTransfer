@@ -1,7 +1,7 @@
 package com.accord.hhtransfer.domain.model
 
-/** How often the Battery report asks each watched device for its battery again. */
-enum class BatteryRefreshRate(val intervalMs: Long) {
+/** How often a live tool (Battery report, Antenna info) asks each watched device again. */
+enum class RefreshRate(val intervalMs: Long) {
     OneSecond(1_000),
     TwoSeconds(2_000),
     FiveSeconds(5_000),

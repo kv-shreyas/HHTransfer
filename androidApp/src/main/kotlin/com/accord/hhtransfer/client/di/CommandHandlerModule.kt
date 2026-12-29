@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.client.di
 
+import com.accord.hhtransfer.client.data.usb.command.handlers.GetAntennaInfoHandler
 import com.accord.hhtransfer.client.data.usb.command.handlers.GetBatteryReportHandler
 import com.accord.hhtransfer.client.data.usb.command.ICommandHandler
 import com.accord.hhtransfer.client.data.usb.command.handlers.CreateFolderHandler
@@ -88,6 +89,10 @@ abstract class CommandHandlerModule {
     @Binds
     @IntoSet
     abstract fun bindGetBatteryReportHandler(impl: GetBatteryReportHandler): ICommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindGetAntennaInfoHandler(impl: GetAntennaInfoHandler): ICommandHandler
 
     @Binds
     @IntoSet

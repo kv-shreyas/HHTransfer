@@ -1,10 +1,14 @@
 package com.accord.hhtransfer.di
 
+import com.accord.hhtransfer.domain.usecase.WatchAntennaInfoUseCase
+import com.accord.hhtransfer.domain.repository.AntennaInfoRepository
+import com.accord.hhtransfer.data.repository.SdkAntennaInfoRepository
 import com.accord.hhtransfer.domain.repository.TextFileWriter
-import com.accord.hhtransfer.data.repository.PreferencesBatteryReportPreferencesRepository
-import com.accord.hhtransfer.domain.repository.BatteryReportPreferencesRepository
-import com.accord.hhtransfer.domain.usecase.SaveBatteryRefreshRateUseCase
-import com.accord.hhtransfer.domain.usecase.LoadBatteryRefreshRateUseCase
+import com.accord.hhtransfer.data.repository.PreferencesRefreshRateRepository
+import com.accord.hhtransfer.domain.repository.RefreshRatePreferencesRepository
+import com.accord.hhtransfer.domain.usecase.SaveRefreshRateUseCase
+import com.accord.hhtransfer.domain.usecase.LoadRefreshRateUseCase
+import com.accord.hhtransfer.presentation.tools.AntennaInfoViewModel
 import com.accord.hhtransfer.domain.usecase.ExportBatteryReportUseCase
 import com.accord.hhtransfer.domain.usecase.WatchBatteryReportUseCase
 import com.accord.hhtransfer.domain.repository.BatteryReportRepository
@@ -257,11 +261,12 @@ private val repositoryModule = module {
     single<AppInstallRepository> { SdkAppInstallRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<DeviceInfoRepository> { SdkDeviceInfoRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<BatteryReportRepository> { SdkBatteryReportRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
+    single<AntennaInfoRepository> { SdkAntennaInfoRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<FirmwareUpdateRepository> { SdkFirmwareUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<OsUpdateRepository> { SdkOsUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<SettingsRepository> { PreferencesSettingsRepository() }
     single<ToolPreferencesRepository> { PreferencesToolPreferencesRepository() }
-    single<BatteryReportPreferencesRepository> { PreferencesBatteryReportPreferencesRepository() }
+    single<RefreshRatePreferencesRepository> { PreferencesRefreshRateRepository() }
     // Sign-in: saved accounts over the built-in ones, PBKDF2 hashes, one session for the app.
     single<WritableAccountStore> { PreferencesAccountStore() }
     single<PasswordHasher> { Pbkdf2PasswordHasher() }
@@ -294,8 +299,9 @@ private val useCaseModule = module {
     factoryOf(::LoadFilePreviewUseCase)
     factoryOf(::ListDeviceScreenshotsUseCase)
     factoryOf(::WatchBatteryReportUseCase)
-    factoryOf(::LoadBatteryRefreshRateUseCase)
-    factoryOf(::SaveBatteryRefreshRateUseCase)
+    factoryOf(::WatchAntennaInfoUseCase)
+    factoryOf(::LoadRefreshRateUseCase)
+    factoryOf(::SaveRefreshRateUseCase)
     factoryOf(::ExportBatteryReportUseCase)
     factoryOf(::SendDeviceIdUseCase)
     factoryOf(::FindRemoteConflictsUseCase)
@@ -387,6 +393,7 @@ private val viewModelModule = module {
     single { ToolsViewModel(loadPinned = get(), setPinned = get()) }
     single { ScreenshotToolViewModel(get(), get(), get(), get<TransferViewModel>(), System::currentTimeMillis) }
     single { BatteryReportViewModel(get(), get(), get(), get(), get(), System::currentTimeMillis) }
+    single { AntennaInfoViewModel(get(), get(), get(), System::currentTimeMillis) }
     single {
         val workspace = get<SettingsRepository>().load().workspacePath ?: DEFAULT_SMARTNAV_WORKSPACE
         SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get(), get(), get(), get())
