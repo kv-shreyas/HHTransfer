@@ -1,7 +1,8 @@
 package com.accord.hhtransfer.presentation.port
 
 /** [sizeBytes] is 0 when the picker doesn't know it. */
-data class LocalPath(val path: String, val name: String, val sizeBytes: Long = 0)
+/** A file or folder on this computer. [isDirectory] is known for dropped items; picked ones are what was asked for. */
+data class LocalPath(val path: String, val name: String, val sizeBytes: Long = 0, val isDirectory: Boolean = false)
 
 interface LocalPathPicker {
     suspend fun pickFile(): LocalPath?

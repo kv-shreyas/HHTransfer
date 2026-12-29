@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -66,8 +67,8 @@ import com.accord.hhtransfer.resources.devices_info_smartnav_version
 import com.accord.hhtransfer.resources.devices_info_subtitle
 import com.accord.hhtransfer.resources.devices_info_title
 import com.accord.hhtransfer.resources.devices_info_unavailable
+import com.accord.hhtransfer.ui.smartnav.common.Card
 import com.accord.hhtransfer.ui.smartnav.common.CardHeader
-import com.accord.hhtransfer.ui.smartnav.common.Columns
 import com.accord.hhtransfer.ui.smartnav.common.Eyebrow
 import com.accord.hhtransfer.ui.smartnav.common.Muted
 import com.accord.hhtransfer.ui.smartnav.common.Pill
@@ -84,11 +85,29 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 internal fun DeviceInfoTab(device: ChosenDeviceInfo, storage: DeviceStorage, formatter: DisplayFormatter) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Side by side, the storage card a little wider, once there's room for both; one above the other before.
+        val wide = maxWidth >= 900.dp
+        val scroll = rememberScrollState()
+        if (wide) {
+            Row(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
+                Card(Modifier.weight(1f)) { InfoCard(device) }
+                Card(Modifier.weight(1.25f)) { StorageSection(storage, formatter) }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Card(Modifier.fillMaxWidth()) { InfoCard(device) }
+                Card(Modifier.fillMaxWidth()) { StorageSection(storage, formatter) }
+            }
+        }
+    }
+}
+
+/** Device info, as SmartNav's About screen shows it: SmartNav's versions and serial, then the battery. */
+@Composable
+private fun InfoCard(device: ChosenDeviceInfo) {
     val state = device.state
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         CardHeader(stringResource(Res.string.devices_info_title), stringResource(Res.string.devices_info_subtitle, device.label)) {
             SecondaryButton(
                 stringResource(Res.string.devices_info_refresh),
@@ -107,17 +126,11 @@ internal fun DeviceInfoTab(device: ChosenDeviceInfo, storage: DeviceStorage, for
         }
         val info = state?.info
         if (info != null) {
-            Columns(minWidth = 360, balanced = true) {
-                listOf(
-                    @Composable { SoftwareSection(info) },
-                    @Composable { BatterySection(info.battery) },
-                )
-            }
+            SoftwareSection(info)
+            BatterySection(info.battery)
         } else if (state?.isLoading != false) {
             Muted(stringResource(Res.string.devices_info_reading))
         }
-        // Read separately (on request), so it shows even while the details are still coming.
-        StorageSection(storage, formatter)
     }
 }
 

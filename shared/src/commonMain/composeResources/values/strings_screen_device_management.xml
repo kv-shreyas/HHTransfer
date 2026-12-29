@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Device management: band -->
+    <string name="dm_summary">%1$d connected</string>
+
+    <!-- Sources -->
+    <string name="dm_this_computer">This computer</string>
+    <string name="dm_work_directory">Work directory</string>
+    <string name="dm_work_directory_detail">smartnav.db · tracks · saved files</string>
+    <string name="dm_connected_devices">Connected devices</string>
+    <string name="dm_connected_of">%1$d of %2$d connected</string>
+    <string name="dm_no_devices">No devices connected. Connect one with a USB data cable.</string>
+    <string name="dm_no_match">No device matches “%1$s”.</string>
+    <string name="dm_fetched_at">Fetched %1$s</string>
+    <string name="dm_not_fetched_yet">Not fetched yet</string>
+    <string name="dm_data_cleared">Data cleared</string>
+    <string name="dm_fetched">Fetched</string>
+    <string name="dm_not_fetched">Not fetched</string>
+    <string name="dm_unsaved">Unsaved</string>
+    <string name="dm_connected">Connected</string>
+    <string name="dm_disconnected">Disconnected</string>
+    <string name="dm_cleared_note">A device’s fetched data is cleared when it is unplugged. Save or copy it to this computer to keep it.</string>
+
+    <!-- The chosen source -->
+    <string name="dm_fetched_temporary">Fetched %1$s · temporary copy</string>
+    <string name="dm_save_note">Fetched copy · nothing on the device changes until you save.</string>
+    <string name="dm_save_to">Save to %1$s</string>
+    <string name="dm_drop">Drop files or folders to add them here</string>
+    <string name="dm_drop_strong">Drop files or folders</string>
+</resources>

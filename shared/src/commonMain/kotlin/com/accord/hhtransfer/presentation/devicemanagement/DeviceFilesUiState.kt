@@ -28,7 +28,7 @@ sealed interface FileConfirmation {
 
 /** A copy waiting for a Replace answer. */
 sealed interface PendingCopy {
-    data class AddToDesktop(val sourcePath: String, val directory: String) : PendingCopy
+    data class AddToDesktop(val sourcePaths: List<String>, val directory: String) : PendingCopy
     data class AddToDevice(val deviceId: String, val requests: List<TransferRequest>) : PendingCopy
     data class Transfer(val deviceId: String, val requests: List<TransferRequest>, val label: UiText) : PendingCopy
 }

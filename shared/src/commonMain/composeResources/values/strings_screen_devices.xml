@@ -26,18 +26,6 @@
     <string name="devices_replace">Replace %1$s?</string>
     <string name="devices_already_has_items_these_names">%1$s already has items with these names. Copying replaces them.</string>
     <string name="devices_replace_2">Replace</string>
-    <string name="devices_device_management">Device management</string>
-    <string name="devices_computer">This Computer</string>
-    <string name="devices_edits_saved_straight_away">Edits are saved straight away.</string>
-    <string name="devices_connected_devices">Connected devices</string>
-    <string name="devices_nothing_saved_computer_unless_you">Nothing is saved to this computer unless you choose to.</string>
-    <string name="devices_no_devices_connected">No devices connected</string>
-    <string name="devices_connect_device_usb_cable_data">Connect a device with a USB cable. Its data is fetched as soon as it is connected and chosen here.</string>
-    <string name="devices_choose_device">Choose a device</string>
-    <string name="devices_pick_one_connected_devices_above">Pick one of the connected devices above.</string>
-    <string name="devices_devices_data_cleared_when_unplugged">A device's data is cleared when it is unplugged. To keep it, use Save or Copy to this computer.</string>
-    <string name="devices_more">and %1$s more</string>
-    <string name="devices_disconnected">%1$s · disconnected</string>
     <string name="devices_logs_from_each_device_saved">Logs from each device are saved in a folder named after that device.</string>
     <string name="devices_download">Download to…</string>
     <string name="devices_device_storage">Device storage</string>
@@ -54,12 +42,6 @@
     <string name="devices_occupied_smartnav">Occupied by SmartNav</string>
     <string name="devices_total_device_storage">Total device storage</string>
     <string name="devices_128_gb_used_available_2">%1$s of 128 GB is used (%2$s available)</string>
-    <string name="devices_open_work_directory">Open the work directory</string>
-    <string name="devices_fetch_devices_database_smartnav_folders">Fetch a device's database and SmartNav folders to look at and edit. Fetched data stays off this computer unless you save it here.</string>
-    <string name="devices_waiting_device">Waiting for a device</string>
-    <string name="devices_open">Open %1$s</string>
-    <string name="devices_none">None</string>
-    <string name="devices_connected">%1$s connected</string>
     <string name="devices_tab_database">Database</string>
     <string name="devices_tab_files">Files</string>
     <string name="devices_tab_info">Info</string>
@@ -100,9 +82,14 @@
     <string name="devices_info_health_over_voltage">Over voltage</string>
     <string name="devices_info_health_failure">Failed</string>
     <string name="devices_info_health_cold">Too cold</string>
-    <string name="devices_computer_description">The work directory on this computer: its smartnav.db with waypoints, routes and zones, fetched tracks, and files saved from devices.</string>
     <string name="devices_storage_description">Total device storage 128 GB: %1$s of 128 GB is used, %2$s available</string>
     <string name="devices_0_b_128_gb">0 B / 128 GB</string>
     <string name="devices_0_b_128_gb_used_2">0 B / 128 GB used</string>
     <string name="devices_128_gb">%1$s / 128 GB</string>
+
+    <!-- File table -->
+    <string name="devices_col_name">Name</string>
+    <string name="devices_col_size">Size</string>
+    <string name="devices_col_modified">Modified</string>
+    <string name="devices_more_actions">More actions for %1$s</string>
 </resources>

@@ -55,6 +55,7 @@ import com.accord.hhtransfer.ui.smartnav.common.TaskBanner
 import com.accord.hhtransfer.ui.smartnav.credentials.CredentialsPage
 import com.accord.hhtransfer.ui.smartnav.credentials.CredentialsSummary
 import com.accord.hhtransfer.ui.smartnav.device.DeviceManagementPage
+import com.accord.hhtransfer.ui.smartnav.device.DeviceManagementSummary
 import com.accord.hhtransfer.ui.smartnav.generation.GenerationSummary
 import com.accord.hhtransfer.ui.smartnav.generation.MapGenerationPage
 import com.accord.hhtransfer.ui.smartnav.maps.CombineMapsPage
@@ -253,6 +254,16 @@ fun SmartNavScreen(
             UpdatesPage(state, viewModel, appUpdates, deviceInfo, formatter, onOpenTransfers, Modifier.weight(1f))
             return@Column
         }
+        // Device management: the work directory and the devices on the left, the chosen one's Info, Database and Files, under the dark band.
+        if (page == SmartNavPage.DeviceManagement) {
+            SmartNavBand(
+                stringResource(page.title), state, viewModel,
+                onOpenOverview = { goUp(SmartNavPage.Overview) },
+                onOpenSettings = onOpenSettings,
+            ) { DeviceManagementSummary(deviceDatabase) }
+            DeviceManagementPage(deviceDatabase, deviceFiles, deviceInfo, deviceStorage, workDirectory, formatter, Modifier.weight(1f))
+            return@Column
+        }
         // Credentials: the passwords and the devices to write them to, side by side under the dark band.
         if (page == SmartNavPage.Credentials) {
             SmartNavBand(
@@ -267,14 +278,6 @@ fun SmartNavScreen(
             page, state, activeTransfers, onOpen = goUp, onOpenTransfers = onOpenTransfers,
             onToggleTarget = viewModel::toggleTarget, onTickAll = viewModel::selectAllTargets, onUntickAll = viewModel::clearTargets,
         )
-        if (page == SmartNavPage.DeviceManagement) {
-            DeviceManagementPage(
-                deviceDatabase, deviceFiles, deviceInfo, deviceStorage, workDirectory, formatter,
-                onBack = back,
-                modifier = Modifier.weight(1f),
-            )
-            return@Column
-        }
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
             Column(
                 // Task pages keep a readable width.

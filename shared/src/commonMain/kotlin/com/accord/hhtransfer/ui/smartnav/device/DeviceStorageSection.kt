@@ -80,8 +80,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The Info tab's storage section: how much of the chosen device SmartNav takes against its 128 GB. It is
- * read when Connected devices first shows the device (Recalculate reads it again). Collapsed, it shows
- * the total and the bar; the arrow opens the folder-by-folder details. What was last read for each
+ * read when the device is first chosen (Recalculate reads it again). It opens on the folder-by-folder
+ * details under the total and the bar; the arrow closes them. What was last read for each
  * device stays shown, but can't be read again, once the device is unplugged.
  */
 @Composable
@@ -90,8 +90,8 @@ internal fun StorageSection(device: DeviceStorage, formatter: DisplayFormatter) 
     val calculating = storage?.isCalculating == true
     val report = storage?.report
     val hasDetails = report != null && (report.folders.isNotEmpty() || report.files.isNotEmpty())
-    // Closed for each device until opened; a view choice only, so it lives here rather than in a ViewModel.
-    var expanded by rememberSaveable(device.label) { mutableStateOf(false) }
+    // Open for each device until closed; a view choice only, so it lives here rather than in a ViewModel.
+    var expanded by rememberSaveable(device.label) { mutableStateOf(true) }
     InfoSection(
         stringResource(Res.string.devices_device_storage),
         actions = {

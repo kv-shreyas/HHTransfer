@@ -1,42 +1,33 @@
 package com.accord.hhtransfer.ui.smartnav.device
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.PhonelinkErase
-import androidx.compose.material.icons.outlined.PhonelinkSetup
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,12 +36,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.accord.hhtransfer.domain.model.DataSource
 import com.accord.hhtransfer.presentation.common.asString
+import com.accord.hhtransfer.presentation.devicemanagement.DatabaseCategory
+import com.accord.hhtransfer.presentation.devicemanagement.DeviceCopyState
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseUiState
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesUiState
@@ -60,49 +59,53 @@ import com.accord.hhtransfer.presentation.devicemanagement.DeviceStorageViewMode
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.common_dismiss
-import com.accord.hhtransfer.resources.count_device
-import com.accord.hhtransfer.resources.devices_choose_device
-import com.accord.hhtransfer.resources.devices_computer
-import com.accord.hhtransfer.resources.devices_computer_description
-import com.accord.hhtransfer.resources.devices_connect_device_usb_cable_data
-import com.accord.hhtransfer.resources.devices_connected
-import com.accord.hhtransfer.resources.devices_connected_devices
-import com.accord.hhtransfer.resources.devices_device_management
-import com.accord.hhtransfer.resources.devices_disconnected
-import com.accord.hhtransfer.resources.devices_edits_saved_straight_away
-import com.accord.hhtransfer.resources.devices_fetch_devices_database_smartnav_folders
-import com.accord.hhtransfer.resources.devices_more
-import com.accord.hhtransfer.resources.devices_no_devices_connected
-import com.accord.hhtransfer.resources.devices_none
-import com.accord.hhtransfer.resources.devices_nothing_saved_computer_unless_you
-import com.accord.hhtransfer.resources.devices_open
-import com.accord.hhtransfer.resources.devices_open_work_directory
-import com.accord.hhtransfer.resources.devices_devices_data_cleared_when_unplugged
-import com.accord.hhtransfer.resources.devices_pick_one_connected_devices_above
-import com.accord.hhtransfer.resources.devices_waiting_device
-import com.accord.hhtransfer.ui.components.EmptyState
+import com.accord.hhtransfer.resources.dm_cleared_note
+import com.accord.hhtransfer.resources.dm_connected
+import com.accord.hhtransfer.resources.dm_connected_devices
+import com.accord.hhtransfer.resources.dm_connected_of
+import com.accord.hhtransfer.resources.dm_data_cleared
+import com.accord.hhtransfer.resources.dm_disconnected
+import com.accord.hhtransfer.resources.dm_fetched
+import com.accord.hhtransfer.resources.dm_fetched_at
+import com.accord.hhtransfer.resources.dm_fetched_temporary
+import com.accord.hhtransfer.resources.dm_no_devices
+import com.accord.hhtransfer.resources.dm_no_match
+import com.accord.hhtransfer.resources.dm_not_fetched
+import com.accord.hhtransfer.resources.dm_not_fetched_yet
+import com.accord.hhtransfer.resources.dm_summary
+import com.accord.hhtransfer.resources.dm_this_computer
+import com.accord.hhtransfer.resources.dm_unsaved
+import com.accord.hhtransfer.resources.dm_work_directory
+import com.accord.hhtransfer.resources.dm_work_directory_detail
+import com.accord.hhtransfer.resources.td_search
 import com.accord.hhtransfer.ui.components.ErrorBanner
 import com.accord.hhtransfer.ui.components.TooltipIconButton
-import com.accord.hhtransfer.ui.navigation.BackHandler
-import com.accord.hhtransfer.ui.smartnav.common.Card
-import com.accord.hhtransfer.ui.smartnav.common.Columns
-import com.accord.hhtransfer.ui.smartnav.common.InfoCallout
-import com.accord.hhtransfer.ui.smartnav.common.LocalBackLabel
-import com.accord.hhtransfer.ui.smartnav.common.Muted
-import com.accord.hhtransfer.ui.smartnav.common.PageHeading
+import com.accord.hhtransfer.ui.smartnav.common.BandSummary
+import com.accord.hhtransfer.ui.smartnav.common.HeroColors
+import com.accord.hhtransfer.ui.smartnav.common.ListCaption
 import com.accord.hhtransfer.ui.smartnav.common.Pill
-import com.accord.hhtransfer.ui.smartnav.common.Tile
-import com.accord.hhtransfer.ui.smartnav.common.countOf
-import com.accord.hhtransfer.ui.smartnav.navigation.color
+import com.accord.hhtransfer.ui.smartnav.navigation.SearchBox
+import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
-import com.accord.hhtransfer.ui.theme.Tone
-import com.accord.hhtransfer.ui.theme.cardBorder
+import com.accord.hhtransfer.ui.theme.brandHeadingFont
 import org.jetbrains.compose.resources.stringResource
 
+/** From this many devices, the list gets a search box. */
+private const val SEARCH_FROM = 5
+
+/** "7 connected" in the dark band. */
+@Composable
+internal fun DeviceManagementSummary(database: DeviceDatabaseViewModel) {
+    val state by database.state.collectAsState()
+    val count = state.devices.size
+    BandSummary(stringResource(Res.string.dm_summary, count), count.toString())
+}
+
 /**
- * Device management opens on two cards: This Computer (the work directory) and Connected devices (the
- * devices). Each opens a screen with SmartNav's database and folders, with add, edit and delete; a device
- * also has Info: its versions, serial and battery, and how much of it SmartNav takes.
+ * Device management: on the left the sources, this computer's work directory and each device seen this
+ * session (connected or unplugged); on the right the chosen one, with Info (a device's versions, battery
+ * and storage), Database (SmartNav's database, with add, edit and delete) and Files (its SmartNav folders).
+ * A device's database and files are a fetched, temporary copy until saved.
  */
 @Composable
 internal fun DeviceManagementPage(
@@ -112,17 +115,13 @@ internal fun DeviceManagementPage(
     deviceStorage: DeviceStorageViewModel,
     workDirectory: String,
     formatter: DisplayFormatter,
-    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val dbState by database.state.collectAsState()
     val fileState by files.state.collectAsState()
     val infoState by deviceInfo.state.collectAsState()
     val storageState by deviceStorage.state.collectAsState()
-    var screen by remember { mutableStateOf(DeviceScreen.Home) }
-    var tab by remember { mutableStateOf(DeviceManagementTab.Database) }
-    // Back leaves This Computer or Connected devices for the two cards; from the cards the page goes back.
-    BackHandler(screen != DeviceScreen.Home) { screen = DeviceScreen.Home }
+    var tab by remember { mutableStateOf(DeviceManagementTab.Info) }
 
     LaunchedEffect(workDirectory) {
         database.setWorkDirectory(workDirectory)
@@ -132,204 +131,246 @@ internal fun DeviceManagementPage(
         database.selectSource(source)
         files.selectSource(source)
     }
-    val open: (DeviceScreen) -> Unit = { next ->
-        screen = next
-        when (next) {
-            DeviceScreen.ThisComputer -> selectSource(DataSource.Desktop)
-            // Opening the devices picks the first one, unless one is already chosen.
-            DeviceScreen.ConnectedDevices ->
-                if (dbState.source !is DataSource.Device) dbState.devices.firstOrNull()?.let { selectSource(DataSource.Device(it.id)) }
-            DeviceScreen.Home -> Unit
-        }
-    }
 
-    // A device plugged in while its screen is open is picked, and so fetched, straight away.
-    LaunchedEffect(screen, dbState.devices.firstOrNull()?.id) {
-        if (screen == DeviceScreen.ConnectedDevices && dbState.source !is DataSource.Device) {
-            dbState.devices.firstOrNull()?.let { selectSource(DataSource.Device(it.id)) }
-        }
-    }
-
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier.widthIn(max = 1280.dp).fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            when (screen) {
-                DeviceScreen.Home -> Home(dbState, workDirectory, onBack, open)
-                DeviceScreen.ThisComputer -> CompositionLocalProvider(LocalBackLabel provides stringResource(Res.string.devices_device_management)) {
-                    PageHeading(
-                        Icons.Outlined.Computer, HHTheme.colors.info, stringResource(Res.string.devices_computer),
-                        stringResource(Res.string.devices_edits_saved_straight_away),
-                    ) { screen = DeviceScreen.Home }
-                    // This Computer has no Info tab; coming back from a device's, show its database.
+    Row(modifier.fillMaxSize()) {
+        Sources(dbState, formatter, selectSource, Modifier.width(340.dp).fillMaxHeight())
+        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Column(Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+            when (val source = dbState.source) {
+                DataSource.Desktop -> {
+                    // The work directory has no Info tab; coming from a device's, show its database.
                     val shown = if (tab.deviceOnly) DeviceManagementTab.Database else tab
-                    ManagementTabs(shown, { tab = it }, dbState, fileState, database, files, formatter, storage = null, info = null)
+                    SourceHeader(
+                        title = stringResource(Res.string.dm_work_directory),
+                        status = null,
+                        detail = { Text(workDirectory, style = CodeTextStyle.copy(fontSize = 12.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        tabs = DeviceManagementTab.entries.filter { !it.deviceOnly },
+                        tab = shown,
+                        onTab = { tab = it },
+                        state = dbState,
+                    )
+                    TabContent(shown, dbState, fileState, database, files, formatter, storage = null, info = null)
                 }
-                DeviceScreen.ConnectedDevices -> CompositionLocalProvider(LocalBackLabel provides stringResource(Res.string.devices_device_management)) {
-                    PageHeading(
-                        Icons.Outlined.PhoneAndroid, HHTheme.colors.info, stringResource(Res.string.devices_connected_devices),
-                        stringResource(Res.string.devices_nothing_saved_computer_unless_you),
-                    ) { screen = DeviceScreen.Home }
-                    DevicePicker(dbState) { selectSource(DataSource.Device(it)) }
-                    when {
-                        dbState.devices.isEmpty() && dbState.source !is DataSource.Device -> EmptyState(
-                            Icons.Outlined.PhonelinkErase, stringResource(Res.string.devices_no_devices_connected),
-                            stringResource(Res.string.devices_connect_device_usb_cable_data),
-                        )
-                        dbState.source !is DataSource.Device -> EmptyState(Icons.Outlined.PhoneAndroid, stringResource(Res.string.devices_choose_device), stringResource(Res.string.devices_pick_one_connected_devices_above))
-                        else -> {
-                            val id = (dbState.source as DataSource.Device).deviceId
-                            val label = dbState.devices.firstOrNull { it.id == id }?.label ?: dbState.deviceLabel.orEmpty()
-                            // A device that has been unplugged can't be read.
-                            val connected = dbState.devices.any { it.id == id }
-                            val storage = DeviceStorage(label, storageState.devices[id], onCalculate = if (connected) ({ deviceStorage.calculate(id) }) else null)
-                            val info = ChosenDeviceInfo(label, infoState.devices[id], onRefresh = if (connected) ({ deviceInfo.refresh(id) }) else null)
-                            // Read the first time the Info tab shows this device.
-                            if (tab == DeviceManagementTab.Info && connected) LaunchedEffect(id) { deviceInfo.load(id) }
-                            // Storage is read as soon as a device is shown here, whichever tab is open, so it is ready by the time it's looked at.
-                            if (connected) LaunchedEffect(id) { deviceStorage.load(id) }
-                            ManagementTabs(tab, { tab = it }, dbState, fileState, database, files, formatter, storage, info)
-                        }
-                    }
+                is DataSource.Device -> {
+                    val id = source.deviceId
+                    val label = dbState.devices.firstOrNull { it.id == id }?.label ?: dbState.deviceLabel.orEmpty()
+                    // A device that has been unplugged can't be read.
+                    val connected = dbState.devices.any { it.id == id }
+                    val copy = dbState.deviceCopies[id]
+                    SourceHeader(
+                        title = label,
+                        status = {
+                            if (connected) Pill(stringResource(Res.string.dm_connected), HHTheme.colors.success, dot = true)
+                            else Pill(stringResource(Res.string.dm_disconnected), HHTheme.colors.warning, dot = true)
+                        },
+                        detail = {
+                            Text(
+                                when {
+                                    !connected -> stringResource(Res.string.dm_cleared_note)
+                                    copy == null -> stringResource(Res.string.dm_not_fetched_yet)
+                                    else -> stringResource(Res.string.dm_fetched_temporary, formatter.date(copy.fetchedAtEpochMs))
+                                },
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        tabs = DeviceManagementTab.entries,
+                        tab = tab,
+                        onTab = { tab = it },
+                        state = dbState,
+                    )
+                    val storage = DeviceStorage(label, storageState.devices[id], onCalculate = if (connected) ({ deviceStorage.calculate(id) }) else null)
+                    val info = ChosenDeviceInfo(label, infoState.devices[id], onRefresh = if (connected) ({ deviceInfo.refresh(id) }) else null)
+                    // Read the first time the Info tab shows this device.
+                    if (tab == DeviceManagementTab.Info && connected) LaunchedEffect(id) { deviceInfo.load(id) }
+                    // Storage is read as soon as a device is chosen, whichever tab is open, so it is ready by the time it's looked at.
+                    if (connected) LaunchedEffect(id) { deviceStorage.load(id) }
+                    TabContent(tab, dbState, fileState, database, files, formatter, storage, info)
                 }
             }
         }
     }
 }
 
-// ---- The two cards
+// ---- Sources
 
+/**
+ * This computer's work directory, then every device seen this session: fetched, not fetched yet, or
+ * unplugged (its data cleared). A search box once there are several.
+ */
 @Composable
-private fun Home(dbState: DeviceDatabaseUiState, workDirectory: String, onBack: () -> Unit, open: (DeviceScreen) -> Unit) {
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        PageHeading(
-            Icons.Outlined.PhonelinkSetup, HHTheme.colors.info, stringResource(Res.string.devices_device_management),
-            null,
-            onBack,
-        )
-        Columns(minWidth = 320, balanced = true) {
-            listOf<@Composable () -> Unit>(
-                {
-                    ManagementCard(
-                        icon = Icons.Outlined.Computer,
-                        tone = HHTheme.colors.transferTile,
-                        title = stringResource(Res.string.devices_computer),
-                        description = stringResource(Res.string.devices_computer_description),
-                        lines = listOf(workDirectory),
-                        action = stringResource(Res.string.devices_open_work_directory),
-                    ) { open(DeviceScreen.ThisComputer) }
-                },
-                {
-                    val devices = dbState.devices
-                    ManagementCard(
-                        icon = Icons.Outlined.PhoneAndroid,
-                        tone = HHTheme.colors.updatesTile,
-                        title = stringResource(Res.string.devices_connected_devices),
-                        description = stringResource(Res.string.devices_fetch_devices_database_smartnav_folders),
-                        lines = if (devices.isEmpty()) listOf(stringResource(Res.string.devices_no_devices_connected)) else devices.map { it.label },
-                        action = if (devices.isEmpty()) stringResource(Res.string.devices_waiting_device) else stringResource(Res.string.devices_open, countOf(Res.plurals.count_device, devices.size)),
-                        badge = {
-                            if (devices.isEmpty()) Pill(stringResource(Res.string.devices_none), HHTheme.colors.neutral) else Pill(stringResource(Res.string.devices_connected, devices.size), HHTheme.colors.success, dot = true)
-                        },
-                    ) { open(DeviceScreen.ConnectedDevices) }
-                },
-            )
+private fun Sources(state: DeviceDatabaseUiState, formatter: DisplayFormatter, onSelect: (DataSource) -> Unit, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    var query by remember { mutableStateOf("") }
+    val connectedIds = state.devices.map { it.id }.toSet()
+    // Connected devices first, in the order they were plugged in, then the unplugged ones still remembered.
+    val all: List<Pair<String, String>> = state.devices.map { it.id to it.label } +
+        state.labels.filterKeys { it !in connectedIds }.map { (id, label) -> id to label }
+    val chosen = (state.source as? DataSource.Device)?.deviceId
+    Column(modifier.background(colors.surfaceContainerLowest)) {
+        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 8.dp)) { ListCaption(stringResource(Res.string.dm_this_computer)) }
+        Box(Modifier.padding(horizontal = 10.dp)) {
+            SourceRow(
+                icon = Icons.Outlined.Computer,
+                dark = true,
+                title = stringResource(Res.string.dm_work_directory),
+                detail = stringResource(Res.string.dm_work_directory_detail),
+                selected = state.source == DataSource.Desktop,
+                status = null,
+            ) { onSelect(DataSource.Desktop) }
         }
-        InfoCallout(
-            stringResource(Res.string.devices_devices_data_cleared_when_unplugged),
-        )
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { ListCaption(stringResource(Res.string.dm_connected_devices)) }
+            if (all.isNotEmpty()) ListCaption(stringResource(Res.string.dm_connected_of, connectedIds.size, all.size))
+        }
+        if (all.size >= SEARCH_FROM) {
+            Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) { SearchBox(query, stringResource(Res.string.td_search, all.size)) { query = it } }
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val shown = all.filter { it.second.contains(query.trim(), ignoreCase = true) }
+            when {
+                all.isEmpty() -> Text(stringResource(Res.string.dm_no_devices), fontSize = 13.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(6.dp))
+                shown.isEmpty() -> Text(stringResource(Res.string.dm_no_match, query.trim()), fontSize = 13.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(6.dp))
+            }
+            shown.forEach { (id, label) ->
+                val connected = id in connectedIds
+                val copy = state.deviceCopies[id]
+                SourceRow(
+                    icon = Icons.Outlined.PhoneAndroid,
+                    dark = false,
+                    title = label,
+                    detail = when {
+                        !connected -> stringResource(Res.string.dm_data_cleared)
+                        copy == null -> stringResource(Res.string.dm_not_fetched_yet)
+                        else -> stringResource(Res.string.dm_fetched_at, formatter.date(copy.fetchedAtEpochMs))
+                    },
+                    selected = id == chosen,
+                    status = { DeviceStatus(connected, copy) },
+                ) { onSelect(DataSource.Device(id)) }
+            }
+        }
+        Row(
+            Modifier.padding(16.dp).fillMaxWidth().background(colors.surfaceContainerLow, RoundedCornerShape(14.dp)).padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(Icons.Outlined.Info, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            Text(stringResource(Res.string.dm_cleared_note), fontSize = 12.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant)
+        }
     }
 }
 
-/** A big card: what it holds, a line or two of status, and what clicking it does. */
+/** Fetched, Unsaved, Not fetched, or Disconnected. */
 @Composable
-private fun ManagementCard(
+private fun DeviceStatus(connected: Boolean, copy: DeviceCopyState?) = when {
+    !connected -> Pill(stringResource(Res.string.dm_disconnected), HHTheme.colors.warning, dot = true)
+    copy == null -> Pill(stringResource(Res.string.dm_not_fetched), HHTheme.colors.neutral, dot = true)
+    copy.unsaved -> Pill(stringResource(Res.string.dm_unsaved), HHTheme.colors.warning, dot = true)
+    else -> Pill(stringResource(Res.string.dm_fetched), HHTheme.colors.success, dot = true)
+}
+
+@Composable
+private fun SourceRow(
     icon: ImageVector,
-    tone: Tone,
+    dark: Boolean,
     title: String,
-    description: String,
-    lines: List<String>,
-    action: String,
-    badge: @Composable () -> Unit = {},
+    detail: String,
+    selected: Boolean,
+    status: (@Composable () -> Unit)?,
     onClick: () -> Unit,
 ) {
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = cardBorder(),
-        shadowElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth(),
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(if (selected) colors.surfaceContainer else colors.surfaceContainerLowest)
+            .border(1.dp, if (selected) colors.outlineVariant else Color.Transparent, shape)
+            .selectable(selected, role = Role.Tab, onClick = onClick)
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.padding(22.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Tile(icon, tone, size = 52.dp)
-                Spacer(Modifier.weight(1f))
-                badge()
-            }
-            Text(title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp), modifier = Modifier.padding(top = 18.dp))
-            Text(
-                description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                minLines = 3,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.padding(vertical = 14.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.height(64.dp)) {
-                lines.take(2).forEach {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (lines.size > 2) Muted(stringResource(Res.string.devices_more, lines.size - 2))
-            }
-            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        Box(
+            Modifier.size(38.dp).background(if (dark) HeroColors.Ink else colors.surfaceContainer, RoundedCornerShape(11.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = if (dark) Color.White else colors.onSurface, modifier = Modifier.size(18.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, fontSize = 12.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        status?.invoke()
+    }
+}
+
+// ---- The chosen source
+
+/** Its name with Connected or Disconnected, what is shown (a fetched copy, the work directory), and the tabs. */
+@Composable
+private fun SourceHeader(
+    title: String,
+    status: (@Composable () -> Unit)?,
+    detail: @Composable () -> Unit,
+    tabs: List<DeviceManagementTab>,
+    tab: DeviceManagementTab,
+    onTab: (DeviceManagementTab) -> Unit,
+    state: DeviceDatabaseUiState,
+) {
+    val colors = MaterialTheme.colorScheme
+    val line = colors.outlineVariant
+    Column(
+        Modifier.fillMaxWidth().background(colors.surfaceContainerLowest)
+            .drawBehind { drawLine(line, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1.dp.toPx()) }
+            .padding(start = 24.dp, end = 24.dp, top = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, fontFamily = brandHeadingFont(), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            status?.invoke()
+            Box(Modifier.weight(1f, fill = false)) { detail() }
+        }
+        Row {
+            tabs.forEach { item ->
+                // Database carries how many records it holds, once read.
+                val count = if (item == DeviceManagementTab.Database && state.hasDatabase) DatabaseCategory.entries.sumOf(state::count) else null
+                UnderlineTab(stringResource(item.title), count, tab == item) { onTab(item) }
             }
         }
     }
 }
 
-// ---- Inside a screen
-
-/** One chip per connected device, plus the chosen one while it is unplugged. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DevicePicker(state: DeviceDatabaseUiState, onSelect: (String) -> Unit) {
-    val chosen = (state.source as? DataSource.Device)?.deviceId
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        state.devices.forEach { device -> DeviceChip(device.label, connected = true, selected = device.id == chosen) { onSelect(device.id) } }
-        if (state.deviceDisconnected) DeviceChip(state.deviceLabel.orEmpty(), connected = false, selected = true) {}
+private fun UnderlineTab(title: String, count: Int?, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val accent = colors.primary
+    Row(
+        Modifier.padding(end = 20.dp).height(44.dp)
+            .selectable(selected, role = Role.Tab, onClick = onClick)
+            .drawBehind { if (selected) drawLine(accent, Offset(0f, size.height - 1.dp.toPx()), Offset(size.width, size.height - 1.dp.toPx()), 2.dp.toPx()) }
+            .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (selected) colors.onSurface else colors.onSurfaceVariant)
+        if (count != null) {
+            Text(
+                count.toString(),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.background(colors.surfaceContainer, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 1.dp),
+            )
+        }
     }
-}
-
-@Composable
-private fun DeviceChip(label: String, connected: Boolean, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(if (connected) label else stringResource(Res.string.devices_disconnected, label)) },
-        leadingIcon = {
-            Box {
-                Icon(Icons.Outlined.PhoneAndroid, contentDescription = null, modifier = Modifier.size(16.dp))
-                Box(
-                    Modifier.align(Alignment.BottomEnd).size(7.dp)
-                        .background(if (connected) HHTheme.colors.success.content else MaterialTheme.colorScheme.outline, CircleShape),
-                )
-            }
-        },
-    )
 }
 
 /**
- * Database and Files (and Info, for a device), with the banners of whichever is showing. Info has no
- * banners of its own.
+ * The open tab, with the banners of whichever is showing (Info has none of its own). Each lays out its
+ * own white cards and tables on the page's background.
  */
 @Composable
-private fun ColumnScope.ManagementTabs(
+private fun ColumnScope.TabContent(
     tab: DeviceManagementTab,
-    onTab: (DeviceManagementTab) -> Unit,
     dbState: DeviceDatabaseUiState,
     fileState: DeviceFilesUiState,
     database: DeviceDatabaseViewModel,
@@ -338,29 +379,23 @@ private fun ColumnScope.ManagementTabs(
     storage: DeviceStorage?,
     info: ChosenDeviceInfo?,
 ) {
-    val tabs = DeviceManagementTab.entries.filter { info != null || !it.deviceOnly }
-    SingleChoiceSegmentedButtonRow {
-        tabs.forEachIndexed { i, item ->
-            SegmentedButton(
-                selected = tab == item,
-                onClick = { onTab(item) },
-                shape = SegmentedButtonDefaults.itemShape(i, tabs.size),
-                modifier = Modifier.height(38.dp),
-            ) { Text(stringResource(item.title), style = MaterialTheme.typography.labelLarge) }
-        }
-    }
     if (tab == DeviceManagementTab.Database || tab == DeviceManagementTab.Files) {
         val onDatabase = tab == DeviceManagementTab.Database
         val dismiss = if (onDatabase) database::dismissMessage else files::dismissMessage
-        (if (onDatabase) dbState.error else fileState.error)?.let { ErrorBanner(it.asString(), onDismiss = dismiss) }
-        (if (onDatabase) dbState.message else fileState.message)?.let { NoticeBanner(it.asString(), dismiss) }
+        val error = if (onDatabase) dbState.error else fileState.error
+        val message = if (onDatabase) dbState.message else fileState.message
+        if (error != null || message != null) {
+            Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                error?.let { ErrorBanner(it.asString(), onDismiss = dismiss) }
+                message?.let { NoticeBanner(it.asString(), dismiss) }
+            }
+        }
     }
-
-    Card(Modifier.fillMaxWidth().weight(1f), padding = PaddingValues(0.dp)) {
+    Box(Modifier.weight(1f).fillMaxWidth()) {
         when (tab) {
+            DeviceManagementTab.Info -> if (info != null && storage != null) DeviceInfoTab(info, storage, formatter)
             DeviceManagementTab.Database -> DatabaseTab(dbState, database, formatter)
             DeviceManagementTab.Files -> FilesTab(fileState, files, formatter)
-            DeviceManagementTab.Info -> if (info != null && storage != null) DeviceInfoTab(info, storage, formatter)
         }
     }
 }

@@ -38,7 +38,7 @@ internal actual fun Modifier.fileDropTarget(
                     .mapNotNull { uri -> runCatching { File(URI(uri)) }.getOrNull() }
                     .filter { it.exists() }
                 if (files.isEmpty()) return false
-                drop(files.map { LocalPath(it.absolutePath, it.name, if (it.isFile) it.length() else 0) })
+                drop(files.map { LocalPath(it.absolutePath, it.name, if (it.isFile) it.length() else 0, isDirectory = it.isDirectory) })
                 return true
             }
         }

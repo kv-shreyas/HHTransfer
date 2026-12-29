@@ -48,14 +48,12 @@
     <string name="devdb_no_database">No %1$s in this database.</string>
     <string name="devdb_nothing_matches">Nothing matches “%1$s”.</string>
     <string name="devdb_edit_2">Edit</string>
-    <string name="devdb_in">in %1$s</string>
     <string name="devdb_map">On map</string>
     <string name="devdb_origin_meridian_parallels">Origin %1$s° · meridian %2$s° · parallels %3$s°, %4$s°</string>
     <string name="devdb_false_e_m_false_n">False E %1$s m · false N %2$s m · scale %3$s</string>
     <string name="devdb_use">In use</string>
     <string name="devdb_lat_lon">Lat %1$s° to %2$s° · lon %3$s° to %4$s°</string>
     <string name="devdb_origin_meridian_scale">Origin %1$s° · meridian %2$s° · scale %3$s</string>
-    <string name="devdb_satellite_blocks_text">Satellite %1$s · %2$s · blocks %3$s of %4$s · text %5$s</string>
     <string name="devdb_incomplete">Incomplete</string>
     <string name="devdb_disconnected">%1$s is disconnected</string>
     <string name="devdb_fetched_data_was_cleared_reconnect">Its fetched data was cleared. Reconnect it and its database is fetched again, fresh.</string>
@@ -67,10 +65,6 @@
     <string name="devdb_no_database_computer_yet">No database on this computer yet</string>
     <string name="devdb_create_empty_one_here_save">Create an empty one here, or save a device's database to this computer from Connected devices.</string>
     <string name="devdb_create_empty_database">Create empty database</string>
-    <string name="devdb_computers_database">This computer's database</string>
-    <string name="devdb_fetched_copy">%1$s · fetched copy</string>
-    <string name="devdb_not_fetched_from_device_yet">Not fetched from the device yet.</string>
-    <string name="devdb_fetched_into_temporary_storage_not">Fetched %1$s into temporary storage. It is not saved to this computer unless you choose Save to this computer, and it is cleared when the device disconnects.</string>
     <string name="devdb_unsaved_edits">Unsaved edits</string>
     <string name="devdb_same_device">Same as device</string>
     <string name="devdb_fetch_again">Fetch again</string>
@@ -92,4 +86,27 @@
     <string name="devdb_devices_smartnav_db_replaced_working">The device's smartnav.db is replaced with this working copy. SmartNav reopens its database by itself; anything it saved since the copy was made is lost.</string>
     <string name="devdb_s_database_any_edits_made">%1$s's database, with any edits made here, becomes this computer's smartnav.db. The database it replaces is kept in database/backups.</string>
     <string name="devdb_message_empty">(empty)</string>
+    <!-- Record tables -->
+    <string name="devdb_col_name">Name</string>
+    <string name="devdb_col_symbol">Symbol</string>
+    <string name="devdb_col_position">Position</string>
+    <string name="devdb_col_altitude">Altitude</string>
+    <string name="devdb_col_in_routes">In routes</string>
+    <string name="devdb_col_waypoints">Waypoints</string>
+    <string name="devdb_col_distance">Distance</string>
+    <string name="devdb_col_note">Note</string>
+    <string name="devdb_col_projection">Projection</string>
+    <string name="devdb_col_offsets">Offsets and scale</string>
+    <string name="devdb_col_extent">Extent</string>
+    <string name="devdb_col_message">Message</string>
+    <string name="devdb_col_satellite">Satellite</string>
+    <string name="devdb_col_received">Received</string>
+    <string name="devdb_col_blocks">Blocks</string>
+    <string name="devdb_col_text_id">Text ID</string>
+    <string name="devdb_altitude_value">%1$s m</string>
+    <string name="devdb_edit_named">Edit %1$s</string>
+    <string name="devdb_blocks_of">%1$s of %2$s</string>
+    <string name="devdb_showing">%1$s of %2$s shown</string>
+    <string name="devdb_footer_datum">%1$s · Decimal degrees, WGS 84</string>
+    <string name="devdb_one_zone_at_a_time">SmartNav uses one grid zone at a time. Turning one on turns the others off.</string>
 </resources>

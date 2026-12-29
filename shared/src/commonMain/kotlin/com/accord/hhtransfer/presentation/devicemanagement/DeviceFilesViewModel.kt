@@ -19,6 +19,7 @@ import com.accord.hhtransfer.presentation.common.UiText
 import com.accord.hhtransfer.presentation.common.toUiText
 import com.accord.hhtransfer.presentation.common.uiPlural
 import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.port.LocalPath
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.transfer.TransferItem
 import com.accord.hhtransfer.presentation.transfer.TransferScheduler
@@ -265,21 +266,35 @@ class DeviceFilesViewModel(
 
     /** Picks a file or folder on this computer and copies it into the folder being shown. */
     fun add(folder: Boolean) {
-        val state = _state.value
         viewModelScope.launch {
             val picked = (if (folder) pathPicker.pickDirectory() else pathPicker.pickFile()) ?: return@launch
-            val directory = state.currentPath
-            when (val source = state.source) {
-                DataSource.Desktop -> confirmOrRun(listOf(picked.name), directory, PendingCopy.AddToDesktop(picked.path, directory))
-                is DataSource.Device -> {
-                    val requests = if (folder) {
-                        workspace.readFolder(picked.path).getOrElse { error -> return@launch _state.update { it.copy(error = error.toUiText()) } }
+            addItems(listOf(picked.copy(isDirectory = folder)))
+        }
+    }
+
+    /** Copies files and folders dropped on the list into the folder being shown, as [add] does with a picked one. */
+    fun addDropped(items: List<LocalPath>) {
+        if (items.isEmpty() || _state.value.isWorking || _state.value.deviceDisconnected) return
+        viewModelScope.launch { addItems(items) }
+    }
+
+    /** One copy for all of [items], so a clash with what is already here is asked about once. */
+    private suspend fun addItems(items: List<LocalPath>) {
+        val state = _state.value
+        val directory = state.currentPath
+        val names = items.map { it.name }
+        when (val source = state.source) {
+            DataSource.Desktop -> confirmOrRun(names, directory, PendingCopy.AddToDesktop(items.map { it.path }, directory))
+            is DataSource.Device -> {
+                val requests = items.flatMap { item ->
+                    if (item.isDirectory) {
+                        workspace.readFolder(item.path).getOrElse { error -> return _state.update { it.copy(error = error.toUiText()) } }
                             .let { UploadItem.Folder(it, directory).requests(emptySet()) }
                     } else {
-                        listOf(TransferRequest.SendFile(picked.path, directory, picked.name))
+                        listOf(TransferRequest.SendFile(item.path, directory, item.name))
                     }
-                    confirmOrRun(listOf(picked.name), directory, PendingCopy.AddToDevice(source.deviceId, requests))
                 }
+                confirmOrRun(names, directory, PendingCopy.AddToDevice(source.deviceId, requests))
             }
         }
     }
@@ -353,9 +368,12 @@ class DeviceFilesViewModel(
     private fun run(action: PendingCopy) {
         when (action) {
             is PendingCopy.AddToDesktop -> work {
-                workspace.copyInto(action.sourcePath, action.directory)
-                    .onSuccess { _state.update { it.copy(message = uiText(Res.string.files_added, action.sourcePath.substringAfterLast('/'))) } }
-                    .onFailure { error -> _state.update { it.copy(error = error.toUiText()) } }
+                // Stops at the first that can't be copied, and says which.
+                for (path in action.sourcePaths) {
+                    workspace.copyInto(path, action.directory).onFailure { error -> return@work _state.update { it.copy(error = error.toUiText()) } }
+                }
+                val added: Any = action.sourcePaths.singleOrNull()?.substringAfterLast('/') ?: uiPlural(Res.plurals.count_item, action.sourcePaths.size)
+                _state.update { it.copy(message = uiText(Res.string.files_added, added)) }
             }
             is PendingCopy.AddToDevice -> queue(action.deviceId, action.requests, uiText(Res.string.files_adding_to_device))
             is PendingCopy.Transfer -> queue(action.deviceId, action.requests, action.label)

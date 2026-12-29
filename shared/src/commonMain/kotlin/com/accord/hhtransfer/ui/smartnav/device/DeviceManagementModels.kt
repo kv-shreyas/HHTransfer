@@ -10,15 +10,12 @@ import com.accord.hhtransfer.resources.devices_tab_files
 import com.accord.hhtransfer.resources.devices_tab_info
 import org.jetbrains.compose.resources.StringResource
 
-/** The tabs of a Device management screen. Info (with the device's storage) is only for a connected device, not for This Computer. */
+/** The tabs of the chosen source. Info (with the device's storage) is only for a device, not for the work directory. */
 internal enum class DeviceManagementTab(val title: StringResource, val deviceOnly: Boolean = false) {
     Info(Res.string.devices_tab_info, deviceOnly = true),
     Database(Res.string.devices_tab_database),
     Files(Res.string.devices_tab_files),
 }
-
-/** Where Device management is: the two cards, or one of the screens they open. */
-internal enum class DeviceScreen { Home, ThisComputer, ConnectedDevices }
 
 /** What the Info tab's storage section shows for the chosen device. [onCalculate] is null once the device is unplugged. */
 internal class DeviceStorage(

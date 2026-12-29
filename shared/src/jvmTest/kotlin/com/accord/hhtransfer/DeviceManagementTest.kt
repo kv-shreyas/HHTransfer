@@ -175,7 +175,11 @@ private class FolderReader : LocalWorkspaceRepository {
     override suspend fun existing(root: String, files: List<WorkspaceFile>) = emptyList<String>()
     override suspend fun write(root: String, files: List<WorkspaceFile>, overwrite: Boolean) = Result.success(Unit)
     override suspend fun writeTemporary(fileName: String, contents: String) = Result.success("/tmp/$fileName")
-    override suspend fun copyInto(sourcePath: String, directory: String) = Result.success(Unit)
+    val copied = mutableListOf<Pair<String, String>>()
+    override suspend fun copyInto(sourcePath: String, directory: String): Result<Unit> {
+        copied += sourcePath to directory
+        return Result.success(Unit)
+    }
 }
 
 private class QueueRecorder : TransferScheduler {
@@ -348,7 +352,9 @@ class DeviceManagementTest {
 
     private val queue = QueueRecorder()
 
-    private fun filesViewModel() = DeviceFilesViewModel(localFiles, FolderReader(), device, queue, NoPathPicker, ObserveConnectedDevicesUseCase(devices)).also { it.setWorkDirectory(ws) }
+    private val folders = FolderReader()
+
+    private fun filesViewModel() = DeviceFilesViewModel(localFiles, folders, device, queue, NoPathPicker, ObserveConnectedDevicesUseCase(devices)).also { it.setWorkDirectory(ws) }
 
     @Test
     fun browsingStaysInsideTheRoot() {
@@ -439,6 +445,24 @@ class DeviceManagementTest {
         assertTrue("database" in ask.warning!!)
         vm.resolveConfirmation(true)
         assertEquals(listOf(db), device.deleted)
+    }
+
+    @Test
+    fun droppedFilesAndFoldersAreAddedToTheFolderShownAskingOnceAboutClashes() {
+        localFiles.listings[ws] = listOf(FileEntry("notes.txt", "/ws/notes.txt", false))
+        val vm = filesViewModel()
+        vm.addDropped(listOf(LocalPath("/home/me/notes.txt", "notes.txt", 5), LocalPath("/home/me/maps", "maps", isDirectory = true)))
+        val ask = assertIs<FileConfirmation.Replace>(vm.state.value.confirmation)
+        assertEquals(listOf("notes.txt"), ask.names, "only the clash is named")
+        vm.resolveConfirmation(true)
+        assertEquals(listOf("/home/me/notes.txt" to ws, "/home/me/maps" to ws), folders.copied)
+
+        // On a device, a dropped folder is sent with what is in it.
+        vm.selectSource(DataSource.Device("a"))
+        vm.addDropped(listOf(LocalPath("/home/me/a.bin", "a.bin", 3), LocalPath("/home/me/maps", "maps", isDirectory = true)))
+        val sent = queue.requests.map { it.second }
+        assertEquals(TransferRequest.SendFile("/home/me/a.bin", SmartNavLayout.APP_ROOT, "a.bin"), sent.first())
+        assertTrue(sent.size >= 2, "the folder's contents are queued too: $sent")
     }
 
     @Test
