@@ -116,7 +116,6 @@
     <string name="overview_tools">Tools</string>
     <string name="overview_tools_logs_running">Logs · %1$s</string>
     <string name="overview_tools_logs_downloaded">Logs · downloaded</string>
-    <string name="tools_subtitle">SmartNav's logs, from every target device</string>
     <string name="overview_queue_empty">Queue empty</string>
     <string name="overview_open">Open</string>
     <string name="overview_history">History</string>

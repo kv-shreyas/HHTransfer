@@ -15,6 +15,11 @@ import com.accord.hhtransfer.data.repository.FileLocalFileRepository
 import com.accord.hhtransfer.data.repository.FileLocalWorkspaceRepository
 import com.accord.hhtransfer.data.repository.FileTextFileRepository
 import com.accord.hhtransfer.data.repository.PreferencesSettingsRepository
+import com.accord.hhtransfer.presentation.tools.ToolsViewModel
+import com.accord.hhtransfer.domain.usecase.SetToolPinnedUseCase
+import com.accord.hhtransfer.domain.usecase.LoadPinnedToolsUseCase
+import com.accord.hhtransfer.domain.repository.ToolPreferencesRepository
+import com.accord.hhtransfer.data.repository.PreferencesToolPreferencesRepository
 import com.accord.hhtransfer.data.repository.SdkAppInstallRepository
 import com.accord.hhtransfer.data.repository.SdkConnectionRepository
 import com.accord.hhtransfer.data.repository.SdkDeviceCommandRepository
@@ -232,6 +237,7 @@ private val repositoryModule = module {
     single<FirmwareUpdateRepository> { SdkFirmwareUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<OsUpdateRepository> { SdkOsUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<SettingsRepository> { PreferencesSettingsRepository() }
+    single<ToolPreferencesRepository> { PreferencesToolPreferencesRepository() }
     // Sign-in: saved accounts over the built-in ones, PBKDF2 hashes, one session for the app.
     single<WritableAccountStore> { PreferencesAccountStore() }
     single<PasswordHasher> { Pbkdf2PasswordHasher() }
@@ -288,6 +294,8 @@ private val useCaseModule = module {
     factoryOf(::UpdateOnTheGoUseCase)
     factory { UpdateHHTransferOnTheGoUseCase(transfers = get(), installs = get(), connections = get(), remoteFiles = get(), logger = get()) }
     factory { PushHHTransferPackageUseCase(transfers = get(), logger = get()) }
+    factory { LoadPinnedToolsUseCase(get()) }
+    factory { SetToolPinnedUseCase(get()) }
     factoryOf(::UpdateFirmwareOnTheGoUseCase)
     factory { UpdateOsOnTheGoUseCase(transfers = get(), os = get(), remoteFiles = get(), logger = get()) }
     factoryOf(::ListWorkspaceTracksUseCase)
@@ -345,6 +353,7 @@ private val viewModelModule = module {
     single { DeviceInfoViewModel(getDeviceInfo = get(), observeConnectedDevices = get()) }
     single { DeviceStorageViewModel(calculateStorage = get(), observeConnectedDevices = get()) }
     single { DeviceCredentialsViewModel(read = get(), observeConnectedDevices = get()) }
+    single { ToolsViewModel(loadPinned = get(), setPinned = get()) }
     single {
         val workspace = get<SettingsRepository>().load().workspacePath ?: DEFAULT_SMARTNAV_WORKSPACE
         SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get(), get(), get(), get())

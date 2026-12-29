@@ -43,6 +43,7 @@ import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
+import com.accord.hhtransfer.presentation.tools.ToolsViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.accord.hhtransfer.ui.components.ErrorBanner
@@ -71,6 +72,7 @@ import com.accord.hhtransfer.ui.smartnav.navigation.NavigationSummary
 import com.accord.hhtransfer.ui.smartnav.navigation.color
 import com.accord.hhtransfer.ui.smartnav.overview.OverviewPage
 import com.accord.hhtransfer.ui.smartnav.tools.ToolsPage
+import com.accord.hhtransfer.ui.smartnav.tools.ToolsSummary
 import com.accord.hhtransfer.ui.smartnav.updates.UpdatesPage
 import com.accord.hhtransfer.ui.smartnav.updates.UpdatesSummary
 import com.accord.hhtransfer.ui.tracks.TracksPage
@@ -100,6 +102,8 @@ fun SmartNavScreen(
     deviceStorage: DeviceStorageViewModel,
     /** What each device's passwords are, for Credentials. */
     deviceCredentials: DeviceCredentialsViewModel,
+    /** The Tools page's search, pins and open tool. */
+    tools: ToolsViewModel,
     formatter: DisplayFormatter,
     activeTransfers: Int,
     onOpenTransfers: () -> Unit,
@@ -127,8 +131,6 @@ fun SmartNavScreen(
         if (at >= 0) while (trail.size > at) trail.removeAt(trail.lastIndex) else trail.clear()
         page = target
     }
-    // The Back buttons go one level up, to the Overview.
-    val back = { goUp(page.parent ?: SmartNavPage.Overview) }
     // Alt+Left and the mouse's Back button go back through where you have been. Anything open inside a
     // page (an editor, a replay) answers first; on the Overview it is left to the app.
     BackHandler(page != SmartNavPage.Overview) {
@@ -275,6 +277,16 @@ fun SmartNavScreen(
             CredentialsPage(state, viewModel, deviceCredentialsState, deviceCredentials, formatter, onOpenTransfers, Modifier.weight(1f))
             return@Column
         }
+        // Tools: every tool as a tile, grouped, with search and pins; a tile opens its tool in place. Under the dark band.
+        if (page == SmartNavPage.Tools) {
+            SmartNavBand(
+                stringResource(page.title), state, viewModel,
+                onOpenOverview = { goUp(SmartNavPage.Overview) },
+                onOpenSettings = onOpenSettings,
+            ) { ToolsSummary() }
+            ToolsPage(tools, state, storageState, viewModel, formatter, onOpenTransfers, Modifier.weight(1f))
+            return@Column
+        }
         // Clone to device: the staging folders to copy and the devices they go to, under the dark band.
         if (page == SmartNavPage.Clone) {
             SmartNavBand(
@@ -301,8 +313,7 @@ fun SmartNavScreen(
                 val backLabel = stringResource(page.parent?.takeIf { it != SmartNavPage.Overview }?.title ?: SmartNavPage.Overview.title)
                 CompositionLocalProvider(LocalBackLabel provides backLabel) {
                 when (page) {
-                    SmartNavPage.Overview, SmartNavPage.Maps, SmartNavPage.MapCombine, SmartNavPage.MapGeneration, SmartNavPage.Waypoints, SmartNavPage.Routes, SmartNavPage.Tracks, SmartNavPage.DeviceManagement, SmartNavPage.Credentials, SmartNavPage.Updates, SmartNavPage.Clone -> Unit
-                    SmartNavPage.Tools -> ToolsPage(state, storageState, viewModel, formatter, back)
+                    SmartNavPage.Overview, SmartNavPage.Maps, SmartNavPage.MapCombine, SmartNavPage.MapGeneration, SmartNavPage.Waypoints, SmartNavPage.Routes, SmartNavPage.Tracks, SmartNavPage.DeviceManagement, SmartNavPage.Credentials, SmartNavPage.Updates, SmartNavPage.Clone, SmartNavPage.Tools -> Unit
                 }
                 }
             }

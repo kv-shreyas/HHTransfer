@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tools page: the launcher -->
+    <plurals name="tl_count">
+        <item quantity="one">%1$d tool</item>
+        <item quantity="other">%1$d tools</item>
+    </plurals>
+    <string name="tl_subtitle">%1$s · for the devices, for planning and for files</string>
+    <string name="tl_find">Find a tool</string>
+    <string name="tl_shortcut">Ctrl K</string>
+    <string name="tl_pinned">Pinned</string>
+    <string name="tl_section">%1$s · %2$d</string>
+    <string name="tl_no_match">No tool matches “%1$s”.</string>
+    <string name="tl_clear_search">Clear the search</string>
+    <string name="tl_pin">Pin %1$s</string>
+    <string name="tl_unpin">Unpin %1$s</string>
+    <string name="tl_choose_devices">Choose devices inside</string>
+    <string name="tl_coming_soon">Coming soon</string>
+    <string name="tl_all_tools">All tools</string>
+
+    <!-- Groups -->
+    <string name="tl_cat_device">Device</string>
+    <string name="tl_cat_device_hint">Uses the ticked devices</string>
+    <string name="tl_cat_calculators">Calculators</string>
+    <string name="tl_cat_calculators_hint">Work on this computer</string>
+    <string name="tl_cat_files">Files</string>
+    <string name="tl_cat_files_hint">Before you send</string>
+
+    <!-- Tools -->
+    <string name="tl_logs">Logs</string>
+    <string name="tl_logs_hint">Dev and GNSS logs from each device</string>
+    <string name="tl_screenshot">Screenshot</string>
+    <string name="tl_screenshot_hint">Fetch screenshots and save them</string>
+    <string name="tl_battery">Battery report</string>
+    <string name="tl_battery_hint">Charge history and health</string>
+    <string name="tl_coordinates">Coordinate converter</string>
+    <string name="tl_coordinates_hint">Decimal, DMS, UTM and MGRS</string>
+    <string name="tl_distance">Distance &amp; bearing</string>
+    <string name="tl_distance_hint">Between two points, great-circle</string>
+    <string name="tl_calculator">Calculator</string>
+    <string name="tl_calculator_hint">Quick sums while you plan</string>
+    <string name="tl_area">Area</string>
+    <string name="tl_area_hint">Of a polygon from waypoints</string>
+    <string name="tl_grid_zone">Grid zone finder</string>
+    <string name="tl_grid_zone_hint">Which grid zone a point is in</string>
+    <string name="tl_time">Time &amp; UTC</string>
+    <string name="tl_time_hint">Local time, UTC and GPS week</string>
+    <string name="tl_checksum">File checksum</string>
+    <string name="tl_checksum_hint">Verify a file before sending</string>
+</resources>

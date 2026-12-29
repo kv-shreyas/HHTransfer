@@ -1,6 +1,7 @@
 package com.accord.hhtransfer.domain.repository
 
 import com.accord.hhtransfer.domain.model.AppSettings
+import com.accord.hhtransfer.domain.model.Tool
 import com.accord.hhtransfer.domain.model.DeviceInfo
 import com.accord.hhtransfer.domain.model.FileEntry
 import com.accord.hhtransfer.domain.model.GenerationEvent
@@ -288,6 +289,14 @@ interface SettingsRepository {
     fun load(): AppSettings
 
     fun save(settings: AppSettings)
+}
+
+/** Which tools are pinned to the top of the Tools page, kept between runs. */
+interface ToolPreferencesRepository {
+    /** The pinned tools, or null when they were never changed. */
+    fun pinned(): Set<Tool>?
+
+    fun savePinned(tools: Set<Tool>)
 }
 
 /**
