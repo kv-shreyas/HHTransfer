@@ -37,6 +37,9 @@
     <string name="input_device_app_too_old_device_info">The HHTransfer app on this device can't report its device details. Install its latest version on the device first.</string>
     <string name="input_device_app_too_old_battery">The HHTransfer app on this device can’t report its battery. Install its latest version on the device first.</string>
     <string name="input_device_app_too_old_antenna">The HHTransfer app on this device can’t report its antenna. Install its latest version on the device first.</string>
+    <string name="input_device_app_too_old_controls">The HHTransfer app on this device can’t do this from the Others tool. Install its latest version on the device first.</string>
+    <string name="input_device_app_screen_not_changed">The device didn’t open or close the HHTransfer app. Unlock it and try again.</string>
+    <string name="input_device_control_not_changed">The device didn’t make the change. Its ROM may not support it.</string>
     <string name="input_self_update_no_reconnect">The update was sent and HHTransfer was told to install it, but it hasn't reconnected. Open HHTransfer on the device, or plug the cable in again, then check the version.</string>
     <string name="input_self_update_not_installed">HHTransfer came back as %1$s (%2$s), so the update wasn't installed. The device's own log (usb_transfer_debug.log in Downloads) says why.</string>
     <string name="input_combine_no_tiles_area">The area chosen has none of the raster maps' tiles at the zoom levels chosen. Move it over the maps.</string>

@@ -208,7 +208,7 @@
     <string name="update_os_applied">OS update applied</string>
     <string name="update_os_failed">OS update failed</string>
     <string name="update_os_restarting">Restarting</string>
-    <string name="update_os_restarting_detail">The device restarts in a moment to finish the OS update.</string>
+    <string name="update_os_restarting_detail">The device restarts in a moment.</string>
     <string name="update_os_restart_failed">Couldn\'t restart</string>
     <string name="update_os_restart_by_hand">Restart the device by hand.</string>
     <string name="update_receiving">Receiving an update</string>

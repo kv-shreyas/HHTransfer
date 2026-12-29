@@ -1,5 +1,7 @@
 package com.accord.hhtransfer.domain.repository
 
+import com.accord.hhtransfer.domain.model.DeviceControls
+import com.accord.hhtransfer.domain.model.DeviceControl
 import com.accord.hhtransfer.domain.model.AntennaInfo
 import com.accord.hhtransfer.domain.model.RefreshRate
 import com.accord.hhtransfer.domain.model.BatteryReport
@@ -298,6 +300,20 @@ interface AntennaInfoRepository {
     suspend fun antennaInfo(deviceId: String): Result<AntennaInfo>
 }
 
+/** A handheld's kiosk mode and USB debugging, and its HHTransfer app's screen, for the Others tool. */
+interface DeviceControlsRepository {
+    suspend fun controls(deviceId: String): Result<DeviceControls>
+
+    /** Asks the device to turn [control] on or off; gives both controls as the device has them afterwards. */
+    suspend fun setControl(deviceId: String, control: DeviceControl, enabled: Boolean): Result<DeviceControls>
+
+    /**
+     * Opens the HHTransfer app's screen on the device ([open]), or closes it; false when the device couldn't.
+     * The device stays connected either way.
+     */
+    suspend fun setAppScreen(deviceId: String, open: Boolean): Result<Boolean>
+}
+
 /**
  * Asks the HHTransfer app on a device to update the GNSS receiver firmware from a file already
  * sent to it, using SmartNav's own firmware protocol, with no taps on the device.
@@ -373,16 +389,20 @@ interface LocalFileRepository {
     suspend fun delete(path: String): Result<Unit>
 }
 
+/** Restarts a device through its HHTransfer app (the Others tool, and OS Update on the Go). */
+fun interface DeviceRestarter {
+    /** Restarts the device; it answers first, then disconnects as it restarts. */
+    suspend fun restart(deviceId: String): Result<Unit>
+}
+
 /**
  * Asks the HHTransfer app on a device to apply an A/B OS update with Android's update_engine
- * (SmartNav's OsUpdateManager, run by the transfer app), with no taps on the device.
+ * (SmartNav's OsUpdateManager, run by the transfer app), with no taps on the device. [restart] then
+ * boots it into the applied update.
  */
-interface OsUpdateRepository {
+interface OsUpdateRepository : DeviceRestarter {
     suspend fun check(deviceId: String): Result<OsUpdateCheck>
 
     /** Applies the payload already sent to [directory] and follows it; [onProgress] gets each stage and percentage. */
     suspend fun apply(deviceId: String, directory: String, onProgress: (OsUpdateProgress) -> Unit = {}): Result<OsUpdateOutcome>
-
-    /** Restarts the device, so it boots into the applied update. The device disconnects. */
-    suspend fun restart(deviceId: String): Result<Unit>
 }

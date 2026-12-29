@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav.tools
 
+import com.accord.hhtransfer.presentation.tools.OthersToolViewModel
 import com.accord.hhtransfer.presentation.tools.AntennaInfoViewModel
 import com.accord.hhtransfer.presentation.tools.BatteryReportViewModel
 import androidx.compose.foundation.background
@@ -131,6 +132,7 @@ internal fun ToolsPage(
     screenshots: ScreenshotToolViewModel,
     battery: BatteryReportViewModel,
     antenna: AntennaInfoViewModel,
+    others: OthersToolViewModel,
     state: SmartNavUiState,
     /** Device management's storage reads, for each log folder's size. */
     storage: DeviceStorageUiState,
@@ -171,6 +173,10 @@ internal fun ToolsPage(
         }
         if (ui.open == Tool.AntennaInfo) {
             AntennaInfoTool(state, viewModel, antenna, formatter, onBack = tools::close)
+            return@BoxWithConstraints
+        }
+        if (ui.open == Tool.Others) {
+            OthersTool(state, viewModel, others, formatter, onBack = tools::close)
             return@BoxWithConstraints
         }
         Column(

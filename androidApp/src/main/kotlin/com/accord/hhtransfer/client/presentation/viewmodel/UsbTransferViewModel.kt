@@ -351,9 +351,15 @@ class UsbTransferViewModel @Inject constructor(
         }
     }
 
+    // The screen going (closed by hand, swiped from Recents, or closed by the desktop's Others tool) leaves
+    // the USB link alone: it is the client service's, and the desktop stays connected. Only this screen's
+    // own work stops.
     override fun onCleared() {
         super.onCleared()
-        usbLogger.d(TAG, "onCleared: Cleaning up ViewModel and cancelling jobs.")
-        disconnect()
+        usbLogger.d(TAG, "onCleared: Screen closed; cancelling its jobs and keeping the USB link.")
+        connectJob?.cancel()
+        connectJob = null
+        commandJob?.cancel()
+        commandJob = null
     }
 }

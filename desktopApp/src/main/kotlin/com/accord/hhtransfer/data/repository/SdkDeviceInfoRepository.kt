@@ -28,8 +28,8 @@ class SdkDeviceInfoRepository(
     override suspend fun deviceInfo(deviceId: String): Result<DeviceInfo> = sdkResult {
         links.appCommand(
             client, logger, TAG, deviceId, CMD_GET_DEVICE_INFO, "0x1A GET_DEVICE_INFO", TIMEOUT_MS,
-            ValidationProblem.DeviceAppTooOldForDeviceInfo,
-        ) { decode(ByteBuffer.wrap(it)) }
+            ValidationProblem.DeviceAppTooOldForDeviceInfo, decode = { decode(ByteBuffer.wrap(it)) },
+        )
     }
 
     private fun decode(buffer: ByteBuffer): DeviceInfo {

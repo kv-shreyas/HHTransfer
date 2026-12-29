@@ -1,5 +1,13 @@
 package com.accord.hhtransfer.di
 
+import com.accord.hhtransfer.domain.usecase.SetDeviceAppScreenUseCase
+import com.accord.hhtransfer.domain.usecase.RestartDeviceUseCase
+import com.accord.hhtransfer.domain.repository.DeviceRestarter
+import com.accord.hhtransfer.presentation.tools.OthersToolViewModel
+import com.accord.hhtransfer.domain.usecase.SetDeviceControlUseCase
+import com.accord.hhtransfer.domain.usecase.GetDeviceControlsUseCase
+import com.accord.hhtransfer.domain.repository.DeviceControlsRepository
+import com.accord.hhtransfer.data.repository.SdkDeviceControlsRepository
 import com.accord.hhtransfer.domain.usecase.WatchAntennaInfoUseCase
 import com.accord.hhtransfer.domain.repository.AntennaInfoRepository
 import com.accord.hhtransfer.data.repository.SdkAntennaInfoRepository
@@ -262,8 +270,9 @@ private val repositoryModule = module {
     single<DeviceInfoRepository> { SdkDeviceInfoRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<BatteryReportRepository> { SdkBatteryReportRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<AntennaInfoRepository> { SdkAntennaInfoRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
+    single<DeviceControlsRepository> { SdkDeviceControlsRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<FirmwareUpdateRepository> { SdkFirmwareUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
-    single<OsUpdateRepository> { SdkOsUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
+    single<OsUpdateRepository> { SdkOsUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) } bind DeviceRestarter::class
     single<SettingsRepository> { PreferencesSettingsRepository() }
     single<ToolPreferencesRepository> { PreferencesToolPreferencesRepository() }
     single<RefreshRatePreferencesRepository> { PreferencesRefreshRateRepository() }
@@ -300,6 +309,8 @@ private val useCaseModule = module {
     factoryOf(::ListDeviceScreenshotsUseCase)
     factoryOf(::WatchBatteryReportUseCase)
     factoryOf(::WatchAntennaInfoUseCase)
+    factoryOf(::GetDeviceControlsUseCase)
+    factoryOf(::SetDeviceControlUseCase)
     factoryOf(::LoadRefreshRateUseCase)
     factoryOf(::SaveRefreshRateUseCase)
     factoryOf(::ExportBatteryReportUseCase)
@@ -313,6 +324,8 @@ private val useCaseModule = module {
     factoryOf(::ObserveConnectedDevicesUseCase)
     factoryOf(::ObserveUsbDevicesUseCase)
     factoryOf(::ConnectDeviceUseCase)
+    factoryOf(::SetDeviceAppScreenUseCase)
+    factoryOf(::RestartDeviceUseCase)
     factoryOf(::DisconnectDeviceUseCase)
     factoryOf(::SaveDeviceDatabaseUseCase)
     factoryOf(::PullNavigationDatabaseUseCase)
@@ -394,6 +407,7 @@ private val viewModelModule = module {
     single { ScreenshotToolViewModel(get(), get(), get(), get<TransferViewModel>(), System::currentTimeMillis) }
     single { BatteryReportViewModel(get(), get(), get(), get(), get(), System::currentTimeMillis) }
     single { AntennaInfoViewModel(get(), get(), get(), System::currentTimeMillis) }
+    single { OthersToolViewModel(get(), get(), get(), get(), System::currentTimeMillis) }
     single {
         val workspace = get<SettingsRepository>().load().workspacePath ?: DEFAULT_SMARTNAV_WORKSPACE
         SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get(), get(), get(), get())

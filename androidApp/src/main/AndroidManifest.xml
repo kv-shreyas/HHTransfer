@@ -43,6 +43,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Held by the system user this app runs as: switches USB debugging for the desktop's Others tool. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <!-- Granted to platform-signed builds: restarts the device into an applied OS update (CMD_REBOOT). -->
     <uses-permission
         android:name="android.permission.REBOOT"

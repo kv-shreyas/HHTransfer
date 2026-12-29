@@ -71,6 +71,7 @@ fun main() {
                 screenshotToolViewModel = koin.get(),
                 batteryReportViewModel = koin.get(),
                 antennaInfoViewModel = koin.get(),
+                othersToolViewModel = koin.get(),
                 hhTransferUpdateViewModel = koin.get(),
                 flashStationViewModel = koin.get(),
                 formatter = koin.get(),

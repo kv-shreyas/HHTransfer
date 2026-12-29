@@ -1,5 +1,11 @@
 package com.accord.hhtransfer.client.di
 
+import com.accord.hhtransfer.client.domain.repo.AppScreen
+import com.accord.hhtransfer.client.data.controls.AndroidAppScreen
+import com.accord.hhtransfer.client.domain.repo.UsbDebuggingSwitch
+import com.accord.hhtransfer.client.domain.repo.KioskSwitch
+import com.accord.hhtransfer.client.data.controls.UsbDebuggingSetting
+import com.accord.hhtransfer.client.data.controls.KioskHelper
 import com.accord.hhtransfer.client.domain.repo.AntennaInfoSource
 import com.accord.hhtransfer.client.data.antenna.AndroidAntennaInfoSource
 import com.accord.hhtransfer.client.domain.repo.BatteryRepository
@@ -50,6 +56,15 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindAntennaInfoSource(impl: AndroidAntennaInfoSource): AntennaInfoSource
+
+    @Binds
+    abstract fun bindKioskSwitch(impl: KioskHelper): KioskSwitch
+
+    @Binds
+    abstract fun bindUsbDebuggingSwitch(impl: UsbDebuggingSetting): UsbDebuggingSwitch
+
+    @Binds
+    abstract fun bindAppScreen(impl: AndroidAppScreen): AppScreen
 
     @Binds
     abstract fun bindClientLog(impl: UsbLogger): ClientLog

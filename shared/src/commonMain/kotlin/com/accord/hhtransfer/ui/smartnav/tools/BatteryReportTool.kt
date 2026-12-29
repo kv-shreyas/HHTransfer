@@ -105,10 +105,11 @@ internal fun BatteryReportTool(
     DeviceToolPage(
         state, smartNav, modifier,
         header = {
-            LiveToolHeading(
-                Tool.BatteryReport, stringResource(Res.string.br_subtitle), live, targets, onBack,
-                viewModel::setRefreshRate, { viewModel.read(targets) },
+            ReadToolHeading(
+                Tool.BatteryReport, stringResource(Res.string.br_subtitle), targets.any { live.isReading(it.id) }, targets, onBack,
+                { viewModel.read(targets) },
             ) {
+                RefreshRateMenu(live.refreshRate, viewModel::setRefreshRate)
                 FormButton(
                     stringResource(Res.string.br_export), { viewModel.export(targets) },
                     icon = Icons.Outlined.Download, enabled = targets.any { live.valueOf(it.id) != null }, height = 40.dp,
@@ -117,14 +118,14 @@ internal fun BatteryReportTool(
             Text(stringResource(Res.string.br_note), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ui.message?.let { Message(it.asString(), viewModel::dismissMessage) }
         },
-        aside = { LiveTargets(state, smartNav, live, formatter, stringResource(Res.string.br_no_devices), stringResource(Res.string.br_footer), it) },
+        aside = { ReadTargets(state, smartNav, live.reads, live::isLive, formatter, stringResource(Res.string.br_no_devices), stringResource(Res.string.br_footer), it) },
     ) {
         when {
             state.devices.isEmpty() -> ToolStartNote(Icons.Outlined.BatteryStd, stringResource(Res.string.br_no_devices), null)
             targets.isEmpty() -> ToolStartNote(Icons.Outlined.BatteryStd, stringResource(Res.string.lv_start_title), stringResource(Res.string.br_start_body))
             else -> {
                 LiveCardGrid(targets) { device ->
-                    LiveDeviceCard(device, live, formatter, Icons.Outlined.BatteryStd, { viewModel.read(device) }) { report -> Report(report) }
+                    ReadDeviceCard(device, live.reads[device.id], live.isLive(device.id), formatter, Icons.Outlined.BatteryStd, { viewModel.read(device) }) { report -> Report(report) }
                 }
                 Warnings(targets, live)
             }

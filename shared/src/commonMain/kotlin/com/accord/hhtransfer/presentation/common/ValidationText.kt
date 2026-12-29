@@ -1,5 +1,8 @@
 package com.accord.hhtransfer.presentation.common
 
+import com.accord.hhtransfer.resources.input_device_app_screen_not_changed
+import com.accord.hhtransfer.resources.input_device_control_not_changed
+import com.accord.hhtransfer.resources.input_device_app_too_old_controls
 import com.accord.hhtransfer.resources.input_device_app_too_old_antenna
 import com.accord.hhtransfer.resources.input_device_app_too_old_battery
 import com.accord.hhtransfer.resources.validation_degrees_range
@@ -149,6 +152,9 @@ fun ValidationProblem.toUiText(): UiText = when (this) {
     ValidationProblem.DeviceAppTooOldForDeviceInfo -> uiText(Res.string.input_device_app_too_old_device_info)
     ValidationProblem.DeviceAppTooOldForBatteryReport -> uiText(Res.string.input_device_app_too_old_battery)
     ValidationProblem.DeviceAppTooOldForAntenna -> uiText(Res.string.input_device_app_too_old_antenna)
+    ValidationProblem.DeviceAppTooOldForControls -> uiText(Res.string.input_device_app_too_old_controls)
+    ValidationProblem.DeviceControlNotChanged -> uiText(Res.string.input_device_control_not_changed)
+    ValidationProblem.DeviceAppScreenNotChanged -> uiText(Res.string.input_device_app_screen_not_changed)
     ValidationProblem.SelfUpdateNoReconnect -> uiText(Res.string.input_self_update_no_reconnect)
     is ValidationProblem.SelfUpdateNotInstalled -> if (expectedName == null) uiText(Res.string.input_self_update_not_installed, versionName, versionCode) else uiText(Res.string.input_self_update_not_installed_expected, versionName, versionCode, expectedName, expectedCode ?: "")
     ValidationProblem.CombineNoTilesInArea -> uiText(Res.string.input_combine_no_tiles_area)

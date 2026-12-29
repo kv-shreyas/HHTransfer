@@ -92,6 +92,9 @@ dependencies {
     // android.location.AntennaManager (the handheld ROM's antenna service, which SmartNav_V3's Battery
     // test reads), taken from SmartNav_V3's framework jar. Compile only: the device's framework provides it.
     compileOnly(files("libs/antenna-stubs.jar"))
+    // android.hardware.kiosk.KioskManager (the handheld ROM's kiosk service, which SmartNav_V3 uses to keep
+    // the device in SmartNav), taken from SmartNav_V3's framework jar. Compile only: the device's framework provides it.
+    compileOnly(files("libs/kiosk-stubs.jar"))
 
     debugImplementation(libs.compose.uiTooling)
 

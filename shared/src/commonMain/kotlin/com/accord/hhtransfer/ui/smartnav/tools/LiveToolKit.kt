@@ -53,7 +53,6 @@ import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.tools.LiveRead
-import com.accord.hhtransfer.presentation.tools.LiveToolState
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.lv_every_seconds
 import com.accord.hhtransfer.resources.lv_failed
@@ -79,8 +78,9 @@ import com.accord.hhtransfer.ui.theme.Tone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-// What the live tools (Battery report, Antenna info) share: each ticked device watched while the tool
-// is open, at a refresh rate the person picks, shown on a card per device as SmartNav's Battery test shows it.
+// What the tools that read each ticked device share (Battery report, Antenna info, Others): a heading
+// with Read again, a card per device with how reading it went, and the target devices with the same.
+// The live ones also watch each device while the tool is open, at a refresh rate the person picks.
 
 /** Watches the ticked [targets] while the tool is open, and stops when it closes. */
 @Composable
@@ -89,20 +89,18 @@ internal fun WatchWhileOpen(targets: List<UsbDevice>, watch: (List<UsbDevice>) -
     DisposableEffect(Unit) { onDispose(stop) }
 }
 
-/** Back, [tool]'s pale tile, name and [subtitle], how often devices are read, any [actions], then Read again. */
+/** Back, [tool]'s pale tile, name and [subtitle], any [actions], then Read again ([reading] while any device is). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun LiveToolHeading(
+internal fun ReadToolHeading(
     tool: Tool,
     subtitle: String,
-    live: LiveToolState<*>,
+    reading: Boolean,
     targets: List<UsbDevice>,
     onBack: () -> Unit,
-    onRefreshRate: (RefreshRate) -> Unit,
     onReadAgain: () -> Unit,
     actions: @Composable () -> Unit = {},
 ) {
-    val reading = targets.any { live.isReading(it.id) }
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -111,7 +109,6 @@ internal fun LiveToolHeading(
     ) {
         IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.tl_back), enabled = true, bordered = true, size = 40.dp, onClick = onBack)
         ToolHeading(tool.icon, stringResource(tool.nameRes), subtitle, Modifier.weight(1f).widthIn(min = 300.dp), light = true)
-        RefreshRateMenu(live.refreshRate, onRefreshRate)
         actions()
         FormButton(
             stringResource(Res.string.lv_read_again), onReadAgain,
@@ -122,7 +119,7 @@ internal fun LiveToolHeading(
 
 /** How often each ticked device is read again: a button saying it, opening the choices. */
 @Composable
-private fun RefreshRateMenu(rate: RefreshRate, onChoose: (RefreshRate) -> Unit) {
+internal fun RefreshRateMenu(rate: RefreshRate, onChoose: (RefreshRate) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         FormButton(countOf(Res.plurals.lv_every_seconds, rate.seconds), { open = true }, icon = Icons.Outlined.Timer, height = 40.dp)
@@ -165,20 +162,22 @@ internal fun LiveCardGrid(devices: List<UsbDevice>, card: @Composable (UsbDevice
 }
 
 /**
- * One ticked device on a white card: its name, when what it shows last changed and whether it's live,
- * then [content] of what was read, or what's happening instead ([icon] on the note before the first read).
+ * One ticked device on a white card: its name, when what it shows last changed and whether it's [live],
+ * then [content] of what was [read], or what's happening instead ([icon] on the note before the first read),
+ * then [footer] whatever the read.
  */
 @Composable
-internal fun <T> LiveDeviceCard(
+internal fun <T> ReadDeviceCard(
     device: UsbDevice,
-    live: LiveToolState<T>,
+    read: LiveRead<T>?,
+    live: Boolean,
     formatter: DisplayFormatter,
     icon: ImageVector,
     onRead: () -> Unit,
+    footer: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.(T) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val read = live.reads[device.id]
     DeviceToolCard(PaddingValues(horizontal = 22.dp, vertical = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
@@ -187,9 +186,9 @@ internal fun <T> LiveDeviceCard(
             )
             if (read is LiveRead.Read) {
                 Text(stringResource(Res.string.lv_updated_at, formatter.date(read.atEpochMs)), fontSize = 12.sp, color = colors.onSurfaceVariant)
-                if (live.isLive(device.id)) Pill(stringResource(Res.string.lv_live), Tone(colors.primaryContainer, colors.primary), dot = true)
+                if (live) Pill(stringResource(Res.string.lv_live), Tone(colors.primaryContainer, colors.primary), dot = true)
             } else {
-                ReadPill(read, live.isLive(device.id))
+                ReadPill(read, live)
             }
         }
         when (read) {
@@ -202,22 +201,24 @@ internal fun <T> LiveDeviceCard(
                 FormButton(stringResource(Res.string.lv_read_device, device.label), onRead, icon = Icons.Outlined.Refresh, height = 36.dp)
             }
         }
+        footer()
     }
 }
 
-/** The devices to read, each with when what it shows last changed, and how many are ticked. */
+/** The devices to read, each with when what it shows last changed ([isLive] if still watched), and how many are ticked. */
 @Composable
-internal fun LiveTargets(
+internal fun ReadTargets(
     state: SmartNavUiState,
     smartNav: SmartNavViewModel,
-    live: LiveToolState<*>,
+    reads: Map<String, LiveRead<*>>,
+    isLive: (deviceId: String) -> Boolean,
     formatter: DisplayFormatter,
     emptyText: String,
     footer: String,
     modifier: Modifier,
 ) {
     ToolTargetsAside(state, smartNav, emptyText, footer, modifier) { device ->
-        val read = live.reads[device.id]
+        val read = reads[device.id]
         TargetStatus(
             device.label,
             when (read) {
@@ -227,7 +228,7 @@ internal fun LiveTargets(
                 null -> stringResource(Res.string.lv_not_read)
             },
         )
-        ReadPill(read, live.isLive(device.id))
+        ReadPill(read, isLive(device.id))
     }
 }
 

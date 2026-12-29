@@ -1,5 +1,8 @@
 package com.accord.hhtransfer.client.di
 
+import com.accord.hhtransfer.client.data.usb.command.handlers.AppScreenHandler
+import com.accord.hhtransfer.client.data.usb.command.handlers.SetDeviceControlHandler
+import com.accord.hhtransfer.client.data.usb.command.handlers.GetDeviceControlsHandler
 import com.accord.hhtransfer.client.data.usb.command.handlers.GetAntennaInfoHandler
 import com.accord.hhtransfer.client.data.usb.command.handlers.GetBatteryReportHandler
 import com.accord.hhtransfer.client.data.usb.command.ICommandHandler
@@ -93,6 +96,18 @@ abstract class CommandHandlerModule {
     @Binds
     @IntoSet
     abstract fun bindGetAntennaInfoHandler(impl: GetAntennaInfoHandler): ICommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindGetDeviceControlsHandler(impl: GetDeviceControlsHandler): ICommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindSetDeviceControlHandler(impl: SetDeviceControlHandler): ICommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindAppScreenHandler(impl: AppScreenHandler): ICommandHandler
 
     @Binds
     @IntoSet

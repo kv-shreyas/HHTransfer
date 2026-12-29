@@ -123,4 +123,22 @@ object AppCommandIds {
      * use and whether each is shorted. No request payload; reply [AntennaInfoCommandCodec].
      */
     const val CMD_GET_ANTENNA_INFO: Byte = 0x1C
+
+    /**
+     * Whether kiosk mode (the device kept in SmartNav) and USB debugging are on. No request payload;
+     * reply [DeviceControlsCommandCodec].
+     */
+    const val CMD_GET_DEVICE_CONTROLS: Byte = 0x1D
+
+    /**
+     * Turns kiosk mode or USB debugging on or off: request `[1: control][1: enabled]`; reply both as
+     * they are afterwards ([DeviceControlsCommandCodec]).
+     */
+    const val CMD_SET_DEVICE_CONTROL: Byte = 0x1E
+
+    /**
+     * Opens or closes the transfer app's screen on the device; the USB link stays either way. Request
+     * `[1: open (1) or close (0)]` (no payload opens); reply `[1: done (0 or 1)]`.
+     */
+    const val CMD_APP_SCREEN: Byte = 0x1F
 }

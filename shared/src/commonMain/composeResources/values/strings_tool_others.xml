@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tools › Others: each ticked device's kiosk mode and USB debugging, switched from here -->
+    <string name="ot_subtitle">Kiosk mode and USB debugging on each ticked device</string>
+    <string name="ot_note">Switches each device as you choose, as soon as you click. Kiosk mode keeps the device in SmartNav until it is exited. Turning off USB debugging doesn’t affect transfers.</string>
+    <!-- Opens or closes the HHTransfer app's screen on a connected device; it stays connected. -->
+    <string name="ot_app_screen">HHTransfer app</string>
+    <string name="ot_open_app_button">Open</string>
+    <string name="ot_close_app_button">Close</string>
+    <string name="ot_app_opened">Opened the HHTransfer app on %1$s.</string>
+    <string name="ot_app_closed">Closed the HHTransfer app on %1$s. It stays connected.</string>
+    <string name="ot_kiosk">Kiosk mode</string>
+    <string name="ot_usb_debugging">USB debugging</string>
+    <string name="ot_enter_kiosk">Enter kiosk</string>
+    <string name="ot_exit_kiosk">Exit kiosk</string>
+    <string name="ot_enable">Enable</string>
+    <string name="ot_disable">Disable</string>
+    <string name="ot_on">On</string>
+    <string name="ot_off">Off</string>
+    <string name="ot_unavailable">Unavailable</string>
+    <!-- Asked before USB debugging is switched; %1$s is the device. -->
+    <string name="ot_usb_enable_confirm_title">Enable USB debugging on %1$s?</string>
+    <string name="ot_usb_enable_confirm_body">Anyone with a USB cable and adb can then install apps, read files and control the device. Turn it off again when you’re done.</string>
+    <string name="ot_usb_disable_confirm_title">Disable USB debugging on %1$s?</string>
+    <string name="ot_usb_disable_confirm_body">adb, Android Studio and anything else that uses USB debugging lose the device until it’s turned on again. Transfers in HHTransfer go on as before.</string>
+    <!-- Restarting a device from the Others tool. -->
+    <string name="ot_restart">Restart device</string>
+    <string name="ot_restart_button">Restart</string>
+    <string name="ot_restarting">Restarting…</string>
+    <string name="ot_restart_confirm_title">Restart %1$s?</string>
+    <string name="ot_restart_confirm_body">The device restarts at once and disconnects. Anything being sent to or from it stops. It connects again once it’s back up and the HHTransfer app is open.</string>
+    <string name="ot_restart_sent">%1$s is restarting.</string>
+    <string name="ot_start_body">Tick devices under Target devices to switch their kiosk mode and USB debugging.</string>
+    <string name="ot_no_devices">Connect a device to switch its kiosk mode and USB debugging.</string>
+    <string name="ot_footer">kiosk mode and USB debugging are read from each.</string>
+</resources>

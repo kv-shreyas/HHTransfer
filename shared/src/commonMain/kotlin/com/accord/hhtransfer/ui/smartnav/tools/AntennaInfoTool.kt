@@ -60,20 +60,22 @@ internal fun AntennaInfoTool(
     DeviceToolPage(
         state, smartNav, modifier,
         header = {
-            LiveToolHeading(
-                Tool.AntennaInfo, stringResource(Res.string.an_subtitle), live, targets, onBack,
-                viewModel::setRefreshRate, { viewModel.read(targets) },
-            )
+            ReadToolHeading(
+                Tool.AntennaInfo, stringResource(Res.string.an_subtitle), targets.any { live.isReading(it.id) }, targets, onBack,
+                { viewModel.read(targets) },
+            ) {
+                RefreshRateMenu(live.refreshRate, viewModel::setRefreshRate)
+            }
             Text(stringResource(Res.string.an_note), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         },
-        aside = { LiveTargets(state, smartNav, live, formatter, stringResource(Res.string.an_no_devices), stringResource(Res.string.an_footer), it) },
+        aside = { ReadTargets(state, smartNav, live.reads, live::isLive, formatter, stringResource(Res.string.an_no_devices), stringResource(Res.string.an_footer), it) },
     ) {
         when {
             state.devices.isEmpty() -> ToolStartNote(Tool.AntennaInfo.icon, stringResource(Res.string.an_no_devices), null)
             targets.isEmpty() -> ToolStartNote(Tool.AntennaInfo.icon, stringResource(Res.string.lv_start_title), stringResource(Res.string.an_start_body))
             else -> {
                 LiveCardGrid(targets) { device ->
-                    LiveDeviceCard(device, live, formatter, Tool.AntennaInfo.icon, { viewModel.read(device) }) { info -> Antenna(info) }
+                    ReadDeviceCard(device, live.reads[device.id], live.isLive(device.id), formatter, Tool.AntennaInfo.icon, { viewModel.read(device) }) { info -> Antenna(info) }
                 }
                 targets.filter { live.valueOf(it.id)?.anyShorted == true }
                     .forEach { device -> WarningNote(stringResource(Res.string.an_short_note, device.label)) }

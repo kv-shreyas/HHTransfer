@@ -108,6 +108,13 @@ sealed interface ValidationProblem {
     data object DeviceAppTooOldForDeviceInfo : ValidationProblem
     data object DeviceAppTooOldForBatteryReport : ValidationProblem
     data object DeviceAppTooOldForAntenna : ValidationProblem
+    data object DeviceAppTooOldForControls : ValidationProblem
+
+    /** The device answered, but kiosk mode or USB debugging didn't change. */
+    data object DeviceControlNotChanged : ValidationProblem
+
+    /** The device answered, but didn't open or close the HHTransfer app's screen. */
+    data object DeviceAppScreenNotChanged : ValidationProblem
     data object SelfUpdateNoReconnect : ValidationProblem
     data class SelfUpdateNotInstalled(val versionName: String, val versionCode: Long, val expectedName: String?, val expectedCode: Long?) : ValidationProblem
     data object CombineNoTilesInArea : ValidationProblem

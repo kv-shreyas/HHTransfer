@@ -1,5 +1,8 @@
 package com.accord.hhtransfer.ui.smartnav.tools
 
+import androidx.compose.material.icons.outlined.Tune
+import com.accord.hhtransfer.resources.tl_others_hint
+import com.accord.hhtransfer.resources.tl_others
 import androidx.compose.material.icons.outlined.SettingsInputAntenna
 import com.accord.hhtransfer.resources.tl_antenna_hint
 import com.accord.hhtransfer.resources.tl_antenna
@@ -53,6 +56,7 @@ internal val Tool.nameRes: StringResource
         Tool.Screenshot -> Res.string.tl_screenshot
         Tool.BatteryReport -> Res.string.tl_battery
         Tool.AntennaInfo -> Res.string.tl_antenna
+        Tool.Others -> Res.string.tl_others
         Tool.CoordinateConverter -> Res.string.tl_coordinates
         Tool.DistanceBearing -> Res.string.tl_distance
         Tool.Calculator -> Res.string.tl_calculator
@@ -69,6 +73,7 @@ internal val Tool.hintRes: StringResource
         Tool.Screenshot -> Res.string.tl_screenshot_hint
         Tool.BatteryReport -> Res.string.tl_battery_hint
         Tool.AntennaInfo -> Res.string.tl_antenna_hint
+        Tool.Others -> Res.string.tl_others_hint
         Tool.CoordinateConverter -> Res.string.tl_coordinates_hint
         Tool.DistanceBearing -> Res.string.tl_distance_hint
         Tool.Calculator -> Res.string.tl_calculator_hint
@@ -84,6 +89,7 @@ internal val Tool.icon: ImageVector
         Tool.Screenshot -> Icons.Outlined.PhotoCamera
         Tool.BatteryReport -> Icons.Outlined.BatteryStd
         Tool.AntennaInfo -> Icons.Outlined.SettingsInputAntenna
+        Tool.Others -> Icons.Outlined.Tune
         Tool.CoordinateConverter -> Icons.Outlined.GpsFixed
         Tool.DistanceBearing -> Icons.Outlined.Straighten
         Tool.Calculator -> Icons.Outlined.Calculate
