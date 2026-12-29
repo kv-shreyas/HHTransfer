@@ -72,6 +72,7 @@ import com.accord.hhtransfer.ui.smartnav.tools.ToolsPage
 import com.accord.hhtransfer.ui.smartnav.updates.UpdatesPage
 import com.accord.hhtransfer.ui.smartnav.updates.UpdatesSummary
 import com.accord.hhtransfer.ui.tracks.TracksPage
+import com.accord.hhtransfer.ui.tracks.TracksSummary
 import org.jetbrains.compose.resources.stringResource
 
 /** The workspace tools work with no device connected; anything that touches a device needs a target. */
@@ -232,6 +233,16 @@ fun SmartNavScreen(
             }
             return@Column
         }
+        // Tracks: the tracks here or on a device, the map with the replay, and the selected track, under the dark band.
+        if (page == SmartNavPage.Tracks) {
+            SmartNavBand(
+                stringResource(page.title), state, viewModel,
+                onOpenOverview = { goUp(SmartNavPage.Overview) },
+                onOpenSettings = onOpenSettings,
+            ) { TracksSummary(tracks) }
+            TracksPage(tracks, workDirectory, state.devices, state.offlineMaps, mapViewerState, mapViewer, formatter, Modifier.weight(1f))
+            return@Column
+        }
         // App & firmware: Update on the Go and Push packages, with the devices beside them, under the dark band.
         if (page == SmartNavPage.Updates) {
             SmartNavBand(
@@ -256,10 +267,6 @@ fun SmartNavScreen(
             page, state, activeTransfers, onOpen = goUp, onOpenTransfers = onOpenTransfers,
             onToggleTarget = viewModel::toggleTarget, onTickAll = viewModel::selectAllTargets, onUntickAll = viewModel::clearTargets,
         )
-        if (page == SmartNavPage.Tracks) {
-            TracksPage(tracks, workDirectory, state.targets, state.offlineMaps, mapViewerState, mapViewer, formatter, Modifier.weight(1f))
-            return@Column
-        }
         if (page == SmartNavPage.DeviceManagement) {
             DeviceManagementPage(
                 deviceDatabase, deviceFiles, deviceInfo, deviceStorage, workDirectory, formatter,

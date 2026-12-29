@@ -1,7 +1,9 @@
 package com.accord.hhtransfer.presentation.tracks
 
+import com.accord.hhtransfer.domain.model.DeviceTrack
 import com.accord.hhtransfer.domain.model.Track
 import com.accord.hhtransfer.domain.model.TrackFile
+import com.accord.hhtransfer.domain.model.TrackLayout
 import com.accord.hhtransfer.presentation.common.UiText
 import kotlinx.coroutines.flow.update
 
@@ -11,6 +13,13 @@ sealed interface TrackFetchState {
     data class Running(val done: Int, val total: Int) : TrackFetchState
     data object Done : TrackFetchState
     data class Failed(val failed: Int, val total: Int) : TrackFetchState
+}
+
+/** What a device holds in its `tracks` folder, once listed. [folder] is its folder in the workspace. */
+sealed interface DeviceTracksState {
+    data object Listing : DeviceTracksState
+    data class Listed(val folder: String, val tracks: List<DeviceTrack>) : DeviceTracksState
+    data class Failed(val reason: UiText) : DeviceTracksState
 }
 
 /**
@@ -47,7 +56,26 @@ data class TracksUiState(
     /** The track the map should move to, and a counter so asking twice moves it again. */
     val focusPath: String? = null,
     val focusRequest: Int = 0,
+    /** Each connected device's tracks, by device ID, once asked; not there means not listed yet. */
+    val deviceTracks: Map<String, DeviceTracksState> = emptyMap(),
+    /** The list shown: this computer's tracks (null), or a device's by its ID. */
+    val source: String? = null,
+    /** The track whose details are shown beside the map. */
+    val selectedPath: String? = null,
 ) {
+    val selected: TrackFile? get() = selectedPath?.let { path -> allTracks.firstOrNull { it.path == path } }
+
+    /** [deviceId]'s tracks not on this computer yet, or none while it isn't listed. */
+    fun newOn(deviceId: String): List<DeviceTrack> {
+        val listed = deviceTracks[deviceId] as? DeviceTracksState.Listed ?: return emptyList()
+        return listed.tracks.filterNot { TrackLayout.isOnComputer(it, listed.folder, workspaceTracks) }
+    }
+
+    fun isOnComputer(deviceId: String, track: DeviceTrack): Boolean {
+        val listed = deviceTracks[deviceId] as? DeviceTracksState.Listed ?: return false
+        return TrackLayout.isOnComputer(track, listed.folder, workspaceTracks)
+    }
+
     val allTracks: List<TrackFile> get() = workspaceTracks + openedTracks.filter { opened -> workspaceTracks.none { it.path == opened.path } }
 
     fun isVisible(file: TrackFile) = file.path in visible

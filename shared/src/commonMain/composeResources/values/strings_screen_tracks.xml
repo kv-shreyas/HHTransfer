@@ -1,34 +1,93 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tracks_tracks">Tracks</string>
-    <string name="tracks_smartnav_track_logs_viewed_replayed">SmartNav track logs, viewed and replayed offline.</string>
-    <string name="tracks_fetch_from_phones">Fetch from %1$s phones</string>
-    <string name="tracks_fetch_from_phone">Fetch from phone</string>
-    <string name="tracks_open_track">Open track…</string>
-    <string name="tracks_no_smartnav_track_logs_atf">No SmartNav track logs (.atf) in the work directory's tracks folder yet. Fetch them from a phone, or use Open track… to view one from elsewhere.</string>
-    <string name="tracks_switch_see_replay">%1$s · switch on to see, ▶ to replay</string>
-    <string name="tracks_delete_all">Delete all</string>
-    <string name="tracks_tick_connected_phone_overview_fetch">Tick a connected phone on the overview to fetch its tracks.</string>
-    <string name="tracks_fetching_tracks_done">Fetching tracks… %1$s of %2$s done.</string>
-    <string name="tracks_tracks_fetched_into_work_directorys">Tracks fetched into the work directory's tracks folder.</string>
-    <string name="tracks_couldnt_fetch_tracks_from_see">Couldn't fetch tracks from %1$s. See Transfers for why.</string>
+    <!-- Tracks: band -->
+    <string name="tk_summary">%1$s on this computer</string>
+
+    <!-- Source tabs -->
+    <string name="tk_this_computer">This computer</string>
+    <string name="tk_tab_count">%1$d</string>
+    <string name="tk_tab_new">%1$d · %2$d new</string>
+    <string name="tk_tab_listing">Listing…</string>
+    <string name="tk_tab_failed">Couldn't list</string>
+    <string name="tk_viewing">Viewing %1$s · fetch a track to view or replay it.</string>
+
+    <!-- The list -->
+    <string name="tk_search">Search tracks</string>
+    <string name="tk_open_track">Open track…</string>
+    <string name="tk_on_map">%1$d of %2$d on the map</string>
+    <string name="tk_device_meta">%1$s · %2$d new</string>
+    <string name="tk_no_tracks">No tracks on this computer yet. Fetch them from a device, or open a track file.</string>
+    <string name="tk_no_device_tracks">No tracks on %1$s.</string>
+    <string name="tk_no_match">No track matches “%1$s”.</string>
+    <string name="tk_listing">Listing the tracks on %1$s…</string>
+    <string name="tk_list_failed">Couldn't list the tracks on %1$s: %2$s</string>
+    <string name="tk_list_again">Try again</string>
+    <string name="tk_replaying">Replaying</string>
+    <string name="tk_paused">Paused</string>
+    <string name="tk_opened">Opened</string>
+    <string name="tk_new">New</string>
+    <string name="tk_on_computer">On computer</string>
+    <string name="tk_fetch">Fetch</string>
+    <string name="tk_fetch_one">Fetch %1$s</string>
+    <string name="tk_show">Show %1$s on the map</string>
+    <string name="tk_hide">Hide %1$s on the map</string>
+    <string name="tk_replay">Replay %1$s</string>
+    <string name="tk_pause">Pause %1$s</string>
+    <string name="tk_resume">Resume %1$s</string>
+    <string name="tk_delete">Delete</string>
+    <string name="tk_delete_all">Delete all</string>
+    <string name="tk_remove">Remove from list</string>
+    <string name="tk_fetch_from_devices">Fetch from devices…</string>
+    <string name="tk_some_on_computer">%1$d already on this computer.</string>
+    <string name="tk_all_on_computer">Every track here is already on this computer.</string>
+    <string name="tk_fetch_new_from">Fetch %1$d new from %2$s</string>
+    <string name="tk_nothing_new">Nothing new to fetch</string>
+    <string name="tk_fetching">Fetching… %1$d of %2$d done</string>
+    <string name="tk_fetched">Tracks fetched.</string>
+    <string name="tk_fetch_failed">%1$d of %2$d downloads failed. See Transfers.</string>
+
+    <!-- Selected track -->
+    <string name="tk_track">Track</string>
+    <string name="tk_duration">duration</string>
+    <string name="tk_distance">distance</string>
+    <string name="tk_points">points</string>
+    <string name="tk_shown">on the map</string>
+    <string name="tk_started">Started</string>
+    <string name="tk_ended">Ended</string>
+    <string name="tk_from">From</string>
+    <string name="tk_folder">Folder</string>
+    <string name="tk_north_south">North / south</string>
+    <string name="tk_west_east">West / east</string>
+    <string name="tk_show_on_map">Show on the map</string>
+    <string name="tk_restart_replay">Restart replay</string>
+    <string name="tk_replay_track">Replay</string>
+    <string name="tk_reading">Reading the track…</string>
+    <string name="tk_close_details">Close the track's details</string>
+
+    <!-- Replay bar -->
+    <string name="tk_replaying_title">Replaying %1$s</string>
+    <string name="tk_paused_title">Paused · %1$s</string>
+    <string name="tk_pause_replay">Pause the replay</string>
+    <string name="tk_play_replay">Play the replay</string>
+    <string name="tk_stop_replay">Stop the replay</string>
+    <string name="tk_speed">%1$d×</string>
+
+    <!-- Fetch dialog -->
+    <string name="tk_fetch_title">Fetch tracks</string>
+    <string name="tk_fetch_subtitle">New tracks are copied to this computer; devices keep their own copies.</string>
+    <string name="tk_note_new">%1$s new</string>
+    <string name="tk_note_nothing">Nothing new</string>
+    <string name="tk_note_all">Not listed yet: all of its tracks</string>
+    <string name="tk_tick_device">Tick a device</string>
+    <string name="tk_fetch_from">Fetch from %1$s</string>
+
+    <!-- Kept from the earlier Tracks screen -->
     <string name="tracks_reading">Reading…</string>
-    <string name="tracks_pause_replay">Pause the replay</string>
-    <string name="tracks_resume_replay">Resume the replay</string>
-    <string name="tracks_replay_track">Replay this track</string>
-    <string name="tracks_delete_from_computer">Delete from this computer</string>
-    <string name="tracks_remove_from_list_file_stays">Remove from the list (the file stays where it is)</string>
     <string name="tracks_delete">Delete %1$s?</string>
     <string name="tracks_they_deleted_from_work_directory">They are deleted from the work directory on this computer, with SmartNav's summary of each. The phones keep their own copies, so they can be fetched again.</string>
     <string name="tracks_delete_2">Delete</string>
     <string name="tracks_switch_track_see">Switch on a track to see it</string>
     <string name="tracks_replay_one_pick_base_map">Or ▶ to replay one. Pick a base map at the top left to see the roads under it.</string>
-    <string name="tracks_pause">Pause</string>
-    <string name="tracks_play">Play</string>
-    <string name="tracks_replaying">Replaying</string>
-    <string name="tracks_paused">Paused</string>
-    <string name="tracks_stop_replay">Stop the replay</string>
-    <string name="tracks_show_on_map">Show %1$s on the map</string>
     <string name="tracks_replay_finished">Replay of %1$s finished</string>
     <string name="tracks_replay_again">Replay again</string>
 </resources>

@@ -2,10 +2,13 @@ package com.accord.hhtransfer.presentation.tracks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.accord.hhtransfer.domain.model.DeviceTrack
 import com.accord.hhtransfer.domain.model.TrackFile
 import com.accord.hhtransfer.domain.model.TrackLayout
+import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.usecase.DeleteWorkspaceTracksUseCase
+import com.accord.hhtransfer.domain.usecase.ListDeviceTracksUseCase
 import com.accord.hhtransfer.domain.usecase.ListWorkspaceTracksUseCase
 import com.accord.hhtransfer.domain.usecase.LoadTrackUseCase
 import com.accord.hhtransfer.domain.usecase.PlanTrackFetchUseCase
@@ -45,6 +48,7 @@ class TracksViewModel(
     private val deleteTracks: DeleteWorkspaceTracksUseCase,
     private val transfers: TransferScheduler,
     private val pathPicker: LocalPathPicker,
+    private val listDeviceTracks: ListDeviceTracksUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TracksUiState())
@@ -78,10 +82,82 @@ class TracksViewModel(
     fun fetchFromPhones(phones: List<UsbDevice>) {
         val path = workspacePath ?: return
         if (phones.isEmpty() || _state.value.fetch is TrackFetchState.Running) return
-        fetchIds = planFetch(path, phones).map { (deviceId, request) -> transfers.enqueue(deviceId, request) }
+        startFetch(planFetch(path, phones))
+    }
+
+    // ---- Devices
+
+    /**
+     * Lists the tracks on each of [phones] not listed yet (or that failed), so their tabs can say how
+     * many are new; devices no longer connected are forgotten.
+     */
+    fun listDevices(phones: List<UsbDevice>) {
+        val ids = phones.map { it.id }.toSet()
+        _state.update { state ->
+            state.copy(
+                deviceTracks = state.deviceTracks.filterKeys(ids::contains),
+                source = state.source?.takeIf { it in ids },
+            )
+        }
+        phones.filter { _state.value.deviceTracks[it.id].let { s -> s == null || s is DeviceTracksState.Failed } }.forEach(::listDevice)
+    }
+
+    /** Lists [phone]'s tracks again. */
+    fun listDevice(phone: UsbDevice) {
+        if (_state.value.deviceTracks[phone.id] == DeviceTracksState.Listing) return
+        _state.update { it.copy(deviceTracks = it.deviceTracks + (phone.id to DeviceTracksState.Listing)) }
+        viewModelScope.launch {
+            val result = listDeviceTracks(phone.id)
+            _state.update { state ->
+                if (phone.id !in state.deviceTracks) return@update state // disconnected meanwhile
+                val listed = result.fold(
+                    onSuccess = { DeviceTracksState.Listed(TrackLayout.deviceFolder(phone), it) },
+                    onFailure = { DeviceTracksState.Failed(it.toUiText()) },
+                )
+                state.copy(deviceTracks = state.deviceTracks + (phone.id to listed))
+            }
+        }
+    }
+
+    /** Shows this computer's tracks (null) or [deviceId]'s. */
+    fun showSource(deviceId: String?) = _state.update { it.copy(source = deviceId) }
+
+    /** Copies just [tracks] from [phone] into its folder here; the list refreshes once they are in. */
+    fun fetchTracks(phone: UsbDevice, tracks: List<DeviceTrack>) {
+        val path = workspacePath ?: return
+        if (tracks.isEmpty() || _state.value.fetch is TrackFetchState.Running) return
+        startFetch(planFetch.tracks(path, phone, tracks))
+    }
+
+    /**
+     * The tracks on [phones] that are not on this computer yet; a device not listed yet has its whole
+     * `tracks` folder copied, as before.
+     */
+    fun fetchNewFrom(phones: List<UsbDevice>) {
+        val path = workspacePath ?: return
+        if (phones.isEmpty() || _state.value.fetch is TrackFetchState.Running) return
+        val state = _state.value
+        val (listed, unlisted) = phones.partition { state.deviceTracks[it.id] is DeviceTracksState.Listed }
+        val requests = listed.flatMap { planFetch.tracks(path, it, state.newOn(it.id)) } + planFetch(path, unlisted)
+        if (requests.isNotEmpty()) startFetch(requests)
+    }
+
+    private fun startFetch(requests: List<Pair<String, TransferRequest>>) {
+        fetchIds = requests.map { (deviceId, request) -> transfers.enqueue(deviceId, request) }
         _state.update { it.copy(fetch = TrackFetchState.Running(0, fetchIds.size)) }
         onTransfersChanged(transfers.items.value)
     }
+
+    // ---- Selection
+
+    /** Shows [file]'s details beside the map, reading it if it hasn't been. */
+    fun select(file: TrackFile) {
+        _state.update { it.copy(selectedPath = file.path) }
+        if (file.path !in _state.value.loaded) withTrack(file) {}
+    }
+
+    /** Closes the details beside the map; the track stays on the map and in the list. */
+    fun clearSelection() = _state.update { it.copy(selectedPath = null) }
 
     fun openFromDisk() {
         viewModelScope.launch {
@@ -95,6 +171,7 @@ class TracksViewModel(
                 state.copy(pickError = null, openedTracks = if (state.openedTracks.any { it.path == file.path }) state.openedTracks else state.openedTracks + file)
             }
             setVisible(file, true)
+            _state.update { it.copy(selectedPath = file.path, source = null) }
         }
     }
 
@@ -147,6 +224,7 @@ class TracksViewModel(
                 replay = state.replay?.takeUnless { it.file.path in paths },
                 completedReplay = state.completedReplay?.takeUnless { it.path in paths },
                 focusPath = state.focusPath?.takeUnless { it in paths },
+                selectedPath = state.selectedPath?.takeUnless { it in paths },
             )
         }
     }

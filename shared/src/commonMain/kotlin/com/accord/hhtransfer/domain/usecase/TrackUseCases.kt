@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.domain.usecase
 
+import com.accord.hhtransfer.domain.model.DeviceTrack
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.Track
 import com.accord.hhtransfer.domain.model.TrackFile
@@ -9,6 +10,7 @@ import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.model.trackFiles
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
+import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import com.accord.hhtransfer.domain.repository.TrackFileRemover
 import com.accord.hhtransfer.domain.repository.TrackRepository
 
@@ -61,13 +63,34 @@ class PlanTrackFetchUseCase {
         phones.map { phone ->
             phone.id to TransferRequest.FetchDirectory(
                 remotePath = TrackLayout.REMOTE_PATH,
-                localDirectory = "$workspacePath/${TrackLayout.FOLDER}/${folderNameFor(phone)}",
+                localDirectory = "$workspacePath/${TrackLayout.FOLDER}/${TrackLayout.deviceFolder(phone)}",
                 directoryName = TrackLayout.FOLDER,
             )
         }
 
-    private fun folderNameFor(phone: UsbDevice): String =
-        phone.label.replace(Regex("[^A-Za-z0-9._-]+"), "_").trim('_').ifEmpty { phone.id }
+    /** The downloads that copy just [tracks] from [phone] into its folder in the workspace. */
+    fun tracks(workspacePath: String, phone: UsbDevice, tracks: List<DeviceTrack>): List<Pair<String, TransferRequest>> {
+        val folder = "$workspacePath/${TrackLayout.FOLDER}/${TrackLayout.deviceFolder(phone)}"
+        return tracks.map { phone.id to TransferRequest.FetchFile(it.remotePath, "$folder/${it.name}", it.name) }
+    }
+}
+
+/**
+ * The track logs on a device, newest first. A device with no `tracks` folder yet has none; losing
+ * the device is an error.
+ */
+class ListDeviceTracksUseCase(private val remote: RemoteFileRepository) {
+    suspend operator fun invoke(deviceId: String): Result<List<DeviceTrack>> =
+        remote.list(deviceId, TrackLayout.REMOTE_PATH).fold(
+            onSuccess = { files ->
+                Result.success(
+                    files.filter { !it.isDirectory && TrackLayout.isTrack(it.name) }
+                        .map { DeviceTrack(it.name, it.path, it.sizeBytes, it.lastModifiedEpochMs) }
+                        .sortedByDescending { it.modifiedAtMs },
+                )
+            },
+            onFailure = { error -> if (error.isConnectionError()) Result.failure(error) else Result.success(emptyList()) },
+        )
 }
 
 /**

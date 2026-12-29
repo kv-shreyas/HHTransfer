@@ -17,6 +17,21 @@ object TrackLayout {
     const val REMOTE_PATH = "${SmartNavLayout.APP_ROOT}/$FOLDER"
 
     fun isTrack(fileName: String): Boolean = fileName.endsWith(".$EXTENSION", ignoreCase = true)
+
+    /**
+     * The folder under `tracks` in the workspace that [phone]'s logs are fetched into, one per device,
+     * so logs with the same name from different devices don't overwrite each other.
+     */
+    fun deviceFolder(phone: UsbDevice): String = phone.label.replace(Regex("[^A-Za-z0-9._-]+"), "_").trim('_').ifEmpty { phone.id }
+
+    /**
+     * Whether [track] from the device whose folder is [deviceFolder] is already among [workspace]'s
+     * tracks: one of the same name anywhere in that device's folder.
+     */
+    fun isOnComputer(track: DeviceTrack, deviceFolder: String, workspace: List<TrackFile>): Boolean {
+        val root = "$FOLDER/$deviceFolder"
+        return workspace.any { it.name == track.name && (it.location == root || it.location.startsWith("$root/")) }
+    }
 }
 
 /** A SmartNav track log (`.atf`) in the workspace or elsewhere on disk. */

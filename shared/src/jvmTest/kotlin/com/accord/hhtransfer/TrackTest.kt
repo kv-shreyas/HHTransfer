@@ -1,34 +1,43 @@
 package com.accord.hhtransfer
 
-import com.accord.hhtransfer.presentation.common.asUiText
 import com.accord.hhtransfer.domain.model.ConnectionState
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.LocalFile
 import com.accord.hhtransfer.domain.model.LocalFolder
+import com.accord.hhtransfer.domain.model.RemoteFile
 import com.accord.hhtransfer.domain.model.SmartNavLayout
 import com.accord.hhtransfer.domain.model.Track
 import com.accord.hhtransfer.domain.model.TrackFile
+import com.accord.hhtransfer.domain.model.TrackLayout
 import com.accord.hhtransfer.domain.model.TrackPoint
 import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.model.WorkspaceFile
 import com.accord.hhtransfer.domain.model.trackFiles
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
+import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import com.accord.hhtransfer.domain.repository.TrackFileRemover
 import com.accord.hhtransfer.domain.repository.TrackRepository
 import com.accord.hhtransfer.domain.usecase.DeleteWorkspaceTracksUseCase
+import com.accord.hhtransfer.domain.usecase.ListDeviceTracksUseCase
 import com.accord.hhtransfer.domain.usecase.ListWorkspaceTracksUseCase
 import com.accord.hhtransfer.domain.usecase.LoadTrackUseCase
 import com.accord.hhtransfer.domain.usecase.PlanTrackFetchUseCase
 import com.accord.hhtransfer.domain.usecase.TrackReplayTiming
+import com.accord.hhtransfer.presentation.common.UiText
+import com.accord.hhtransfer.presentation.common.asUiText
+import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.presentation.port.LocalPath
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
+import com.accord.hhtransfer.presentation.tracks.DeviceTracksState
 import com.accord.hhtransfer.presentation.tracks.TrackFetchState
 import com.accord.hhtransfer.presentation.tracks.TracksUiState
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferItem
 import com.accord.hhtransfer.presentation.transfer.TransferScheduler
 import com.accord.hhtransfer.presentation.transfer.TransferStatus
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.tracks_not_a_track
 import com.accord.hhtransfer.ui.tracks.replayClock
 import com.accord.hhtransfer.ui.tracks.trackDistance
 import kotlin.test.AfterTest
@@ -50,10 +59,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import com.accord.hhtransfer.presentation.common.UiText
-import com.accord.hhtransfer.presentation.common.uiText
-import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.tracks_not_a_track
 
 private const val T0 = 1_786_000_000_000L
 
@@ -109,6 +114,8 @@ private class OneTrackPicker(var next: LocalPath? = null) : LocalPathPicker {
     override suspend fun pickSaveLocation(suggestedName: String) = null
 }
 
+private const val ROOT_TRACKS = TrackLayout.REMOTE_PATH
+
 private fun phone(id: String) = UsbDevice(id, "Phone $id", true, ConnectionState.Connected)
 
 private val tracksFolder = LocalFolder(
@@ -127,6 +134,9 @@ class TrackTest {
 
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
+
+    /** What each phone has in SmartNav's tracks folder; a phone not here has no folder. */
+    private val phoneTracks = PhoneTracks()
 
     private class Setup(
         val vm: TracksViewModel,
@@ -147,6 +157,7 @@ class TrackTest {
         val remover = FakeRemover(workspace, locked)
         val vm = TracksViewModel(
             ListWorkspaceTracksUseCase(workspace), LoadTrackUseCase(tracks), PlanTrackFetchUseCase(), DeleteWorkspaceTracksUseCase(remover), scheduler, picker,
+            ListDeviceTracksUseCase(phoneTracks),
         )
         return Setup(vm, tracks, scheduler, workspace, picker, remover)
     }
@@ -225,6 +236,55 @@ class TrackTest {
         runCurrent()
         assertEquals(TrackFetchState.Done, s.vm.state.value.fetch)
         assertEquals(listOf("a.atf", "b.ATF"), s.vm.state.value.workspaceTracks.map { it.name }, "listed again once all are in")
+    }
+
+    @Test
+    fun aDeviceTabSaysWhichTracksAreNewAndFetchesOnlyThose() = runTest {
+        val s = setup()
+        // Phone a's old.atf was fetched before, into its own folder; Phone b has one of the same name.
+        s.workspace.folders = listOf(LocalFolder("tracks", "/ws/tracks", listOf(LocalFile("Phone_b", "old.atf", "/ws/tracks/Phone_b/old.atf"))))
+        phoneTracks.files["a"] = listOf(
+            RemoteFile("old.atf", "$ROOT_TRACKS/old.atf", false, 10, 1_000),
+            RemoteFile("new.atf", "$ROOT_TRACKS/new.atf", false, 20, 2_000),
+            RemoteFile("notes.txt", "$ROOT_TRACKS/notes.txt", false, 5, 3_000),
+        )
+        s.vm.refresh("/ws")
+        s.vm.listDevices(listOf(phone("a"), phone("c")))
+        runCurrent()
+
+        val listed = s.vm.state.value.deviceTracks.getValue("a") as DeviceTracksState.Listed
+        assertEquals(listOf("new.atf", "old.atf"), listed.tracks.map { it.name }, "tracks only, newest first")
+        assertEquals(listOf("new.atf", "old.atf"), s.vm.state.value.newOn("a").map { it.name }, "Phone b's old.atf is not Phone a's")
+        assertEquals(DeviceTracksState.Listed("Phone_c", emptyList()), s.vm.state.value.deviceTracks["c"], "no tracks folder is no tracks")
+
+        s.workspace.folders = listOf(LocalFolder("tracks", "/ws/tracks", listOf(LocalFile("Phone_a", "old.atf", "/ws/tracks/Phone_a/old.atf"))))
+        s.vm.refresh("/ws")
+        runCurrent()
+        assertEquals(listOf("new.atf"), s.vm.state.value.newOn("a").map { it.name })
+
+        s.vm.fetchNewFrom(listOf(phone("a")))
+        assertEquals(
+            listOf<TransferRequest>(TransferRequest.FetchFile("$ROOT_TRACKS/new.atf", "/ws/tracks/Phone_a/new.atf", "new.atf")),
+            s.scheduler.items.value.map { it.request },
+        )
+    }
+
+    @Test
+    fun selectingATrackReadsItForItsDetails() = runTest {
+        val s = setup()
+        s.workspace.folders = listOf(tracksFolder)
+        s.vm.refresh("/ws")
+        runCurrent()
+        val file = s.vm.state.value.workspaceTracks.first()
+        s.vm.select(file)
+        runCurrent()
+        assertEquals(file, s.vm.state.value.selected)
+        assertTrue(file.path in s.vm.state.value.loaded)
+        assertTrue(file.path !in s.vm.state.value.visible, "selecting doesn't put it on the map")
+
+        s.vm.clearSelection()
+        assertNull(s.vm.state.value.selected, "closing the details")
+        assertEquals(listOf(file), s.vm.state.value.workspaceTracks.take(1), "the track stays listed")
     }
 
     @Test
@@ -487,4 +547,14 @@ class TrackTest {
         assertFalse(s.vm.state.value.isVisible(opened))
         assertTrue(s.remover.deleted.isEmpty(), "the file itself is left alone")
     }
+}
+
+/** SmartNav's tracks folder on each phone, by device ID. */
+private class PhoneTracks : RemoteFileRepository {
+    val files = mutableMapOf<String, List<RemoteFile>>()
+    override suspend fun list(deviceId: String, path: String): Result<List<RemoteFile>> =
+        files[deviceId]?.let { Result.success(it) } ?: Result.failure(HostError.Unexpected(IllegalStateException("no such folder")))
+    override suspend fun createFolder(deviceId: String, path: String) = Result.success(Unit)
+    override suspend fun rename(deviceId: String, path: String, newName: String) = Result.success(Unit)
+    override suspend fun delete(deviceId: String, path: String) = Result.success(Unit)
 }

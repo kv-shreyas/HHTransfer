@@ -225,7 +225,7 @@ private fun deviceNote(state: NavigationUiState, deviceId: String, sending: List
 }
 
 @Composable
-private fun TargetRow(name: String, note: String, on: Boolean, onToggle: () -> Unit) {
+internal fun TargetRow(name: String, note: String, on: Boolean, onToggle: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(12.dp)
     Row(

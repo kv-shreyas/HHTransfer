@@ -73,6 +73,7 @@ import com.accord.hhtransfer.domain.usecase.DisconnectPhoneUseCase
 import com.accord.hhtransfer.domain.usecase.FetchDeviceDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
 import com.accord.hhtransfer.domain.usecase.GetDeviceInfoUseCase
+import com.accord.hhtransfer.domain.usecase.ListDeviceTracksUseCase
 import com.accord.hhtransfer.domain.usecase.ListRemoteFilesUseCase
 import com.accord.hhtransfer.domain.usecase.ListWorkspaceTracksUseCase
 import com.accord.hhtransfer.domain.usecase.LoadDeviceNavigationUseCase
@@ -291,6 +292,7 @@ private val useCaseModule = module {
     factoryOf(::LoadTrackUseCase)
     factoryOf(::PlanTrackFetchUseCase)
     factoryOf(::DeleteWorkspaceTracksUseCase)
+    factoryOf(::ListDeviceTracksUseCase)
 }
 
 // Singles, because each screen's state must survive switching between sidebar destinations.
@@ -313,7 +315,7 @@ private val viewModelModule = module {
     single(MAP_GENERATION) { CombineViewModel(get(), get(MAP_GENERATION)) }
     singleOf(::MapInfoViewModel)
     singleOf(::MapGenerationViewModel)
-    single { TracksViewModel(get(), get(), get(), get(), get<TransferViewModel>(), get()) }
+    single { TracksViewModel(get(), get(), get(), get(), get<TransferViewModel>(), get(), get()) }
     single {
         AppUpdateViewModel(
             updateApp = get(), updateFirmware = get(), installs = get(), picker = get(), logger = get(),
