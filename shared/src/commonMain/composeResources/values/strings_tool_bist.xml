@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tools › BIST: SmartNav's built-in self-test, run on each ticked device -->
+    <string name="bi_subtitle">SmartNav’s built-in self-test on each ticked device</string>
+    <string name="bi_note">Runs the checks SmartNav’s BIST screen runs: the GNSS receiver, antenna, motion sensors, barometer, battery, RAM, storage and processor. A run takes about 10 seconds. Nothing on the device changes.</string>
+    <string name="bi_run_again">Run again</string>
+    <string name="bi_running_body">Testing %1$s… This takes about 10 seconds.</string>
+    <string name="bi_run_device">Test %1$s</string>
+    <string name="bi_all_passed">All checks passed</string>
+    <plurals name="bi_problems">
+        <item quantity="one">%1$d problem found</item>
+        <item quantity="other">%1$d problems found</item>
+    </plurals>
+    <string name="bi_gnss_error_note">%1$s: GNSS error code %2$s. Check its receiver before relying on its position.</string>
+    <string name="bi_start_body">Tick devices under Target devices to run their self-tests.</string>
+    <string name="bi_no_devices">Connect a device to run its self-test.</string>
+    <string name="bi_footer">self-test is run on each.</string>
+    <!-- SmartNav_V3's BIST screen: its checks -->
+    <string name="bi_gnss_receiver">GNSS Receiver</string>
+    <string name="bi_antenna_mode">Antenna Mode</string>
+    <string name="bi_antenna_status">Antenna Status</string>
+    <string name="bi_motion_sensors">Motion Sensors</string>
+    <string name="bi_barometer">Barometer</string>
+    <string name="bi_battery">Battery</string>
+    <string name="bi_ram">RAM</string>
+    <string name="bi_storage">Storage</string>
+    <string name="bi_processor">Processor</string>
+    <!-- …and what each found -->
+    <string name="bi_healthy">Healthy</string>
+    <string name="bi_unhealthy">Unhealthy</string>
+    <string name="bi_unknown">Unknown</string>
+    <string name="bi_unavailable">Not available</string>
+    <string name="bi_internal">Internal</string>
+    <string name="bi_external">External</string>
+    <string name="bi_connected">Connected</string>
+    <string name="bi_open">Open</string>
+    <string name="bi_short">Short</string>
+</resources>

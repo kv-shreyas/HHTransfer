@@ -108,6 +108,7 @@ sealed interface ValidationProblem {
     data object DeviceAppTooOldForDeviceInfo : ValidationProblem
     data object DeviceAppTooOldForBatteryReport : ValidationProblem
     data object DeviceAppTooOldForAntenna : ValidationProblem
+    data object DeviceAppTooOldForBist : ValidationProblem
     data object DeviceAppTooOldForControls : ValidationProblem
 
     /** The device answered, but kiosk mode or USB debugging didn't change. */

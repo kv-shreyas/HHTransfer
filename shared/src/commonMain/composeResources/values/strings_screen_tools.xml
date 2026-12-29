@@ -37,6 +37,8 @@
     <string name="tl_antenna_hint">Antenna in use and shorts</string>
     <string name="tl_others">Others</string>
     <string name="tl_others_hint">Kiosk mode and USB debugging</string>
+    <string name="tl_bist">BIST</string>
+    <string name="tl_bist_hint">Built-in self-test of the hardware</string>
     <string name="tl_coordinates">Coordinate converter</string>
     <string name="tl_coordinates_hint">Decimal, DMS, UTM and MGRS</string>
     <string name="tl_distance">Distance &amp; bearing</string>

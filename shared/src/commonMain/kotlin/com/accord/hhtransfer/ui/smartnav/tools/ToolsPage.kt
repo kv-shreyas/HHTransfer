@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav.tools
 
+import com.accord.hhtransfer.presentation.tools.BistToolViewModel
 import com.accord.hhtransfer.presentation.tools.OthersToolViewModel
 import com.accord.hhtransfer.presentation.tools.AntennaInfoViewModel
 import com.accord.hhtransfer.presentation.tools.BatteryReportViewModel
@@ -133,6 +134,7 @@ internal fun ToolsPage(
     battery: BatteryReportViewModel,
     antenna: AntennaInfoViewModel,
     others: OthersToolViewModel,
+    bist: BistToolViewModel,
     state: SmartNavUiState,
     /** Device management's storage reads, for each log folder's size. */
     storage: DeviceStorageUiState,
@@ -167,6 +169,12 @@ internal fun ToolsPage(
             ScreenshotTool(state, viewModel, screenshots, formatter, onBack = tools::close)
             return@BoxWithConstraints
         }
+
+        if (ui.open == Tool.Bist) {
+            BistTool(state, viewModel, bist, formatter, onBack = tools::close)
+            return@BoxWithConstraints
+        }
+
         if (ui.open == Tool.BatteryReport) {
             BatteryReportTool(state, viewModel, battery, formatter, onBack = tools::close)
             return@BoxWithConstraints
@@ -175,6 +183,8 @@ internal fun ToolsPage(
             AntennaInfoTool(state, viewModel, antenna, formatter, onBack = tools::close)
             return@BoxWithConstraints
         }
+
+
         if (ui.open == Tool.Others) {
             OthersTool(state, viewModel, others, formatter, onBack = tools::close)
             return@BoxWithConstraints

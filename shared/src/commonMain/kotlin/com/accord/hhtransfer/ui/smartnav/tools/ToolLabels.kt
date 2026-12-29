@@ -1,5 +1,8 @@
 package com.accord.hhtransfer.ui.smartnav.tools
 
+import androidx.compose.material.icons.outlined.HealthAndSafety
+import com.accord.hhtransfer.resources.tl_bist_hint
+import com.accord.hhtransfer.resources.tl_bist
 import androidx.compose.material.icons.outlined.Tune
 import com.accord.hhtransfer.resources.tl_others_hint
 import com.accord.hhtransfer.resources.tl_others
@@ -57,6 +60,7 @@ internal val Tool.nameRes: StringResource
         Tool.BatteryReport -> Res.string.tl_battery
         Tool.AntennaInfo -> Res.string.tl_antenna
         Tool.Others -> Res.string.tl_others
+        Tool.Bist -> Res.string.tl_bist
         Tool.CoordinateConverter -> Res.string.tl_coordinates
         Tool.DistanceBearing -> Res.string.tl_distance
         Tool.Calculator -> Res.string.tl_calculator
@@ -74,6 +78,7 @@ internal val Tool.hintRes: StringResource
         Tool.BatteryReport -> Res.string.tl_battery_hint
         Tool.AntennaInfo -> Res.string.tl_antenna_hint
         Tool.Others -> Res.string.tl_others_hint
+        Tool.Bist -> Res.string.tl_bist_hint
         Tool.CoordinateConverter -> Res.string.tl_coordinates_hint
         Tool.DistanceBearing -> Res.string.tl_distance_hint
         Tool.Calculator -> Res.string.tl_calculator_hint
@@ -90,6 +95,7 @@ internal val Tool.icon: ImageVector
         Tool.BatteryReport -> Icons.Outlined.BatteryStd
         Tool.AntennaInfo -> Icons.Outlined.SettingsInputAntenna
         Tool.Others -> Icons.Outlined.Tune
+        Tool.Bist -> Icons.Outlined.HealthAndSafety
         Tool.CoordinateConverter -> Icons.Outlined.GpsFixed
         Tool.DistanceBearing -> Icons.Outlined.Straighten
         Tool.Calculator -> Icons.Outlined.Calculate

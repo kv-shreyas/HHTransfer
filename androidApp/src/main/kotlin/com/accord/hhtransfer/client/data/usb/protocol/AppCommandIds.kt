@@ -141,4 +141,11 @@ object AppCommandIds {
      * `[1: open (1) or close (0)]` (no payload opens); reply `[1: done (0 or 1)]`.
      */
     const val CMD_APP_SCREEN: Byte = 0x1F
+
+    // ── Past the custom range above, which is full (the SDK's own commands stop at 0x09) ──────────
+    /**
+     * Runs SmartNav_V3's built-in self-test (BIST) and answers with every check's outcome. No request
+     * payload; reply [BistCommandCodec]. Takes up to about 10 s, while it listens to the GNSS receiver.
+     */
+    const val CMD_RUN_BIST: Byte = 0x20
 }

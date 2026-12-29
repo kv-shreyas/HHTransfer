@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui
 
+import com.accord.hhtransfer.presentation.tools.BistToolViewModel
 import com.accord.hhtransfer.presentation.tools.OthersToolViewModel
 import com.accord.hhtransfer.presentation.tools.AntennaInfoViewModel
 import com.accord.hhtransfer.presentation.tools.BatteryReportViewModel
@@ -131,6 +132,7 @@ fun App(
     batteryReportViewModel: BatteryReportViewModel,
     antennaInfoViewModel: AntennaInfoViewModel,
     othersToolViewModel: OthersToolViewModel,
+    bistToolViewModel: BistToolViewModel,
     hhTransferUpdateViewModel: HHTransferUpdateViewModel,
     flashStationViewModel: FlashStationViewModel,
     formatter: DisplayFormatter,
@@ -318,6 +320,7 @@ fun App(
                                                 batteryReportViewModel,
                                                 antennaInfoViewModel,
                                                 othersToolViewModel,
+                                                bistToolViewModel,
                                                 formatter,
                                                 activeTransfers = activeTransfers,
                                                 onOpenTransfers = { navigate(Destination.Transfers) },

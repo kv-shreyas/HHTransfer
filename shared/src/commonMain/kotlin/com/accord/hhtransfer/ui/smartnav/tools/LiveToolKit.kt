@@ -89,7 +89,7 @@ internal fun WatchWhileOpen(targets: List<UsbDevice>, watch: (List<UsbDevice>) -
     DisposableEffect(Unit) { onDispose(stop) }
 }
 
-/** Back, [tool]'s pale tile, name and [subtitle], any [actions], then Read again ([reading] while any device is). */
+/** Back, [tool]'s pale tile, name and [subtitle], any [actions], then Read again ([again]; [reading] while any device is). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReadToolHeading(
@@ -99,6 +99,7 @@ internal fun ReadToolHeading(
     targets: List<UsbDevice>,
     onBack: () -> Unit,
     onReadAgain: () -> Unit,
+    again: StringResource = Res.string.lv_read_again,
     actions: @Composable () -> Unit = {},
 ) {
     FlowRow(
@@ -111,7 +112,7 @@ internal fun ReadToolHeading(
         ToolHeading(tool.icon, stringResource(tool.nameRes), subtitle, Modifier.weight(1f).widthIn(min = 300.dp), light = true)
         actions()
         FormButton(
-            stringResource(Res.string.lv_read_again), onReadAgain,
+            stringResource(again), onReadAgain,
             icon = Icons.Outlined.Refresh, style = FormButtonStyle.Dark, enabled = targets.isNotEmpty() && !reading, busy = reading, height = 40.dp,
         )
     }
@@ -164,7 +165,7 @@ internal fun LiveCardGrid(devices: List<UsbDevice>, card: @Composable (UsbDevice
 /**
  * One ticked device on a white card: its name, when what it shows last changed and whether it's [live],
  * then [content] of what was [read], or what's happening instead ([icon] on the note before the first read),
- * then [footer] whatever the read.
+ * then [footer] whatever the read. [readingBody] and [readDevice] word reading it (each given the device's name).
  */
 @Composable
 internal fun <T> ReadDeviceCard(
@@ -175,6 +176,8 @@ internal fun <T> ReadDeviceCard(
     icon: ImageVector,
     onRead: () -> Unit,
     footer: @Composable ColumnScope.() -> Unit = {},
+    readingBody: StringResource = Res.string.lv_reading_body,
+    readDevice: StringResource = Res.string.lv_read_device,
     content: @Composable ColumnScope.(T) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -193,12 +196,12 @@ internal fun <T> ReadDeviceCard(
         }
         when (read) {
             is LiveRead.Read -> content(read.value)
-            LiveRead.Reading -> ToolCardNote(null, stringResource(Res.string.lv_reading_body, device.label)) {}
+            LiveRead.Reading -> ToolCardNote(null, stringResource(readingBody, device.label)) {}
             is LiveRead.Failed -> ToolCardNote(Icons.Outlined.ErrorOutline, read.reason.asString()) {
                 FormButton(stringResource(Res.string.lv_try_again), onRead, icon = Icons.Outlined.Refresh, height = 36.dp)
             }
             null -> ToolCardNote(icon, stringResource(Res.string.lv_not_read_body)) {
-                FormButton(stringResource(Res.string.lv_read_device, device.label), onRead, icon = Icons.Outlined.Refresh, height = 36.dp)
+                FormButton(stringResource(readDevice, device.label), onRead, icon = Icons.Outlined.Refresh, height = 36.dp)
             }
         }
         footer()

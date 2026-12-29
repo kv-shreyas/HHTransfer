@@ -36,6 +36,7 @@
     <string name="input_device_app_too_old_updates">The HHTransfer app on this device doesn't support Update on the Go. Install its latest version on the device first.</string>
     <string name="input_device_app_too_old_device_info">The HHTransfer app on this device can't report its device details. Install its latest version on the device first.</string>
     <string name="input_device_app_too_old_battery">The HHTransfer app on this device can’t report its battery. Install its latest version on the device first.</string>
+    <string name="input_device_app_too_old_bist">The HHTransfer app on this device can’t run the built-in self-test. Install its latest version on the device first.</string>
     <string name="input_device_app_too_old_antenna">The HHTransfer app on this device can’t report its antenna. Install its latest version on the device first.</string>
     <string name="input_device_app_too_old_controls">The HHTransfer app on this device can’t do this from the Others tool. Install its latest version on the device first.</string>
     <string name="input_device_app_screen_not_changed">The device didn’t open or close the HHTransfer app. Unlock it and try again.</string>

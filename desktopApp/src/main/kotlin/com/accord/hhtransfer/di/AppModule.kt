@@ -1,5 +1,9 @@
 package com.accord.hhtransfer.di
 
+import com.accord.hhtransfer.data.repository.SdkBistRepository
+import com.accord.hhtransfer.domain.repository.BistRepository
+import com.accord.hhtransfer.domain.usecase.RunBistUseCase
+import com.accord.hhtransfer.presentation.tools.BistToolViewModel
 import com.accord.hhtransfer.domain.usecase.SetDeviceAppScreenUseCase
 import com.accord.hhtransfer.domain.usecase.RestartDeviceUseCase
 import com.accord.hhtransfer.domain.repository.DeviceRestarter
@@ -270,6 +274,7 @@ private val repositoryModule = module {
     single<DeviceInfoRepository> { SdkDeviceInfoRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<BatteryReportRepository> { SdkBatteryReportRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<AntennaInfoRepository> { SdkAntennaInfoRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
+    single<BistRepository> { SdkBistRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<DeviceControlsRepository> { SdkDeviceControlsRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<FirmwareUpdateRepository> { SdkFirmwareUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<OsUpdateRepository> { SdkOsUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) } bind DeviceRestarter::class
@@ -309,6 +314,7 @@ private val useCaseModule = module {
     factoryOf(::ListDeviceScreenshotsUseCase)
     factoryOf(::WatchBatteryReportUseCase)
     factoryOf(::WatchAntennaInfoUseCase)
+    factoryOf(::RunBistUseCase)
     factoryOf(::GetDeviceControlsUseCase)
     factoryOf(::SetDeviceControlUseCase)
     factoryOf(::LoadRefreshRateUseCase)
@@ -408,6 +414,7 @@ private val viewModelModule = module {
     single { BatteryReportViewModel(get(), get(), get(), get(), get(), System::currentTimeMillis) }
     single { AntennaInfoViewModel(get(), get(), get(), System::currentTimeMillis) }
     single { OthersToolViewModel(get(), get(), get(), get(), System::currentTimeMillis) }
+    single { BistToolViewModel(get(), System::currentTimeMillis) }
     single {
         val workspace = get<SettingsRepository>().load().workspacePath ?: DEFAULT_SMARTNAV_WORKSPACE
         SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get(), get(), get(), get())

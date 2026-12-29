@@ -31,6 +31,7 @@ class ToolsTest {
         Tool.BatteryReport to "Battery report Live charge and health",
         Tool.AntennaInfo to "Antenna info Antenna in use and shorts",
         Tool.Others to "Others Kiosk mode and USB debugging",
+        Tool.Bist to "BIST Built-in self-test of the hardware",
         Tool.CoordinateConverter to "Coordinate converter Decimal, DMS, UTM and MGRS",
         Tool.DistanceBearing to "Distance & bearing Between two points, great-circle",
         Tool.Calculator to "Calculator Quick sums while you plan",
@@ -45,7 +46,7 @@ class ToolsTest {
         val sections = toolSections("") { texts.getValue(it) }
 
         assertEquals(ToolCategory.entries, sections.map { it.category })
-        assertEquals(listOf(Tool.Logs, Tool.Screenshot, Tool.BatteryReport, Tool.AntennaInfo, Tool.Others), sections.first().tools)
+        assertEquals(listOf(Tool.Logs, Tool.Screenshot, Tool.BatteryReport, Tool.AntennaInfo, Tool.Others, Tool.Bist), sections.first().tools)
         assertEquals(Tool.entries.size, sections.sumOf { it.tools.size })
     }
 

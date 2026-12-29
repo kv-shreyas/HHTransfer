@@ -39,6 +39,7 @@ object AppCommandRegistry {
         put(AppCommandIds.CMD_GET_DEVICE_CONTROLS, "CMD_GET_DEVICE_CONTROLS")
         put(AppCommandIds.CMD_SET_DEVICE_CONTROL, "CMD_SET_DEVICE_CONTROL")
         put(AppCommandIds.CMD_APP_SCREEN, "CMD_APP_SCREEN")
+        put(AppCommandIds.CMD_RUN_BIST, "CMD_RUN_BIST")
     }
 
     /**

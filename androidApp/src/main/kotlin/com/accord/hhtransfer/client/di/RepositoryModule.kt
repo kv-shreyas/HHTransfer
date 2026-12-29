@@ -1,5 +1,7 @@
 package com.accord.hhtransfer.client.di
 
+import com.accord.hhtransfer.client.domain.repo.BistReadings
+import com.accord.hhtransfer.client.data.bist.AndroidBistReadings
 import com.accord.hhtransfer.client.domain.repo.AppScreen
 import com.accord.hhtransfer.client.data.controls.AndroidAppScreen
 import com.accord.hhtransfer.client.domain.repo.UsbDebuggingSwitch
@@ -56,6 +58,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindAntennaInfoSource(impl: AndroidAntennaInfoSource): AntennaInfoSource
+
+    @Binds
+    abstract fun bindBistReadings(impl: AndroidBistReadings): BistReadings
 
     @Binds
     abstract fun bindKioskSwitch(impl: KioskHelper): KioskSwitch

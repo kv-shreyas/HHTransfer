@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.domain.repository
 
+import com.accord.hhtransfer.domain.model.BistReport
 import com.accord.hhtransfer.domain.model.DeviceControls
 import com.accord.hhtransfer.domain.model.DeviceControl
 import com.accord.hhtransfer.domain.model.AntennaInfo
@@ -298,6 +299,11 @@ interface BatteryReportRepository {
 /** A handheld's antenna: the Antenna section of SmartNav's Battery test. */
 interface AntennaInfoRepository {
     suspend fun antennaInfo(deviceId: String): Result<AntennaInfo>
+}
+
+/** A handheld's built-in self-test (BIST), as SmartNav's BIST screen runs it. */
+interface BistRepository {
+    suspend fun runBist(deviceId: String): Result<BistReport>
 }
 
 /** A handheld's kiosk mode and USB debugging, and its HHTransfer app's screen, for the Others tool. */

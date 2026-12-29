@@ -95,6 +95,9 @@ dependencies {
     // android.hardware.kiosk.KioskManager (the handheld ROM's kiosk service, which SmartNav_V3 uses to keep
     // the device in SmartNav), taken from SmartNav_V3's framework jar. Compile only: the device's framework provides it.
     compileOnly(files("libs/kiosk-stubs.jar"))
+    // android.hardware.pressure.PressureManager (the handheld ROM's barometer service, which SmartNav_V3's
+    // BIST reads), taken from SmartNav_V3's framework jar. Compile only: the device's framework provides it.
+    compileOnly(files("libs/pressure-stubs.jar"))
 
     debugImplementation(libs.compose.uiTooling)
 

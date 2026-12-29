@@ -10,8 +10,8 @@ import javax.inject.Singleton
 
 /**
  * The handheld ROM's antenna service, read as SmartNav_V3's AntennaHelper reads it: the antenna in
- * use, and the monitor's short flags. Only reads: switching antennas is SmartNav's, not the transfer
- * app's. On a ROM without the service every call is harmless: no state, no status.
+ * use, and the monitor's short and detect flags. Only reads: switching antennas is SmartNav's, not
+ * the transfer app's. On a ROM without the service every call is harmless: no state, no status.
  */
 @SuppressLint("WrongConstant")
 @Singleton
@@ -43,6 +43,12 @@ class AntennaHelper @Inject constructor(
     fun isInternalShorted(status: Int): Boolean = (status and AntennaManager.FLAG_INTERNAL_SHORT) != 0
 
     fun isExternalShorted(status: Int): Boolean = (status and AntennaManager.FLAG_EXTERNAL_SHORT) != 0
+
+    // The detect bits are inverted, as SmartNav_V3's AntennaHelper reads them: 0 means the antenna is
+    // connected, 1 that it isn't.
+    fun isInternalDetected(status: Int): Boolean = (status and AntennaManager.FLAG_INTERNAL_DETECT) == 0
+
+    fun isExternalDetected(status: Int): Boolean = (status and AntennaManager.FLAG_EXTERNAL_DETECT) == 0
 
     private inline fun <T> read(failure: String, block: () -> T?): T? = try {
         block()
