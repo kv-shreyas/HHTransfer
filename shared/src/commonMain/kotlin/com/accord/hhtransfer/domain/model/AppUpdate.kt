@@ -28,6 +28,12 @@ object AppUpdateTarget {
     /** The name a HHTransfer update is uploaded under, in [INBOX]. */
     const val HHTRANSFER_APK_NAME = "hhtransfer_update.apk"
 
+    /**
+     * Where a pushed HHTransfer APK is copied, under its own name: the device's Download folder, which
+     * its Files app shows, so it can be installed there with a tap whenever suits.
+     */
+    const val HHTRANSFER_PUSH_DIR = "${SmartNavLayout.SDCARD_ROOT}/Download/HHTransfer"
+
     /** The name the receiver firmware is uploaded under, in [INBOX]. */
     const val FIRMWARE_NAME = "receiver_firmware.bin"
 }

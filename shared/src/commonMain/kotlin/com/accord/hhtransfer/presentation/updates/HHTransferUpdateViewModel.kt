@@ -11,6 +11,7 @@ import com.accord.hhtransfer.domain.model.UpdateStep
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.repository.AppInstallRepository
 import com.accord.hhtransfer.domain.usecase.ObserveConnectedDevicesUseCase
+import com.accord.hhtransfer.domain.usecase.PushHHTransferPackageUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateHHTransferOnTheGoUseCase
 import com.accord.hhtransfer.presentation.common.toUiText
 import com.accord.hhtransfer.presentation.common.uiText
@@ -32,11 +33,13 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
 /**
- * Updates the HHTransfer app on connected devices from Settings, with no taps on the devices.
- * Devices update side by side; each restarts its app and reconnects on its own.
+ * Updates the HHTransfer app on connected devices from Settings: on the go, with no taps on the
+ * devices (each restarts its app and reconnects on its own), or by pushing the APK to them to be
+ * installed there later. Devices go side by side.
  */
 class HHTransferUpdateViewModel(
     private val update: UpdateHHTransferOnTheGoUseCase,
+    private val push: PushHHTransferPackageUseCase,
     private val installs: AppInstallRepository,
     private val picker: LocalPathPicker,
     observeConnectedDevices: ObserveConnectedDevicesUseCase,
@@ -109,10 +112,16 @@ class HHTransferUpdateViewModel(
         if (!_state.value.isBusy) _state.update { it.copy(apk = null, pickError = null) }
     }
 
+    /** Install on the go, or only push; not while a run is going. */
+    fun setMethod(method: UpdateMethod) {
+        if (!_state.value.isBusy) _state.update { it.copy(method = method) }
+    }
+
     fun askUpdate() {
         val state = _state.value
         if (state.apk == null || state.targets.isEmpty() || state.isBusy) return
-        // HHTransfer restarts as it updates, which would cut off a transfer to that device, so it isn't offered while one runs.
+        // HHTransfer restarts as it updates, which would cut off a transfer to that device; a push would
+        // queue behind it on the cable. Either way it isn't offered while one runs.
         val busy = state.targets.filter { device -> transfers?.items?.value.orEmpty().any { it.deviceId == device.id && !it.status.isFinished } }
         if (busy.isNotEmpty()) {
             logger.w(TAG, "HHTransfer update not started: ${busy.map { it.id }} transferring data")
@@ -129,10 +138,29 @@ class HHTransferUpdateViewModel(
         val apk = _state.value.apk
         _state.update { it.copy(confirm = null) }
         if (!accept || apk == null) return
-        logger.i(TAG, "HHTransfer update confirmed: ${apk.path} on ${devices.map { it.id }}")
+        val method = _state.value.method
+        logger.i(TAG, "HHTransfer ${method.name} confirmed: ${apk.path} on ${devices.map { it.id }}")
+        _state.update { it.copy(runMethod = method) }
         viewModelScope.launch {
-            coroutineScope { devices.map { device -> async { run(device.id, apk.path) } }.awaitAll() }
+            coroutineScope {
+                devices.map { device ->
+                    async {
+                        when (method) {
+                            UpdateMethod.OnTheGo -> run(device.id, apk.path)
+                            UpdateMethod.Push -> runPush(device.id, apk)
+                        }
+                    }
+                }.awaitAll()
+            }
         }
+    }
+
+    /** Copies the APK to the device under its own name; the app there keeps running. */
+    private suspend fun runPush(id: String, apk: LocalFile) {
+        set(listOf(id), SelfUpdateStatus.Sending(0, 0))
+        push(id, apk.path, apk.name) { sent, total -> set(listOf(id), SelfUpdateStatus.Sending(sent, total)) }
+            .onSuccess { path -> set(listOf(id), SelfUpdateStatus.Pushed(path)) }
+            .onFailure { error -> set(listOf(id), SelfUpdateStatus.Failed(error.toUiText(Res.string.update_failed), SelfUpdateStage.Send)) }
     }
 
     private suspend fun run(id: String, apkPath: String) {

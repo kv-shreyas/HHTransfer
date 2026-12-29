@@ -56,6 +56,7 @@ import com.accord.hhtransfer.presentation.transfer.byDevice
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.accord.hhtransfer.presentation.updates.HHTransferUpdateViewModel
 import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.settings_title
 import com.accord.hhtransfer.resources.transfer_transfers
 import com.accord.hhtransfer.ui.auth.LocalSignedIn
 import com.accord.hhtransfer.ui.auth.LoginScreen
@@ -72,6 +73,7 @@ import com.accord.hhtransfer.ui.navigation.LocalBackDispatcher
 import com.accord.hhtransfer.ui.navigation.LocalPageActive
 import com.accord.hhtransfer.ui.navigation.handleBackInput
 import com.accord.hhtransfer.ui.settings.SettingsScreen
+import com.accord.hhtransfer.ui.settings.SettingsSummary
 import com.accord.hhtransfer.ui.smartnav.SmartNavScreen
 import com.accord.hhtransfer.ui.smartnav.common.SmartNavBand
 import com.accord.hhtransfer.ui.theme.HHTransferTheme
@@ -288,7 +290,18 @@ fun App(
                                                 onOpenSettings = { navigate(Destination.Settings) },
                                                 workDirectory = settings.workDirectory,
                                             )
-                                            Destination.Settings -> SettingsScreen(settingsViewModel, smartNavViewModel, darkTheme, onExit, hhTransferUpdateViewModel, formatter, changePasswordViewModel)
+                                            // Under SmartNav's dark band too, saying who is signed in.
+                                            Destination.Settings -> Column(Modifier.fillMaxSize()) {
+                                                SmartNavBand(
+                                                    stringResource(Res.string.settings_title), smartNav, smartNavViewModel,
+                                                    onOpenOverview = { navigate(Destination.SmartNav) },
+                                                    onOpenSettings = {},
+                                                ) { SettingsSummary() }
+                                                SettingsScreen(
+                                                    settingsViewModel, smartNavViewModel, darkTheme, onExit, hhTransferUpdateViewModel, formatter, changePasswordViewModel,
+                                                    Modifier.weight(1f),
+                                                )
+                                            }
                                         }
                                     }
                                 }

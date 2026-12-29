@@ -181,9 +181,9 @@ internal fun AppUpdateUiState.progressFor(kind: UpdateKind, deviceId: String): D
 }
 
 /** A pre-check the page can tell ahead of the device: met, not met, or left to the device itself. */
-private enum class CheckState { Met, NotMet, OnDevice }
+internal enum class CheckState { Met, NotMet, OnDevice }
 
-private class PreCheck(val label: String, val state: CheckState)
+internal class PreCheck(val label: String, val state: CheckState)
 
 /**
  * Update on the Go: the three packages as tiles, and for the chosen one its file (staged, or chosen
@@ -444,7 +444,7 @@ private fun preChecks(kind: UpdateKind, file: LocalFile?, updates: AppUpdateUiSt
 }
 
 @Composable
-private fun CheckChip(check: PreCheck) {
+internal fun CheckChip(check: PreCheck) {
     val (icon, color) = when (check.state) {
         CheckState.Met -> Icons.Outlined.Check to MaterialTheme.colorScheme.primary
         CheckState.NotMet -> Icons.Outlined.WarningAmber to HHTheme.colors.danger.content

@@ -93,6 +93,7 @@ import com.accord.hhtransfer.domain.usecase.SendDeviceIdUseCase
 import com.accord.hhtransfer.domain.usecase.SignInUseCase
 import com.accord.hhtransfer.domain.usecase.StageFilesUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateFirmwareOnTheGoUseCase
+import com.accord.hhtransfer.domain.usecase.PushHHTransferPackageUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateHHTransferOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOsOnTheGoUseCase
@@ -286,6 +287,7 @@ private val useCaseModule = module {
     factory { CompareWaypointsUseCase() }
     factoryOf(::UpdateOnTheGoUseCase)
     factory { UpdateHHTransferOnTheGoUseCase(transfers = get(), installs = get(), connections = get(), remoteFiles = get(), logger = get()) }
+    factory { PushHHTransferPackageUseCase(transfers = get(), logger = get()) }
     factoryOf(::UpdateFirmwareOnTheGoUseCase)
     factory { UpdateOsOnTheGoUseCase(transfers = get(), os = get(), remoteFiles = get(), logger = get()) }
     factoryOf(::ListWorkspaceTracksUseCase)
@@ -324,7 +326,7 @@ private val viewModelModule = module {
     }
     single {
         HHTransferUpdateViewModel(
-            update = get(), installs = get(), picker = get(), observeConnectedDevices = get(), logger = get(), transfers = get<TransferViewModel>(),
+            update = get(), push = get(), installs = get(), picker = get(), observeConnectedDevices = get(), logger = get(), transfers = get<TransferViewModel>(),
         )
     }
     single {

@@ -39,6 +39,9 @@ sealed interface SelfUpdateStatus {
     /** [changed] is false when the device came back with the version it had before. */
     data class Updated(val from: String, val to: String, val changed: Boolean) : SelfUpdateStatus
 
+    /** A push finished: the APK is at [path] on the device, waiting to be installed there. */
+    data class Pushed(val path: String) : SelfUpdateStatus
+
     /** [at] is null when it wasn't part of an update (a version check). */
     data class Failed(val reason: UiText, val at: SelfUpdateStage? = null) : SelfUpdateStatus
 
@@ -66,6 +69,10 @@ data class HHTransferUpdateUiState(
     val versions: Map<String, InstalledApp> = emptyMap(),
     val progress: Map<String, SelfUpdateStatus> = emptyMap(),
     val apk: LocalFile? = null,
+    /** Whether the APK is installed on the go or only pushed, as chosen. */
+    val method: UpdateMethod = UpdateMethod.OnTheGo,
+    /** How the last run went on, so its rows show its own steps after the choice changes. */
+    val runMethod: UpdateMethod = UpdateMethod.OnTheGo,
     val pickError: UiText? = null,
     /** Devices waiting for the "are you sure" answer. */
     val confirm: List<SelfUpdateDevice>? = null,
@@ -80,7 +87,7 @@ data class HHTransferUpdateUiState(
     val devices: List<SelfUpdateDevice>
         get() {
             val ids = connected.map { it.id }.toSet()
-            val inRun = progress.filter { (id, status) -> id !in ids && (status.stage != null || status is SelfUpdateStatus.Updated) }.keys
+            val inRun = progress.filter { (id, status) -> id !in ids && (status.stage != null || status is SelfUpdateStatus.Updated || status is SelfUpdateStatus.Pushed) }.keys
             return connected.map { SelfUpdateDevice(it.id, it.label, true) } + inRun.map { SelfUpdateDevice(it, labels[it] ?: it, false) }
         }
 

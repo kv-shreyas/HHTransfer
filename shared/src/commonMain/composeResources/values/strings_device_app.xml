@@ -3,14 +3,8 @@
     <string name="device_app_update_action">HHTransfer update</string>
     <string name="device_app_update">Update</string>
     <string name="device_app_file_detail">File: %1$s (%2$s)</string>
-    <string name="device_app_section">HHTransfer on the devices</string>
-    <string name="device_app_update_on_the_go">Update on the Go</string>
-    <string name="device_app_restarts_hint">The app restarts as it updates, then reconnects.</string>
-    <string name="device_app_no_taps">No taps on the device</string>
-    <string name="device_app_devices">Devices</string>
     <string name="device_app_no_devices">No devices connected. Connect them from the sidebar.</string>
     <string name="device_app_check_versions">Check versions</string>
-    <string name="device_app_choose_apk_hint">Choose the HHTransfer APK to install. It must be signed like the installed app and not older than it.</string>
     <string name="device_app_choose_apk">Choose APK…</string>
     <string name="device_app_updated_count">%1$s updated</string>
     <string name="device_app_in_progress_count">%1$s in progress</string>
@@ -35,4 +29,6 @@
     <string name="device_app_failed_at">Failed at %1$s</string>
     <string name="device_app_confirm_body">Each device installs %1$s with no taps. HHTransfer then restarts, so the device disconnects for a moment and any transfer to it stops. It reconnects by itself; if it doesn't, open HHTransfer on the device or plug the cable in again.</string>
     <string name="device_app_finished">Finished</string>
+    <string name="device_app_update_on_the_go">Update on the Go</string>
+    <string name="device_app_no_taps">No taps on the device</string>
 </resources>
