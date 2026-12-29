@@ -34,6 +34,7 @@ object AppCommandRegistry {
         put(AppCommandIds.CMD_GET_OS_UPDATE_STATUS, "CMD_GET_OS_UPDATE_STATUS")
         put(AppCommandIds.CMD_REBOOT, "CMD_REBOOT")
         put(AppCommandIds.CMD_GET_DEVICE_INFO, "CMD_GET_DEVICE_INFO")
+        put(AppCommandIds.CMD_GET_BATTERY_REPORT, "CMD_GET_BATTERY_REPORT")
     }
 
     /**

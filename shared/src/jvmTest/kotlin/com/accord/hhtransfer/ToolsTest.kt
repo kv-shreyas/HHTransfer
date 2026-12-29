@@ -28,7 +28,7 @@ class ToolsTest {
     private val texts = mapOf(
         Tool.Logs to "Logs Dev and GNSS logs from each device",
         Tool.Screenshot to "Screenshot Fetch screenshots and save them",
-        Tool.BatteryReport to "Battery report Charge history and health",
+        Tool.BatteryReport to "Battery report Live charge and health",
         Tool.CoordinateConverter to "Coordinate converter Decimal, DMS, UTM and MGRS",
         Tool.DistanceBearing to "Distance & bearing Between two points, great-circle",
         Tool.Calculator to "Calculator Quick sums while you plan",

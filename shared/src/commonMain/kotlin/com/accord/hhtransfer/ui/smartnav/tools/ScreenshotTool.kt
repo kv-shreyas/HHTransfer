@@ -74,7 +74,7 @@ import com.accord.hhtransfer.presentation.tools.screenshotKey
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.common_clear
 import com.accord.hhtransfer.resources.count_device
-import com.accord.hhtransfer.resources.ss_back
+import com.accord.hhtransfer.resources.tl_back
 import com.accord.hhtransfer.resources.ss_failed
 import com.accord.hhtransfer.resources.ss_fetch_again
 import com.accord.hhtransfer.resources.ss_fetch_from
@@ -184,7 +184,7 @@ private fun Heading(ui: ScreenshotToolUiState, targets: List<UsbDevice>, viewMod
         verticalArrangement = Arrangement.spacedBy(12.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.ss_back), enabled = true, bordered = true, size = 40.dp, onClick = onBack)
+        IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.tl_back), enabled = true, bordered = true, size = 40.dp, onClick = onBack)
         ToolHeading(
             Tool.Screenshot.icon, stringResource(Tool.Screenshot.nameRes), stringResource(Res.string.ss_subtitle),
             Modifier.weight(1f).widthIn(min = 300.dp), light = true,

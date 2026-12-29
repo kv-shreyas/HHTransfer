@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui
 
+import com.accord.hhtransfer.presentation.tools.BatteryReportViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -125,6 +126,7 @@ fun App(
     deviceCredentialsViewModel: DeviceCredentialsViewModel,
     toolsViewModel: ToolsViewModel,
     screenshotToolViewModel: ScreenshotToolViewModel,
+    batteryReportViewModel: BatteryReportViewModel,
     hhTransferUpdateViewModel: HHTransferUpdateViewModel,
     flashStationViewModel: FlashStationViewModel,
     formatter: DisplayFormatter,
@@ -309,6 +311,7 @@ fun App(
                                                 deviceCredentialsViewModel,
                                                 toolsViewModel,
                                                 screenshotToolViewModel,
+                                                batteryReportViewModel,
                                                 formatter,
                                                 activeTransfers = activeTransfers,
                                                 onOpenTransfers = { navigate(Destination.Transfers) },

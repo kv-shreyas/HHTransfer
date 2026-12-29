@@ -69,6 +69,7 @@ fun main() {
                 deviceCredentialsViewModel = koin.get(),
                 toolsViewModel = koin.get(),
                 screenshotToolViewModel = koin.get(),
+                batteryReportViewModel = koin.get(),
                 hhTransferUpdateViewModel = koin.get(),
                 flashStationViewModel = koin.get(),
                 formatter = koin.get(),

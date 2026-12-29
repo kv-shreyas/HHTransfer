@@ -1,10 +1,8 @@
 package com.accord.hhtransfer.client.data.deviceinfo
 
+import com.accord.hhtransfer.client.data.battery.AndroidBatteryReader
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
@@ -12,11 +10,7 @@ import com.accord.hhtransfer.client.data.logging.UsbLogger
 import com.accord.hhtransfer.client.data.usb.install.SilentPackageInstaller
 import com.accord.hhtransfer.client.data.usb.storage.SmartNavStorageResolver
 import com.accord.hhtransfer.client.domain.constants.Constants
-import com.accord.hhtransfer.client.domain.model.deviceinfo.BatteryHealth
-import com.accord.hhtransfer.client.domain.model.deviceinfo.BatteryInfo
-import com.accord.hhtransfer.client.domain.model.deviceinfo.BatteryStatus
 import com.accord.hhtransfer.client.domain.model.deviceinfo.DeviceInfo
-import com.accord.hhtransfer.client.domain.model.deviceinfo.PowerSource
 import com.accord.hhtransfer.client.domain.model.deviceinfo.StorageSpace
 import com.accord.hhtransfer.client.domain.repo.DeviceInfoSource
 import com.accord.hhtransfer.client.firmware.receiver.ReceiverVersionReader
@@ -35,7 +29,7 @@ private const val TAG = "DeviceInfo"
  * - OS version: `Build.ID`, cut at `_1p` as SmartNav does.
  * - Serial: the first field of SmartNav's `IMEI/deviceID.txt`, else the hardware serial.
  * - Firmware: asked of the receiver ([ReceiverVersionReader]).
- * - Battery: Android's battery broadcast, and the rated capacity from the power profile.
+ * - Battery: Android's battery broadcast, and the rated capacity from the power profile ([AndroidBatteryReader]).
  * - Storage: free and total space on the shared storage SmartNav's files are on.
  * Each is read on its own; one that fails is left null.
  */
@@ -44,6 +38,7 @@ class AndroidDeviceInfoSource @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val installer: SilentPackageInstaller,
     private val receiver: ReceiverVersionReader,
+    private val batteryReader: AndroidBatteryReader,
     private val logger: UsbLogger,
 ) : DeviceInfoSource {
 
@@ -53,7 +48,7 @@ class AndroidDeviceInfoSource @Inject constructor(
             osVersion = osVersion(),
             firmwareVersion = runCatching { receiver.read() }.onFailure { logger.w(TAG, "Firmware version read failed", it) }.getOrNull(),
             serialNumber = serialNumber(),
-            battery = battery(),
+            battery = batteryReader.summary(),
             storage = storage(),
         ).also { logger.i(TAG, "Device info: $it") }
     }
@@ -91,53 +86,7 @@ class AndroidDeviceInfoSource @Inject constructor(
         null
     }
 
-    private fun battery(): BatteryInfo {
-        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-        val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-        val percent = if (level >= 0 && scale > 0) level * 100 / scale else
-            (context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager)
-                ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
-        return BatteryInfo(
-            levelPercent = percent?.coerceIn(0, 100),
-            status = when (intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
-                BatteryManager.BATTERY_STATUS_CHARGING -> BatteryStatus.Charging
-                BatteryManager.BATTERY_STATUS_DISCHARGING -> BatteryStatus.Discharging
-                BatteryManager.BATTERY_STATUS_NOT_CHARGING -> BatteryStatus.NotCharging
-                BatteryManager.BATTERY_STATUS_FULL -> BatteryStatus.Full
-                else -> BatteryStatus.Unknown
-            },
-            powerSource = when (intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)) {
-                BatteryManager.BATTERY_PLUGGED_AC -> PowerSource.Ac
-                BatteryManager.BATTERY_PLUGGED_USB -> PowerSource.Usb
-                BatteryManager.BATTERY_PLUGGED_WIRELESS -> PowerSource.Wireless
-                BATTERY_PLUGGED_DOCK -> PowerSource.Dock
-                else -> PowerSource.None
-            },
-            health = when (intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)) {
-                BatteryManager.BATTERY_HEALTH_GOOD -> BatteryHealth.Good
-                BatteryManager.BATTERY_HEALTH_OVERHEAT -> BatteryHealth.Overheat
-                BatteryManager.BATTERY_HEALTH_DEAD -> BatteryHealth.Dead
-                BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> BatteryHealth.OverVoltage
-                BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> BatteryHealth.Failure
-                BatteryManager.BATTERY_HEALTH_COLD -> BatteryHealth.Cold
-                else -> BatteryHealth.Unknown
-            },
-            capacityMah = ratedCapacityMah(),
-        )
-    }
-
-    /** The rated capacity from the ROM's power profile (hidden API; the platform key lets it through). */
-    @SuppressLint("PrivateApi")
-    private fun ratedCapacityMah(): Int? = runCatching {
-        val profile = Class.forName("com.android.internal.os.PowerProfile").getConstructor(Context::class.java).newInstance(context)
-        (profile.javaClass.getMethod("getBatteryCapacity").invoke(profile) as Double).toInt()
-    }.onFailure { logger.w(TAG, "Battery capacity unavailable: ${it.message}") }.getOrNull()?.takeIf { it > 0 }
-
     private companion object {
-        /** BatteryManager.BATTERY_PLUGGED_DOCK, added in API 33. */
-        const val BATTERY_PLUGGED_DOCK = 8
-
         val DEVICE_ID_PATH = "${Constants.Storage.EXTERNAL_ROOT}/${Constants.SmartNav.APP_DATA_RELATIVE}/" +
             "${Constants.Storage.FILES_DIR}/${Constants.SmartNav.ROOT_DIR}/IMEI/deviceID.txt"
     }

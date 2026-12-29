@@ -86,6 +86,9 @@ dependencies {
     // android.os.UpdateEngine (a @SystemApi the public SDK leaves out), for OS Update on the Go.
     // Compile only: the device's framework provides the real class. Rebuilt by libs/build-OSUpdateEngine.sh.
     compileOnly(files("libs/OSUpdateEngine.jar"))
+    // android.hardware.batterydata (the handheld ROM's battery service, which SmartNav_V3's Battery
+    // test reads), taken from SmartNav_V3's framework jar. Compile only: the device's framework provides it.
+    compileOnly(files("libs/batterydata-stubs.jar"))
 
     debugImplementation(libs.compose.uiTooling)
 

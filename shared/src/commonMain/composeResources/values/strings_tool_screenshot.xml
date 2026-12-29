@@ -24,7 +24,6 @@
     <string name="ss_start_body">Tick devices under Target devices to fetch the screenshots saved on them.</string>
     <string name="ss_no_devices">Connect a device to fetch its screenshots.</string>
     <string name="ss_footer">screenshots are fetched from each.</string>
-    <string name="ss_back">Back to Tools</string>
     <!-- %1$s is "3 screenshots"; %2$s the folder or file chosen. -->
     <string name="ss_queued">%1$s queued to save to %2$s. Follow them in Transfers.</string>
     <plurals name="ss_count">

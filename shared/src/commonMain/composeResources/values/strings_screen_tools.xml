@@ -32,7 +32,7 @@
     <string name="tl_screenshot">Screenshot</string>
     <string name="tl_screenshot_hint">Fetch screenshots and save them</string>
     <string name="tl_battery">Battery report</string>
-    <string name="tl_battery_hint">Charge history and health</string>
+    <string name="tl_battery_hint">Live charge and health</string>
     <string name="tl_coordinates">Coordinate converter</string>
     <string name="tl_coordinates_hint">Decimal, DMS, UTM and MGRS</string>
     <string name="tl_distance">Distance &amp; bearing</string>
@@ -47,4 +47,6 @@
     <string name="tl_time_hint">Local time, UTC and GPS week</string>
     <string name="tl_checksum">File checksum</string>
     <string name="tl_checksum_hint">Verify a file before sending</string>
+    <!-- The back button on an open tool. -->
+    <string name="tl_back">Back to Tools</string>
 </resources>

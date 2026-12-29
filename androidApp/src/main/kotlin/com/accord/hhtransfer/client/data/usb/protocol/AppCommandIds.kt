@@ -111,4 +111,10 @@ object AppCommandIds {
      * payload; reply [DeviceInfoCommandCodec]. Can take about 2 s while the receiver answers.
      */
     const val CMD_GET_DEVICE_INFO: Byte = 0x1A
+
+    /**
+     * The battery as SmartNav_V3's Battery test shows it (the ROM's battery service, then Android's
+     * readings). No request payload; reply [BatteryReportCommandCodec].
+     */
+    const val CMD_GET_BATTERY_REPORT: Byte = 0x1B
 }

@@ -246,14 +246,14 @@ private fun RowScope.RowLabel(icon: ImageVector, label: String, hint: String? = 
 private fun InfoDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
 @Composable
-private fun BatteryStatus.tone(): Tone = when (this) {
+internal fun BatteryStatus.tone(): Tone = when (this) {
     BatteryStatus.Charging, BatteryStatus.Full -> HHTheme.colors.success
     BatteryStatus.NotCharging -> HHTheme.colors.warning
     BatteryStatus.Discharging, BatteryStatus.Unknown -> HHTheme.colors.neutral
 }
 
 @Composable
-private fun BatteryHealth.tone(): Tone = when (this) {
+internal fun BatteryHealth.tone(): Tone = when (this) {
     BatteryHealth.Good -> HHTheme.colors.success
     BatteryHealth.Unknown -> HHTheme.colors.neutral
     BatteryHealth.Overheat, BatteryHealth.Cold -> HHTheme.colors.warning

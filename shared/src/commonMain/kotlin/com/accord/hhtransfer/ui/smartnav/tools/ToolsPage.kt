@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav.tools
 
+import com.accord.hhtransfer.presentation.tools.BatteryReportViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -127,6 +128,7 @@ internal fun ToolsSummary() {
 internal fun ToolsPage(
     tools: ToolsViewModel,
     screenshots: ScreenshotToolViewModel,
+    battery: BatteryReportViewModel,
     state: SmartNavUiState,
     /** Device management's storage reads, for each log folder's size. */
     storage: DeviceStorageUiState,
@@ -156,9 +158,13 @@ internal fun ToolsPage(
     ) {
         // Edge to edge, as the design: only the padding narrows on a small window.
         val compact = maxWidth < COMPACT_WIDTH
-        // The Screenshot tool lays itself out, with the target devices down its right side.
+        // The Screenshot and Battery report tools lay themselves out, with the target devices down its right side.
         if (ui.open == Tool.Screenshot) {
             ScreenshotTool(state, viewModel, screenshots, formatter, onBack = tools::close)
+            return@BoxWithConstraints
+        }
+        if (ui.open == Tool.BatteryReport) {
+            BatteryReportTool(state, viewModel, battery, formatter, onBack = tools::close)
             return@BoxWithConstraints
         }
         Column(

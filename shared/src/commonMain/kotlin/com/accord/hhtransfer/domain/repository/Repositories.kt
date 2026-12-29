@@ -1,5 +1,7 @@
 package com.accord.hhtransfer.domain.repository
 
+import com.accord.hhtransfer.domain.model.BatteryRefreshRate
+import com.accord.hhtransfer.domain.model.BatteryReport
 import com.accord.hhtransfer.domain.model.AppSettings
 import com.accord.hhtransfer.domain.model.CombineEstimate
 import com.accord.hhtransfer.domain.model.CombineLayer
@@ -285,6 +287,11 @@ interface DeviceInfoRepository {
     suspend fun deviceInfo(deviceId: String): Result<DeviceInfo>
 }
 
+/** A handheld's battery report: the readings SmartNav's Battery test shows, and the last day's charge. */
+interface BatteryReportRepository {
+    suspend fun report(deviceId: String): Result<BatteryReport>
+}
+
 /**
  * Asks the HHTransfer app on a device to update the GNSS receiver firmware from a file already
  * sent to it, using SmartNav's own firmware protocol, with no taps on the device.
@@ -302,6 +309,14 @@ interface SettingsRepository {
 }
 
 /** Which tools are pinned to the top of the Tools page, kept between runs. */
+/** The Battery report's own setting, kept between runs. */
+interface BatteryReportPreferencesRepository {
+    /** The chosen refresh rate, or null when it was never changed. */
+    fun refreshRate(): BatteryRefreshRate?
+
+    fun saveRefreshRate(rate: BatteryRefreshRate)
+}
+
 interface ToolPreferencesRepository {
     /** The pinned tools, or null when they were never changed. */
     fun pinned(): Set<Tool>?
@@ -331,6 +346,12 @@ interface SmartNavExtrasRepository {
 /** Reads small text files on this computer, such as a password file just fetched from a device. */
 interface TextFileRepository {
     suspend fun readText(path: String): Result<String>
+}
+
+/** Writes text files on this computer, such as a report the person chose where to save. */
+interface TextFileWriter {
+    /** Writes [text] as UTF-8 to [path], replacing any file there. */
+    suspend fun writeText(path: String, text: String): Result<Unit>
 }
 
 /** Plain file management on this computer, for browsing and tidying the workspace. */

@@ -1,5 +1,15 @@
 package com.accord.hhtransfer.di
 
+import com.accord.hhtransfer.domain.repository.TextFileWriter
+import com.accord.hhtransfer.data.repository.PreferencesBatteryReportPreferencesRepository
+import com.accord.hhtransfer.domain.repository.BatteryReportPreferencesRepository
+import com.accord.hhtransfer.domain.usecase.SaveBatteryRefreshRateUseCase
+import com.accord.hhtransfer.domain.usecase.LoadBatteryRefreshRateUseCase
+import com.accord.hhtransfer.domain.usecase.ExportBatteryReportUseCase
+import com.accord.hhtransfer.domain.usecase.WatchBatteryReportUseCase
+import com.accord.hhtransfer.domain.repository.BatteryReportRepository
+import com.accord.hhtransfer.data.repository.SdkBatteryReportRepository
+import com.accord.hhtransfer.presentation.tools.BatteryReportViewModel
 import com.accord.hhtransfer.data.auth.LocalPasswordStore
 import com.accord.hhtransfer.data.auth.PasswordHasher
 import com.accord.hhtransfer.data.auth.Pbkdf2PasswordHasher
@@ -241,13 +251,17 @@ private val repositoryModule = module {
     single<NavigationDataRepository> { get<SqliteNavigationDataRepository>() }
     single<SmartNavExtrasRepository> { get<SqliteNavigationDataRepository>() }
     single<LocalFileRepository> { FileLocalFileRepository() }
-    single<TextFileRepository> { FileTextFileRepository() }
+    single { FileTextFileRepository() }
+    single<TextFileRepository> { get<FileTextFileRepository>() }
+    single<TextFileWriter> { get<FileTextFileRepository>() }
     single<AppInstallRepository> { SdkAppInstallRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<DeviceInfoRepository> { SdkDeviceInfoRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
+    single<BatteryReportRepository> { SdkBatteryReportRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<FirmwareUpdateRepository> { SdkFirmwareUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<OsUpdateRepository> { SdkOsUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<SettingsRepository> { PreferencesSettingsRepository() }
     single<ToolPreferencesRepository> { PreferencesToolPreferencesRepository() }
+    single<BatteryReportPreferencesRepository> { PreferencesBatteryReportPreferencesRepository() }
     // Sign-in: saved accounts over the built-in ones, PBKDF2 hashes, one session for the app.
     single<WritableAccountStore> { PreferencesAccountStore() }
     single<PasswordHasher> { Pbkdf2PasswordHasher() }
@@ -279,6 +293,10 @@ private val useCaseModule = module {
     factoryOf(::RenameRemoteFileUseCase)
     factoryOf(::LoadFilePreviewUseCase)
     factoryOf(::ListDeviceScreenshotsUseCase)
+    factoryOf(::WatchBatteryReportUseCase)
+    factoryOf(::LoadBatteryRefreshRateUseCase)
+    factoryOf(::SaveBatteryRefreshRateUseCase)
+    factoryOf(::ExportBatteryReportUseCase)
     factoryOf(::SendDeviceIdUseCase)
     factoryOf(::FindRemoteConflictsUseCase)
     factoryOf(::CalculateRemoteStorageUseCase)
@@ -368,6 +386,7 @@ private val viewModelModule = module {
     single { DeviceCredentialsViewModel(read = get(), observeConnectedDevices = get()) }
     single { ToolsViewModel(loadPinned = get(), setPinned = get()) }
     single { ScreenshotToolViewModel(get(), get(), get(), get<TransferViewModel>(), System::currentTimeMillis) }
+    single { BatteryReportViewModel(get(), get(), get(), get(), get(), System::currentTimeMillis) }
     single {
         val workspace = get<SettingsRepository>().load().workspacePath ?: DEFAULT_SMARTNAV_WORKSPACE
         SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get(), get(), get(), get())
