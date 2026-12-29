@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav
 
+import com.accord.hhtransfer.presentation.tools.ScreenMirrorViewModel
 import com.accord.hhtransfer.presentation.tools.BistToolViewModel
 import com.accord.hhtransfer.presentation.tools.OthersToolViewModel
 import com.accord.hhtransfer.presentation.tools.AntennaInfoViewModel
@@ -110,6 +111,7 @@ fun SmartNavScreen(
     /** The Tools page's search, pins and open tool. */
     tools: ToolsViewModel,
     screenshots: ScreenshotToolViewModel,
+    mirror: ScreenMirrorViewModel,
     battery: BatteryReportViewModel,
     antenna: AntennaInfoViewModel,
     others: OthersToolViewModel,
@@ -294,7 +296,7 @@ fun SmartNavScreen(
                 onOpenOverview = { goUp(SmartNavPage.Overview) },
                 onOpenSettings = onOpenSettings,
             ) { ToolsSummary() }
-            ToolsPage(tools, screenshots, battery, antenna, others, bist, state, storageState, viewModel, formatter, onOpenTransfers, Modifier.weight(1f))
+            ToolsPage(tools, screenshots, mirror, battery, antenna, others, bist, state, storageState, viewModel, formatter, onOpenTransfers, Modifier.weight(1f))
             return@Column
         }
         // Clone to device: the staging folders to copy and the devices they go to, under the dark band.

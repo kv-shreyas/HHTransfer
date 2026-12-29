@@ -28,6 +28,7 @@ class ToolsTest {
     private val texts = mapOf(
         Tool.Logs to "Logs Dev and GNSS logs from each device",
         Tool.Screenshot to "Screenshot Fetch screenshots and save them",
+        Tool.ScreenMirror to "Screen mirror Live screen and control of each device",
         Tool.BatteryReport to "Battery report Live charge and health",
         Tool.AntennaInfo to "Antenna info Antenna in use and shorts",
         Tool.Others to "Others Kiosk mode and USB debugging",
@@ -46,7 +47,7 @@ class ToolsTest {
         val sections = toolSections("") { texts.getValue(it) }
 
         assertEquals(ToolCategory.entries, sections.map { it.category })
-        assertEquals(listOf(Tool.Logs, Tool.Screenshot, Tool.BatteryReport, Tool.AntennaInfo, Tool.Others, Tool.Bist), sections.first().tools)
+        assertEquals(listOf(Tool.Logs, Tool.Screenshot, Tool.ScreenMirror, Tool.BatteryReport, Tool.AntennaInfo, Tool.Others, Tool.Bist), sections.first().tools)
         assertEquals(Tool.entries.size, sections.sumOf { it.tools.size })
     }
 

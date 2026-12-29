@@ -109,6 +109,10 @@ sealed interface ValidationProblem {
     data object DeviceAppTooOldForBatteryReport : ValidationProblem
     data object DeviceAppTooOldForAntenna : ValidationProblem
     data object DeviceAppTooOldForBist : ValidationProblem
+    data object DeviceAppTooOldForMirror : ValidationProblem
+
+    /** The device answered, but wouldn't mirror its screen. */
+    data object DeviceMirrorNotStarted : ValidationProblem
     data object DeviceAppTooOldForControls : ValidationProblem
 
     /** The device answered, but kiosk mode or USB debugging didn't change. */

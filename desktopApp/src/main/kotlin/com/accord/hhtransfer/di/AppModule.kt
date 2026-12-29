@@ -1,31 +1,5 @@
 package com.accord.hhtransfer.di
 
-import com.accord.hhtransfer.data.repository.SdkBistRepository
-import com.accord.hhtransfer.domain.repository.BistRepository
-import com.accord.hhtransfer.domain.usecase.RunBistUseCase
-import com.accord.hhtransfer.presentation.tools.BistToolViewModel
-import com.accord.hhtransfer.domain.usecase.SetDeviceAppScreenUseCase
-import com.accord.hhtransfer.domain.usecase.RestartDeviceUseCase
-import com.accord.hhtransfer.domain.repository.DeviceRestarter
-import com.accord.hhtransfer.presentation.tools.OthersToolViewModel
-import com.accord.hhtransfer.domain.usecase.SetDeviceControlUseCase
-import com.accord.hhtransfer.domain.usecase.GetDeviceControlsUseCase
-import com.accord.hhtransfer.domain.repository.DeviceControlsRepository
-import com.accord.hhtransfer.data.repository.SdkDeviceControlsRepository
-import com.accord.hhtransfer.domain.usecase.WatchAntennaInfoUseCase
-import com.accord.hhtransfer.domain.repository.AntennaInfoRepository
-import com.accord.hhtransfer.data.repository.SdkAntennaInfoRepository
-import com.accord.hhtransfer.domain.repository.TextFileWriter
-import com.accord.hhtransfer.data.repository.PreferencesRefreshRateRepository
-import com.accord.hhtransfer.domain.repository.RefreshRatePreferencesRepository
-import com.accord.hhtransfer.domain.usecase.SaveRefreshRateUseCase
-import com.accord.hhtransfer.domain.usecase.LoadRefreshRateUseCase
-import com.accord.hhtransfer.presentation.tools.AntennaInfoViewModel
-import com.accord.hhtransfer.domain.usecase.ExportBatteryReportUseCase
-import com.accord.hhtransfer.domain.usecase.WatchBatteryReportUseCase
-import com.accord.hhtransfer.domain.repository.BatteryReportRepository
-import com.accord.hhtransfer.data.repository.SdkBatteryReportRepository
-import com.accord.hhtransfer.presentation.tools.BatteryReportViewModel
 import com.accord.hhtransfer.data.auth.LocalPasswordStore
 import com.accord.hhtransfer.data.auth.PasswordHasher
 import com.accord.hhtransfer.data.auth.Pbkdf2PasswordHasher
@@ -41,16 +15,22 @@ import com.accord.hhtransfer.data.repository.DeviceLinks
 import com.accord.hhtransfer.data.repository.FileLocalFileRepository
 import com.accord.hhtransfer.data.repository.FileLocalWorkspaceRepository
 import com.accord.hhtransfer.data.repository.FileTextFileRepository
+import com.accord.hhtransfer.data.repository.PreferencesRefreshRateRepository
 import com.accord.hhtransfer.data.repository.PreferencesSettingsRepository
 import com.accord.hhtransfer.data.repository.PreferencesToolPreferencesRepository
+import com.accord.hhtransfer.data.repository.SdkAntennaInfoRepository
 import com.accord.hhtransfer.data.repository.SdkAppInstallRepository
+import com.accord.hhtransfer.data.repository.SdkBatteryReportRepository
+import com.accord.hhtransfer.data.repository.SdkBistRepository
 import com.accord.hhtransfer.data.repository.SdkConnectionRepository
 import com.accord.hhtransfer.data.repository.SdkDeviceCommandRepository
+import com.accord.hhtransfer.data.repository.SdkDeviceControlsRepository
 import com.accord.hhtransfer.data.repository.SdkDeviceInfoRepository
 import com.accord.hhtransfer.data.repository.SdkFileTransferRepository
 import com.accord.hhtransfer.data.repository.SdkFirmwareUpdateRepository
 import com.accord.hhtransfer.data.repository.SdkOsUpdateRepository
 import com.accord.hhtransfer.data.repository.SdkRemoteFileRepository
+import com.accord.hhtransfer.data.repository.SdkScreenMirrorRepository
 import com.accord.hhtransfer.data.track.CachingTrackRepository
 import com.accord.hhtransfer.data.track.FileTrackRemover
 import com.accord.hhtransfer.data.track.FileTrackRepository
@@ -63,11 +43,16 @@ import com.accord.hhtransfer.domain.auth.RoleByPasswordAuthenticator
 import com.accord.hhtransfer.domain.auth.SessionManager
 import com.accord.hhtransfer.domain.logging.AppLogger
 import com.accord.hhtransfer.domain.model.SmartNavLayout
+import com.accord.hhtransfer.domain.repository.AntennaInfoRepository
 import com.accord.hhtransfer.domain.repository.AppInstallRepository
 import com.accord.hhtransfer.domain.repository.Authenticator
+import com.accord.hhtransfer.domain.repository.BatteryReportRepository
+import com.accord.hhtransfer.domain.repository.BistRepository
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.repository.DeviceCommandRepository
+import com.accord.hhtransfer.domain.repository.DeviceControlsRepository
 import com.accord.hhtransfer.domain.repository.DeviceInfoRepository
+import com.accord.hhtransfer.domain.repository.DeviceRestarter
 import com.accord.hhtransfer.domain.repository.FileTransferRepository
 import com.accord.hhtransfer.domain.repository.FirmwareUpdateRepository
 import com.accord.hhtransfer.domain.repository.LocalFileRepository
@@ -82,11 +67,14 @@ import com.accord.hhtransfer.domain.repository.OfflineMapRepository
 import com.accord.hhtransfer.domain.repository.OsUpdateRepository
 import com.accord.hhtransfer.domain.repository.PasswordVerifier
 import com.accord.hhtransfer.domain.repository.PasswordWriter
+import com.accord.hhtransfer.domain.repository.RefreshRatePreferencesRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import com.accord.hhtransfer.domain.repository.RemotePreviewRepository
+import com.accord.hhtransfer.domain.repository.ScreenMirrorRepository
 import com.accord.hhtransfer.domain.repository.SettingsRepository
 import com.accord.hhtransfer.domain.repository.SmartNavExtrasRepository
 import com.accord.hhtransfer.domain.repository.TextFileRepository
+import com.accord.hhtransfer.domain.repository.TextFileWriter
 import com.accord.hhtransfer.domain.repository.ToolPreferencesRepository
 import com.accord.hhtransfer.domain.repository.TrackFileRemover
 import com.accord.hhtransfer.domain.repository.TrackRepository
@@ -100,8 +88,10 @@ import com.accord.hhtransfer.domain.usecase.CopyNavigationFromDeviceUseCase
 import com.accord.hhtransfer.domain.usecase.CreateRemoteFolderUseCase
 import com.accord.hhtransfer.domain.usecase.DeleteWorkspaceTracksUseCase
 import com.accord.hhtransfer.domain.usecase.DisconnectDeviceUseCase
+import com.accord.hhtransfer.domain.usecase.ExportBatteryReportUseCase
 import com.accord.hhtransfer.domain.usecase.FetchDeviceDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
+import com.accord.hhtransfer.domain.usecase.GetDeviceControlsUseCase
 import com.accord.hhtransfer.domain.usecase.GetDeviceInfoUseCase
 import com.accord.hhtransfer.domain.usecase.ListDeviceScreenshotsUseCase
 import com.accord.hhtransfer.domain.usecase.ListDeviceTracksUseCase
@@ -110,11 +100,13 @@ import com.accord.hhtransfer.domain.usecase.ListWorkspaceTracksUseCase
 import com.accord.hhtransfer.domain.usecase.LoadDeviceNavigationUseCase
 import com.accord.hhtransfer.domain.usecase.LoadFilePreviewUseCase
 import com.accord.hhtransfer.domain.usecase.LoadPinnedToolsUseCase
+import com.accord.hhtransfer.domain.usecase.LoadRefreshRateUseCase
 import com.accord.hhtransfer.domain.usecase.LoadTrackUseCase
 import com.accord.hhtransfer.domain.usecase.ObserveConnectedDevicesUseCase
 import com.accord.hhtransfer.domain.usecase.ObserveUsbDevicesUseCase
 import com.accord.hhtransfer.domain.usecase.PasswordTargetsUseCase
 import com.accord.hhtransfer.domain.usecase.PlanTrackFetchUseCase
+import com.accord.hhtransfer.domain.usecase.PressMirrorKeyUseCase
 import com.accord.hhtransfer.domain.usecase.PullNavigationDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.PushHHTransferPackageUseCase
 import com.accord.hhtransfer.domain.usecase.PushNavigationDatabaseUseCase
@@ -122,8 +114,16 @@ import com.accord.hhtransfer.domain.usecase.PushSelectedNavigationUseCase
 import com.accord.hhtransfer.domain.usecase.ReadDeviceCredentialsUseCase
 import com.accord.hhtransfer.domain.usecase.RemoveStagedFileUseCase
 import com.accord.hhtransfer.domain.usecase.RenameRemoteFileUseCase
+import com.accord.hhtransfer.domain.usecase.RestartDeviceUseCase
+import com.accord.hhtransfer.domain.usecase.RunBistUseCase
 import com.accord.hhtransfer.domain.usecase.SaveDeviceDatabaseUseCase
+import com.accord.hhtransfer.domain.usecase.SaveRefreshRateUseCase
 import com.accord.hhtransfer.domain.usecase.SendDeviceIdUseCase
+import com.accord.hhtransfer.domain.usecase.SendMirrorPinchUseCase
+import com.accord.hhtransfer.domain.usecase.SendMirrorScrollUseCase
+import com.accord.hhtransfer.domain.usecase.SendMirrorTouchUseCase
+import com.accord.hhtransfer.domain.usecase.SetDeviceAppScreenUseCase
+import com.accord.hhtransfer.domain.usecase.SetDeviceControlUseCase
 import com.accord.hhtransfer.domain.usecase.SetToolPinnedUseCase
 import com.accord.hhtransfer.domain.usecase.SignInUseCase
 import com.accord.hhtransfer.domain.usecase.StageFilesUseCase
@@ -132,6 +132,9 @@ import com.accord.hhtransfer.domain.usecase.UpdateHHTransferOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOsOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.ValidateCredentialsUseCase
+import com.accord.hhtransfer.domain.usecase.WatchAntennaInfoUseCase
+import com.accord.hhtransfer.domain.usecase.WatchBatteryReportUseCase
+import com.accord.hhtransfer.domain.usecase.WatchScreenMirrorUseCase
 import com.accord.hhtransfer.mapgen.CommandMapGenerator
 import com.accord.hhtransfer.mapgen.FileMapToolsRepository
 import com.accord.hhtransfer.platform.DesktopFolderOpener
@@ -166,7 +169,12 @@ import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.settings.AppInfo
 import com.accord.hhtransfer.presentation.settings.SettingsViewModel
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
+import com.accord.hhtransfer.presentation.tools.AntennaInfoViewModel
+import com.accord.hhtransfer.presentation.tools.BatteryReportViewModel
+import com.accord.hhtransfer.presentation.tools.BistToolViewModel
 import com.accord.hhtransfer.presentation.tools.FlashStationViewModel
+import com.accord.hhtransfer.presentation.tools.OthersToolViewModel
+import com.accord.hhtransfer.presentation.tools.ScreenMirrorViewModel
 import com.accord.hhtransfer.presentation.tools.ScreenshotToolViewModel
 import com.accord.hhtransfer.presentation.tools.ToolsViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
@@ -274,6 +282,7 @@ private val repositoryModule = module {
     single<DeviceInfoRepository> { SdkDeviceInfoRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<BatteryReportRepository> { SdkBatteryReportRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<AntennaInfoRepository> { SdkAntennaInfoRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
+    single<ScreenMirrorRepository> { SdkScreenMirrorRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<BistRepository> { SdkBistRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<DeviceControlsRepository> { SdkDeviceControlsRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<FirmwareUpdateRepository> { SdkFirmwareUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
@@ -315,6 +324,11 @@ private val useCaseModule = module {
     factoryOf(::WatchBatteryReportUseCase)
     factoryOf(::WatchAntennaInfoUseCase)
     factoryOf(::RunBistUseCase)
+    factoryOf(::WatchScreenMirrorUseCase)
+    factoryOf(::SendMirrorTouchUseCase)
+    factoryOf(::SendMirrorPinchUseCase)
+    factoryOf(::SendMirrorScrollUseCase)
+    factoryOf(::PressMirrorKeyUseCase)
     factoryOf(::GetDeviceControlsUseCase)
     factoryOf(::SetDeviceControlUseCase)
     factoryOf(::LoadRefreshRateUseCase)
@@ -415,6 +429,7 @@ private val viewModelModule = module {
     single { AntennaInfoViewModel(get(), get(), get(), System::currentTimeMillis) }
     single { OthersToolViewModel(get(), get(), get(), get(), System::currentTimeMillis) }
     single { BistToolViewModel(get(), System::currentTimeMillis) }
+    single { ScreenMirrorViewModel(get(), get(), get(), get(), get(), System::currentTimeMillis) }
     single {
         val workspace = get<SettingsRepository>().load().workspacePath ?: DEFAULT_SMARTNAV_WORKSPACE
         SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get(), get(), get(), get())

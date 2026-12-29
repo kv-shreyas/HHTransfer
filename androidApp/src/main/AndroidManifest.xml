@@ -47,6 +47,17 @@
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
+    <!-- Held by the system user this app runs as: the desktop's Screen mirror copies the screen (secure
+         windows too) without asking, and plays the desktop's touches and button presses. -->
+    <uses-permission
+        android:name="android.permission.CAPTURE_VIDEO_OUTPUT"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.CAPTURE_SECURE_VIDEO_OUTPUT"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.INJECT_EVENTS"
+        tools:ignore="ProtectedPermissions" />
     <!-- Granted to platform-signed builds: restarts the device into an applied OS update (CMD_REBOOT). -->
     <uses-permission
         android:name="android.permission.REBOOT"

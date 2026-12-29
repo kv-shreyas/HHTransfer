@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav.tools
 
+import com.accord.hhtransfer.presentation.tools.ScreenMirrorViewModel
 import com.accord.hhtransfer.presentation.tools.BistToolViewModel
 import com.accord.hhtransfer.presentation.tools.OthersToolViewModel
 import com.accord.hhtransfer.presentation.tools.AntennaInfoViewModel
@@ -131,6 +132,7 @@ internal fun ToolsSummary() {
 internal fun ToolsPage(
     tools: ToolsViewModel,
     screenshots: ScreenshotToolViewModel,
+    mirror: ScreenMirrorViewModel,
     battery: BatteryReportViewModel,
     antenna: AntennaInfoViewModel,
     others: OthersToolViewModel,
@@ -175,6 +177,10 @@ internal fun ToolsPage(
             return@BoxWithConstraints
         }
 
+        if (ui.open == Tool.ScreenMirror) {
+            ScreenMirrorTool(state, viewModel, mirror, onBack = tools::close)
+            return@BoxWithConstraints
+        }
         if (ui.open == Tool.BatteryReport) {
             BatteryReportTool(state, viewModel, battery, formatter, onBack = tools::close)
             return@BoxWithConstraints

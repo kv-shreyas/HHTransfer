@@ -36,10 +36,13 @@ class DeviceLinks(
     // A call runs here rather than in the caller, so the caller can stop waiting for a stuck one.
     private val sdkCalls = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** Runs [block] while nothing else uses [deviceId]'s link, saying in the log when it had to wait. */
-    suspend fun <T> exclusive(deviceId: String, operation: String, block: suspend () -> T): T {
+    /**
+     * Runs [block] while nothing else uses [deviceId]'s link, saying in the log when it had to wait (unless
+     * [quiet]: an operation asked many times a second, such as the screen mirror's).
+     */
+    suspend fun <T> exclusive(deviceId: String, operation: String, quiet: Boolean = false, block: suspend () -> T): T {
         val lock = locks.computeIfAbsent(deviceId) { Mutex() }
-        if (lock.isLocked) {
+        if (lock.isLocked && !quiet) {
             logger.i(TAG, "[$deviceId] $operation waits for the device's link (another operation is using it)")
             val waitStarted = System.currentTimeMillis()
             return lock.withLock {

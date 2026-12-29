@@ -40,6 +40,7 @@ object AppCommandRegistry {
         put(AppCommandIds.CMD_SET_DEVICE_CONTROL, "CMD_SET_DEVICE_CONTROL")
         put(AppCommandIds.CMD_APP_SCREEN, "CMD_APP_SCREEN")
         put(AppCommandIds.CMD_RUN_BIST, "CMD_RUN_BIST")
+        put(AppCommandIds.CMD_SCREEN_MIRROR, "CMD_SCREEN_MIRROR")
     }
 
     /**
@@ -49,6 +50,9 @@ object AppCommandRegistry {
     fun nameFor(commandId: Byte): String =
         commandNames[commandId]
             ?: "UNKNOWN(0x${commandId.toInt().and(0xFF).toString(16).padStart(2, '0').uppercase()})"
+
+    /** Commands sent many times a second (the screen mirror's), which the logs leave out. */
+    fun isFrequent(commandId: Byte): Boolean = commandId == AppCommandIds.CMD_SCREEN_MIRROR
 
     /** Returns `true` if [commandId] is a known, registered command. */
     fun isKnown(commandId: Byte): Boolean = commandNames.containsKey(commandId)

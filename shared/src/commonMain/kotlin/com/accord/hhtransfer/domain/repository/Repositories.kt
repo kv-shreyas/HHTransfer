@@ -1,15 +1,14 @@
 package com.accord.hhtransfer.domain.repository
 
-import com.accord.hhtransfer.domain.model.BistReport
-import com.accord.hhtransfer.domain.model.DeviceControls
-import com.accord.hhtransfer.domain.model.DeviceControl
 import com.accord.hhtransfer.domain.model.AntennaInfo
-import com.accord.hhtransfer.domain.model.RefreshRate
-import com.accord.hhtransfer.domain.model.BatteryReport
 import com.accord.hhtransfer.domain.model.AppSettings
+import com.accord.hhtransfer.domain.model.BatteryReport
+import com.accord.hhtransfer.domain.model.BistReport
 import com.accord.hhtransfer.domain.model.CombineEstimate
 import com.accord.hhtransfer.domain.model.CombineLayer
 import com.accord.hhtransfer.domain.model.CombineProgress
+import com.accord.hhtransfer.domain.model.DeviceControl
+import com.accord.hhtransfer.domain.model.DeviceControls
 import com.accord.hhtransfer.domain.model.DeviceInfo
 import com.accord.hhtransfer.domain.model.FileEntry
 import com.accord.hhtransfer.domain.model.FirmwareOutcome
@@ -24,6 +23,10 @@ import com.accord.hhtransfer.domain.model.MapMetadata
 import com.accord.hhtransfer.domain.model.MapStyle
 import com.accord.hhtransfer.domain.model.MapTool
 import com.accord.hhtransfer.domain.model.MergeSummary
+import com.accord.hhtransfer.domain.model.MirrorKey
+import com.accord.hhtransfer.domain.model.MirrorPoint
+import com.accord.hhtransfer.domain.model.MirrorPoll
+import com.accord.hhtransfer.domain.model.MirrorTouchAction
 import com.accord.hhtransfer.domain.model.NavRoute
 import com.accord.hhtransfer.domain.model.NavigationData
 import com.accord.hhtransfer.domain.model.OfflineMap
@@ -35,6 +38,7 @@ import com.accord.hhtransfer.domain.model.OsUpdateProgress
 import com.accord.hhtransfer.domain.model.PreviewSize
 import com.accord.hhtransfer.domain.model.ProjectionZone
 import com.accord.hhtransfer.domain.model.RasterMapRequest
+import com.accord.hhtransfer.domain.model.RefreshRate
 import com.accord.hhtransfer.domain.model.RemoteFile
 import com.accord.hhtransfer.domain.model.RouteStop
 import com.accord.hhtransfer.domain.model.SavedTheme
@@ -299,6 +303,31 @@ interface BatteryReportRepository {
 /** A handheld's antenna: the Antenna section of SmartNav's Battery test. */
 interface AntennaInfoRepository {
     suspend fun antennaInfo(deviceId: String): Result<AntennaInfo>
+}
+
+/**
+ * A handheld's screen, mirrored live, and touches, pinches, scrolls and button presses played on it. The device stops
+ * mirroring by itself once it isn't asked for a while.
+ */
+interface ScreenMirrorRepository {
+    /** Starts mirroring at pictures of at most [maxSize] on their longest side; false if the device wouldn't. */
+    suspend fun start(deviceId: String, maxSize: Int): Result<Boolean>
+
+    /** The next picture after the [afterSeq]th, or what's happening instead. */
+    suspend fun poll(deviceId: String, afterSeq: Int): Result<MirrorPoll>
+
+    suspend fun stop(deviceId: String): Result<Unit>
+
+    /** One finger at [at]. */
+    suspend fun touch(deviceId: String, action: MirrorTouchAction, at: MirrorPoint): Result<Unit>
+
+    /** Two fingers, at [first] and [second]: a pinch to zoom. */
+    suspend fun pinch(deviceId: String, action: MirrorTouchAction, first: MirrorPoint, second: MirrorPoint): Result<Unit>
+
+    /** A mouse wheel turned over [at]: [horizontal] notches right, [vertical] notches up (negative the other way). */
+    suspend fun scroll(deviceId: String, at: MirrorPoint, horizontal: Float, vertical: Float): Result<Unit>
+
+    suspend fun press(deviceId: String, key: MirrorKey): Result<Unit>
 }
 
 /** A handheld's built-in self-test (BIST), as SmartNav's BIST screen runs it. */

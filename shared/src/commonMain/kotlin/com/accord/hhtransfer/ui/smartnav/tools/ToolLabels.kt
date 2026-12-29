@@ -1,5 +1,8 @@
 package com.accord.hhtransfer.ui.smartnav.tools
 
+import androidx.compose.material.icons.automirrored.outlined.ScreenShare
+import com.accord.hhtransfer.resources.tl_mirror_hint
+import com.accord.hhtransfer.resources.tl_mirror
 import androidx.compose.material.icons.outlined.HealthAndSafety
 import com.accord.hhtransfer.resources.tl_bist_hint
 import com.accord.hhtransfer.resources.tl_bist
@@ -57,6 +60,7 @@ internal val Tool.nameRes: StringResource
     get() = when (this) {
         Tool.Logs -> Res.string.tl_logs
         Tool.Screenshot -> Res.string.tl_screenshot
+        Tool.ScreenMirror -> Res.string.tl_mirror
         Tool.BatteryReport -> Res.string.tl_battery
         Tool.AntennaInfo -> Res.string.tl_antenna
         Tool.Others -> Res.string.tl_others
@@ -75,6 +79,7 @@ internal val Tool.hintRes: StringResource
     get() = when (this) {
         Tool.Logs -> Res.string.tl_logs_hint
         Tool.Screenshot -> Res.string.tl_screenshot_hint
+        Tool.ScreenMirror -> Res.string.tl_mirror_hint
         Tool.BatteryReport -> Res.string.tl_battery_hint
         Tool.AntennaInfo -> Res.string.tl_antenna_hint
         Tool.Others -> Res.string.tl_others_hint
@@ -92,6 +97,7 @@ internal val Tool.icon: ImageVector
     get() = when (this) {
         Tool.Logs -> Icons.AutoMirrored.Outlined.Article
         Tool.Screenshot -> Icons.Outlined.PhotoCamera
+        Tool.ScreenMirror -> Icons.AutoMirrored.Outlined.ScreenShare
         Tool.BatteryReport -> Icons.Outlined.BatteryStd
         Tool.AntennaInfo -> Icons.Outlined.SettingsInputAntenna
         Tool.Others -> Icons.Outlined.Tune

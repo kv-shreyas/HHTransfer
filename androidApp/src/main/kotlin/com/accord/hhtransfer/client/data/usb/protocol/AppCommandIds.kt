@@ -148,4 +148,11 @@ object AppCommandIds {
      * payload; reply [BistCommandCodec]. Takes up to about 10 s, while it listens to the GNSS receiver.
      */
     const val CMD_RUN_BIST: Byte = 0x20
+
+    /**
+     * The desktop's Screen mirror: starts and stops mirroring the screen, sends its pictures, and plays the
+     * desktop's touches and button presses. Request `[1: operation]…`; see [ScreenMirrorCommandCodec].
+     * Asked many times a second while mirroring, so it isn't logged per request ([AppCommandRegistry.isFrequent]).
+     */
+    const val CMD_SCREEN_MIRROR: Byte = 0x21
 }

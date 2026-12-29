@@ -31,6 +31,8 @@
     <string name="tl_logs_hint">Dev and GNSS logs from each device</string>
     <string name="tl_screenshot">Screenshot</string>
     <string name="tl_screenshot_hint">Fetch screenshots and save them</string>
+    <string name="tl_mirror">Screen mirror</string>
+    <string name="tl_mirror_hint">Live screen and control of each device</string>
     <string name="tl_battery">Battery report</string>
     <string name="tl_battery_hint">Live charge and health</string>
     <string name="tl_antenna">Antenna info</string>

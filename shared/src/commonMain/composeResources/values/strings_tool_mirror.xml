@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tools › Screen mirror: each ticked device's screen, live, and used from here -->
+    <string name="sm_subtitle">Live screen and control of each ticked device</string>
+    <string name="sm_note">Shows each device’s screen as it changes and lets you use it: click to tap, drag to swipe, turn the mouse wheel to scroll, hold Ctrl and turn the wheel to zoom (up to zoom in, down to zoom out), use the buttons under each screen for Back, Home, Recent apps and power, and the full screen button to show one device across the page. Mirroring stops when you leave this page.</string>
+    <string name="sm_reconnect">Reconnect</string>
+    <string name="sm_starting_body">Starting the mirror on %1$s…</string>
+    <string name="sm_starting">Starting</string>
+    <string name="sm_fps">%1$d fps</string>
+    <string name="sm_mirroring">Mirroring</string>
+    <string name="sm_failed">Couldn’t mirror</string>
+    <string name="sm_maximize">Full screen</string>
+    <string name="sm_restore">Exit full screen (Esc)</string>
+    <string name="sm_back">Back</string>
+    <string name="sm_home">Home</string>
+    <string name="sm_recents">Recent apps</string>
+    <string name="sm_power">Power</string>
+    <string name="sm_start_body">Tick devices under Target devices to mirror their screens.</string>
+    <string name="sm_no_devices">Connect a device to mirror its screen.</string>
+    <string name="sm_footer">screen is mirrored from each.</string>
+</resources>

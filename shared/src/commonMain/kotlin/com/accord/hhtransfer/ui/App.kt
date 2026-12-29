@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.ui
 
+import com.accord.hhtransfer.presentation.tools.ScreenMirrorViewModel
 import com.accord.hhtransfer.presentation.tools.BistToolViewModel
 import com.accord.hhtransfer.presentation.tools.OthersToolViewModel
 import com.accord.hhtransfer.presentation.tools.AntennaInfoViewModel
@@ -129,6 +130,7 @@ fun App(
     deviceCredentialsViewModel: DeviceCredentialsViewModel,
     toolsViewModel: ToolsViewModel,
     screenshotToolViewModel: ScreenshotToolViewModel,
+    screenMirrorViewModel: ScreenMirrorViewModel,
     batteryReportViewModel: BatteryReportViewModel,
     antennaInfoViewModel: AntennaInfoViewModel,
     othersToolViewModel: OthersToolViewModel,
@@ -318,6 +320,7 @@ fun App(
                                                 deviceCredentialsViewModel,
                                                 toolsViewModel,
                                                 screenshotToolViewModel,
+                                                screenMirrorViewModel,
                                                 batteryReportViewModel,
                                                 antennaInfoViewModel,
                                                 othersToolViewModel,

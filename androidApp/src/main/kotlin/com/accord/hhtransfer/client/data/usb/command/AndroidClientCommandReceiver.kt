@@ -99,7 +99,9 @@ class AndroidClientCommandReceiver @Inject constructor(
                 // Parse: extract commandId + slice payload ByteBuffer (zero-copy)
                 val command = CommandPayloadParser.parse(raw) ?: continue
                 val cmdName = AppCommandRegistry.nameFor(command.commandId)
-                logger.d(TAG, "Dispatching $cmdName (0x${command.commandId.toInt().and(0xFF).toString(16).padStart(2,'0').uppercase()})")
+                if (!AppCommandRegistry.isFrequent(command.commandId)) {
+                    logger.d(TAG, "Dispatching $cmdName (0x${command.commandId.toInt().and(0xFF).toString(16).padStart(2,'0').uppercase()})")
+                }
 
                 // Dispatch to the registered handler
                 val handler = registry.handlerFor(command.commandId)

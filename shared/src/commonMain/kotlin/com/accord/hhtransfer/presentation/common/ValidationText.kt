@@ -1,5 +1,7 @@
 package com.accord.hhtransfer.presentation.common
 
+import com.accord.hhtransfer.resources.input_device_mirror_not_started
+import com.accord.hhtransfer.resources.input_device_app_too_old_mirror
 import com.accord.hhtransfer.resources.input_device_app_too_old_bist
 import com.accord.hhtransfer.resources.input_device_app_screen_not_changed
 import com.accord.hhtransfer.resources.input_device_control_not_changed
@@ -154,6 +156,8 @@ fun ValidationProblem.toUiText(): UiText = when (this) {
     ValidationProblem.DeviceAppTooOldForBatteryReport -> uiText(Res.string.input_device_app_too_old_battery)
     ValidationProblem.DeviceAppTooOldForAntenna -> uiText(Res.string.input_device_app_too_old_antenna)
     ValidationProblem.DeviceAppTooOldForBist -> uiText(Res.string.input_device_app_too_old_bist)
+    ValidationProblem.DeviceAppTooOldForMirror -> uiText(Res.string.input_device_app_too_old_mirror)
+    ValidationProblem.DeviceMirrorNotStarted -> uiText(Res.string.input_device_mirror_not_started)
     ValidationProblem.DeviceAppTooOldForControls -> uiText(Res.string.input_device_app_too_old_controls)
     ValidationProblem.DeviceControlNotChanged -> uiText(Res.string.input_device_control_not_changed)
     ValidationProblem.DeviceAppScreenNotChanged -> uiText(Res.string.input_device_app_screen_not_changed)

@@ -69,6 +69,7 @@ fun main() {
                 deviceCredentialsViewModel = koin.get(),
                 toolsViewModel = koin.get(),
                 screenshotToolViewModel = koin.get(),
+                screenMirrorViewModel = koin.get(),
                 batteryReportViewModel = koin.get(),
                 antennaInfoViewModel = koin.get(),
                 othersToolViewModel = koin.get(),

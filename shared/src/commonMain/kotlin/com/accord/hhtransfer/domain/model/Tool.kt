@@ -4,6 +4,7 @@ package com.accord.hhtransfer.domain.model
 enum class Tool(val category: ToolCategory) {
     Logs(ToolCategory.Device),
     Screenshot(ToolCategory.Device),
+    ScreenMirror(ToolCategory.Device),
     BatteryReport(ToolCategory.Device),
     AntennaInfo(ToolCategory.Device),
     Others(ToolCategory.Device),

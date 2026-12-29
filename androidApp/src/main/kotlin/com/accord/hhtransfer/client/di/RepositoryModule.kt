@@ -1,5 +1,9 @@
 package com.accord.hhtransfer.client.di
 
+import com.accord.hhtransfer.client.domain.repo.ScreenInput
+import com.accord.hhtransfer.client.domain.repo.ScreenMirror
+import com.accord.hhtransfer.client.data.mirror.AndroidScreenInput
+import com.accord.hhtransfer.client.data.mirror.AndroidScreenMirror
 import com.accord.hhtransfer.client.domain.repo.BistReadings
 import com.accord.hhtransfer.client.data.bist.AndroidBistReadings
 import com.accord.hhtransfer.client.domain.repo.AppScreen
@@ -61,6 +65,12 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindBistReadings(impl: AndroidBistReadings): BistReadings
+
+    @Binds
+    abstract fun bindScreenMirror(impl: AndroidScreenMirror): ScreenMirror
+
+    @Binds
+    abstract fun bindScreenInput(impl: AndroidScreenInput): ScreenInput
 
     @Binds
     abstract fun bindKioskSwitch(impl: KioskHelper): KioskSwitch
