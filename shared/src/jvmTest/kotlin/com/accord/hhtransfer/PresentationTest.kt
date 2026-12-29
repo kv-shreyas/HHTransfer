@@ -205,6 +205,22 @@ class PresentationTest {
     }
 
     @Test
+    fun aFailedTransferIsRetriedAsANewOneAndOnlyAFailedOneCanBe() = runTest {
+        val fake = FakeTransfers()
+        val viewModel = transfers(fake)
+        viewModel.enqueue("a", send("one"))
+        viewModel.retry(0) // still running: nothing to retry
+        assertEquals(listOf("one"), fake.executed)
+        fake.gates.getValue("one").complete(Result.failure(HostError.OperationFailed("send")))
+        assertIs<TransferStatus.Failed>(viewModel.items.value.single().status)
+
+        viewModel.retry(0)
+        assertEquals(listOf("one", "one"), fake.executed)
+        // The failed line makes way for the new one, queued on the same device.
+        assertEquals(listOf(1L to "a"), viewModel.items.value.map { it.id to it.deviceId })
+    }
+
+    @Test
     fun cancellingARunningTransferCancelsOnlyItsDevice() = runTest {
         val fake = FakeTransfers()
         val viewModel = transfers(fake)

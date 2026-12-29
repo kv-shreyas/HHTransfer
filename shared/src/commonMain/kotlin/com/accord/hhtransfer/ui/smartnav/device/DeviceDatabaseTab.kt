@@ -1,7 +1,6 @@
 package com.accord.hhtransfer.ui.smartnav.device
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,9 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -30,7 +26,6 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,12 +34,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,6 +83,8 @@ import com.accord.hhtransfer.ui.smartnav.common.FormButtonStyle
 import com.accord.hhtransfer.ui.smartnav.common.Muted
 import com.accord.hhtransfer.ui.smartnav.common.Pill
 import com.accord.hhtransfer.ui.smartnav.common.PrimaryButton
+import com.accord.hhtransfer.ui.smartnav.common.SegmentOption
+import com.accord.hhtransfer.ui.smartnav.common.SegmentTrack
 import com.accord.hhtransfer.ui.smartnav.common.TextAction
 import com.accord.hhtransfer.ui.smartnav.navigation.SearchBox
 import com.accord.hhtransfer.ui.smartnav.navigation.color
@@ -197,12 +190,9 @@ private fun CategoryBar(state: DeviceDatabaseUiState, viewModel: DeviceDatabaseV
         verticalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp)).padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
+        SegmentTrack {
             DatabaseCategory.entries.forEach { category ->
-                CategoryOption(stringResource(category.title), state.count(category), category.icon, state.category == category) { viewModel.selectCategory(category) }
+                SegmentOption(stringResource(category.title), state.count(category), state.category == category, category.icon) { viewModel.selectCategory(category) }
             }
         }
         Spacer(Modifier.weight(1f))
@@ -217,27 +207,6 @@ private fun CategoryBar(state: DeviceDatabaseUiState, viewModel: DeviceDatabaseV
         if (state.category.canAdd) {
             FormButton(stringResource(state.category.addLabel), viewModel::newRecord, icon = Icons.Outlined.Add, enabled = !state.isBusy, height = 40.dp)
         }
-    }
-}
-
-/** One part of the category control: its name and count, white and raised while chosen. */
-@Composable
-private fun CategoryOption(title: String, count: Int, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(9.dp)
-    Row(
-        Modifier.height(34.dp)
-            .then(if (selected) Modifier.shadow(1.dp, shape).background(colors.surfaceContainerLowest, shape) else Modifier)
-            .clip(shape)
-            .selectable(selected, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val tint = if (selected) colors.onSurface else colors.onSurfaceVariant
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
-        Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tint)
-        Text(count.toString(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
     }
 }
 

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="transfer_transfers">Transfers</string>
-    <string name="transfer_files_sent_fetched_from_devices">Files sent to or fetched from the devices, by device.</string>
     <string name="transfer_active">%1$s active</string>
     <string name="transfer_done">%1$s done</string>
     <string name="transfer_clear_finished">Clear finished</string>
@@ -19,8 +18,27 @@
     <string name="transfer_sending">Sending</string>
     <string name="transfer_done_2">Done</string>
     <string name="transfer_failed">Failed</string>
-    <string name="transfer_waiting">Waiting</string>
     <string name="transfer_filter_all">All</string>
     <string name="transfer_filter_active">Active</string>
     <string name="transfer_filter_finished">Finished</string>
+    <!-- Transfers, as in the artboard: the toolbar, a card per device, and the devices with nothing yet. -->
+    <string name="tr_sending_count">%1$d sending</string>
+    <string name="tr_queued_count">%1$d queued</string>
+    <string name="tr_failed_count">%1$d failed</string>
+    <string name="tr_devices_all">Devices: All %1$d</string>
+    <string name="tr_devices_one">Devices: %1$s</string>
+    <string name="tr_all_devices">All devices</string>
+    <string name="tr_search">Search transfers</string>
+    <string name="tr_retry">Retry</string>
+    <string name="tr_id">ID %1$s</string>
+    <string name="tr_of">%1$s of %2$s</string>
+    <string name="tr_per_second">%1$s/s</string>
+    <string name="tr_waiting_for_device">waiting for the device</string>
+    <string name="tr_took">took %1$s</string>
+    <string name="tr_no_match">No transfers match “%1$s”.</string>
+    <plurals name="tr_more_devices">
+        <item quantity="one">%1$d more device</item>
+        <item quantity="other">%1$d more devices</item>
+    </plurals>
+    <string name="tr_idle_note">%1$s · nothing sent or fetched yet</string>
 </resources>

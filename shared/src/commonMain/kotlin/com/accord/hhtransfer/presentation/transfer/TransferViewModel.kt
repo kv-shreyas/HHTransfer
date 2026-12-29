@@ -78,6 +78,12 @@ class TransferViewModel(
         }
     }
 
+    /** Queues a failed transfer again, at the back of its device's queue. */
+    fun retry(id: Long) {
+        val item = _items.value.firstOrNull { it.id == id && it.status is TransferStatus.Failed } ?: return
+        enqueue(item.deviceId, item.request)
+    }
+
     fun clearFinished() = _items.update { items -> items.filterNot { it.status.isFinished } }
 
     private fun pickThenEnqueue(deviceId: String, pick: suspend () -> TransferRequest?) {

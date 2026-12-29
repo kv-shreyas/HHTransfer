@@ -123,6 +123,7 @@ import com.accord.hhtransfer.ui.smartnav.common.BandSummary
 import com.accord.hhtransfer.ui.smartnav.common.CellText
 import com.accord.hhtransfer.ui.smartnav.common.FormButton
 import com.accord.hhtransfer.ui.smartnav.common.FormButtonStyle
+import com.accord.hhtransfer.ui.smartnav.common.IconSquare
 import com.accord.hhtransfer.ui.smartnav.common.Pill
 import com.accord.hhtransfer.ui.smartnav.common.TableColumn
 import com.accord.hhtransfer.ui.smartnav.common.TableHeader
@@ -254,17 +255,6 @@ private fun StagingTile(workspacePath: String, onOpenSettings: () -> Unit, onRes
         }
         TooltipIconButton(Icons.Outlined.Refresh, stringResource(Res.string.smartnav_rescan), onRescan)
         FormButton(stringResource(Res.string.smartnav_change), onOpenSettings, height = 34.dp)
-    }
-}
-
-/** A grey rounded square with an [icon] in it, [size] dp across. */
-@Composable
-private fun IconSquare(icon: ImageVector, size: Int) {
-    Box(
-        Modifier.size(size.dp).background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape((size * 0.3f).dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size((size * 0.48f).dp))
     }
 }
 

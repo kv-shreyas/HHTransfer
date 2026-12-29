@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,6 +55,8 @@ import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.presentation.transfer.byDevice
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.accord.hhtransfer.presentation.updates.HHTransferUpdateViewModel
+import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.transfer_transfers
 import com.accord.hhtransfer.ui.auth.LocalSignedIn
 import com.accord.hhtransfer.ui.auth.LoginScreen
 import com.accord.hhtransfer.ui.auth.SignedIn
@@ -70,8 +73,11 @@ import com.accord.hhtransfer.ui.navigation.LocalPageActive
 import com.accord.hhtransfer.ui.navigation.handleBackInput
 import com.accord.hhtransfer.ui.settings.SettingsScreen
 import com.accord.hhtransfer.ui.smartnav.SmartNavScreen
+import com.accord.hhtransfer.ui.smartnav.common.SmartNavBand
 import com.accord.hhtransfer.ui.theme.HHTransferTheme
 import com.accord.hhtransfer.ui.transfer.TransferScreen
+import com.accord.hhtransfer.ui.transfer.TransfersSummary
+import org.jetbrains.compose.resources.stringResource
 
 /** How many earlier pages Back can return through. */
 private const val MAX_PAGE_HISTORY = 50
@@ -248,7 +254,15 @@ fun App(
                                                 formatter = formatter,
                                                 device = activeDevice,
                                             )
-                                            Destination.Transfers -> TransferScreen(transferViewModel, formatter, connection.devices)
+                                            // Under SmartNav's dark band, as its pages are: the breadcrumb leads back to SmartNav.
+                                            Destination.Transfers -> Column(Modifier.fillMaxSize()) {
+                                                SmartNavBand(
+                                                    stringResource(Res.string.transfer_transfers), smartNav, smartNavViewModel,
+                                                    onOpenOverview = { navigate(Destination.SmartNav) },
+                                                    onOpenSettings = { navigate(Destination.Settings) },
+                                                ) { TransfersSummary(transferViewModel) }
+                                                TransferScreen(transferViewModel, formatter, connection.devices, Modifier.weight(1f))
+                                            }
                                             //Destination.Commands -> CommandScreen(commandViewModel, device = activeDevice)
                                             Destination.SmartNav -> SmartNavScreen(
                                                 smartNavViewModel,
