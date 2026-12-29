@@ -4,8 +4,8 @@
     <string name="settings_cat_appearance_desc">How HHTransfer looks: light or dark, and the accent colour.</string>
     <string name="settings_cat_folders">Folders</string>
     <string name="settings_cat_folders_desc">Where Clone's staging files and this computer's own data are kept.</string>
-    <string name="settings_cat_phone_app">Phone app</string>
-    <string name="settings_cat_phone_app_desc">Keep the HHTransfer app on the phones up to date, with no taps on them.</string>
+    <string name="settings_cat_device_app">Device app</string>
+    <string name="settings_cat_device_app_desc">Keep the HHTransfer app on the devices up to date, with no taps on them.</string>
     <string name="settings_cat_account">Account</string>
     <string name="settings_cat_account_desc">Who is signed in, and changing passwords.</string>
     <string name="settings_cat_about">About</string>
@@ -18,7 +18,7 @@
     <string name="settings_summary_appearance">%1$s theme · %2$s</string>
     <string name="settings_summary_staging_ready">Staging ready</string>
     <string name="settings_summary_no_base">No base structure yet</string>
-    <string name="settings_summary_phone_app">Update on the Go</string>
+    <string name="settings_summary_device_app">Update on the Go</string>
     <string name="settings_summary_signed_in_as">Signed in as %1$s</string>
     <string name="settings_summary_not_signed_in">Not signed in</string>
     <string name="settings_summary_version">Version %1$s</string>
@@ -30,12 +30,12 @@
     <string name="settings_accent">Accent</string>
     <string name="settings_work_directory">Work directory</string>
     <string name="settings_work_directory_title">This computer's data</string>
-    <string name="settings_work_directory_desc">Database, track logs and data saved from phones.</string>
+    <string name="settings_work_directory_desc">Database, track logs and data saved from devices.</string>
     <string name="settings_work_directory_used_by">Used by Waypoints, Tracks, Device management</string>
     <string name="settings_work_directory_move_hint">Choosing another folder doesn't move anything: what is in the current one stays there.</string>
     <string name="settings_smartnav_staging">SmartNav staging</string>
     <string name="settings_staging_title">Staging folder for Clone</string>
-    <string name="settings_staging_desc">What Clone sends to the phones.</string>
+    <string name="settings_staging_desc">What Clone sends to the devices.</string>
     <string name="settings_base_ready">Base structure ready</string>
     <string name="settings_no_base">No base structure</string>
     <string name="settings_generate_base">Generate base structure</string>
@@ -44,7 +44,7 @@
     <string name="settings_version">Version</string>
     <string name="settings_exit_section">Exit</string>
     <string name="settings_exit_title">Exit HHTransfer</string>
-    <string name="settings_exit_desc">Disconnects every phone and closes the app.</string>
+    <string name="settings_exit_desc">Disconnects every device and closes the app.</string>
     <string name="settings_exit">Exit</string>
     <string name="settings_accent_content_description">%1$s accent</string>
 </resources>

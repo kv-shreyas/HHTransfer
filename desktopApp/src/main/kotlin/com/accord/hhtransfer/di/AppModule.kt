@@ -65,11 +65,11 @@ import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.ChangePasswordUseCase
 import com.accord.hhtransfer.domain.usecase.CompareRoutesUseCase
 import com.accord.hhtransfer.domain.usecase.CompareWaypointsUseCase
-import com.accord.hhtransfer.domain.usecase.ConnectPhoneUseCase
+import com.accord.hhtransfer.domain.usecase.ConnectDeviceUseCase
 import com.accord.hhtransfer.domain.usecase.CopyNavigationFromDeviceUseCase
 import com.accord.hhtransfer.domain.usecase.CreateRemoteFolderUseCase
 import com.accord.hhtransfer.domain.usecase.DeleteWorkspaceTracksUseCase
-import com.accord.hhtransfer.domain.usecase.DisconnectPhoneUseCase
+import com.accord.hhtransfer.domain.usecase.DisconnectDeviceUseCase
 import com.accord.hhtransfer.domain.usecase.FetchDeviceDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
 import com.accord.hhtransfer.domain.usecase.GetDeviceInfoUseCase
@@ -78,7 +78,7 @@ import com.accord.hhtransfer.domain.usecase.ListRemoteFilesUseCase
 import com.accord.hhtransfer.domain.usecase.ListWorkspaceTracksUseCase
 import com.accord.hhtransfer.domain.usecase.LoadDeviceNavigationUseCase
 import com.accord.hhtransfer.domain.usecase.LoadTrackUseCase
-import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedDevicesUseCase
 import com.accord.hhtransfer.domain.usecase.ObserveUsbDevicesUseCase
 import com.accord.hhtransfer.domain.usecase.PasswordTargetsUseCase
 import com.accord.hhtransfer.domain.usecase.PlanTrackFetchUseCase
@@ -155,7 +155,7 @@ import org.koin.dsl.module
 typealias HostSessions = DesktopUsbSessionManager<DesktopUsbSession, DesktopSessionState>
 
 private const val DEFAULT_REMOTE_PATH = SmartNavLayout.SDCARD_ROOT
-/** The SmartNav staging folder: only what Clone sends to the phones. */
+/** The SmartNav staging folder: only what Clone sends to the devices. */
 internal val DEFAULT_SMARTNAV_WORKSPACE = File(System.getProperty("user.home"), "Downloads/SmartNavStaging").path
 
 /** The work directory: this computer's database, fetched tracks, and what Device management saves here. */
@@ -167,11 +167,11 @@ internal val MAP_GENERATION = named("mapGeneration")
 /** Maps › Combine maps draws the maps it combines in a map viewer of its own, apart from Map preview's. */
 internal val MAP_COMBINE = named("mapCombine")
 
-// What Device management fetches from phones. Temporary storage of its own, outside the workspace, so
+// What Device management fetches from devices. Temporary storage of its own, outside the workspace, so
 // nothing fetched becomes This Computer's data unless saved there on purpose; it is emptied at start.
 private val DEVICE_DATA_CACHE = File(System.getProperty("java.io.tmpdir"), "hhtransfer-${System.getProperty("user.name")}/device-data").path
 
-// Where the Waypoints page reads phones' databases to show and compare them: apart from Device
+// Where the Waypoints page reads devices' databases to show and compare them: apart from Device
 // management's copies, which may hold edits not saved yet.
 /** Where a device's password files are fetched to be read; each device's copies are deleted straight after. */
 private val CREDENTIALS_CHECK_CACHE = File(System.getProperty("java.io.tmpdir"), "hhtransfer-${System.getProperty("user.name")}/credentials-check").path
@@ -205,7 +205,7 @@ private val usbModule = module {
 
 private val repositoryModule = module {
     single { SdkConnectionRepository(get()) } bind ConnectionRepository::class
-    // One per app: every repository below shares it, so each phone's link carries one operation at a time.
+    // One per app: every repository below shares it, so each device's link carries one operation at a time.
     single { DeviceLinks(get<SdkConnectionRepository>()::client, get<AppLogger>()) }
     single<RemoteFileRepository> { SdkRemoteFileRepository(get<DeviceLinks>()) }
     single<FileTransferRepository> { SdkFileTransferRepository(get<SdkConnectionRepository>()::client, get<DeviceLinks>()) }
@@ -267,10 +267,10 @@ private val useCaseModule = module {
     factoryOf(::FetchDeviceDatabaseUseCase)
     factoryOf(::GetDeviceInfoUseCase)
     factoryOf(::CalculateDeviceStorageUseCase)
-    factoryOf(::ObserveConnectedPhonesUseCase)
+    factoryOf(::ObserveConnectedDevicesUseCase)
     factoryOf(::ObserveUsbDevicesUseCase)
-    factoryOf(::ConnectPhoneUseCase)
-    factoryOf(::DisconnectPhoneUseCase)
+    factoryOf(::ConnectDeviceUseCase)
+    factoryOf(::DisconnectDeviceUseCase)
     factoryOf(::SaveDeviceDatabaseUseCase)
     factoryOf(::PullNavigationDatabaseUseCase)
     factoryOf(::PushSelectedNavigationUseCase)
@@ -324,7 +324,7 @@ private val viewModelModule = module {
     }
     single {
         HHTransferUpdateViewModel(
-            update = get(), installs = get(), picker = get(), observeConnectedPhones = get(), logger = get(), transfers = get<TransferViewModel>(),
+            update = get(), installs = get(), picker = get(), observeConnectedDevices = get(), logger = get(), transfers = get<TransferViewModel>(),
         )
     }
     single {
@@ -335,14 +335,14 @@ private val viewModelModule = module {
     }
     single {
         DeviceDatabaseViewModel(
-            navigation = get(), extras = get(), fetch = get(), save = get(), localFiles = get(), observeConnectedPhones = get(),
+            navigation = get(), extras = get(), fetch = get(), save = get(), localFiles = get(), observeConnectedDevices = get(),
             cacheRoot = DEVICE_DATA_CACHE, now = System::currentTimeMillis,
         )
     }
     single { DeviceFilesViewModel(get(), get(), get(), get<TransferViewModel>(), get(), get()) }
-    single { DeviceInfoViewModel(getDeviceInfo = get(), observeConnectedPhones = get()) }
-    single { DeviceStorageViewModel(calculateStorage = get(), observeConnectedPhones = get()) }
-    single { DeviceCredentialsViewModel(read = get(), observeConnectedPhones = get()) }
+    single { DeviceInfoViewModel(getDeviceInfo = get(), observeConnectedDevices = get()) }
+    single { DeviceStorageViewModel(calculateStorage = get(), observeConnectedDevices = get()) }
+    single { DeviceCredentialsViewModel(read = get(), observeConnectedDevices = get()) }
     single {
         val workspace = get<SettingsRepository>().load().workspacePath ?: DEFAULT_SMARTNAV_WORKSPACE
         SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get(), get(), get(), get())

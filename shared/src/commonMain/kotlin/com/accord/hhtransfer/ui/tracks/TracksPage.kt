@@ -511,7 +511,7 @@ private fun DeviceTrackRow(track: DeviceTrack, onComputer: Boolean, canFetch: Bo
     }
 }
 
-/** "Delete these?", naming each file; tracks fetched from a phone can be fetched again. */
+/** "Delete these?", naming each file; tracks fetched from a device can be fetched again. */
 @Composable
 private fun DeleteDialog(files: List<TrackFile>, formatter: DisplayFormatter, onResult: (Boolean) -> Unit) {
     ConfirmDialog(

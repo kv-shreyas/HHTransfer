@@ -11,7 +11,7 @@ import kotlin.math.sqrt
 object TrackLayout {
     const val EXTENSION = "atf"
 
-    /** SmartNav's folder for track logs, on the phone and in the workspace alike. */
+    /** SmartNav's folder for track logs, on the device and in the workspace alike. */
     const val FOLDER = "tracks"
 
     const val REMOTE_PATH = "${SmartNavLayout.APP_ROOT}/$FOLDER"
@@ -19,10 +19,10 @@ object TrackLayout {
     fun isTrack(fileName: String): Boolean = fileName.endsWith(".$EXTENSION", ignoreCase = true)
 
     /**
-     * The folder under `tracks` in the workspace that [phone]'s logs are fetched into, one per device,
+     * The folder under `tracks` in the workspace that [device]'s logs are fetched into, one per device,
      * so logs with the same name from different devices don't overwrite each other.
      */
-    fun deviceFolder(phone: UsbDevice): String = phone.label.replace(Regex("[^A-Za-z0-9._-]+"), "_").trim('_').ifEmpty { phone.id }
+    fun deviceFolder(device: UsbDevice): String = device.label.replace(Regex("[^A-Za-z0-9._-]+"), "_").trim('_').ifEmpty { device.id }
 
     /**
      * Whether [track] from the device whose folder is [deviceFolder] is already among [workspace]'s

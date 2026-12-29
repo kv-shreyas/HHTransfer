@@ -49,7 +49,7 @@ import org.jetbrains.compose.resources.DrawableResource
 
 /**
  * SmartNav's own icon for each waypoint symbol (SubCategory.kt), copied from its drawables into
- * composeResources/drawable as symbol_*.xml, so the desktop shows what the phone shows.
+ * composeResources/drawable as symbol_*.xml, so the desktop shows what the device shows.
  */
 internal fun symbolIcon(subCategory: String?): DrawableResource? = when (subCategory) {
     "Building00" -> Res.drawable.symbol_ic_home_icon

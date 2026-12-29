@@ -69,7 +69,7 @@
     <string name="flash_step_success">Done</string>
     <string name="flash_step_failed">Failed</string>
     <string name="flash_os_starting">Starting the OS update</string>
-    <string name="flash_os_restarting">Restarting the phone into the new OS</string>
+    <string name="flash_os_restarting">Restarting the device into the new OS</string>
     <!-- MapStep -->
     <string name="map_step_join">Join the images</string>
     <string name="map_step_tiles">Make the tiles</string>

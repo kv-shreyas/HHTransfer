@@ -45,10 +45,6 @@
         <item quantity="one">%1$s password</item>
         <item quantity="other">%1$s passwords</item>
     </plurals>
-    <plurals name="count_phone">
-        <item quantity="one">%1$s phone</item>
-        <item quantity="other">%1$s phones</item>
-    </plurals>
     <plurals name="count_point">
         <item quantity="one">%1$s point</item>
         <item quantity="other">%1$s points</item>

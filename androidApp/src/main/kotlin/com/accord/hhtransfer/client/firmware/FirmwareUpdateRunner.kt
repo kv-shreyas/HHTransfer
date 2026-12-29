@@ -74,7 +74,7 @@ class FirmwareUpdateRunner @Inject constructor(
     private suspend fun runLocked(path: String, onProgress: (FirmwareUpgradeStep, Int) -> Unit): FirmwareRunResult {
         fun rejected(message: String) = FirmwareRunResult(FirmwareRunResult.Outcome.REJECTED, message)
 
-        if (!channel.isAvailable) return rejected("This phone has no SmartNav receiver service, so its firmware can't be updated.")
+        if (!channel.isAvailable) return rejected("This device has no SmartNav receiver service, so its firmware can't be updated.")
         val battery = batteryPercent()
         logger.i(TAG, "[1/6] Pre-checks: receiver service available, battery=${battery?.let { "$it%" } ?: "unknown"} (min $MIN_BATTERY_PERCENT%)")
         battery?.takeIf { it < MIN_BATTERY_PERCENT }?.let {

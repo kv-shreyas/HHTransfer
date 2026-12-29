@@ -48,7 +48,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 interface ConnectionRepository {
-    /** Every phone on USB, with its own connection state. */
+    /** Every device on USB, with its own connection state. */
     val devices: StateFlow<List<UsbDevice>>
     suspend fun connect(deviceId: String): Result<Unit>
     suspend fun disconnect(deviceId: String)
@@ -248,7 +248,7 @@ interface NavigationDataRepository {
      */
     suspend fun importDatabase(sourcePath: String, dbPath: String, deleteSource: Boolean = false): Result<Unit>
 
-    /** A checked, compacted copy of [dbPath] with no side files, ready to send to a phone. */
+    /** A checked, compacted copy of [dbPath] with no side files, ready to send to a device. */
     suspend fun prepareForDevice(dbPath: String): Result<String>
 
     /**
@@ -260,8 +260,8 @@ interface NavigationDataRepository {
 }
 
 /**
- * Asks the HHTransfer app on a phone about installed apps, and to install one from an APK
- * already sent to it, with no prompt on the phone.
+ * Asks the HHTransfer app on a device about installed apps, and to install one from an APK
+ * already sent to it, with no prompt on the device.
  */
 interface AppInstallRepository {
     suspend fun installedApp(deviceId: String, packageName: String): Result<InstalledApp>
@@ -269,17 +269,17 @@ interface AppInstallRepository {
     suspend fun install(deviceId: String, apkPath: String, packageName: String): Result<InstallOutcome>
 }
 
-/** Asks the HHTransfer app on a phone for the handheld's details: versions, serial and battery. */
+/** Asks the HHTransfer app on a device for the handheld's details: versions, serial and battery. */
 interface DeviceInfoRepository {
     suspend fun deviceInfo(deviceId: String): Result<DeviceInfo>
 }
 
 /**
- * Asks the HHTransfer app on a phone to update the GNSS receiver firmware from a file already
- * sent to it, using SmartNav's own firmware protocol, with no taps on the phone.
+ * Asks the HHTransfer app on a device to update the GNSS receiver firmware from a file already
+ * sent to it, using SmartNav's own firmware protocol, with no taps on the device.
  */
 interface FirmwareUpdateRepository {
-    /** [onProgress] is called as the phone reports each step and percentage, when its transfer app can. */
+    /** [onProgress] is called as the device reports each step and percentage, when its transfer app can. */
     suspend fun updateFirmware(deviceId: String, firmwarePath: String, onProgress: (FirmwareProgress) -> Unit = {}): Result<FirmwareOutcome>
 }
 
@@ -328,8 +328,8 @@ interface LocalFileRepository {
 }
 
 /**
- * Asks the HHTransfer app on a phone to apply an A/B OS update with Android's update_engine
- * (SmartNav's OsUpdateManager, run by the transfer app), with no taps on the phone.
+ * Asks the HHTransfer app on a device to apply an A/B OS update with Android's update_engine
+ * (SmartNav's OsUpdateManager, run by the transfer app), with no taps on the device.
  */
 interface OsUpdateRepository {
     suspend fun check(deviceId: String): Result<OsUpdateCheck>
@@ -337,6 +337,6 @@ interface OsUpdateRepository {
     /** Applies the payload already sent to [directory] and follows it; [onProgress] gets each stage and percentage. */
     suspend fun apply(deviceId: String, directory: String, onProgress: (OsUpdateProgress) -> Unit = {}): Result<OsUpdateOutcome>
 
-    /** Restarts the phone, so it boots into the applied update. The phone disconnects. */
+    /** Restarts the device, so it boots into the applied update. The device disconnects. */
     suspend fun restart(deviceId: String): Result<Unit>
 }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="command_no_device_connected">No device connected</string>
-    <string name="command_select_phone_sidebar_choose_connect">Select a phone in the sidebar and choose Connect to send commands.</string>
+    <string name="command_select_device_sidebar_choose_connect">Select a device in the sidebar and choose Connect to send commands.</string>
     <string name="command_commands">Commands</string>
     <string name="command_send_device_id_your_own">Send a device ID or your own command to the client app on %1$s.</string>
     <string name="command_device_id">Device ID</string>

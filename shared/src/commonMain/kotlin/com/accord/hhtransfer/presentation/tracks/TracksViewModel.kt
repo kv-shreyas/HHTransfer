@@ -39,7 +39,7 @@ import org.jetbrains.compose.resources.getString
 /**
  * View and replay SmartNav track logs, as SmartNav does: switch tracks on to see them, and replay one
  * at its recorded pace or faster, with pause and seek. Tracks come from the workspace (fetched from the
- * phones into it) or from anywhere on disk.
+ * devices into it) or from anywhere on disk.
  */
 class TracksViewModel(
     private val listTracks: ListWorkspaceTracksUseCase,
@@ -78,43 +78,43 @@ class TracksViewModel(
         }
     }
 
-    /** Copies the track logs from [phones] into the workspace; the list refreshes once they are in. */
-    fun fetchFromPhones(phones: List<UsbDevice>) {
+    /** Copies the track logs from [devices] into the workspace; the list refreshes once they are in. */
+    fun fetchFromDevices(devices: List<UsbDevice>) {
         val path = workspacePath ?: return
-        if (phones.isEmpty() || _state.value.fetch is TrackFetchState.Running) return
-        startFetch(planFetch(path, phones))
+        if (devices.isEmpty() || _state.value.fetch is TrackFetchState.Running) return
+        startFetch(planFetch(path, devices))
     }
 
     // ---- Devices
 
     /**
-     * Lists the tracks on each of [phones] not listed yet (or that failed), so their tabs can say how
+     * Lists the tracks on each of [devices] not listed yet (or that failed), so their tabs can say how
      * many are new; devices no longer connected are forgotten.
      */
-    fun listDevices(phones: List<UsbDevice>) {
-        val ids = phones.map { it.id }.toSet()
+    fun listDevices(devices: List<UsbDevice>) {
+        val ids = devices.map { it.id }.toSet()
         _state.update { state ->
             state.copy(
                 deviceTracks = state.deviceTracks.filterKeys(ids::contains),
                 source = state.source?.takeIf { it in ids },
             )
         }
-        phones.filter { _state.value.deviceTracks[it.id].let { s -> s == null || s is DeviceTracksState.Failed } }.forEach(::listDevice)
+        devices.filter { _state.value.deviceTracks[it.id].let { s -> s == null || s is DeviceTracksState.Failed } }.forEach(::listDevice)
     }
 
-    /** Lists [phone]'s tracks again. */
-    fun listDevice(phone: UsbDevice) {
-        if (_state.value.deviceTracks[phone.id] == DeviceTracksState.Listing) return
-        _state.update { it.copy(deviceTracks = it.deviceTracks + (phone.id to DeviceTracksState.Listing)) }
+    /** Lists [device]'s tracks again. */
+    fun listDevice(device: UsbDevice) {
+        if (_state.value.deviceTracks[device.id] == DeviceTracksState.Listing) return
+        _state.update { it.copy(deviceTracks = it.deviceTracks + (device.id to DeviceTracksState.Listing)) }
         viewModelScope.launch {
-            val result = listDeviceTracks(phone.id)
+            val result = listDeviceTracks(device.id)
             _state.update { state ->
-                if (phone.id !in state.deviceTracks) return@update state // disconnected meanwhile
+                if (device.id !in state.deviceTracks) return@update state // disconnected meanwhile
                 val listed = result.fold(
-                    onSuccess = { DeviceTracksState.Listed(TrackLayout.deviceFolder(phone), it) },
+                    onSuccess = { DeviceTracksState.Listed(TrackLayout.deviceFolder(device), it) },
                     onFailure = { DeviceTracksState.Failed(it.toUiText()) },
                 )
-                state.copy(deviceTracks = state.deviceTracks + (phone.id to listed))
+                state.copy(deviceTracks = state.deviceTracks + (device.id to listed))
             }
         }
     }
@@ -122,22 +122,22 @@ class TracksViewModel(
     /** Shows this computer's tracks (null) or [deviceId]'s. */
     fun showSource(deviceId: String?) = _state.update { it.copy(source = deviceId) }
 
-    /** Copies just [tracks] from [phone] into its folder here; the list refreshes once they are in. */
-    fun fetchTracks(phone: UsbDevice, tracks: List<DeviceTrack>) {
+    /** Copies just [tracks] from [device] into its folder here; the list refreshes once they are in. */
+    fun fetchTracks(device: UsbDevice, tracks: List<DeviceTrack>) {
         val path = workspacePath ?: return
         if (tracks.isEmpty() || _state.value.fetch is TrackFetchState.Running) return
-        startFetch(planFetch.tracks(path, phone, tracks))
+        startFetch(planFetch.tracks(path, device, tracks))
     }
 
     /**
-     * The tracks on [phones] that are not on this computer yet; a device not listed yet has its whole
+     * The tracks on [devices] that are not on this computer yet; a device not listed yet has its whole
      * `tracks` folder copied, as before.
      */
-    fun fetchNewFrom(phones: List<UsbDevice>) {
+    fun fetchNewFrom(devices: List<UsbDevice>) {
         val path = workspacePath ?: return
-        if (phones.isEmpty() || _state.value.fetch is TrackFetchState.Running) return
+        if (devices.isEmpty() || _state.value.fetch is TrackFetchState.Running) return
         val state = _state.value
-        val (listed, unlisted) = phones.partition { state.deviceTracks[it.id] is DeviceTracksState.Listed }
+        val (listed, unlisted) = devices.partition { state.deviceTracks[it.id] is DeviceTracksState.Listed }
         val requests = listed.flatMap { planFetch.tracks(path, it, state.newOn(it.id)) } + planFetch(path, unlisted)
         if (requests.isNotEmpty()) startFetch(requests)
     }

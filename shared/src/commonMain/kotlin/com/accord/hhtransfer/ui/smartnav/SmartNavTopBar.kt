@@ -53,7 +53,7 @@ import com.accord.hhtransfer.resources.common_clear
 import com.accord.hhtransfer.resources.common_select_all
 import com.accord.hhtransfer.resources.common_x_of_y
 import com.accord.hhtransfer.resources.smartnav_no_devices
-import com.accord.hhtransfer.resources.smartnav_no_phones_connected
+import com.accord.hhtransfer.resources.smartnav_no_devices_connected
 import com.accord.hhtransfer.resources.smartnav_none_selected
 import com.accord.hhtransfer.resources.smartnav_send_to
 import com.accord.hhtransfer.resources.smartnav_targeted_count
@@ -67,8 +67,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The bar over every SmartNav page. One row: the breadcrumb on the left, the target count (on pages
- * without the "Send to" row) and Transfers on the right. Pages that send to phones add a slim
- * "Send to" row of phone chips under it.
+ * without the "Send to" row) and Transfers on the right. Pages that send to devices add a slim
+ * "Send to" row of device chips under it.
  */
 @Composable
 internal fun TopBar(
@@ -81,7 +81,7 @@ internal fun TopBar(
     onTickAll: () -> Unit,
     onUntickAll: () -> Unit,
 ) {
-    // The Overview has the phone list in its banner; Device management picks a phone of its own.
+    // The Overview has the device list in its banner; Device management picks a device of its own.
     val showTargets = page != SmartNavPage.Overview && page != SmartNavPage.DeviceManagement
     // A light, slightly see-through bar that lets the canvas's tint through, with a soft shadow under
     // it instead of a hard rule, so the page reads as scrolling beneath it.
@@ -140,7 +140,7 @@ private fun Breadcrumb(page: SmartNavPage, onOpen: (SmartNavPage) -> Unit, modif
     }
 }
 
-/** A read-only status in a tinted pill, e.g. how many phones are targeted. */
+/** A read-only status in a tinted pill, e.g. how many devices are targeted. */
 @Composable
 private fun StatusChip(icon: ImageVector, text: String, tone: Tone) {
     Row(
@@ -185,10 +185,10 @@ private fun TransfersButton(active: Int, onClick: () -> Unit) {
 }
 
 /**
- * The phones every send, push and fetch on this page goes to, to tick and untick without going back
- * to the Overview: "Send to", a count, a chip per phone, and Select all. Phones are named by where they
+ * The devices every send, push and fetch on this page goes to, to tick and untick without going back
+ * to the Overview: "Send to", a count, a chip per device, and Select all. Devices are named by where they
  * are plugged in (bus and port), which tells identical handhelds apart. Changing targets affects what
- * is started next; transfers already queued carry on to the phones they were started for.
+ * is started next; transfers already queued carry on to the devices they were started for.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -210,7 +210,7 @@ private fun TargetStrip(state: SmartNavUiState, onToggle: (String) -> Unit, onTi
         StatusChip(
             if (none) Icons.Outlined.WarningAmber else Icons.Outlined.PhoneAndroid,
             when {
-                devices.isEmpty() -> stringResource(Res.string.smartnav_no_phones_connected)
+                devices.isEmpty() -> stringResource(Res.string.smartnav_no_devices_connected)
                 none -> stringResource(Res.string.smartnav_none_selected)
                 else -> stringResource(Res.string.common_x_of_y, count, devices.size)
             },
@@ -237,7 +237,7 @@ private fun TargetStrip(state: SmartNavUiState, onToggle: (String) -> Unit, onTi
     }
 }
 
-/** One phone, by bus and port: tinted in the accent with a tick when it is a target, outlined when not. */
+/** One device, by bus and port: tinted in the accent with a tick when it is a target, outlined when not. */
 @Composable
 private fun TargetChip(name: String, ticked: Boolean, onToggle: () -> Unit) {
     val shape = MaterialTheme.shapes.small

@@ -122,7 +122,7 @@ class MapStyle(val name: String, val xml: ByteArray)
 /**
  * A theme saved in this computer's theme library, made for the vector map [mapName] (`India_latest`
  * for `India_latest.map`). [onHandhelds] is true when it is the theme staged next to that map, so the
- * next Clone sends it to the phones.
+ * next Clone sends it to the devices.
  */
 data class SavedTheme(val name: String, val mapName: String, val path: String, val onHandhelds: Boolean = false)
 

@@ -41,8 +41,8 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
 /**
- * "On the Go" updates: the SmartNav app, or the GNSS receiver firmware, on every ticked phone at
- * once, done by the HHTransfer app with no taps on the phones. Each phone has its own USB
+ * "On the Go" updates: the SmartNav app, or the GNSS receiver firmware, on every ticked device at
+ * once, done by the HHTransfer app with no taps on the devices. Each device has its own USB
  * link, so they run side by side, and each reports its own result.
  */
 class AppUpdateViewModel(
@@ -54,31 +54,31 @@ class AppUpdateViewModel(
     private val updateOs: UpdateOsOnTheGoUseCase? = null,
     private val osUpdates: OsUpdateRepository? = null,
     private val workspace: LocalWorkspaceRepository? = null,
-    /** The Transfers screen's queue, to tell when a phone is busy; null leaves the check out. */
+    /** The Transfers screen's queue, to tell when a device is busy; null leaves the check out. */
     private val transfers: TransferScheduler? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AppUpdateUiState())
     val state: StateFlow<AppUpdateUiState> = _state.asStateFlow()
 
-    /** Asks each phone which SmartNav it has. */
+    /** Asks each device which SmartNav it has. */
     fun checkVersions(devices: List<UsbDevice>) {
         val idle = devices.filterNot { _state.value.progressOf(it.id).isBusy }
         if (idle.isEmpty()) return
-        logger.i(TAG, "Checking SmartNav version on ${idle.size} phone(s): ${idle.ids()}")
+        logger.i(TAG, "Checking SmartNav version on ${idle.size} device(s): ${idle.ids()}")
         viewModelScope.launch {
-            setApp(idle, PhoneUpdate.ReadingVersion)
+            setApp(idle, DeviceUpdate.ReadingVersion)
             coroutineScope {
                 idle.map { device ->
                     async {
                         installs.installedApp(device.id, AppUpdateTarget.SMARTNAV_PACKAGE).fold(
                             onSuccess = { app ->
                                 logger.i(TAG, "[${device.id}] SmartNav " + if (app.installed) "${app.versionName} (${app.versionCode})" else "not installed")
-                                _state.update { it.copy(installed = it.installed + (device.id to app), progress = it.progress + (device.id to PhoneUpdate.Idle)) }
+                                _state.update { it.copy(installed = it.installed + (device.id to app), progress = it.progress + (device.id to DeviceUpdate.Idle)) }
                             },
                             onFailure = { error ->
                                 logger.w(TAG, "[${device.id}] Version check failed: ${error.message}", error)
-                                setApp(listOf(device), PhoneUpdate.Failed(error.toUiText(Res.string.update_couldnt_ask)))
+                                setApp(listOf(device), DeviceUpdate.Failed(error.toUiText(Res.string.update_couldnt_ask)))
                             },
                         )
                     }
@@ -87,22 +87,22 @@ class AppUpdateViewModel(
         }
     }
 
-    /** Asks each phone which OS it runs and whether the transfer app can reach Android's OS updater. */
+    /** Asks each device which OS it runs and whether the transfer app can reach Android's OS updater. */
     fun checkOs(devices: List<UsbDevice>) {
         val repository = osUpdates ?: return
         val idle = devices.filterNot { _state.value.osProgressOf(it.id).isBusy }
         if (idle.isEmpty()) return
         viewModelScope.launch {
-            setOs(idle, PhoneUpdate.ReadingVersion)
+            setOs(idle, DeviceUpdate.ReadingVersion)
             coroutineScope {
                 idle.map { device ->
                     async {
                         repository.check(device.id).fold(
                             onSuccess = { check ->
                                 logger.i(TAG, "[${device.id}] OS ${check.osVersion}; update_engine reachable=${check.reachable}")
-                                _state.update { it.copy(osChecks = it.osChecks + (device.id to check), osProgress = it.osProgress + (device.id to PhoneUpdate.Idle)) }
+                                _state.update { it.copy(osChecks = it.osChecks + (device.id to check), osProgress = it.osProgress + (device.id to DeviceUpdate.Idle)) }
                             },
-                            onFailure = { error -> setOs(listOf(device), PhoneUpdate.Failed(error.toUiText(Res.string.update_couldnt_ask))) },
+                            onFailure = { error -> setOs(listOf(device), DeviceUpdate.Failed(error.toUiText(Res.string.update_couldnt_ask))) },
                         )
                     }
                 }.awaitAll()
@@ -194,7 +194,7 @@ class AppUpdateViewModel(
             logger.w(TAG, "$kind update for ${devices.ids()} ignored: another update is still running")
             return
         }
-        // An update mustn't share a phone's link with a transfer (SmartNav restarts, the receiver is
+        // An update mustn't share a device's link with a transfer (SmartNav restarts, the receiver is
         // flashed, update_engine writes the OS), so it isn't offered while one runs.
         val busy = devices.filter { device -> transfers?.items?.value.orEmpty().any { it.deviceId == device.id && !it.status.isFinished } }
         if (busy.isNotEmpty()) {
@@ -215,7 +215,7 @@ class AppUpdateViewModel(
             logger.i(TAG, "${pending.kind} update cancelled by the user")
             return
         }
-        logger.i(TAG, "${pending.kind} update confirmed: ${pending.filePath} on ${pending.devices.size} phone(s) ${pending.devices.ids()}")
+        logger.i(TAG, "${pending.kind} update confirmed: ${pending.filePath} on ${pending.devices.size} device(s) ${pending.devices.ids()}")
         when (pending.kind) {
             UpdateKind.App -> runApp(pending.devices, pending.filePath)
             UpdateKind.Firmware -> runFirmware(pending.devices, pending.filePath)
@@ -223,43 +223,43 @@ class AppUpdateViewModel(
         }
     }
 
-    private fun runApp(devices: List<UsbDevice>, apkPath: String) = onEachPhone(UpdateKind.App, devices) { device ->
-        updateApp(device.id, apkPath) { setApp(listOf(device), it.toPhoneUpdate()) }
+    private fun runApp(devices: List<UsbDevice>, apkPath: String) = onEachDevice(UpdateKind.App, devices) { device ->
+        updateApp(device.id, apkPath) { setApp(listOf(device), it.toDeviceUpdate()) }
             .onSuccess { outcome ->
                 _state.update { it.copy(installed = it.installed + (device.id to outcome.app)) }
-                setApp(listOf(device), PhoneUpdate.Updated(outcome.app.versionName))
+                setApp(listOf(device), DeviceUpdate.Updated(outcome.app.versionName))
             }
             .onFailure { error ->
                 val at = _state.value.progressOf(device.id).stage ?: UpdateStage.Check
-                setApp(listOf(device), PhoneUpdate.Failed(error.toUiText(Res.string.update_failed), at))
+                setApp(listOf(device), DeviceUpdate.Failed(error.toUiText(Res.string.update_failed), at))
             }
     }
 
-    private fun runFirmware(devices: List<UsbDevice>, firmwarePath: String) = onEachPhone(UpdateKind.Firmware, devices) { device ->
-        updateFirmware(device.id, firmwarePath) { setFirmware(listOf(device), it.toPhoneUpdate()) }
-            .onSuccess { outcome -> setFirmware(listOf(device), PhoneUpdate.Updated(outcome.firmwareVersion)) }
+    private fun runFirmware(devices: List<UsbDevice>, firmwarePath: String) = onEachDevice(UpdateKind.Firmware, devices) { device ->
+        updateFirmware(device.id, firmwarePath) { setFirmware(listOf(device), it.toDeviceUpdate()) }
+            .onSuccess { outcome -> setFirmware(listOf(device), DeviceUpdate.Updated(outcome.firmwareVersion)) }
             .onFailure { error ->
                 val at = _state.value.firmwareProgressOf(device.id).stage ?: UpdateStage.Check
-                setFirmware(listOf(device), PhoneUpdate.Failed(error.toUiText(Res.string.update_firmware_failed), at))
+                setFirmware(listOf(device), DeviceUpdate.Failed(error.toUiText(Res.string.update_firmware_failed), at))
             }
     }
 
     private fun runOs(devices: List<UsbDevice>, payloadPath: String) {
         val update = updateOs ?: return
         val restart = _state.value.restartWhenDone
-        onEachPhone(UpdateKind.Os, devices) { device ->
-            update(device.id, payloadPath, restart) { setOs(listOf(device), it.toPhoneUpdate()) }
+        onEachDevice(UpdateKind.Os, devices) { device ->
+            update(device.id, payloadPath, restart) { setOs(listOf(device), it.toDeviceUpdate()) }
                 .onSuccess { outcome ->
-                    setOs(listOf(device), PhoneUpdate.Updated("", uiText(if (outcome.restarted) Res.string.update_os_new_restarting else Res.string.update_os_new_restart_to_finish)))
+                    setOs(listOf(device), DeviceUpdate.Updated("", uiText(if (outcome.restarted) Res.string.update_os_new_restarting else Res.string.update_os_new_restart_to_finish)))
                 }
                 .onFailure { error ->
                     val at = _state.value.osProgressOf(device.id).stage ?: UpdateStage.Check
-                    setOs(listOf(device), PhoneUpdate.Failed(error.toUiText(Res.string.update_os_failed), at))
+                    setOs(listOf(device), DeviceUpdate.Failed(error.toUiText(Res.string.update_os_failed), at))
                 }
         }
     }
 
-    private fun onEachPhone(kind: UpdateKind, devices: List<UsbDevice>, work: suspend (UsbDevice) -> Unit) {
+    private fun onEachDevice(kind: UpdateKind, devices: List<UsbDevice>, work: suspend (UsbDevice) -> Unit) {
         viewModelScope.launch {
             coroutineScope { devices.map { async { work(it) } }.awaitAll() }
             val results = devices.map { device ->
@@ -275,29 +275,29 @@ class AppUpdateViewModel(
         }
     }
 
-    private fun PhoneUpdate.summary(): String = when (this) {
-        is PhoneUpdate.Updated -> "Updated($versionName)"
-        is PhoneUpdate.Failed -> "Failed($reason)"
+    private fun DeviceUpdate.summary(): String = when (this) {
+        is DeviceUpdate.Updated -> "Updated($versionName)"
+        is DeviceUpdate.Failed -> "Failed($reason)"
         else -> toString()
     }
 
     private fun List<UsbDevice>.ids(): String = joinToString(prefix = "[", postfix = "]") { it.id }
 
-    private fun UpdateStep.toPhoneUpdate(): PhoneUpdate = when (this) {
-        UpdateStep.Checking -> PhoneUpdate.Checking
-        is UpdateStep.Uploading -> PhoneUpdate.Uploading(sentBytes, totalBytes)
-        UpdateStep.Installing -> PhoneUpdate.Installing()
-        is UpdateStep.Flashing -> PhoneUpdate.Installing(percent.coerceIn(0, 100), stage.toUiText())
-        UpdateStep.Reconnecting -> PhoneUpdate.Installing()
+    private fun UpdateStep.toDeviceUpdate(): DeviceUpdate = when (this) {
+        UpdateStep.Checking -> DeviceUpdate.Checking
+        is UpdateStep.Uploading -> DeviceUpdate.Uploading(sentBytes, totalBytes)
+        UpdateStep.Installing -> DeviceUpdate.Installing()
+        is UpdateStep.Flashing -> DeviceUpdate.Installing(percent.coerceIn(0, 100), stage.toUiText())
+        UpdateStep.Reconnecting -> DeviceUpdate.Installing()
     }
 
-    private fun setApp(devices: List<UsbDevice>, status: PhoneUpdate) =
+    private fun setApp(devices: List<UsbDevice>, status: DeviceUpdate) =
         _state.update { it.copy(progress = it.progress + devices.associate { d -> d.id to status }) }
 
-    private fun setOs(devices: List<UsbDevice>, status: PhoneUpdate) =
+    private fun setOs(devices: List<UsbDevice>, status: DeviceUpdate) =
         _state.update { it.copy(osProgress = it.osProgress + devices.associate { d -> d.id to status }) }
 
-    private fun setFirmware(devices: List<UsbDevice>, status: PhoneUpdate) =
+    private fun setFirmware(devices: List<UsbDevice>, status: DeviceUpdate) =
         _state.update { it.copy(firmwareProgress = it.firmwareProgress + devices.associate { d -> d.id to status }) }
 
     private companion object {

@@ -83,17 +83,17 @@ import com.accord.hhtransfer.resources.wp_viewing_read_only
 import com.accord.hhtransfer.ui.smartnav.common.WarningNote
 import org.jetbrains.compose.resources.stringResource
 
-/** How many phones get a tab of their own before the rest go under "+N more". */
+/** How many devices get a tab of their own before the rest go under "+N more". */
 private const val DEVICE_TABS = 2
 
-// ---- Whose list: this computer's or a phone's
+// ---- Whose list: this computer's or a device's
 
-/** This computer ([computerCount] items), then a tab for each of the first phones, the rest under "+N more". */
+/** This computer ([computerCount] items), then a tab for each of the first devices, the rest under "+N more". */
 @Composable
 internal fun SourceTabs(state: NavigationUiState, devices: List<UsbDevice>, computerCount: Int, count: (NavigationData) -> Int, onSelect: (String?) -> Unit) {
     val line = MaterialTheme.colorScheme.outlineVariant
     val label = stringResource(Res.string.wp_source)
-    // The phone being viewed keeps its tab even when it is one of the rest.
+    // The device being viewed keeps its tab even when it is one of the rest.
     val tabbed = devices.take(DEVICE_TABS).let { first -> if (state.source != null && first.none { it.id == state.source }) first + devices.filter { it.id == state.source } else first }
     val rest = devices.filter { it !in tabbed }
     Row(
@@ -172,7 +172,7 @@ private fun MoreDevices(rest: List<UsbDevice>, onSelect: (String?) -> Unit) {
     }
 }
 
-/** Under a phone's tab: that it is read-only, still being read, or couldn't be read. */
+/** Under a device's tab: that it is read-only, still being read, or couldn't be read. */
 @Composable
 internal fun SourceNote(state: NavigationUiState, device: UsbDevice, viewModel: NavigationDataViewModel) {
     val box = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)
@@ -227,7 +227,7 @@ internal fun LinkText(text: String, enabled: Boolean = true, fontSize: Int = 12,
     )
 }
 
-/** What the dots mean, and whose dot is whose: the phones in the dots' order. */
+/** What the dots mean, and whose dot is whose: the devices in the dots' order. */
 @Composable
 internal fun Legend(compared: List<UsbDevice>) {
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -315,8 +315,8 @@ internal fun SelectAllBar(total: Int, shown: Int, checkedShown: Int, onAll: () -
 }
 
 /**
- * A row of the list: its tick box, [tile], [title] over [detail], and one dot per phone ([dots]: the
- * phone's name and how the item stands there). The open one is raised on grey.
+ * A row of the list: its tick box, [tile], [title] over [detail], and one dot per device ([dots]: the
+ * device's name and how the item stands there). The open one is raised on grey.
  */
 @Composable
 internal fun NavListRow(

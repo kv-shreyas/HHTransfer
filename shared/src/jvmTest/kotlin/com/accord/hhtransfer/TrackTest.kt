@@ -98,7 +98,7 @@ private class Scheduler : TransferScheduler {
     override val items = MutableStateFlow<List<TransferItem>>(emptyList())
     override fun enqueue(deviceId: String, request: TransferRequest): Long {
         val id = items.value.size + 1L
-        items.value = items.value + TransferItem(id, deviceId, "Phone $deviceId", request)
+        items.value = items.value + TransferItem(id, deviceId, "Device $deviceId", request)
         return id
     }
     fun finish(id: Long, status: TransferStatus = TransferStatus.Completed(1)) {
@@ -116,27 +116,27 @@ private class OneTrackPicker(var next: LocalPath? = null) : LocalPathPicker {
 
 private const val ROOT_TRACKS = TrackLayout.REMOTE_PATH
 
-private fun phone(id: String) = UsbDevice(id, "Phone $id", true, ConnectionState.Connected)
+private fun device(id: String) = UsbDevice(id, "Device $id", true, ConnectionState.Connected)
 
 private val tracksFolder = LocalFolder(
     "tracks", "/ws/tracks",
     listOf(
-        LocalFile("Phone_b/tracks", "b.ATF", "/ws/tracks/Phone_b/tracks/b.ATF", 46),
-        LocalFile("Phone_a/meta", "a.atf.meta", "/ws/tracks/Phone_a/meta/a.atf.meta", 33),
-        LocalFile("Phone_a", "a.atf", "/ws/tracks/Phone_a/a.atf", 92),
+        LocalFile("Device_b/tracks", "b.ATF", "/ws/tracks/Device_b/tracks/b.ATF", 46),
+        LocalFile("Device_a/meta", "a.atf.meta", "/ws/tracks/Device_a/meta/a.atf.meta", 33),
+        LocalFile("Device_a", "a.atf", "/ws/tracks/Device_a/a.atf", 92),
     ),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrackTest {
-    private val a = TrackFile("00038_T_13Aug26_123825_PM.atf", "/ws/tracks/Phone_a/00038_T_13Aug26_123825_PM.atf")
+    private val a = TrackFile("00038_T_13Aug26_123825_PM.atf", "/ws/tracks/Device_a/00038_T_13Aug26_123825_PM.atf")
     private val b = TrackFile("b.atf", "/ws/tracks/b.atf")
 
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    /** What each phone has in SmartNav's tracks folder; a phone not here has no folder. */
-    private val phoneTracks = PhoneTracks()
+    /** What each device has in SmartNav's tracks folder; a device not here has no folder. */
+    private val deviceTracks = DeviceTracks()
 
     private class Setup(
         val vm: TracksViewModel,
@@ -157,7 +157,7 @@ class TrackTest {
         val remover = FakeRemover(workspace, locked)
         val vm = TracksViewModel(
             ListWorkspaceTracksUseCase(workspace), LoadTrackUseCase(tracks), PlanTrackFetchUseCase(), DeleteWorkspaceTracksUseCase(remover), scheduler, picker,
-            ListDeviceTracksUseCase(phoneTracks),
+            ListDeviceTracksUseCase(deviceTracks),
         )
         return Setup(vm, tracks, scheduler, workspace, picker, remover)
     }
@@ -180,7 +180,7 @@ class TrackTest {
     @Test
     fun onlyAtfFilesAnywhereInTheTracksFolderAreListed() = runTest {
         assertEquals(listOf("a.atf", "b.ATF"), tracksFolder.trackFiles().map { it.name })
-        assertEquals("tracks/Phone_b/tracks", tracksFolder.trackFiles()[1].location)
+        assertEquals("tracks/Device_b/tracks", tracksFolder.trackFiles()[1].location)
 
         val workspace = TracksWorkspace(listOf(LocalFolder("maps", "/ws/maps", emptyList())))
         assertTrue(ListWorkspaceTracksUseCase(workspace)("/ws").isEmpty(), "no tracks folder, no tracks")
@@ -189,11 +189,11 @@ class TrackTest {
     }
 
     @Test
-    fun eachPhonesTracksAreFetchedIntoItsOwnFolder() {
-        val plan = PlanTrackFetchUseCase()("/ws", listOf(phone("a"), UsbDevice("b", "Tab S9 · Bus 2", true)))
+    fun eachDevicesTracksAreFetchedIntoItsOwnFolder() {
+        val plan = PlanTrackFetchUseCase()("/ws", listOf(device("a"), UsbDevice("b", "Tab S9 · Bus 2", true)))
         assertEquals(
             listOf(
-                "a" to TransferRequest.FetchDirectory("${SmartNavLayout.APP_ROOT}/tracks", "/ws/tracks/Phone_a", "tracks"),
+                "a" to TransferRequest.FetchDirectory("${SmartNavLayout.APP_ROOT}/tracks", "/ws/tracks/Device_a", "tracks"),
                 "b" to TransferRequest.FetchDirectory("${SmartNavLayout.APP_ROOT}/tracks", "/ws/tracks/Tab_S9_Bus_2", "tracks"),
             ),
             plan,
@@ -216,16 +216,16 @@ class TrackTest {
     // ---- The list and fetching
 
     @Test
-    fun fetchingQueuesOneDownloadPerPhoneAndListsTheTracksWhenTheyAreIn() = runTest {
+    fun fetchingQueuesOneDownloadPerDeviceAndListsTheTracksWhenTheyAreIn() = runTest {
         val s = setup()
         s.vm.refresh("/ws")
         runCurrent()
         assertTrue(s.vm.state.value.workspaceTracks.isEmpty())
 
-        s.vm.fetchFromPhones(listOf(phone("a"), phone("b")))
+        s.vm.fetchFromDevices(listOf(device("a"), device("b")))
         runCurrent()
         assertEquals(TrackFetchState.Running(0, 2), s.vm.state.value.fetch)
-        s.vm.fetchFromPhones(listOf(phone("a")))
+        s.vm.fetchFromDevices(listOf(device("a")))
         assertEquals(2, s.scheduler.items.value.size, "no second fetch while one runs")
 
         s.workspace.folders = listOf(tracksFolder)
@@ -241,30 +241,30 @@ class TrackTest {
     @Test
     fun aDeviceTabSaysWhichTracksAreNewAndFetchesOnlyThose() = runTest {
         val s = setup()
-        // Phone a's old.atf was fetched before, into its own folder; Phone b has one of the same name.
-        s.workspace.folders = listOf(LocalFolder("tracks", "/ws/tracks", listOf(LocalFile("Phone_b", "old.atf", "/ws/tracks/Phone_b/old.atf"))))
-        phoneTracks.files["a"] = listOf(
+        // Device a's old.atf was fetched before, into its own folder; Device b has one of the same name.
+        s.workspace.folders = listOf(LocalFolder("tracks", "/ws/tracks", listOf(LocalFile("Device_b", "old.atf", "/ws/tracks/Device_b/old.atf"))))
+        deviceTracks.files["a"] = listOf(
             RemoteFile("old.atf", "$ROOT_TRACKS/old.atf", false, 10, 1_000),
             RemoteFile("new.atf", "$ROOT_TRACKS/new.atf", false, 20, 2_000),
             RemoteFile("notes.txt", "$ROOT_TRACKS/notes.txt", false, 5, 3_000),
         )
         s.vm.refresh("/ws")
-        s.vm.listDevices(listOf(phone("a"), phone("c")))
+        s.vm.listDevices(listOf(device("a"), device("c")))
         runCurrent()
 
         val listed = s.vm.state.value.deviceTracks.getValue("a") as DeviceTracksState.Listed
         assertEquals(listOf("new.atf", "old.atf"), listed.tracks.map { it.name }, "tracks only, newest first")
-        assertEquals(listOf("new.atf", "old.atf"), s.vm.state.value.newOn("a").map { it.name }, "Phone b's old.atf is not Phone a's")
-        assertEquals(DeviceTracksState.Listed("Phone_c", emptyList()), s.vm.state.value.deviceTracks["c"], "no tracks folder is no tracks")
+        assertEquals(listOf("new.atf", "old.atf"), s.vm.state.value.newOn("a").map { it.name }, "Device b's old.atf is not Device a's")
+        assertEquals(DeviceTracksState.Listed("Device_c", emptyList()), s.vm.state.value.deviceTracks["c"], "no tracks folder is no tracks")
 
-        s.workspace.folders = listOf(LocalFolder("tracks", "/ws/tracks", listOf(LocalFile("Phone_a", "old.atf", "/ws/tracks/Phone_a/old.atf"))))
+        s.workspace.folders = listOf(LocalFolder("tracks", "/ws/tracks", listOf(LocalFile("Device_a", "old.atf", "/ws/tracks/Device_a/old.atf"))))
         s.vm.refresh("/ws")
         runCurrent()
         assertEquals(listOf("new.atf"), s.vm.state.value.newOn("a").map { it.name })
 
-        s.vm.fetchNewFrom(listOf(phone("a")))
+        s.vm.fetchNewFrom(listOf(device("a")))
         assertEquals(
-            listOf<TransferRequest>(TransferRequest.FetchFile("$ROOT_TRACKS/new.atf", "/ws/tracks/Phone_a/new.atf", "new.atf")),
+            listOf<TransferRequest>(TransferRequest.FetchFile("$ROOT_TRACKS/new.atf", "/ws/tracks/Device_a/new.atf", "new.atf")),
             s.scheduler.items.value.map { it.request },
         )
     }
@@ -291,7 +291,7 @@ class TrackTest {
     fun aFailedDownloadIsReported() = runTest {
         val s = setup()
         s.vm.refresh("/ws")
-        s.vm.fetchFromPhones(listOf(phone("a")))
+        s.vm.fetchFromDevices(listOf(device("a")))
         s.scheduler.finish(1, TransferStatus.Failed("no tracks folder".asUiText()))
         runCurrent()
         assertEquals(TrackFetchState.Failed(1, 1), s.vm.state.value.fetch)
@@ -474,7 +474,7 @@ class TrackTest {
     fun onlyFilesInsideTheWorkspacesTracksFolderAreDeleted() = runTest {
         val workspace = TracksWorkspace(listOf(tracksFolder))
         val remover = FakeRemover(workspace)
-        val inside = TrackFile("a.atf", "/ws/tracks/Phone_a/a.atf")
+        val inside = TrackFile("a.atf", "/ws/tracks/Device_a/a.atf")
         val elsewhere = TrackFile("pos_log.atf", "/home/me/pos_log.atf")
         val sneaky = TrackFile("x.atf", "/ws/tracks/../maps/x.atf")
         val lookalike = TrackFile("y.atf", "/ws/tracks_old/y.atf")
@@ -517,7 +517,7 @@ class TrackTest {
 
     @Test
     fun deleteAllTakesOnlyWorkspaceTracksAndReportsOnesThatCouldntGo() = runTest {
-        val s = setup(locked = setOf("/ws/tracks/Phone_b/tracks/b.ATF"))
+        val s = setup(locked = setOf("/ws/tracks/Device_b/tracks/b.ATF"))
         s.workspace.folders = listOf(tracksFolder)
         s.vm.refresh("/ws")
         s.picker.next = LocalPath("/home/me/pos_log.atf", "pos_log.atf")
@@ -529,7 +529,7 @@ class TrackTest {
         assertEquals(2, s.vm.state.value.pendingDelete.size, "a track opened from elsewhere is never offered for deletion")
         s.vm.confirmDelete(accept = true)
         runCurrent()
-        assertEquals(listOf("/ws/tracks/Phone_a/a.atf"), s.remover.deleted)
+        assertEquals(listOf("/ws/tracks/Device_a/a.atf"), s.remover.deleted)
         assertEquals(UiText.Raw("Couldn't delete b.ATF. Is it open in another program?"), s.vm.state.value.deleteError)
         assertEquals(listOf("b.ATF", "pos_log.atf"), s.vm.state.value.allTracks.map { it.name })
     }
@@ -549,8 +549,8 @@ class TrackTest {
     }
 }
 
-/** SmartNav's tracks folder on each phone, by device ID. */
-private class PhoneTracks : RemoteFileRepository {
+/** SmartNav's tracks folder on each device, by device ID. */
+private class DeviceTracks : RemoteFileRepository {
     val files = mutableMapOf<String, List<RemoteFile>>()
     override suspend fun list(deviceId: String, path: String): Result<List<RemoteFile>> =
         files[deviceId]?.let { Result.success(it) } ?: Result.failure(HostError.Unexpected(IllegalStateException("no such folder")))

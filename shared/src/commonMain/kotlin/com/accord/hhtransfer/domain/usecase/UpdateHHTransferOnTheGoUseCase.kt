@@ -22,22 +22,22 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * "Update on the Go" for the HHTransfer app itself: the APK is sent to the phone and the app
- * installs its own update, with no taps on the phone.
+ * "Update on the Go" for the HHTransfer app itself: the APK is sent to the device and the app
+ * installs its own update, with no taps on the device.
  *
  * Unlike updating SmartNav, the app doing the install is the one being replaced. Android stops it
  * as soon as the install commits, so no "installed" reply can come. A current HHTransfer says
  * "restarting" (with the version it is installing) just before it commits, and reconnecting starts at
  * once. An older one goes quiet instead, and is taken to be restarting after [Timing.replyWaitMs].
- * Any other reply means the phone refused before installing (wrong package, older version, another
+ * Any other reply means the device refused before installing (wrong package, older version, another
  * signing key, or no silent-install permission), and the app is still the old one.
  *
- * The phone is then reconnected on the same bus and port until the restarted app answers, and its
+ * The device is then reconnected on the same bus and port until the restarted app answers, and its
  * version is read: it must be the version announced, or, when none was, a different one from before.
  * If it never answers, the app was most likely replaced but not restarted; opening HHTransfer on the
- * phone, or plugging the cable in again, brings it back.
+ * device, or plugging the cable in again, brings it back.
  *
- * Once the new version is confirmed, the uploaded APK is deleted from the phone.
+ * Once the new version is confirmed, the uploaded APK is deleted from the device.
  */
 class UpdateHHTransferOnTheGoUseCase(
     private val transfers: FileTransferRepository,
@@ -87,10 +87,10 @@ class UpdateHHTransferOnTheGoUseCase(
         }.getOrElse { return fail("upload", it) }
 
         onStep(UpdateStep.Installing)
-        logger.i(TAG, "[$deviceId] [3/4] Asking the phone to install it; the app stops as Android replaces it")
+        logger.i(TAG, "[$deviceId] [3/4] Asking the device to install it; the app stops as Android replaces it")
         val reply = withTimeoutOrNull(timing.replyWaitMs.milliseconds) { installs.install(deviceId, remote, packageName) }
         val outcome = reply?.getOrNull()
-        // The version the phone said it is installing, when it said so.
+        // The version the device said it is installing, when it said so.
         val target: InstalledApp? = when {
             outcome != null && outcome.result == InstallResult.Installed -> {
                 // The app answered after installing, so it wasn't stopped: nothing to wait for.
@@ -99,7 +99,7 @@ class UpdateHHTransferOnTheGoUseCase(
                 return Result.success(SelfUpdateOutcome(before, outcome.app))
             }
             outcome != null && outcome.result == InstallResult.Restarting -> {
-                logger.i(TAG, "[$deviceId] Phone is restarting into ${outcome.app.versionName} (${outcome.app.versionCode})")
+                logger.i(TAG, "[$deviceId] Device is restarting into ${outcome.app.versionName} (${outcome.app.versionCode})")
                 outcome.app
             }
             outcome != null -> return fail("install", HostError.InvalidInput(outcome.message))
@@ -142,7 +142,7 @@ class UpdateHHTransferOnTheGoUseCase(
         while (waited < timing.reconnectWaitMs) {
             timing.pause(timing.reconnectIntervalMs)
             waited += timing.reconnectIntervalMs
-            // Only after a pause: the phone may still be finishing the install it just announced.
+            // Only after a pause: the device may still be finishing the install it just announced.
             if (!dropped) {
                 connections.disconnect(deviceId)
                 dropped = true

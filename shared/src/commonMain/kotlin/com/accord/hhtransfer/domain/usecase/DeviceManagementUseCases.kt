@@ -14,8 +14,8 @@ import com.accord.hhtransfer.domain.repository.FileTransferRepository
 import com.accord.hhtransfer.domain.repository.LocalFileRepository
 
 /**
- * Fetches a phone's smartnav.db into that phone's working copy in temporary storage (not the
- * workspace), replacing what was there. The phone itself is not changed. Leftover SQLite side
+ * Fetches a device's smartnav.db into that device's working copy in temporary storage (not the
+ * workspace), replacing what was there. The device itself is not changed. Leftover SQLite side
  * files of the old copy are removed first: beside the new file, SQLite would apply them to it.
  */
 class FetchDeviceDatabaseUseCase(
@@ -24,14 +24,14 @@ class FetchDeviceDatabaseUseCase(
 ) {
     /** Returns the path of the working copy. */
     suspend operator fun invoke(deviceId: String, cacheRoot: String): Result<String> {
-        val copy = DeviceDataLayout.phoneCopy(cacheRoot, deviceId)
+        val copy = DeviceDataLayout.deviceCopy(cacheRoot, deviceId)
         for (suffix in SIDE_FILES) {
             localFiles.delete(copy + suffix).getOrElse { return Result.failure(it) }
         }
         val remotePath = RemotePath.join(SmartNavDatabase.REMOTE_DIRECTORY, SmartNavDatabase.FILE_NAME)
         transfers.execute(deviceId, TransferRequest.FetchFile(remotePath, copy, SmartNavDatabase.FILE_NAME)) {}
             .getOrElse { error ->
-                return Result.failure(HostError.Invalid(ValidationProblem.PhoneDatabaseFetchFailed(error.message.orEmpty())))
+                return Result.failure(HostError.Invalid(ValidationProblem.DeviceDatabaseFetchFailed(error.message.orEmpty())))
             }
         return Result.success(copy)
     }
@@ -42,20 +42,20 @@ class FetchDeviceDatabaseUseCase(
 }
 
 /**
- * Puts a phone's edited working copy back on that phone. It is the same swap as pushing the
+ * Puts a device's edited working copy back on that device. It is the same swap as pushing the
  * workspace database: uploaded beside the live file, then renamed over it, so SmartNav reopens it.
  */
 class SaveDeviceDatabaseUseCase(private val push: PushNavigationDatabaseUseCase) {
     suspend operator fun invoke(deviceId: String, cacheRoot: String): Result<Unit> =
-        push(deviceId, DeviceDataLayout.phoneCopy(cacheRoot, deviceId))
+        push(deviceId, DeviceDataLayout.deviceCopy(cacheRoot, deviceId))
 }
 
-/** A connected phone's details, as SmartNav's About screen shows them: versions, serial and battery. */
+/** A connected device's details, as SmartNav's About screen shows them: versions, serial and battery. */
 class GetDeviceInfoUseCase(private val repository: DeviceInfoRepository) {
     suspend operator fun invoke(deviceId: String): Result<DeviceInfo> = repository.deviceInfo(deviceId)
 }
 
-/** How much of a phone SmartNav takes: its whole app folder, folder by folder. */
+/** How much of a device SmartNav takes: its whole app folder, folder by folder. */
 class CalculateDeviceStorageUseCase(private val calculate: CalculateRemoteStorageUseCase) {
     suspend operator fun invoke(deviceId: String): Result<StorageReport> = calculate(deviceId, SmartNavLayout.APP_ROOT)
 }

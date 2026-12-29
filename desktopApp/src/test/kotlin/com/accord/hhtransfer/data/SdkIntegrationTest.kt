@@ -104,7 +104,7 @@ class SdkIntegrationTest {
     private fun tempFile(name: String, content: String = "12345") =
         File(createTempDirectory("hhtransfer").toFile(), name).apply { writeText(content) }
 
-    private fun state(id: String, status: DesktopSessionStatus) = mapOf(id to DesktopSessionState(id, "Phone", status))
+    private fun state(id: String, status: DesktopSessionStatus) = mapOf(id to DesktopSessionState(id, "Device", status))
 
     private fun withConnection(block: (SdkConnectionRepository) -> Unit) {
         val deviceManager = DesktopUsbDeviceManager()
@@ -232,8 +232,8 @@ class SdkIntegrationTest {
     }
 
     @Test
-    fun aTransferStuckInTheSdkIsGivenUpWhenItsPhoneGoesAway() = runBlocking<Unit> {
-        // The SDK's folder send can hang for good once the phone stops reading.
+    fun aTransferStuckInTheSdkIsGivenUpWhenItsDeviceGoesAway() = runBlocking<Unit> {
+        // The SDK's folder send can hang for good once the device stops reading.
         val stuck = object : FakeClient() {
             override suspend fun sendDirectory(localDir: File, remotePath: String, onProgress: ((Long, Long) -> Unit)?): Boolean =
                 awaitCancellation()
@@ -252,7 +252,7 @@ class SdkIntegrationTest {
     }
 
     @Test
-    fun aFolderOperationThePhoneNeverAnswersFailsInsteadOfWaitingForever() = runBlocking<Unit> {
+    fun aFolderOperationTheDeviceNeverAnswersFailsInsteadOfWaitingForever() = runBlocking<Unit> {
         // A push lists the folder and renames the database; neither may hang the push for good.
         val silent = object : FakeClient() {
             override suspend fun listRemoteFiles(path: String): List<SdkRemoteFile> = awaitCancellation()
@@ -264,7 +264,7 @@ class SdkIntegrationTest {
     }
 
     @Test
-    fun aFolderOperationIsGivenUpWhenItsPhoneGoesAway() = runBlocking<Unit> {
+    fun aFolderOperationIsGivenUpWhenItsDeviceGoesAway() = runBlocking<Unit> {
         val silent = object : FakeClient() {
             override suspend fun renameFile(remotePath: String, newName: String): Boolean = awaitCancellation()
         }
@@ -276,8 +276,8 @@ class SdkIntegrationTest {
     }
 
     @Test
-    fun aPhoneLinkCarriesOneOperationAtATime() = runBlocking<Unit> {
-        // A queued transfer and a push's folder listing to the same phone must not interleave.
+    fun aDeviceLinkCarriesOneOperationAtATime() = runBlocking<Unit> {
+        // A queued transfer and a push's folder listing to the same device must not interleave.
         val transferring = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         var listedDuringTransfer = false
@@ -299,7 +299,7 @@ class SdkIntegrationTest {
         val transfer = async { transfers.execute("a", TransferRequest.SendDirectory("/l/p", "/r", "p")) {} }
         withTimeout(5_000) { transferring.await() }
         val listing = async { remote.list("a", "/r") }
-        // The listing waits for the transfer; another phone's link would not.
+        // The listing waits for the transfer; another device's link would not.
         assertTrue(withTimeoutOrNull(300.milliseconds) { listing.await() } == null)
         release.complete(Unit)
         assertTrue(withTimeout(5_000) { transfer.await() }.isSuccess)
@@ -315,8 +315,8 @@ class SdkIntegrationTest {
     }
 
     @Test
-    fun deviceInfoIsDecodedAsThePhoneSendsIt() = runBlocking<Unit> {
-        // As the phone's DeviceInfoCommandCodec writes it; the serial couldn't be read (empty).
+    fun deviceInfoIsDecodedAsTheDeviceSendsIt() = runBlocking<Unit> {
+        // As the device's DeviceInfoCommandCodec writes it; the serial couldn't be read (empty).
         val strings = listOf("3.1.0", "SN.2026.06", "4.0.7", "").map { it.toByteArray() }
         val reply = ByteBuffer.allocate(strings.sumOf { 4 + it.size } + 4 + 3 + 4).apply {
             strings.forEach { putInt(it.size).put(it) }
@@ -399,11 +399,11 @@ class SdkIntegrationTest {
         }
         val error = SdkAppInstallRepository { old }.installedApp("a", "com.example.smartnav_v3").exceptionOrNull()
         assertIs<HostError.InvalidInput>(error)
-        assertEquals(ValidationProblem.PhoneAppTooOldForUpdates, (error as HostError.Invalid).problem)
+        assertEquals(ValidationProblem.DeviceAppTooOldForUpdates, (error as HostError.Invalid).problem)
     }
 
     @Test
-    fun aRefusedInstallCarriesThePhonesReason() = runBlocking<Unit> {
+    fun aRefusedInstallCarriesTheDevicesReason() = runBlocking<Unit> {
         val client = object : FakeClient() {
             override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? =
                 byteArrayOf(1) + str("older than the installed 3.3.0") + packageBlock(true, 330, "3.3.0", "com.example.smartnav_v3")
@@ -445,7 +445,7 @@ class SdkIntegrationTest {
         val outcome = SdkFirmwareUpdateRepository(client = { client }, timing = fastFirmware)
             .updateFirmware("a", "/sdcard/x/receiver_firmware.bin") { progress += it }.getOrThrow()
 
-        assertEquals(listOf<Byte>(0x15, 0x16, 0x16, 0x16, 0x16, 0x16), sent, "0x14 isn't used when the phone knows 0x15")
+        assertEquals(listOf<Byte>(0x15, 0x16, 0x16, 0x16, 0x16, 0x16), sent, "0x14 isn't used when the device knows 0x15")
         assertContentEquals(str("/sdcard/x/receiver_firmware.bin"), startPayload)
         assertEquals(listOf(0, 10, 55, 100), progress.map { it.percent }, "repeats aren't passed on")
         assertEquals("TRANSFERRING_DATA", progress[2].step)
@@ -454,18 +454,18 @@ class SdkIntegrationTest {
     }
 
     @Test
-    fun aFirmwareUpdateThePhoneRefusesToStartIsRejectedWithItsReason() = runBlocking<Unit> {
+    fun aFirmwareUpdateTheDeviceRefusesToStartIsRejectedWithItsReason() = runBlocking<Unit> {
         val client = object : FakeClient() {
             override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? =
-                byteArrayOf(2) + str("The firmware file isn't on the phone (/f.bin).")
+                byteArrayOf(2) + str("The firmware file isn't on the device (/f.bin).")
         }
         val outcome = SdkFirmwareUpdateRepository(client = { client }, timing = fastFirmware).updateFirmware("a", "/f.bin").getOrThrow()
         assertTrue(outcome.rejected && !outcome.updated)
-        assertEquals("The firmware file isn't on the phone (/f.bin).", outcome.message)
+        assertEquals("The firmware file isn't on the device (/f.bin).", outcome.message)
     }
 
     @Test
-    fun aPhoneThatStopsAnsweringMidFlashFailsTheUpdate() = runBlocking<Unit> {
+    fun aDeviceThatStopsAnsweringMidFlashFailsTheUpdate() = runBlocking<Unit> {
         val client = object : FakeClient() {
             override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? =
                 if (commandId == 0x15.toByte()) byteArrayOf(0) + str("started") else awaitCancellation()
@@ -514,12 +514,12 @@ class SdkIntegrationTest {
     fun theOsCheckSaysWhetherTheUpdaterIsReachableAndWhichOsRuns() = runBlocking<Unit> {
         val client = object : FakeClient() {
             override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? =
-                osStatus(0, 2, available = false, engine = 0, percent = 0, error = 0, step = "", message = "This phone's OS doesn't let HHTransfer reach update_engine.")
+                osStatus(0, 2, available = false, engine = 0, percent = 0, error = 0, step = "", message = "This device's OS doesn't let HHTransfer reach update_engine.")
         }
         val check = SdkOsUpdateRepository(client = { client }, timing = fastOs).check("a").getOrThrow()
         assertFalse(check.reachable)
         assertEquals("AccordOS_2.0.1", check.osVersion)
-        assertEquals("This phone's OS doesn't let HHTransfer reach update_engine.", check.message)
+        assertEquals("This device's OS doesn't let HHTransfer reach update_engine.", check.message)
     }
 
     @Test
@@ -531,7 +531,7 @@ class SdkIntegrationTest {
                 osStatus(1, 2, true, 3, 20, 0, "Writing the update"),
                 osStatus(1, 2, true, 3, 20, 0, "Writing the update"),
                 osStatus(1, 2, true, 5, 95, 0, "Finalizing"),
-                osStatus(2, 0, true, 6, 100, 0, "Applied; restart to finish", "OS update applied. Restart the phone to finish."),
+                osStatus(2, 0, true, 6, 100, 0, "Applied; restart to finish", "OS update applied. Restart the device to finish."),
             ),
         )
         val client = object : FakeClient() {
@@ -557,7 +557,7 @@ class SdkIntegrationTest {
     }
 
     @Test
-    fun anOsUpdateThePhoneRefusesIsRejectedWithItsReason() = runBlocking<Unit> {
+    fun anOsUpdateTheDeviceRefusesIsRejectedWithItsReason() = runBlocking<Unit> {
         val client = object : FakeClient() {
             override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? = byteArrayOf(2) + str("Battery is at 7%. An OS update needs at least 10%.")
         }
@@ -572,6 +572,6 @@ class SdkIntegrationTest {
             override suspend fun executeCustomCommand(commandId: Byte, payload: ByteArray): ByteArray? = awaitCancellation()
         }
         val error = SdkOsUpdateRepository(client = { client }, timing = fastOs).check("a").exceptionOrNull()
-        assertEquals(ValidationProblem.PhoneAppTooOldForOsUpdate, (error as HostError.Invalid).problem)
+        assertEquals(ValidationProblem.DeviceAppTooOldForOsUpdate, (error as HostError.Invalid).problem)
     }
 }

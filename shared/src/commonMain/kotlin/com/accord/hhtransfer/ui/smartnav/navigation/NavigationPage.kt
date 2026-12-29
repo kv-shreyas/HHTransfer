@@ -56,7 +56,7 @@ import com.accord.hhtransfer.presentation.navigation.NavigationUiState
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.count_route
 import com.accord.hhtransfer.resources.count_waypoint
-import com.accord.hhtransfer.resources.navpage_copy_from_phone
+import com.accord.hhtransfer.resources.navpage_copy_from_device
 import com.accord.hhtransfer.resources.navpage_opening_database
 import com.accord.hhtransfer.resources.wp_on_this_computer
 import com.accord.hhtransfer.ui.navigation.BackHandler
@@ -72,7 +72,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Create, edit and delete SmartNav waypoints and routes on a map, in the work directory's master
- * smartnav.db, and send them to the phones. Waypoints: whose waypoints (this computer's or a phone's,
+ * smartnav.db, and send them to the devices. Waypoints: whose waypoints (this computer's or a device's,
  * read-only) in a list, the map, and the waypoint open beside it. Routes: their list, the map and the
  * route being edited.
  */
@@ -90,7 +90,7 @@ internal fun NavigationPage(
     state.confirmation?.let { NavigationConfirmationDialog(it, viewModel) }
     // Back closes the waypoint or route being edited, as its Close button does.
     BackHandler(state.editor != null) { viewModel.closeEditor() }
-    // A phone unplugged is no longer viewed or compared with.
+    // A device unplugged is no longer viewed or compared with.
     LaunchedEffect(devices) { viewModel.keepDevices(devices.map { it.id }.toSet()) }
     // Moves the map to what was picked in a list; clicks on the map itself don't move it.
     var focus by remember { mutableStateOf<MapFocus?>(null) }
@@ -167,7 +167,7 @@ internal fun PullButton(targets: List<UsbDevice>, enabled: Boolean, onPull: (Usb
     var open by remember { mutableStateOf(false) }
     Box {
         SecondaryButton(
-            stringResource(Res.string.navpage_copy_from_phone),
+            stringResource(Res.string.navpage_copy_from_device),
             { if (targets.size == 1) onPull(targets.single()) else open = true },
             enabled = enabled && targets.isNotEmpty(),
             icon = Icons.Outlined.Download,
@@ -186,7 +186,7 @@ internal const val WAYPOINT = "wp:"
 
 internal const val NEW_STOP = "new:"
 
-/** A phone's waypoint on the map, while its tab is open. */
+/** A device's waypoint on the map, while its tab is open. */
 internal const val DEVICE = "dev:"
 
 internal const val DRAFT = "draft"

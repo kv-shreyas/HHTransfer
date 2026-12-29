@@ -36,13 +36,13 @@ import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
-import com.accord.hhtransfer.presentation.updates.PhoneUpdate
+import com.accord.hhtransfer.presentation.updates.DeviceUpdate
 import com.accord.hhtransfer.presentation.updates.UpdateStage
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.common_failed_count
-import com.accord.hhtransfer.resources.count_phone
+import com.accord.hhtransfer.resources.count_device
 import com.accord.hhtransfer.resources.otg_about_left
-import com.accord.hhtransfer.resources.otg_asking_hhtransfer_app_phone
+import com.accord.hhtransfer.resources.otg_asking_hhtransfer_app_device
 import com.accord.hhtransfer.resources.otg_check
 import com.accord.hhtransfer.resources.otg_checking
 import com.accord.hhtransfer.resources.otg_done
@@ -69,16 +69,16 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
-/** How far the whole run has got across the card's phones; shown once an update has started. */
+/** How far the whole run has got across the card's devices; shown once an update has started. */
 @Composable
-internal fun RunSummary(statuses: List<PhoneUpdate>) {
-    val inRun = statuses.filter { it.stage != null || it is PhoneUpdate.Updated }
+internal fun RunSummary(statuses: List<DeviceUpdate>) {
+    val inRun = statuses.filter { it.stage != null || it is DeviceUpdate.Updated }
     if (inRun.isEmpty()) return
-    val updated = inRun.count { it is PhoneUpdate.Updated }
-    val failed = inRun.count { it is PhoneUpdate.Failed }
+    val updated = inRun.count { it is DeviceUpdate.Updated }
+    val failed = inRun.count { it is DeviceUpdate.Failed }
     val running = inRun.size - updated - failed
     val overall = inRun.sumOf { it.overallFraction().toDouble() }.toFloat() / inRun.size
-    val headline = if (running > 0) stringResource(Res.string.otg_updating_2, countOf(Res.plurals.count_phone, inRun.size)) else stringResource(Res.string.otg_finished, countOf(Res.plurals.count_phone, inRun.size))
+    val headline = if (running > 0) stringResource(Res.string.otg_updating_2, countOf(Res.plurals.count_device, inRun.size)) else stringResource(Res.string.otg_finished, countOf(Res.plurals.count_device, inRun.size))
     val counts = listOfNotNull(
         stringResource(Res.string.otg_updated_2, updated).takeIf { updated > 0 },
         stringResource(Res.string.otg_progress, running).takeIf { running > 0 },
@@ -104,20 +104,20 @@ internal fun RunSummary(statuses: List<PhoneUpdate>) {
     }
 }
 
-/** A rough share of one phone's update done: sending is most of the time the host can measure. */
-private fun PhoneUpdate.overallFraction(): Float = when (this) {
-    PhoneUpdate.Checking -> 0.05f
-    is PhoneUpdate.Uploading -> 0.05f + 0.75f * (fraction ?: 0f)
-    is PhoneUpdate.Installing -> 0.8f + 0.2f * ((percent ?: 25) / 100f)
-    is PhoneUpdate.Updated, is PhoneUpdate.Failed -> 1f
+/** A rough share of one device's update done: sending is most of the time the host can measure. */
+private fun DeviceUpdate.overallFraction(): Float = when (this) {
+    DeviceUpdate.Checking -> 0.05f
+    is DeviceUpdate.Uploading -> 0.05f + 0.75f * (fraction ?: 0f)
+    is DeviceUpdate.Installing -> 0.8f + 0.2f * ((percent ?: 25) / 100f)
+    is DeviceUpdate.Updated, is DeviceUpdate.Failed -> 1f
     else -> 0f
 }
 
 @Composable
-internal fun PhoneRow(
+internal fun DeviceRow(
     device: UsbDevice,
     detail: String,
-    progress: PhoneUpdate,
+    progress: DeviceUpdate,
     workingLabel: String,
     installStep: String,
     installHint: String,
@@ -132,16 +132,16 @@ internal fun PhoneRow(
             }
             Box(Modifier.width(190.dp), contentAlignment = Alignment.CenterEnd) {
                 when (progress) {
-                    PhoneUpdate.Idle -> Unit
-                    PhoneUpdate.ReadingVersion -> Pill(stringResource(Res.string.otg_reading_version), HHTheme.colors.neutral, dot = true)
-                    PhoneUpdate.Checking -> Pill(stringResource(Res.string.otg_checking), HHTheme.colors.neutral, dot = true)
-                    is PhoneUpdate.Uploading -> Pill(progress.fraction?.let { stringResource(Res.string.otg_sending, (it * 100).toInt()) } ?: stringResource(Res.string.otg_sending_2), HHTheme.colors.info, dot = true)
-                    is PhoneUpdate.Installing -> Pill(
+                    DeviceUpdate.Idle -> Unit
+                    DeviceUpdate.ReadingVersion -> Pill(stringResource(Res.string.otg_reading_version), HHTheme.colors.neutral, dot = true)
+                    DeviceUpdate.Checking -> Pill(stringResource(Res.string.otg_checking), HHTheme.colors.neutral, dot = true)
+                    is DeviceUpdate.Uploading -> Pill(progress.fraction?.let { stringResource(Res.string.otg_sending, (it * 100).toInt()) } ?: stringResource(Res.string.otg_sending_2), HHTheme.colors.info, dot = true)
+                    is DeviceUpdate.Installing -> Pill(
                         progress.percent?.let { "${workingLabel.removeSuffix("…")} $it%" } ?: workingLabel,
                         HHTheme.colors.info,
                         dot = true,
                     )
-                    is PhoneUpdate.Updated -> Pill(
+                    is DeviceUpdate.Updated -> Pill(
                         when {
                             progress.note != null -> stringResource(Res.string.update_updated_to, progress.note.asString())
                             progress.versionName.isEmpty() -> stringResource(Res.string.update_updated)
@@ -150,7 +150,7 @@ internal fun PhoneRow(
                         HHTheme.colors.success,
                         icon = Icons.Outlined.CheckCircle,
                     )
-                    is PhoneUpdate.Failed -> Pill(
+                    is DeviceUpdate.Failed -> Pill(
                         when (progress.at) {
                             null -> stringResource(Res.string.otg_failed)
                             UpdateStage.Check -> stringResource(Res.string.otg_failed_checking)
@@ -163,19 +163,19 @@ internal fun PhoneRow(
             }
         }
 
-        val inUpdate = progress.stage != null || progress is PhoneUpdate.Updated
+        val inUpdate = progress.stage != null || progress is DeviceUpdate.Updated
         if (inUpdate) {
             Column(Modifier.padding(start = 32.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 StepTracker(progress, installStep)
                 when (progress) {
-                    PhoneUpdate.Checking -> StatusLine(stringResource(Res.string.otg_asking_hhtransfer_app_phone), elapsed = null)
-                    is PhoneUpdate.Uploading -> UploadStatus(progress, formatter)
-                    is PhoneUpdate.Installing -> InstallStatus(progress, installHint, formatter)
+                    DeviceUpdate.Checking -> StatusLine(stringResource(Res.string.otg_asking_hhtransfer_app_device), elapsed = null)
+                    is DeviceUpdate.Uploading -> UploadStatus(progress, formatter)
+                    is DeviceUpdate.Installing -> InstallStatus(progress, installHint, formatter)
                     else -> Unit
                 }
             }
         }
-        if (progress is PhoneUpdate.Failed) {
+        if (progress is DeviceUpdate.Failed) {
             Text(
                 progress.reason.asString(),
                 style = MaterialTheme.typography.bodySmall,
@@ -186,9 +186,9 @@ internal fun PhoneRow(
     }
 }
 
-/** Bytes sent, speed and time left while the file goes to the phone. */
+/** Bytes sent, speed and time left while the file goes to the device. */
 @Composable
-private fun UploadStatus(progress: PhoneUpdate.Uploading, formatter: DisplayFormatter) {
+private fun UploadStatus(progress: DeviceUpdate.Uploading, formatter: DisplayFormatter) {
     val elapsedMs = rememberElapsedMillis(UpdateStage.Send)
     val fraction = progress.fraction
     if (fraction != null) {
@@ -210,9 +210,9 @@ private fun UploadStatus(progress: PhoneUpdate.Uploading, formatter: DisplayForm
     StatusLine(text, elapsed = formatter.duration(elapsedMs))
 }
 
-/** Installing or flashing: the phone's own percentage and step when it reports them, otherwise a moving bar. */
+/** Installing or flashing: the device's own percentage and step when it reports them, otherwise a moving bar. */
 @Composable
-private fun InstallStatus(progress: PhoneUpdate.Installing, hint: String, formatter: DisplayFormatter) {
+private fun InstallStatus(progress: DeviceUpdate.Installing, hint: String, formatter: DisplayFormatter) {
     val elapsed = formatter.duration(rememberElapsedMillis(UpdateStage.Install))
     val percent = progress.percent
     if (percent != null) {
@@ -245,11 +245,11 @@ private fun rememberElapsedMillis(step: UpdateStage): Long {
     return elapsed
 }
 
-/** Check → Send → Install/Flash, with the phone's current step marked. */
+/** Check → Send → Install/Flash, with the device's current step marked. */
 @Composable
-private fun StepTracker(progress: PhoneUpdate, installStep: String) {
+private fun StepTracker(progress: DeviceUpdate, installStep: String) {
     val labels = listOf(stringResource(Res.string.otg_check), stringResource(Res.string.otg_send), installStep)
-    val current = if (progress is PhoneUpdate.Updated) labels.size else progress.stage?.ordinal ?: 0
+    val current = if (progress is DeviceUpdate.Updated) labels.size else progress.stage?.ordinal ?: 0
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.forEachIndexed { index, label ->
             if (index > 0) {
@@ -263,7 +263,7 @@ private fun StepTracker(progress: PhoneUpdate, installStep: String) {
             val state = when {
                 index < current -> StepState.Done
                 index > current -> StepState.Pending
-                progress is PhoneUpdate.Failed -> StepState.Failed
+                progress is DeviceUpdate.Failed -> StepState.Failed
                 else -> StepState.Active
             }
             Step(index + 1, label, state)

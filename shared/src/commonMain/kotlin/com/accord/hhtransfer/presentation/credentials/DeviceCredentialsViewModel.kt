@@ -2,7 +2,7 @@ package com.accord.hhtransfer.presentation.credentials
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedDevicesUseCase
 import com.accord.hhtransfer.domain.usecase.ReadDeviceCredentialsUseCase
 import com.accord.hhtransfer.presentation.common.toUiText
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
  */
 class DeviceCredentialsViewModel(
     private val read: ReadDeviceCredentialsUseCase,
-    observeConnectedPhones: ObserveConnectedPhonesUseCase,
+    observeConnectedDevices: ObserveConnectedDevicesUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DeviceCredentialsUiState())
@@ -28,8 +28,8 @@ class DeviceCredentialsViewModel(
 
     init {
         viewModelScope.launch {
-            observeConnectedPhones().collect { phones ->
-                connected = phones.map { it.id }.toSet()
+            observeConnectedDevices().collect { devices ->
+                connected = devices.map { it.id }.toSet()
                 _state.update { it.copy(devices = it.devices.filterKeys(connected::contains)) }
             }
         }

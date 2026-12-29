@@ -30,7 +30,7 @@ class ReadDeviceCredentialsUseCase(
             // No password folder yet: no password is set. Losing the device is an error.
             onFailure = { error -> if (error.isConnectionError()) return Result.failure(error) else emptySet() },
         )
-        val folder = DeviceDataLayout.phoneFolder(cacheRoot, deviceId)
+        val folder = DeviceDataLayout.deviceFolder(cacheRoot, deviceId)
         // A clean folder of this device's own, so no earlier copy is ever read by mistake.
         localFiles.delete(folder)
         localFiles.createFolder(folder).getOrElse { return Result.failure(it) }

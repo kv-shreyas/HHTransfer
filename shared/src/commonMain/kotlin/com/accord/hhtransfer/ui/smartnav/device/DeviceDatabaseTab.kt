@@ -67,18 +67,18 @@ import com.accord.hhtransfer.resources.devdb_create_empty_one_here_save
 import com.accord.hhtransfer.resources.devdb_delete_2
 import com.accord.hhtransfer.resources.devdb_disconnected
 import com.accord.hhtransfer.resources.devdb_fetch_again
-import com.accord.hhtransfer.resources.devdb_fetch_from_phone
+import com.accord.hhtransfer.resources.devdb_fetch_from_device
 import com.accord.hhtransfer.resources.devdb_fetched_copy
 import com.accord.hhtransfer.resources.devdb_fetched_data_was_cleared_reconnect
 import com.accord.hhtransfer.resources.devdb_fetched_into_temporary_storage_not
 import com.accord.hhtransfer.resources.devdb_fetching_copies_temporary_storage_look
-import com.accord.hhtransfer.resources.devdb_fetching_phones_database
+import com.accord.hhtransfer.resources.devdb_fetching_devices_database
 import com.accord.hhtransfer.resources.devdb_no_database_computer_yet
-import com.accord.hhtransfer.resources.devdb_not_fetched_from_phone_yet
-import com.accord.hhtransfer.resources.devdb_phones_database_isnt_fetched
-import com.accord.hhtransfer.resources.devdb_same_phone
+import com.accord.hhtransfer.resources.devdb_not_fetched_from_device_yet
+import com.accord.hhtransfer.resources.devdb_devices_database_isnt_fetched
+import com.accord.hhtransfer.resources.devdb_same_device
 import com.accord.hhtransfer.resources.devdb_save_computer_2
-import com.accord.hhtransfer.resources.devdb_save_phone
+import com.accord.hhtransfer.resources.devdb_save_device
 import com.accord.hhtransfer.resources.devdb_search
 import com.accord.hhtransfer.resources.devdb_selected
 import com.accord.hhtransfer.resources.devdb_unsaved_edits
@@ -108,18 +108,18 @@ internal fun DatabaseTab(state: DeviceDatabaseUiState, viewModel: DeviceDatabase
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         when {
-            state.phoneDisconnected -> EmptyState(
-                Icons.Outlined.PhonelinkErase, stringResource(Res.string.devdb_disconnected, state.phoneLabel.orEmpty()),
+            state.deviceDisconnected -> EmptyState(
+                Icons.Outlined.PhonelinkErase, stringResource(Res.string.devdb_disconnected, state.deviceLabel.orEmpty()),
                 stringResource(Res.string.devdb_fetched_data_was_cleared_reconnect),
             )
-            state.source is DataSource.Phone && state.phoneCopy == null -> if (state.isBusy) {
-                EmptyState(Icons.Outlined.Download, stringResource(Res.string.devdb_fetching_phones_database), stringResource(Res.string.devdb_waypoints_routes_zones_messages_appear))
+            state.source is DataSource.Device && state.deviceCopy == null -> if (state.isBusy) {
+                EmptyState(Icons.Outlined.Download, stringResource(Res.string.devdb_fetching_devices_database), stringResource(Res.string.devdb_waypoints_routes_zones_messages_appear))
             } else {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(Modifier.widthIn(max = 420.dp).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(Res.string.devdb_phones_database_isnt_fetched), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(Res.string.devdb_devices_database_isnt_fetched), style = MaterialTheme.typography.titleMedium)
                         Muted(stringResource(Res.string.devdb_fetching_copies_temporary_storage_look))
-                        PrimaryButton(stringResource(Res.string.devdb_fetch_from_phone), viewModel::fetchFromPhone, icon = Icons.Outlined.Download)
+                        PrimaryButton(stringResource(Res.string.devdb_fetch_from_device), viewModel::fetchFromDevice, icon = Icons.Outlined.Download)
                     }
                 }
             }
@@ -140,7 +140,7 @@ internal fun DatabaseTab(state: DeviceDatabaseUiState, viewModel: DeviceDatabase
     }
 }
 
-/** Where the data comes from, and for a phone: copy it, and save edits back. */
+/** Where the data comes from, and for a device: copy it, and save edits back. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SourceBar(state: DeviceDatabaseUiState, viewModel: DeviceDatabaseViewModel, formatter: DisplayFormatter) {
@@ -150,29 +150,29 @@ private fun SourceBar(state: DeviceDatabaseUiState, viewModel: DeviceDatabaseVie
         verticalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        val phone = state.phone
+        val device = state.device
         Column(Modifier.widthIn(min = 220.dp).weight(1f)) {
             Text(
-                state.busy?.asString() ?: if (phone == null) stringResource(Res.string.devdb_computers_database) else stringResource(Res.string.devdb_fetched_copy, phone.label),
+                state.busy?.asString() ?: if (device == null) stringResource(Res.string.devdb_computers_database) else stringResource(Res.string.devdb_fetched_copy, device.label),
                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
             )
-            val copy = state.phoneCopy
+            val copy = state.deviceCopy
             when {
-                phone == null -> PathText(state.dbPath)
-                copy == null -> Muted(stringResource(Res.string.devdb_not_fetched_from_phone_yet))
+                device == null -> PathText(state.dbPath)
+                copy == null -> Muted(stringResource(Res.string.devdb_not_fetched_from_device_yet))
                 else -> Muted(stringResource(Res.string.devdb_fetched_into_temporary_storage_not, formatter.date(copy.fetchedAtEpochMs)))
             }
         }
-        if (phone != null) {
-            val copy = state.phoneCopy
+        if (device != null) {
+            val copy = state.deviceCopy
             if (copy != null) {
-                if (copy.unsaved) Pill(stringResource(Res.string.devdb_unsaved_edits), HHTheme.colors.warning, dot = true) else Pill(stringResource(Res.string.devdb_same_phone), HHTheme.colors.success, dot = true)
+                if (copy.unsaved) Pill(stringResource(Res.string.devdb_unsaved_edits), HHTheme.colors.warning, dot = true) else Pill(stringResource(Res.string.devdb_same_device), HHTheme.colors.success, dot = true)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                SecondaryButton(if (copy == null) stringResource(Res.string.devdb_fetch_from_phone) else stringResource(Res.string.devdb_fetch_again), viewModel::fetchFromPhone, enabled = !state.isBusy, icon = Icons.Outlined.Download)
+                SecondaryButton(if (copy == null) stringResource(Res.string.devdb_fetch_from_device) else stringResource(Res.string.devdb_fetch_again), viewModel::fetchFromDevice, enabled = !state.isBusy, icon = Icons.Outlined.Download)
                 if (copy != null) {
                     SecondaryButton(stringResource(Res.string.devdb_save_computer_2), viewModel::saveToComputer, enabled = !state.isBusy && state.hasDatabase, icon = Icons.Outlined.Computer)
-                    PrimaryButton(stringResource(Res.string.devdb_save_phone), viewModel::saveToPhone, enabled = copy.unsaved && !state.isBusy, icon = Icons.Outlined.CloudUpload)
+                    PrimaryButton(stringResource(Res.string.devdb_save_device), viewModel::saveToDevice, enabled = copy.unsaved && !state.isBusy, icon = Icons.Outlined.CloudUpload)
                 }
             }
         }

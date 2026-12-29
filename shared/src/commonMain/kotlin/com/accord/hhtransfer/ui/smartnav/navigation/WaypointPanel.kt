@@ -90,7 +90,7 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.brandHeadingFont
 import org.jetbrains.compose.resources.stringResource
 
-/** The waypoint being added or edited, beside the map: its fields, routes and how it stands on each phone. */
+/** The waypoint being added or edited, beside the map: its fields, routes and how it stands on each device. */
 @Composable
 internal fun WaypointEditPanel(draft: WaypointDraft, state: NavigationUiState, viewModel: NavigationDataViewModel, devices: List<UsbDevice>, modifier: Modifier = Modifier) {
     val problem = viewModel.waypointProblem(draft)?.toUiText()?.asString()
@@ -141,7 +141,7 @@ internal fun WaypointEditPanel(draft: WaypointDraft, state: NavigationUiState, v
     }
 }
 
-/** A phone's waypoint, read-only, with a way to copy it to this computer. */
+/** A device's waypoint, read-only, with a way to copy it to this computer. */
 @Composable
 internal fun DeviceWaypointPanel(waypoint: Waypoint, device: UsbDevice, state: NavigationUiState, viewModel: NavigationDataViewModel, modifier: Modifier = Modifier) {
     PanelFrame(modifier) {
@@ -276,7 +276,7 @@ private fun Position(
     FormField(stringResource(Res.string.navpage_altitude_m), altitude, onAltitude ?: {}, Modifier.fillMaxWidth(), mono = true, numeric = true, enabled = editable)
 }
 
-// ---- Routes and phones
+// ---- Routes and devices
 
 /** The routes that go through the waypoint, each opening on the Routes tab. */
 @Composable
@@ -307,7 +307,7 @@ private fun InRoutes(waypointId: Long, state: NavigationUiState, viewModel: Navi
     }
 }
 
-/** How the waypoint stands on each connected phone, or that the phone hasn't been read yet. */
+/** How the waypoint stands on each connected device, or that the device hasn't been read yet. */
 @Composable
 private fun OnDevices(waypointId: Long, state: NavigationUiState, viewModel: NavigationDataViewModel, devices: List<UsbDevice>) {
     if (devices.isEmpty()) return

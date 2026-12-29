@@ -23,11 +23,11 @@ import androidx.annotation.StringRes
 import com.accord.hhtransfer.client.R
 
 /**
- * Shows the host's app and firmware updates on the phone without getting in anyone's way: a silent,
+ * Shows the host's app and firmware updates on the device without getting in anyone's way: a silent,
  * low-priority notification with a progress bar (seen over whatever app is open, SmartNav included),
  * and [current] for a snackbar on this app's own screen. Nothing modal, nothing that takes focus.
  *
- * One update runs at a time on a phone, so there is a single [current] activity. A finished one
+ * One update runs at a time on a device, so there is a single [current] activity. A finished one
  * stays a few seconds and then clears itself.
  */
 @Singleton
@@ -59,10 +59,10 @@ class UpdateProgressReporter @Inject constructor(
 
     fun failed(title: String, detail: String) = show(UpdateActivity(title, detail, null, UpdateActivity.State.Failed), force = true)
 
-    /** Text for an update's title or detail, in the phone's language. */
+    /** Text for an update's title or detail, in the device's language. */
     fun text(@StringRes id: Int, vararg args: Any): String = context.getString(id, *args)
 
-    /** What a firmware update step is called on the phone; an unknown step is shown by its own name. */
+    /** What a firmware update step is called on the device; an unknown step is shown by its own name. */
     fun firmwareStep(step: String): String =
         FIRMWARE_STEPS[step]?.let { context.getString(it) } ?: step.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
 
@@ -154,7 +154,7 @@ class UpdateProgressReporter @Inject constructor(
         private const val REQUEST_OPEN = 2027
         private const val MIN_POST_INTERVAL_MS = 500L
 
-        /** The firmware runner's step names, as the phone shows them. */
+        /** The firmware runner's step names, as the device shows them. */
         private val FIRMWARE_STEPS = mapOf(
             "IDLE" to R.string.fw_step_starting,
             "PREPARING" to R.string.fw_step_preparing,
@@ -176,7 +176,7 @@ class UpdateProgressReporter @Inject constructor(
 
 /** Wording for the update notification and snackbar. */
 object UpdateWording {
-    /** Where the host stages update files on the phone: this app's own HHTransfer folder. */
+    /** Where the host stages update files on the device: this app's own HHTransfer folder. */
     private const val UPDATE_INBOX = "/files/HHTransfer/"
 
     /** Whether a file the host is sending is an update (an APK or firmware) rather than ordinary data. */

@@ -3,26 +3,26 @@ package com.accord.hhtransfer.presentation.navigation
 /** The order of the waypoint list. */
 enum class WaypointSort { NameAscending, NameDescending, Newest }
 
-/** Which waypoints or routes the list shows by how they stand on the phones read so far. */
+/** Which waypoints or routes the list shows by how they stand on the devices read so far. */
 enum class DeviceFilter {
     Any,
 
-    /** On at least one phone, but not the same there. */
+    /** On at least one device, but not the same there. */
     Differs,
 
-    /** Not on at least one phone. */
+    /** Not on at least one device. */
     Missing,
 
-    /** The same on every phone read. */
+    /** The same on every device read. */
     Same,
 }
 
-/** How a send changes each phone. */
+/** How a send changes each device. */
 enum class SendMode {
-    /** Waypoints with the same name are updated; everything else on the phone stays. */
+    /** Waypoints with the same name are updated; everything else on the device stays. */
     AddAndUpdate,
 
-    /** The phone gets exactly this computer's database. */
+    /** The device gets exactly this computer's database. */
     ReplaceEverything,
 }
 

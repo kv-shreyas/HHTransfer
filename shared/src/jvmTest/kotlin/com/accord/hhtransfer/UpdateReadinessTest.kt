@@ -6,7 +6,7 @@ import com.accord.hhtransfer.domain.model.UpdateRules
 import com.accord.hhtransfer.presentation.common.UiText
 import com.accord.hhtransfer.presentation.updates.AppUpdateUiState
 import com.accord.hhtransfer.presentation.updates.DeviceReadiness
-import com.accord.hhtransfer.presentation.updates.PhoneUpdate
+import com.accord.hhtransfer.presentation.updates.DeviceUpdate
 import com.accord.hhtransfer.presentation.updates.UpdateKind
 import com.accord.hhtransfer.presentation.updates.UpdateStage
 import com.accord.hhtransfer.presentation.updates.readinessOf
@@ -38,7 +38,7 @@ class UpdateReadinessTest {
     }
 
     @Test
-    fun `an OS update waits for a restart, and needs the phone to answer`() {
+    fun `an OS update waits for a restart, and needs the device to answer`() {
         val pending = AppUpdateUiState(osChecks = mapOf("a" to OsUpdateCheck(true, "14", pendingRestart = true, message = "")))
         assertEquals(DeviceReadiness.RestartPending, pending.readinessOf(UpdateKind.Os, "a", 80))
         val unreachable = AppUpdateUiState(osChecks = mapOf("a" to OsUpdateCheck(false, "", pendingRestart = false, message = "no")))
@@ -48,9 +48,9 @@ class UpdateReadinessTest {
 
     @Test
     fun `a running update comes first, and a finished or failed one can run again`() {
-        val running = AppUpdateUiState(firmwareProgress = mapOf("a" to PhoneUpdate.Installing()))
+        val running = AppUpdateUiState(firmwareProgress = mapOf("a" to DeviceUpdate.Installing()))
         assertEquals(DeviceReadiness.Running, running.readinessOf(UpdateKind.Firmware, "a", 5))
-        val failed = AppUpdateUiState(progress = mapOf("a" to PhoneUpdate.Failed(UiText.Raw("x"), UpdateStage.Send)))
+        val failed = AppUpdateUiState(progress = mapOf("a" to DeviceUpdate.Failed(UiText.Raw("x"), UpdateStage.Send)))
         assertEquals(DeviceReadiness.Failed, failed.readinessOf(UpdateKind.App, "a", 80))
         assertTrue(DeviceReadiness.Failed.canStart)
         assertTrue(DeviceReadiness.Updated.canStart)

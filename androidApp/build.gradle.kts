@@ -81,10 +81,10 @@ dependencies {
     ksp(libs.androidx.hilt.compiler)
 
     // The handheld ROM's receiver service classes (from SmartNav_V3's framework jar), for the
-    // firmware update. Compile only: the phone's framework provides them at run time.
+    // firmware update. Compile only: the device's framework provides them at run time.
     compileOnly(files("libs/receiver-service-stubs.jar"))
     // android.os.UpdateEngine (a @SystemApi the public SDK leaves out), for OS Update on the Go.
-    // Compile only: the phone's framework provides the real class. Rebuilt by libs/build-OSUpdateEngine.sh.
+    // Compile only: the device's framework provides the real class. Rebuilt by libs/build-OSUpdateEngine.sh.
     compileOnly(files("libs/OSUpdateEngine.jar"))
 
     debugImplementation(libs.compose.uiTooling)

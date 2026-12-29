@@ -60,26 +60,26 @@ import com.accord.hhtransfer.presentation.devicemanagement.DeviceStorageViewMode
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.common_dismiss
-import com.accord.hhtransfer.resources.count_phone
-import com.accord.hhtransfer.resources.devices_choose_phone
+import com.accord.hhtransfer.resources.count_device
+import com.accord.hhtransfer.resources.devices_choose_device
 import com.accord.hhtransfer.resources.devices_computer
 import com.accord.hhtransfer.resources.devices_computer_description
-import com.accord.hhtransfer.resources.devices_connect_phone_usb_cable_data
+import com.accord.hhtransfer.resources.devices_connect_device_usb_cable_data
 import com.accord.hhtransfer.resources.devices_connected
 import com.accord.hhtransfer.resources.devices_connected_devices
 import com.accord.hhtransfer.resources.devices_device_management
 import com.accord.hhtransfer.resources.devices_disconnected
 import com.accord.hhtransfer.resources.devices_edits_saved_straight_away
-import com.accord.hhtransfer.resources.devices_fetch_phones_database_smartnav_folders
+import com.accord.hhtransfer.resources.devices_fetch_devices_database_smartnav_folders
 import com.accord.hhtransfer.resources.devices_more
-import com.accord.hhtransfer.resources.devices_no_phones_connected
+import com.accord.hhtransfer.resources.devices_no_devices_connected
 import com.accord.hhtransfer.resources.devices_none
 import com.accord.hhtransfer.resources.devices_nothing_saved_computer_unless_you
 import com.accord.hhtransfer.resources.devices_open
 import com.accord.hhtransfer.resources.devices_open_work_directory
-import com.accord.hhtransfer.resources.devices_phones_data_cleared_when_unplugged
-import com.accord.hhtransfer.resources.devices_pick_one_connected_phones_above
-import com.accord.hhtransfer.resources.devices_waiting_phone
+import com.accord.hhtransfer.resources.devices_devices_data_cleared_when_unplugged
+import com.accord.hhtransfer.resources.devices_pick_one_connected_devices_above
+import com.accord.hhtransfer.resources.devices_waiting_device
 import com.accord.hhtransfer.ui.components.EmptyState
 import com.accord.hhtransfer.ui.components.ErrorBanner
 import com.accord.hhtransfer.ui.components.TooltipIconButton
@@ -101,7 +101,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Device management opens on two cards: This Computer (the work directory) and Connected devices (the
- * phones). Each opens a screen with SmartNav's database and folders, with add, edit and delete; a phone
+ * devices). Each opens a screen with SmartNav's database and folders, with add, edit and delete; a device
  * also has Info: its versions, serial and battery, and how much of it SmartNav takes.
  */
 @Composable
@@ -136,17 +136,17 @@ internal fun DeviceManagementPage(
         screen = next
         when (next) {
             DeviceScreen.ThisComputer -> selectSource(DataSource.Desktop)
-            // Opening the phones picks the first one, unless one is already chosen.
+            // Opening the devices picks the first one, unless one is already chosen.
             DeviceScreen.ConnectedDevices ->
-                if (dbState.source !is DataSource.Phone) dbState.devices.firstOrNull()?.let { selectSource(DataSource.Phone(it.id)) }
+                if (dbState.source !is DataSource.Device) dbState.devices.firstOrNull()?.let { selectSource(DataSource.Device(it.id)) }
             DeviceScreen.Home -> Unit
         }
     }
 
-    // A phone plugged in while its screen is open is picked, and so fetched, straight away.
+    // A device plugged in while its screen is open is picked, and so fetched, straight away.
     LaunchedEffect(screen, dbState.devices.firstOrNull()?.id) {
-        if (screen == DeviceScreen.ConnectedDevices && dbState.source !is DataSource.Phone) {
-            dbState.devices.firstOrNull()?.let { selectSource(DataSource.Phone(it.id)) }
+        if (screen == DeviceScreen.ConnectedDevices && dbState.source !is DataSource.Device) {
+            dbState.devices.firstOrNull()?.let { selectSource(DataSource.Device(it.id)) }
         }
     }
 
@@ -162,8 +162,8 @@ internal fun DeviceManagementPage(
                         Icons.Outlined.Computer, HHTheme.colors.info, stringResource(Res.string.devices_computer),
                         stringResource(Res.string.devices_edits_saved_straight_away),
                     ) { screen = DeviceScreen.Home }
-                    // This Computer has no Info tab; coming back from a phone's, show its database.
-                    val shown = if (tab.phoneOnly) DeviceManagementTab.Database else tab
+                    // This Computer has no Info tab; coming back from a device's, show its database.
+                    val shown = if (tab.deviceOnly) DeviceManagementTab.Database else tab
                     ManagementTabs(shown, { tab = it }, dbState, fileState, database, files, formatter, storage = null, info = null)
                 }
                 DeviceScreen.ConnectedDevices -> CompositionLocalProvider(LocalBackLabel provides stringResource(Res.string.devices_device_management)) {
@@ -171,25 +171,25 @@ internal fun DeviceManagementPage(
                         Icons.Outlined.PhoneAndroid, HHTheme.colors.info, stringResource(Res.string.devices_connected_devices),
                         stringResource(Res.string.devices_nothing_saved_computer_unless_you),
                     ) { screen = DeviceScreen.Home }
-                    PhonePicker(dbState) { selectSource(DataSource.Phone(it)) }
+                    DevicePicker(dbState) { selectSource(DataSource.Device(it)) }
                     when {
-                        dbState.devices.isEmpty() && dbState.source !is DataSource.Phone -> EmptyState(
-                            Icons.Outlined.PhonelinkErase, stringResource(Res.string.devices_no_phones_connected),
-                            stringResource(Res.string.devices_connect_phone_usb_cable_data),
+                        dbState.devices.isEmpty() && dbState.source !is DataSource.Device -> EmptyState(
+                            Icons.Outlined.PhonelinkErase, stringResource(Res.string.devices_no_devices_connected),
+                            stringResource(Res.string.devices_connect_device_usb_cable_data),
                         )
-                        dbState.source !is DataSource.Phone -> EmptyState(Icons.Outlined.PhoneAndroid, stringResource(Res.string.devices_choose_phone), stringResource(Res.string.devices_pick_one_connected_phones_above))
+                        dbState.source !is DataSource.Device -> EmptyState(Icons.Outlined.PhoneAndroid, stringResource(Res.string.devices_choose_device), stringResource(Res.string.devices_pick_one_connected_devices_above))
                         else -> {
-                            val id = (dbState.source as DataSource.Phone).deviceId
-                            val label = dbState.devices.firstOrNull { it.id == id }?.label ?: dbState.phoneLabel.orEmpty()
-                            // A phone that has been unplugged can't be read.
+                            val id = (dbState.source as DataSource.Device).deviceId
+                            val label = dbState.devices.firstOrNull { it.id == id }?.label ?: dbState.deviceLabel.orEmpty()
+                            // A device that has been unplugged can't be read.
                             val connected = dbState.devices.any { it.id == id }
-                            val phoneStorage = PhoneStorage(label, storageState.phones[id], onCalculate = if (connected) ({ deviceStorage.calculate(id) }) else null)
-                            val info = PhoneInfo(label, infoState.phones[id], onRefresh = if (connected) ({ deviceInfo.refresh(id) }) else null)
-                            // Read the first time the Info tab shows this phone.
+                            val storage = DeviceStorage(label, storageState.devices[id], onCalculate = if (connected) ({ deviceStorage.calculate(id) }) else null)
+                            val info = ChosenDeviceInfo(label, infoState.devices[id], onRefresh = if (connected) ({ deviceInfo.refresh(id) }) else null)
+                            // Read the first time the Info tab shows this device.
                             if (tab == DeviceManagementTab.Info && connected) LaunchedEffect(id) { deviceInfo.load(id) }
-                            // Storage is read as soon as a phone is shown here, whichever tab is open, so it is ready by the time it's looked at.
+                            // Storage is read as soon as a device is shown here, whichever tab is open, so it is ready by the time it's looked at.
                             if (connected) LaunchedEffect(id) { deviceStorage.load(id) }
-                            ManagementTabs(tab, { tab = it }, dbState, fileState, database, files, formatter, phoneStorage, info)
+                            ManagementTabs(tab, { tab = it }, dbState, fileState, database, files, formatter, storage, info)
                         }
                     }
                 }
@@ -226,9 +226,9 @@ private fun Home(dbState: DeviceDatabaseUiState, workDirectory: String, onBack: 
                         icon = Icons.Outlined.PhoneAndroid,
                         tone = HHTheme.colors.updatesTile,
                         title = stringResource(Res.string.devices_connected_devices),
-                        description = stringResource(Res.string.devices_fetch_phones_database_smartnav_folders),
-                        lines = if (devices.isEmpty()) listOf(stringResource(Res.string.devices_no_phones_connected)) else devices.map { it.label },
-                        action = if (devices.isEmpty()) stringResource(Res.string.devices_waiting_phone) else stringResource(Res.string.devices_open, countOf(Res.plurals.count_phone, devices.size)),
+                        description = stringResource(Res.string.devices_fetch_devices_database_smartnav_folders),
+                        lines = if (devices.isEmpty()) listOf(stringResource(Res.string.devices_no_devices_connected)) else devices.map { it.label },
+                        action = if (devices.isEmpty()) stringResource(Res.string.devices_waiting_device) else stringResource(Res.string.devices_open, countOf(Res.plurals.count_device, devices.size)),
                         badge = {
                             if (devices.isEmpty()) Pill(stringResource(Res.string.devices_none), HHTheme.colors.neutral) else Pill(stringResource(Res.string.devices_connected, devices.size), HHTheme.colors.success, dot = true)
                         },
@@ -237,7 +237,7 @@ private fun Home(dbState: DeviceDatabaseUiState, workDirectory: String, onBack: 
             )
         }
         InfoCallout(
-            stringResource(Res.string.devices_phones_data_cleared_when_unplugged),
+            stringResource(Res.string.devices_devices_data_cleared_when_unplugged),
         )
     }
 }
@@ -293,19 +293,19 @@ private fun ManagementCard(
 
 // ---- Inside a screen
 
-/** One chip per connected phone, plus the chosen one while it is unplugged. */
+/** One chip per connected device, plus the chosen one while it is unplugged. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PhonePicker(state: DeviceDatabaseUiState, onSelect: (String) -> Unit) {
-    val chosen = (state.source as? DataSource.Phone)?.deviceId
+private fun DevicePicker(state: DeviceDatabaseUiState, onSelect: (String) -> Unit) {
+    val chosen = (state.source as? DataSource.Device)?.deviceId
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        state.devices.forEach { device -> PhoneChip(device.label, connected = true, selected = device.id == chosen) { onSelect(device.id) } }
-        if (state.phoneDisconnected) PhoneChip(state.phoneLabel.orEmpty(), connected = false, selected = true) {}
+        state.devices.forEach { device -> DeviceChip(device.label, connected = true, selected = device.id == chosen) { onSelect(device.id) } }
+        if (state.deviceDisconnected) DeviceChip(state.deviceLabel.orEmpty(), connected = false, selected = true) {}
     }
 }
 
 @Composable
-private fun PhoneChip(label: String, connected: Boolean, selected: Boolean, onClick: () -> Unit) {
+private fun DeviceChip(label: String, connected: Boolean, selected: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -323,7 +323,7 @@ private fun PhoneChip(label: String, connected: Boolean, selected: Boolean, onCl
 }
 
 /**
- * Database and Files (and Info, for a phone), with the banners of whichever is showing. Info has no
+ * Database and Files (and Info, for a device), with the banners of whichever is showing. Info has no
  * banners of its own.
  */
 @Composable
@@ -335,10 +335,10 @@ private fun ColumnScope.ManagementTabs(
     database: DeviceDatabaseViewModel,
     files: DeviceFilesViewModel,
     formatter: DisplayFormatter,
-    storage: PhoneStorage?,
-    info: PhoneInfo?,
+    storage: DeviceStorage?,
+    info: ChosenDeviceInfo?,
 ) {
-    val tabs = DeviceManagementTab.entries.filter { info != null || !it.phoneOnly }
+    val tabs = DeviceManagementTab.entries.filter { info != null || !it.deviceOnly }
     SingleChoiceSegmentedButtonRow {
         tabs.forEachIndexed { i, item ->
             SegmentedButton(

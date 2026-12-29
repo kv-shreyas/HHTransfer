@@ -57,7 +57,7 @@ import com.accord.hhtransfer.resources.nav_copied_from_device
 
 /**
  * Waypoints and routes in the work directory's master smartnav.db. Edits are saved straight into it;
- * pushing replaces the database on the target phones with it. The desktop copy is the master.
+ * pushing replaces the database on the target devices with it. The desktop copy is the master.
  */
 class NavigationDataViewModel(
     private val repository: NavigationDataRepository,
@@ -65,9 +65,9 @@ class NavigationDataViewModel(
     private val pushSelected: PushSelectedNavigationUseCase,
     private val pull: PullNavigationDatabaseUseCase,
     private val pathPicker: LocalPathPicker,
-    /** The Transfers screen's queue, to tell when a phone is already busy; null leaves the check out. */
+    /** The Transfers screen's queue, to tell when a device is already busy; null leaves the check out. */
     private val transfers: TransferScheduler? = null,
-    /** Reads a phone's waypoints, to view them and compare; null leaves phones out of the Waypoints list. */
+    /** Reads a device's waypoints, to view them and compare; null leaves devices out of the Waypoints list. */
     private val loadDevice: LoadDeviceNavigationUseCase? = null,
     private val copyFromDevice: CopyNavigationFromDeviceUseCase? = null,
     private val compare: CompareWaypointsUseCase = CompareWaypointsUseCase(),
@@ -150,11 +150,11 @@ class NavigationDataViewModel(
 
     fun filterDevices(filter: DeviceFilter) = _state.update { it.copy(deviceFilter = filter) }
 
-    // ---- Phones' waypoints
+    // ---- Devices' waypoints
 
     /**
-     * Shows a phone's waypoints, read-only, or this computer's again ([deviceId] null). A phone not read
-     * yet is read now. The waypoint being edited is closed: a phone's list can't be edited.
+     * Shows a device's waypoints, read-only, or this computer's again ([deviceId] null). A device not read
+     * yet is read now. The waypoint being edited is closed: a device's list can't be edited.
      */
     fun viewSource(deviceId: String?) {
         if (deviceId != null && loadDevice == null) return
@@ -167,7 +167,7 @@ class NavigationDataViewModel(
         if (deviceId != null && _state.value.deviceCopies[deviceId] !is DeviceCopy.Read) readDevice(deviceId)
     }
 
-    /** Reads (again) a phone's waypoints, to view them and to compare them with this computer's. */
+    /** Reads (again) a device's waypoints, to view them and to compare them with this computer's. */
     fun readDevice(deviceId: String) {
         val load = loadDevice ?: return
         if (_state.value.deviceCopies[deviceId] == DeviceCopy.Reading) return
@@ -190,7 +190,7 @@ class NavigationDataViewModel(
         }
     }
 
-    /** Forgets phones that are no longer connected, so nothing is compared with a phone that's gone. */
+    /** Forgets devices that are no longer connected, so nothing is compared with a device that's gone. */
     fun keepDevices(connected: Set<String>) = _state.update { state ->
         if (state.deviceCopies.keys.all { it in connected } && (state.source == null || state.source in connected)) return@update state
         val copies = state.deviceCopies.filterKeys { it in connected }
@@ -235,7 +235,7 @@ class NavigationDataViewModel(
     fun reverseRoute() = updateRouteDraft { it.copy(stops = it.stops.reversed()) }
 
     /**
-     * Adds the phone's [waypointIds] (by default those ticked, or all of them when none is) to this
+     * Adds the device's [waypointIds] (by default those ticked, or all of them when none is) to this
      * computer's database. Same names are updated; everything else here stays.
      */
     fun copyFromDevice(device: UsbDevice, waypointIds: Set<Long>? = null) {
@@ -253,7 +253,7 @@ class NavigationDataViewModel(
     }
 
     /**
-     * Adds the phone's [routeIds] (by default those ticked, or all of them when none is) to this
+     * Adds the device's [routeIds] (by default those ticked, or all of them when none is) to this
      * computer's database, with their waypoints. Same names are updated; everything else here stays.
      */
     fun copyRoutesFromDevice(device: UsbDevice, routeIds: Set<Long>? = null) {
@@ -446,7 +446,7 @@ class NavigationDataViewModel(
         }
     }
 
-    /** Copies a phone's database to this computer; asks first when that would replace one. */
+    /** Copies a device's database to this computer; asks first when that would replace one. */
     fun askPull(device: UsbDevice) {
         if (_state.value.hasDatabase) {
             _state.update { it.copy(confirmation = NavigationConfirmation.ReplaceFromDevice(device)) }
@@ -617,7 +617,7 @@ class NavigationDataViewModel(
         }
     }
 
-    /** Each phone has its own USB link, so they are updated at the same time. */
+    /** Each device has its own USB link, so they are updated at the same time. */
     private fun pushTo(devices: List<UsbDevice>, note: UiText? = null) {
         val path = _state.value.dbPath
         viewModelScope.launch {
@@ -637,7 +637,7 @@ class NavigationDataViewModel(
         }
     }
 
-    /** Adds the ticked items to each phone's own database, which keeps everything else it has. */
+    /** Adds the ticked items to each device's own database, which keeps everything else it has. */
     private fun pushSelectedTo(devices: List<UsbDevice>, waypoints: Set<Long>, routes: Set<Long>, note: UiText? = null) {
         val state = _state.value
         viewModelScope.launch {
@@ -663,7 +663,7 @@ class NavigationDataViewModel(
         }
     }
 
-    /** A phone read before a push is read again, so the list compares with what it has now. */
+    /** A device read before a push is read again, so the list compares with what it has now. */
     private fun rereadAfterPush(pushed: List<UsbDevice>) {
         pushed.filter { it.id in _state.value.deviceCopies }.forEach { readDevice(it.id) }
     }
@@ -679,7 +679,7 @@ class NavigationDataViewModel(
 
     private fun plural(count: Int): UiText = uiPlural(Res.plurals.count_device, count)
 
-    /** One "Phone: what happened." per device, as one line. */
+    /** One "Device: what happened." per device, as one line. */
     private fun <T> perDevice(results: List<Pair<UsbDevice, Result<T>>>, what: (Result<T>) -> UiText?): UiText =
         UiText.Joined(results.map { (device, result) -> uiText(Res.string.nav_device_line, device.label, what(result) ?: "") })
 

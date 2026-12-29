@@ -159,7 +159,7 @@ data class MergeSummary(val waypointsAdded: Int = 0, val waypointsUpdated: Int =
     private fun counted(count: Int, noun: String, verb: String) = if (count == 0) null else "$count $noun${if (count == 1) "" else "s"} $verb"
 }
 
-/** Where SmartNav keeps its database on the phone, and the name a push uploads to before swapping it in. */
+/** Where SmartNav keeps its database on the device, and the name a push uploads to before swapping it in. */
 object SmartNavDatabase {
     const val FILE_NAME = "smartnav.db"
     const val INCOMING_NAME = "smartnav.db.incoming"

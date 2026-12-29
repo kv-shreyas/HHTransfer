@@ -27,11 +27,11 @@ data class EngineState(
 }
 
 /**
- * Android's update_engine, which writes an A/B OTA payload to the inactive slot while the phone keeps
+ * Android's update_engine, which writes an A/B OTA payload to the inactive slot while the device keeps
  * running. Ported from SmartNav_V3's UpdateRepositoryImpl. The class is a @SystemApi, compiled
- * against libs/OSUpdateEngine.jar and resolved to the phone's framework at run time.
+ * against libs/OSUpdateEngine.jar and resolved to the device's framework at run time.
  *
- * Whether this app may reach update_engine is down to the phone's SELinux policy: SmartNav runs as
+ * Whether this app may reach update_engine is down to the device's SELinux policy: SmartNav runs as
  * system_app, this app as platform_app. [unavailableReason] says so plainly when it can't.
  */
 @Singleton
@@ -67,7 +67,7 @@ class OsUpdateEngineClient @Inject constructor(
         } catch (error: Throwable) {
             logger.e(TAG, "update_engine unreachable", error)
             engine = null
-            "This phone's OS doesn't let HHTransfer reach Android's OS updater (update_engine): ${error.message ?: error.javaClass.simpleName}. " +
+            "This device's OS doesn't let HHTransfer reach Android's OS updater (update_engine): ${error.message ?: error.javaClass.simpleName}. " +
                 "It needs AccordOS to allow it (SELinux), or HHTransfer running as the system user."
         }
     }
@@ -110,14 +110,14 @@ class OsUpdateEngineClient @Inject constructor(
         /** update_engine's result codes, as SmartNav explains them. */
         fun errorText(code: Int): String = when (code) {
             0 -> "Success"
-            7 -> "Can't open the target partitions. Restart the phone and try again."
+            7 -> "Can't open the target partitions. Restart the device and try again."
             9 -> "update_engine couldn't read the payload file."
             10 -> "The payload doesn't match its expected hash: payload.bin and payload_properties.txt may not belong together."
             11 -> "The payload size doesn't match payload_properties.txt."
-            12 -> "The payload's signature couldn't be verified for this phone."
-            26 -> "The payload's metadata signature doesn't match this phone."
+            12 -> "The payload's signature couldn't be verified for this device."
+            26 -> "The payload's metadata signature doesn't match this device."
             32 -> "The payload's metadata size is invalid."
-            51 -> "The payload is older than the OS on the phone."
+            51 -> "The payload is older than the OS on the device."
             60 -> "Not enough space to apply the update."
             else -> "The update failed (update_engine error $code)."
         }

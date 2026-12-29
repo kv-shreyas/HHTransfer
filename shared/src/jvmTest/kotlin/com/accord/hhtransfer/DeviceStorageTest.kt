@@ -9,7 +9,7 @@ import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import com.accord.hhtransfer.domain.usecase.CalculateDeviceStorageUseCase
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
-import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedDevicesUseCase
 import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceStorageViewModel
 import com.accord.hhtransfer.resources.Res
@@ -30,8 +30,8 @@ import kotlinx.coroutines.test.setMain
 
 private const val ROOT = SmartNavLayout.APP_ROOT
 
-/** Phone "a" has one 9-byte file in SmartNav's folder; any other phone has lost its connection. */
-private class OnePhoneFiles : RemoteFileRepository {
+/** Device "a" has one 9-byte file in SmartNav's folder; any other device has lost its connection. */
+private class OneDeviceFiles : RemoteFileRepository {
     override suspend fun list(deviceId: String, path: String): Result<List<RemoteFile>> =
         if (deviceId == "a") Result.success(listOf(RemoteFile("f.txt", "$ROOT/f.txt", false, 9, 0)))
         else Result.failure(HostError.ConnectionLost())
@@ -49,8 +49,8 @@ private class CountingFiles : RemoteFileRepository {
     override suspend fun delete(deviceId: String, path: String) = Result.success(Unit)
 }
 
-private class StoragePhones(vararg ids: String) : ConnectionRepository {
-    override val devices = MutableStateFlow(ids.map { UsbDevice(it, "Phone $it", false, ConnectionState.Connected) })
+private class StorageDevices(vararg ids: String) : ConnectionRepository {
+    override val devices = MutableStateFlow(ids.map { UsbDevice(it, "Device $it", false, ConnectionState.Connected) })
     override suspend fun connect(deviceId: String) = Result.success(Unit)
     override suspend fun disconnect(deviceId: String) = Unit
 }
@@ -61,24 +61,24 @@ class DeviceStorageTest {
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun eachPhoneIsReadOnItsOwnIncludingOnesThatFail() = runTest {
-        val vm = DeviceStorageViewModel(CalculateDeviceStorageUseCase(CalculateRemoteStorageUseCase(OnePhoneFiles())), ObserveConnectedPhonesUseCase(StoragePhones("a", "b")))
-        // Read one phone, then the other: the first one's result is kept.
+    fun eachDeviceIsReadOnItsOwnIncludingOnesThatFail() = runTest {
+        val vm = DeviceStorageViewModel(CalculateDeviceStorageUseCase(CalculateRemoteStorageUseCase(OneDeviceFiles())), ObserveConnectedDevicesUseCase(StorageDevices("a", "b")))
+        // Read one device, then the other: the first one's result is kept.
         vm.calculate("a")
         vm.calculate("b")
-        val phones = vm.state.value.phones
-        assertEquals(9L, phones.getValue("a").report!!.totalBytes)
-        assertFalse(phones.getValue("a").isCalculating)
-        assertNull(phones.getValue("b").report)
-        assertEquals(uiText(Res.string.error_connection_lost), phones.getValue("b").error)
-        // Only one phone has a total, so the Overview can show it.
+        val devices = vm.state.value.devices
+        assertEquals(9L, devices.getValue("a").report!!.totalBytes)
+        assertFalse(devices.getValue("a").isCalculating)
+        assertNull(devices.getValue("b").report)
+        assertEquals(uiText(Res.string.error_connection_lost), devices.getValue("b").error)
+        // Only one device has a total, so the Overview can show it.
         assertEquals(9L, vm.state.value.singleUsedBytes)
     }
 
     @Test
-    fun loadReadsAPhoneOnceAndRecalculateReadsItAgain() = runTest {
+    fun loadReadsADeviceOnceAndRecalculateReadsItAgain() = runTest {
         val files = CountingFiles()
-        val vm = DeviceStorageViewModel(CalculateDeviceStorageUseCase(CalculateRemoteStorageUseCase(files)), ObserveConnectedPhonesUseCase(StoragePhones("a")))
+        val vm = DeviceStorageViewModel(CalculateDeviceStorageUseCase(CalculateRemoteStorageUseCase(files)), ObserveConnectedDevicesUseCase(StorageDevices("a")))
         vm.load("a")
         vm.load("a")
         assertEquals(1, files.listed)
@@ -87,11 +87,11 @@ class DeviceStorageTest {
     }
 
     @Test
-    fun aPhoneThatDisconnectsIsForgotten() = runTest {
-        val connections = StoragePhones("a")
-        val vm = DeviceStorageViewModel(CalculateDeviceStorageUseCase(CalculateRemoteStorageUseCase(OnePhoneFiles())), ObserveConnectedPhonesUseCase(connections))
+    fun aDeviceThatDisconnectsIsForgotten() = runTest {
+        val connections = StorageDevices("a")
+        val vm = DeviceStorageViewModel(CalculateDeviceStorageUseCase(CalculateRemoteStorageUseCase(OneDeviceFiles())), ObserveConnectedDevicesUseCase(connections))
         vm.calculate("a")
         connections.devices.value = emptyList()
-        assertNull(vm.state.value.phones["a"])
+        assertNull(vm.state.value.devices["a"])
     }
 }

@@ -24,7 +24,7 @@ private const val TAG = "UpdateFirmwareHandler"
 
 /**
  * [AppCommandIds.CMD_UPDATE_FIRMWARE]: updates the GNSS receiver firmware from a file the host already
- * sent, with no taps on the phone. Answers once the update has finished, with its outcome.
+ * sent, with no taps on the device. Answers once the update has finished, with its outcome.
  */
 @Singleton
 class UpdateFirmwareHandler @Inject constructor(
@@ -44,11 +44,11 @@ class UpdateFirmwareHandler @Inject constructor(
         progress.started(progress.text(R.string.update_firmware_title), progress.firmwareStep("PREPARING"), 0)
 
         val result = if (!file.isFile) {
-            FirmwareRunResult(FirmwareRunResult.Outcome.REJECTED, "The firmware file isn't on the phone ($path).")
+            FirmwareRunResult(FirmwareRunResult.Outcome.REJECTED, "The firmware file isn't on the device ($path).")
         } else {
             try {
                 runner.run(file.path) { step, percent ->
-                    // Shown on the phone; the host gets the outcome when it is done.
+                    // Shown on the device; the host gets the outcome when it is done.
                     progress.progress(percent.coerceIn(0, 100), progress.firmwareStep(step.name))
                 }
             } catch (error: kotlinx.coroutines.CancellationException) {
@@ -56,7 +56,7 @@ class UpdateFirmwareHandler @Inject constructor(
                 throw error
             } catch (error: Exception) {
                 usbLogger.e(TAG, "Firmware update threw", error)
-                FirmwareRunResult(FirmwareRunResult.Outcome.FAILED, "The firmware update failed on the phone: ${error.message ?: error.javaClass.simpleName}.")
+                FirmwareRunResult(FirmwareRunResult.Outcome.FAILED, "The firmware update failed on the device: ${error.message ?: error.javaClass.simpleName}.")
             }
         }
         usbLogger.i(TAG, "Firmware update finished: ${result.outcome} ${result.message}")

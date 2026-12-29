@@ -2,7 +2,7 @@ package com.accord.hhtransfer.client.domain.repo
 
 import com.accord.hhtransfer.client.domain.model.UsbRole
 
-/** What this phone remembers about its connection between launches. */
+/** What this device remembers about its connection between launches. */
 interface SessionStore {
     var usbRole: UsbRole?
 

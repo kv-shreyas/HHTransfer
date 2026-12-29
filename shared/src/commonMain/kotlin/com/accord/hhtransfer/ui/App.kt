@@ -128,17 +128,17 @@ fun App(
     val transfers by transferViewModel.items.collectAsState()
     val settings by settingsViewModel.state.collectAsState()
     val flashStation by flashStationViewModel.state.collectAsState()
-    // The one source of SmartNav's target phones: the sidebar ticks them, SmartNavViewModel keeps them.
+    // The one source of SmartNav's target devices: the sidebar ticks them, SmartNavViewModel keeps them.
     val smartNav by smartNavViewModel.state.collectAsState()
     val darkTheme = when (settings.settings.themeMode) {
         ThemeMode.System -> isSystemInDarkTheme()
         ThemeMode.Light -> false
         ThemeMode.Dark -> true
     }
-    // The phone Files and Commands work on. Others may be connected too, for transfers and SmartNav.
+    // The device Files and Commands work on. Others may be connected too, for transfers and SmartNav.
     val activeDevice = connection.activeDevice
     val activeTransfers = transfers.count { !it.status.isFinished }
-    // Each phone's share of the queue, by device ID, for its progress in the sidebar.
+    // Each device's share of the queue, by device ID, for its progress in the sidebar.
     val transfersByDevice = remember(transfers) { transfers.byDevice().associateBy { it.deviceId } }
     var destination by remember { mutableStateOf(Destination.Files) }
     var layout by remember { mutableStateOf(SidebarLayoutStore.load()) }

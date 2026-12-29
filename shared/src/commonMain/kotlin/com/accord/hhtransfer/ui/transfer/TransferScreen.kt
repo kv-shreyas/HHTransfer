@@ -66,15 +66,15 @@ import com.accord.hhtransfer.resources.transfer_connected
 import com.accord.hhtransfer.resources.transfer_done
 import com.accord.hhtransfer.resources.transfer_done_2
 import com.accord.hhtransfer.resources.transfer_failed
-import com.accord.hhtransfer.resources.transfer_files_sent_fetched_from_phones
+import com.accord.hhtransfer.resources.transfer_files_sent_fetched_from_devices
 import com.accord.hhtransfer.resources.transfer_files_you_send_fetch_appear
-import com.accord.hhtransfer.resources.transfer_from_phone
+import com.accord.hhtransfer.resources.transfer_from_device
 import com.accord.hhtransfer.resources.transfer_hide_s_transfers
 import com.accord.hhtransfer.resources.transfer_no_transfers_yet
 import com.accord.hhtransfer.resources.transfer_not_connected
 import com.accord.hhtransfer.resources.transfer_nothing_has_finished_yet
 import com.accord.hhtransfer.resources.transfer_nothing_running_queued
-import com.accord.hhtransfer.resources.transfer_phone
+import com.accord.hhtransfer.resources.transfer_device
 import com.accord.hhtransfer.resources.transfer_sending
 import com.accord.hhtransfer.resources.transfer_show_s_transfers
 import com.accord.hhtransfer.resources.transfer_status_cancelled
@@ -101,7 +101,7 @@ import org.jetbrains.compose.resources.stringResource
 fun TransferScreen(
     viewModel: TransferViewModel,
     formatter: DisplayFormatter,
-    /** The phones the app knows of now, for their current names and whether they are connected. */
+    /** The devices the app knows of now, for their current names and whether they are connected. */
     devices: List<UsbDevice> = emptyList(),
 ) {
     val items by viewModel.items.collectAsState()
@@ -120,7 +120,7 @@ fun TransferScreen(
         ) {
             ScreenHeader(
                 title = stringResource(Res.string.transfer_transfers),
-                subtitle = if (items.isEmpty()) stringResource(Res.string.transfer_files_sent_fetched_from_phones)
+                subtitle = if (items.isEmpty()) stringResource(Res.string.transfer_files_sent_fetched_from_devices)
                 else listOfNotNull(
                     stringResource(Res.string.transfer_active, active).takeIf { active > 0 },
                     stringResource(Res.string.transfer_done, done).takeIf { done > 0 },
@@ -262,7 +262,7 @@ private fun TransferRow(item: TransferItem, formatter: DisplayFormatter, onCance
         ) {
             Icon(
                 if (isUpload) Icons.Outlined.Upload else Icons.Outlined.Download,
-                contentDescription = if (isUpload) stringResource(Res.string.transfer_phone) else stringResource(Res.string.transfer_from_phone),
+                contentDescription = if (isUpload) stringResource(Res.string.transfer_device) else stringResource(Res.string.transfer_from_device),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp),
             )

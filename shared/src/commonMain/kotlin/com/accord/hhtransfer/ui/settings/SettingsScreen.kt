@@ -67,7 +67,7 @@ import com.accord.hhtransfer.resources.settings_staging_folder
 import com.accord.hhtransfer.resources.settings_summary_appearance
 import com.accord.hhtransfer.resources.settings_summary_no_base
 import com.accord.hhtransfer.resources.settings_summary_not_signed_in
-import com.accord.hhtransfer.resources.settings_summary_phone_app
+import com.accord.hhtransfer.resources.settings_summary_device_app
 import com.accord.hhtransfer.resources.settings_summary_signed_in_as
 import com.accord.hhtransfer.resources.settings_summary_staging_ready
 import com.accord.hhtransfer.resources.settings_summary_version
@@ -95,7 +95,7 @@ fun SettingsScreen(
     smartNavViewModel: SmartNavViewModel,
     darkTheme: Boolean,
     onExit: () -> Unit,
-    /** Update on the Go for the HHTransfer app on the phones; left out where it isn't wired up. */
+    /** Update on the Go for the HHTransfer app on the devices; left out where it isn't wired up. */
     hhTransferUpdate: HHTransferUpdateViewModel? = null,
     formatter: DisplayFormatter? = null,
     /** Changing passwords; left out where sign-in isn't wired up. */
@@ -117,11 +117,11 @@ fun SettingsScreen(
         )
     }
 
-    val phoneAppAvailable = hhTransferUpdate != null && formatter != null
+    val deviceAppAvailable = hhTransferUpdate != null && formatter != null
     val signedIn = LocalSignedIn.current
     val accountAvailable = changePassword != null && signedIn != null
     val categories = SettingsCategory.entries.filter {
-        (it != SettingsCategory.PhoneApp || phoneAppAvailable) && (it != SettingsCategory.Account || accountAvailable)
+        (it != SettingsCategory.DeviceApp || deviceAppAvailable) && (it != SettingsCategory.Account || accountAvailable)
     }
     var selectedName by rememberSaveable { mutableStateOf(SettingsCategory.Appearance.name) }
     val selected = categories.firstOrNull { it.name == selectedName } ?: categories.first()
@@ -130,7 +130,7 @@ fun SettingsScreen(
     val summaries = mapOf(
         SettingsCategory.Appearance to stringResource(Res.string.settings_summary_appearance, stringResource(state.settings.themeMode.labelRes), stringResource(state.settings.accent.labelRes)),
         SettingsCategory.Folders to if (smartNav.baseStructureReady) stringResource(Res.string.settings_summary_staging_ready) else stringResource(Res.string.settings_summary_no_base),
-        SettingsCategory.PhoneApp to stringResource(Res.string.settings_summary_phone_app),
+        SettingsCategory.DeviceApp to stringResource(Res.string.settings_summary_device_app),
         SettingsCategory.Account to (signedIn?.session?.role?.let { stringResource(Res.string.settings_summary_signed_in_as, stringResource(it.labelRes)) } ?: stringResource(Res.string.settings_summary_not_signed_in)),
         SettingsCategory.About to stringResource(Res.string.settings_summary_version, state.app.version),
     )
@@ -149,7 +149,7 @@ fun SettingsScreen(
                         WorkspaceSection(smartNav, smartNavViewModel, onOpenFolder = { viewModel.openFolder(smartNav.workspacePath) })
                         WorkDirectorySection(state.workDirectory, viewModel)
                     }
-                    SettingsCategory.PhoneApp -> if (hhTransferUpdate != null && formatter != null) HHTransferUpdateSection(hhTransferUpdate, formatter)
+                    SettingsCategory.DeviceApp -> if (hhTransferUpdate != null && formatter != null) HHTransferUpdateSection(hhTransferUpdate, formatter)
                     SettingsCategory.Account -> if (changePassword != null) AccountSection(changePassword)
                     SettingsCategory.About -> AboutSection(state.app, onExit)
                 }
@@ -194,7 +194,7 @@ internal val SettingsCategory.icon: ImageVector
     get() = when (this) {
         SettingsCategory.Appearance -> Icons.Outlined.Palette
         SettingsCategory.Folders -> Icons.Outlined.FolderOpen
-        SettingsCategory.PhoneApp -> Icons.Outlined.PhoneAndroid
+        SettingsCategory.DeviceApp -> Icons.Outlined.PhoneAndroid
         SettingsCategory.Account -> Icons.Outlined.Key
         SettingsCategory.About -> Icons.Outlined.Info
     }
@@ -203,7 +203,7 @@ private val SettingsCategory.tone: Tone
     @Composable get() = when (this) {
         SettingsCategory.Appearance -> HHTheme.colors.transferTile
         SettingsCategory.Folders -> HHTheme.colors.credentialsTile
-        SettingsCategory.PhoneApp -> HHTheme.colors.updatesTile
+        SettingsCategory.DeviceApp -> HHTheme.colors.updatesTile
         SettingsCategory.Account -> HHTheme.colors.mapsTile
         SettingsCategory.About -> HHTheme.colors.logsTile
     }

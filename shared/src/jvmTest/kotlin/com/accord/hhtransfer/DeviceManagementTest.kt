@@ -30,7 +30,7 @@ import com.accord.hhtransfer.domain.repository.NavigationDataRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import com.accord.hhtransfer.domain.repository.SmartNavExtrasRepository
 import com.accord.hhtransfer.domain.usecase.FetchDeviceDatabaseUseCase
-import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedDevicesUseCase
 import com.accord.hhtransfer.domain.usecase.PushNavigationDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.SaveDeviceDatabaseUseCase
 import com.accord.hhtransfer.presentation.common.UiText
@@ -121,17 +121,17 @@ private class MemoryDatabases : NavigationDataRepository, SmartNavExtrasReposito
     override suspend fun deleteMessages(dbPath: String, textIds: Collection<Long>) = Result.success(Unit)
 }
 
-/** A phone: fetching its database creates the working copy; uploads and renames are recorded. */
-private class FakePhoneLink(private val databases: MemoryDatabases) : FileTransferRepository, RemoteFileRepository {
+/** A device: fetching its database creates the working copy; uploads and renames are recorded. */
+private class FakeDeviceLink(private val databases: MemoryDatabases) : FileTransferRepository, RemoteFileRepository {
     val executed = mutableListOf<TransferRequest>()
     val renamed = mutableListOf<Pair<String, String>>()
-    var phoneWaypoints = arrayOf("Phone A", "Phone B")
+    var deviceWaypoints = arrayOf("Device A", "Device B")
     val listings = mutableMapOf<String, List<RemoteFile>>()
     val deleted = mutableListOf<String>()
 
     override suspend fun execute(deviceId: String, request: TransferRequest, onProgress: (TransferProgress) -> Unit): Result<Unit> {
         executed += request
-        if (request is TransferRequest.FetchFile) databases.put(request.localPath, *phoneWaypoints)
+        if (request is TransferRequest.FetchFile) databases.put(request.localPath, *deviceWaypoints)
         return Result.success(Unit)
     }
     override fun cancelActive(deviceId: String) = Unit
@@ -189,8 +189,8 @@ private class QueueRecorder : TransferScheduler {
     }
 }
 
-private class Phones(vararg ids: String) : ConnectionRepository {
-    override val devices = MutableStateFlow(ids.map { UsbDevice(it, "Phone $it", true, ConnectionState.Connected) })
+private class Devices(vararg ids: String) : ConnectionRepository {
+    override val devices = MutableStateFlow(ids.map { UsbDevice(it, "Device $it", true, ConnectionState.Connected) })
     override suspend fun connect(deviceId: String) = Result.success(Unit)
     override suspend fun disconnect(deviceId: String) = Unit
 }
@@ -209,14 +209,14 @@ class DeviceManagementTest {
     private val ws = "/ws"
     private val cache = "/cache"
     private val databases = MemoryDatabases()
-    private val phone = FakePhoneLink(databases)
+    private val device = FakeDeviceLink(databases)
     private val localFiles = MemoryLocalFiles()
-    private val phones = Phones("a")
+    private val devices = Devices("a")
 
     private fun databaseViewModel(): DeviceDatabaseViewModel {
-        val push = PushNavigationDatabaseUseCase(databases, phone, phone)
+        val push = PushNavigationDatabaseUseCase(databases, device, device)
         return DeviceDatabaseViewModel(
-            databases, databases, FetchDeviceDatabaseUseCase(phone, localFiles), SaveDeviceDatabaseUseCase(push), localFiles, ObserveConnectedPhonesUseCase(phones), cache, now = { 42 },
+            databases, databases, FetchDeviceDatabaseUseCase(device, localFiles), SaveDeviceDatabaseUseCase(push), localFiles, ObserveConnectedDevicesUseCase(devices), cache, now = { 42 },
         ).also { it.setWorkDirectory(ws) }
     }
 
@@ -236,24 +236,24 @@ class DeviceManagementTest {
     }
 
     @Test
-    fun choosingAPhoneFetchesItIntoTemporaryStorageNotTheWorkspace() {
+    fun choosingADeviceFetchesItIntoTemporaryStorageNotTheWorkspace() {
         val vm = databaseViewModel()
         assertTrue(cache in localFiles.deleted, "an earlier run's fetches are cleared at start")
-        vm.selectSource(DataSource.Phone("a"))
-        val fetch = phone.executed.single() as TransferRequest.FetchFile
+        vm.selectSource(DataSource.Device("a"))
+        val fetch = device.executed.single() as TransferRequest.FetchFile
         assertEquals("${SmartNavLayout.APP_ROOT}/database/smartnav.db", fetch.remotePath)
         assertEquals("/cache/a/smartnav.db", fetch.localPath)
         assertFalse(fetch.localPath.startsWith(ws), "nothing fetched lands in the workspace")
         assertTrue("/cache/a/smartnav.db-journal" in localFiles.deleted, "stale side files go first")
-        assertEquals(listOf("Phone A", "Phone B"), vm.state.value.waypoints.map { it.name })
-        assertEquals(false, vm.state.value.phoneCopy?.unsaved)
+        assertEquals(listOf("Device A", "Device B"), vm.state.value.waypoints.map { it.name })
+        assertEquals(false, vm.state.value.deviceCopy?.unsaved)
         assertTrue(databases.imported.isEmpty())
     }
 
     @Test
     fun savingToThisComputerIsManualAndMakesTheFetchedCopyTheWorkspaceDatabase() {
         val vm = databaseViewModel()
-        vm.selectSource(DataSource.Phone("a"))
+        vm.selectSource(DataSource.Device("a"))
         vm.saveToComputer()
         assertIs<DatabaseConfirmation.SaveToComputer>(vm.state.value.confirmation)
         vm.resolveConfirmation(false)
@@ -264,60 +264,60 @@ class DeviceManagementTest {
     }
 
     @Test
-    fun editsToAPhoneCopyStayUnsavedUntilSavedBackWithTheSafeSwap() {
+    fun editsToADeviceCopyStayUnsavedUntilSavedBackWithTheSafeSwap() {
         val vm = databaseViewModel()
-        vm.selectSource(DataSource.Phone("a"))
+        vm.selectSource(DataSource.Device("a"))
         vm.askDelete(setOf(vm.state.value.waypoints.first().id))
         vm.resolveConfirmation(true)
-        assertEquals(listOf("Phone B"), vm.state.value.waypoints.map { it.name })
-        assertEquals(true, vm.state.value.phoneCopy?.unsaved)
+        assertEquals(listOf("Device B"), vm.state.value.waypoints.map { it.name })
+        assertEquals(true, vm.state.value.deviceCopy?.unsaved)
 
-        vm.saveToPhone()
-        assertIs<DatabaseConfirmation.SaveToPhone>(vm.state.value.confirmation)
+        vm.saveToDevice()
+        assertIs<DatabaseConfirmation.SaveToDevice>(vm.state.value.confirmation)
         vm.resolveConfirmation(true)
-        val upload = phone.executed.last() as TransferRequest.SendFile
+        val upload = device.executed.last() as TransferRequest.SendFile
         assertEquals("/cache/a/smartnav.db.outgoing", upload.localPath)
         assertEquals("smartnav.db.incoming", upload.fileName)
-        assertEquals("smartnav.db", phone.renamed.single().second)
-        assertEquals(false, vm.state.value.phoneCopy?.unsaved)
+        assertEquals("smartnav.db", device.renamed.single().second)
+        assertEquals(false, vm.state.value.deviceCopy?.unsaved)
     }
 
     @Test
     fun fetchingAgainOverUnsavedEditsAsksFirst() {
         val vm = databaseViewModel()
-        vm.selectSource(DataSource.Phone("a"))
+        vm.selectSource(DataSource.Device("a"))
         vm.askDelete(setOf(vm.state.value.waypoints.first().id))
         vm.resolveConfirmation(true)
 
-        vm.fetchFromPhone()
+        vm.fetchFromDevice()
         assertIs<DatabaseConfirmation.DiscardEdits>(vm.state.value.confirmation)
         vm.resolveConfirmation(false)
-        assertEquals(1, phone.executed.count { it is TransferRequest.FetchFile }, "cancel keeps the edits")
-        vm.fetchFromPhone()
+        assertEquals(1, device.executed.count { it is TransferRequest.FetchFile }, "cancel keeps the edits")
+        vm.fetchFromDevice()
         vm.resolveConfirmation(true)
-        assertEquals(listOf("Phone A", "Phone B"), vm.state.value.waypoints.map { it.name })
-        assertEquals(false, vm.state.value.phoneCopy?.unsaved)
+        assertEquals(listOf("Device A", "Device B"), vm.state.value.waypoints.map { it.name })
+        assertEquals(false, vm.state.value.deviceCopy?.unsaved)
     }
 
     @Test
     fun unpluggingClearsTheFetchedDataAndReconnectingFetchesItFresh() {
         val vm = databaseViewModel()
-        vm.selectSource(DataSource.Phone("a"))
+        vm.selectSource(DataSource.Device("a"))
         assertEquals(2, vm.state.value.waypoints.size)
 
-        phones.devices.value = emptyList()
-        assertEquals(DataSource.Phone("a"), vm.state.value.source, "stays on the phone, waiting for it")
-        assertTrue(vm.state.value.phoneDisconnected)
+        devices.devices.value = emptyList()
+        assertEquals(DataSource.Device("a"), vm.state.value.source, "stays on the device, waiting for it")
+        assertTrue(vm.state.value.deviceDisconnected)
         assertFalse(vm.state.value.hasDatabase)
         assertTrue(vm.state.value.waypoints.isEmpty())
-        assertNull(vm.state.value.phoneCopy)
+        assertNull(vm.state.value.deviceCopy)
         assertTrue("/cache/a" in localFiles.deleted, "the fetched copy is removed from temporary storage")
-        assertEquals("Phone a", vm.state.value.phoneLabel)
+        assertEquals("Device a", vm.state.value.deviceLabel)
 
-        phone.phoneWaypoints = arrayOf("Changed on the phone")
-        phones.devices.value = listOf(UsbDevice("a", "Phone a", true, ConnectionState.Connected))
-        assertEquals(2, phone.executed.count { it is TransferRequest.FetchFile }, "fetched again on reconnect")
-        assertEquals(listOf("Changed on the phone"), vm.state.value.waypoints.map { it.name })
+        device.deviceWaypoints = arrayOf("Changed on the device")
+        devices.devices.value = listOf(UsbDevice("a", "Device a", true, ConnectionState.Connected))
+        assertEquals(2, device.executed.count { it is TransferRequest.FetchFile }, "fetched again on reconnect")
+        assertEquals(listOf("Changed on the device"), vm.state.value.waypoints.map { it.name })
     }
 
     @Test
@@ -348,7 +348,7 @@ class DeviceManagementTest {
 
     private val queue = QueueRecorder()
 
-    private fun filesViewModel() = DeviceFilesViewModel(localFiles, FolderReader(), phone, queue, NoPathPicker, ObserveConnectedPhonesUseCase(phones)).also { it.setWorkDirectory(ws) }
+    private fun filesViewModel() = DeviceFilesViewModel(localFiles, FolderReader(), device, queue, NoPathPicker, ObserveConnectedDevicesUseCase(devices)).also { it.setWorkDirectory(ws) }
 
     @Test
     fun browsingStaysInsideTheRoot() {
@@ -363,17 +363,17 @@ class DeviceManagementTest {
         vm.up()
         assertEquals("/ws", vm.state.value.currentPath)
 
-        vm.selectSource(DataSource.Phone("a"))
+        vm.selectSource(DataSource.Device("a"))
         assertEquals(SmartNavLayout.APP_ROOT, vm.state.value.currentPath)
     }
 
     @Test
-    fun workspaceItemsGoToTheSamePlaceOnThePhone() {
+    fun workspaceItemsGoToTheSamePlaceOnTheDevice() {
         localFiles.listings["/ws/maps"] = listOf(FileEntry("vector", "/ws/maps/vector", true), FileEntry("readme.txt", "/ws/maps/readme.txt", false))
         val vm = filesViewModel()
         vm.goTo("/ws/maps")
         vm.checkAll()
-        vm.sendCheckedToPhone("a")
+        vm.sendCheckedToDevice("a")
         assertEquals(
             listOf(
                 TransferRequest.SendFile("/ws/maps/vector/a.map", "${SmartNavLayout.APP_ROOT}/maps/vector", "a.map"),
@@ -390,17 +390,17 @@ class DeviceManagementTest {
         val vm = filesViewModel()
         vm.goTo("/ws/updateApp")
         vm.checkAll()
-        vm.sendCheckedToPhone("a")
+        vm.sendCheckedToDevice("a")
         assertEquals(TransferRequest.SendFile("/ws/updateApp/smartnav.apk", "/sdcard/updateApp", "smartnav.apk"), queue.requests.single().second)
     }
 
     @Test
-    fun phoneItemsComeToTheSamePlaceInTheWorkspaceAskingBeforeReplacing() {
+    fun deviceItemsComeToTheSamePlaceInTheWorkspaceAskingBeforeReplacing() {
         val logs = "${SmartNavLayout.APP_ROOT}/devLogs"
-        phone.listings[logs] = listOf(RemoteFile("today.log", "$logs/today.log", false, 5, 0))
+        device.listings[logs] = listOf(RemoteFile("today.log", "$logs/today.log", false, 5, 0))
         localFiles.listings["/ws/devLogs"] = listOf(FileEntry("today.log", "/ws/devLogs/today.log", false))
         val vm = filesViewModel()
-        vm.selectSource(DataSource.Phone("a"))
+        vm.selectSource(DataSource.Device("a"))
         vm.goTo(logs)
         vm.checkAll()
         vm.fetchCheckedToDesktop()
@@ -411,34 +411,34 @@ class DeviceManagementTest {
     }
 
     @Test
-    fun aPhonesFilesAreClearedWhenItUnplugsAndListedAgainWhenItReturns() {
+    fun aDevicesFilesAreClearedWhenItUnplugsAndListedAgainWhenItReturns() {
         val logs = "${SmartNavLayout.APP_ROOT}/devLogs"
-        phone.listings[SmartNavLayout.APP_ROOT] = listOf(RemoteFile("devLogs", logs, true, 0, 0))
+        device.listings[SmartNavLayout.APP_ROOT] = listOf(RemoteFile("devLogs", logs, true, 0, 0))
         val vm = filesViewModel()
-        vm.selectSource(DataSource.Phone("a"))
+        vm.selectSource(DataSource.Device("a"))
         vm.goTo(logs)
 
-        phones.devices.value = emptyList()
+        devices.devices.value = emptyList()
         assertTrue(vm.state.value.entries.isEmpty())
-        assertTrue(vm.state.value.phoneDisconnected)
+        assertTrue(vm.state.value.deviceDisconnected)
 
-        phones.devices.value = listOf(UsbDevice("a", "Phone a", true, ConnectionState.Connected))
+        devices.devices.value = listOf(UsbDevice("a", "Device a", true, ConnectionState.Connected))
         assertEquals(SmartNavLayout.APP_ROOT, vm.state.value.currentPath, "listed afresh from the top")
         assertEquals(listOf("devLogs"), vm.state.value.entries.map { it.name })
     }
 
     @Test
-    fun deletingThePhonesDatabaseWarnsThatSmartNavHasItOpen() {
+    fun deletingTheDevicesDatabaseWarnsThatSmartNavHasItOpen() {
         val db = "${SmartNavLayout.APP_ROOT}/database"
-        phone.listings[SmartNavLayout.APP_ROOT] = listOf(RemoteFile("database", db, true, 0, 0))
+        device.listings[SmartNavLayout.APP_ROOT] = listOf(RemoteFile("database", db, true, 0, 0))
         val vm = filesViewModel()
-        vm.selectSource(DataSource.Phone("a"))
+        vm.selectSource(DataSource.Device("a"))
         vm.askDelete(vm.state.value.entries)
         val ask = assertIs<FileConfirmation.Delete>(vm.state.value.confirmation)
         assertNotNull(ask.warning)
         assertTrue("database" in ask.warning!!)
         vm.resolveConfirmation(true)
-        assertEquals(listOf(db), phone.deleted)
+        assertEquals(listOf(db), device.deleted)
     }
 
     @Test

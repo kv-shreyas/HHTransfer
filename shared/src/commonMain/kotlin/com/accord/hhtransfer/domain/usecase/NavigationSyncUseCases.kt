@@ -14,7 +14,7 @@ import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import kotlin.time.TimeSource
 
 /**
- * Puts the work directory's smartnav.db on a phone. The desktop is the master copy, so the phone's
+ * Puts the work directory's smartnav.db on a device. The desktop is the master copy, so the device's
  * database is replaced, never merged.
  *
  * SmartNav has its database open, so the file is never written in place: it is uploaded next to
@@ -41,7 +41,7 @@ class PushNavigationDatabaseUseCase(
 
     private suspend fun push(deviceId: String, dbPath: String): Result<Unit> {
         val directory = SmartNavDatabase.REMOTE_DIRECTORY
-        val prepared = step(deviceId, "prepare the copy for the phone") { database.prepareForDevice(dbPath) }
+        val prepared = step(deviceId, "prepare the copy for the device") { database.prepareForDevice(dbPath) }
             .getOrElse { return Result.failure(it) }
 
         step(deviceId, "upload as ${SmartNavDatabase.INCOMING_NAME}") {
@@ -90,13 +90,13 @@ class PushNavigationDatabaseUseCase(
     }
 }
 
-/** Makes a phone's smartnav.db this computer's master copy, keeping a backup of the one it replaces. */
+/** Makes a device's smartnav.db this computer's master copy, keeping a backup of the one it replaces. */
 class PullNavigationDatabaseUseCase(
     private val database: NavigationDataRepository,
     private val transfers: FileTransferRepository,
 ) {
     suspend operator fun invoke(deviceId: String, dbPath: String): Result<Unit> {
-        // The download keeps the phone's file name, smartnav.db, so it must not land in the master's
+        // The download keeps the device's file name, smartnav.db, so it must not land in the master's
         // own folder, where it would overwrite the master before it has been checked.
         val downloaded = "${dbPath.substringBeforeLast('/')}/$PULLED_DIR/${SmartNavDatabase.FILE_NAME}"
         val remotePath = RemotePath.join(SmartNavDatabase.REMOTE_DIRECTORY, SmartNavDatabase.FILE_NAME)
@@ -111,7 +111,7 @@ class PullNavigationDatabaseUseCase(
 }
 
 /**
- * Puts only some waypoints and routes on a phone, keeping everything else the phone has. The phone's
+ * Puts only some waypoints and routes on a device, keeping everything else the device has. The device's
  * database is copied here, the chosen items are added to that copy (or update the ones with the same
  * name), and the copy is swapped in the same way as a full push.
  */
@@ -127,27 +127,27 @@ class PushSelectedNavigationUseCase(
         waypointIds: Collection<Long>,
         routeIds: Collection<Long>,
     ): Result<MergeSummary> {
-        // Each phone gets its own folder: phones are updated at the same time.
-        val folder = "${dbPath.substringBeforeLast('/')}/$PHONE_COPIES/${deviceId.replace(Regex("[^A-Za-z0-9._-]"), "_")}"
-        val phoneCopy = "$folder/${SmartNavDatabase.FILE_NAME}"
+        // Each device gets its own folder: devices are updated at the same time.
+        val folder = "${dbPath.substringBeforeLast('/')}/$DEVICE_COPIES/${deviceId.replace(Regex("[^A-Za-z0-9._-]"), "_")}"
+        val deviceCopy = "$folder/${SmartNavDatabase.FILE_NAME}"
         val remotePath = RemotePath.join(SmartNavDatabase.REMOTE_DIRECTORY, SmartNavDatabase.FILE_NAME)
-        logger.i(TAG, "[$deviceId] push selected: fetching the phone's ${SmartNavDatabase.FILE_NAME} (${waypointIds.size} waypoints, ${routeIds.size} routes to add)")
+        logger.i(TAG, "[$deviceId] push selected: fetching the device's ${SmartNavDatabase.FILE_NAME} (${waypointIds.size} waypoints, ${routeIds.size} routes to add)")
         val started = TimeSource.Monotonic.markNow()
-        transfers.execute(deviceId, TransferRequest.FetchFile(remotePath, phoneCopy, SmartNavDatabase.FILE_NAME)) {}
+        transfers.execute(deviceId, TransferRequest.FetchFile(remotePath, deviceCopy, SmartNavDatabase.FILE_NAME)) {}
             .getOrElse {
                 logger.w(TAG, "[$deviceId] push selected: fetch failed after ${started.elapsedNow()}: ${it.message}")
-                return Result.failure(HostError.Invalid(ValidationProblem.PhoneDatabaseMergeFailed(it.message.orEmpty())))
+                return Result.failure(HostError.Invalid(ValidationProblem.DeviceDatabaseMergeFailed(it.message.orEmpty())))
             }
         logger.i(TAG, "[$deviceId] push selected: fetched in ${started.elapsedNow()}; merging")
-        val summary = database.mergeInto(dbPath, phoneCopy, waypointIds, routeIds).getOrElse {
+        val summary = database.mergeInto(dbPath, deviceCopy, waypointIds, routeIds).getOrElse {
             logger.w(TAG, "[$deviceId] push selected: merge failed: ${it.message}")
             return Result.failure(it)
         }
-        return push(deviceId, phoneCopy).map { summary }
+        return push(deviceId, deviceCopy).map { summary }
     }
 
     private companion object {
-        const val PHONE_COPIES = "phones"
+        const val DEVICE_COPIES = "devices"
         const val TAG = "NavigationPush"
     }
 }

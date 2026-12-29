@@ -33,8 +33,8 @@ enum class DatabaseCategory(val title: StringResource) {
     val canAdd: Boolean get() = this != Messages
 }
 
-/** A phone's working copy this session: when it was copied from the phone, and whether it has edits not on the phone yet. */
-data class PhoneCopyState(val fetchedAtEpochMs: Long, val unsaved: Boolean = false)
+/** A device's working copy this session: when it was copied from the device, and whether it has edits not on the device yet. */
+data class DeviceCopyState(val fetchedAtEpochMs: Long, val unsaved: Boolean = false)
 
 /** The seven grid parameters as typed, kept as text until saved so half-typed numbers survive. */
 data class ZoneFieldsDraft(
@@ -115,8 +115,8 @@ sealed interface RecordEditor {
 sealed interface DatabaseConfirmation {
     /** [detail] explains side effects, such as routes that lose a waypoint. */
     data class Delete(val category: DatabaseCategory, val ids: Set<Long>, val names: List<String>, val detail: UiText? = null) : DatabaseConfirmation
-    data class SaveToPhone(val device: UsbDevice) : DatabaseConfirmation
-    /** Fetching again from the phone would throw away edits made to the fetched copy. */
+    data class SaveToDevice(val device: UsbDevice) : DatabaseConfirmation
+    /** Fetching again from the device would throw away edits made to the fetched copy. */
     data class DiscardEdits(val device: UsbDevice) : DatabaseConfirmation
     /** Makes the fetched copy this computer's database; the one it replaces is kept as a backup. */
     data class SaveToComputer(val device: UsbDevice) : DatabaseConfirmation
@@ -124,20 +124,20 @@ sealed interface DatabaseConfirmation {
 
 data class DeviceDatabaseUiState(
     val workDirectory: String = "",
-    /** Connected phones. */
+    /** Connected devices. */
     val devices: List<UsbDevice> = emptyList(),
-    /** Every phone seen this session by id, so a disconnected one can still be named. */
+    /** Every device seen this session by id, so a disconnected one can still be named. */
     val labels: Map<String, String> = emptyMap(),
     val source: DataSource = DataSource.Desktop,
     val dbPath: String = "",
     val data: NavigationData? = null,
     val extras: SmartNavExtras? = null,
-    /** False when the source has no database to show: none in the work directory, or the phone's not fetched yet. */
+    /** False when the source has no database to show: none in the work directory, or the device's not fetched yet. */
     val hasDatabase: Boolean = false,
     val isLoading: Boolean = false,
-    /** What a long operation is doing, such as copying from the phone; null when idle. */
+    /** What a long operation is doing, such as copying from the device; null when idle. */
     val busy: UiText? = null,
-    val phoneCopies: Map<String, PhoneCopyState> = emptyMap(),
+    val deviceCopies: Map<String, DeviceCopyState> = emptyMap(),
     val category: DatabaseCategory = DatabaseCategory.Waypoints,
     val query: String = "",
     /** Ticked rows of the current category, by id. */
@@ -147,14 +147,14 @@ data class DeviceDatabaseUiState(
     val message: UiText? = null,
     val error: UiText? = null,
 ) {
-    val phone: UsbDevice? get() = (source as? DataSource.Phone)?.let { s -> devices.firstOrNull { it.id == s.deviceId } }
+    val device: UsbDevice? get() = (source as? DataSource.Device)?.let { s -> devices.firstOrNull { it.id == s.deviceId } }
 
-    /** The chosen phone is not connected: its data was cleared, and it is fetched again when it reconnects. */
-    val phoneDisconnected: Boolean get() = source is DataSource.Phone && phone == null
+    /** The chosen device is not connected: its data was cleared, and it is fetched again when it reconnects. */
+    val deviceDisconnected: Boolean get() = source is DataSource.Device && device == null
 
-    /** The chosen phone's name, connected or not. */
-    val phoneLabel: String? get() = (source as? DataSource.Phone)?.let { labels[it.deviceId] ?: it.deviceId }
-    val phoneCopy: PhoneCopyState? get() = (source as? DataSource.Phone)?.let { phoneCopies[it.deviceId] }
+    /** The chosen device's name, connected or not. */
+    val deviceLabel: String? get() = (source as? DataSource.Device)?.let { labels[it.deviceId] ?: it.deviceId }
+    val deviceCopy: DeviceCopyState? get() = (source as? DataSource.Device)?.let { deviceCopies[it.deviceId] }
     val isBusy: Boolean get() = busy != null
 
     val waypoints: List<Waypoint> get() = data?.waypoints.orEmpty()

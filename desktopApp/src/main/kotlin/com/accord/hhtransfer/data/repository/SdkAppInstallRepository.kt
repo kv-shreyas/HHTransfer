@@ -19,7 +19,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   reply `[1: installed][8: versionCode][4: len][versionName][4: len][packageName]`
  * - `0x13` install: request `[4: len][apkPath][4: len][packageName]`,
  *   reply `[1: result][4: len][message]` then a package-info block. Result 0 installed, 1 rejected,
- *   2 failed, 3 needs someone to confirm on the phone, 4 restarting: the transfer app is installing an
+ *   2 failed, 3 needs someone to confirm on the device, 4 restarting: the transfer app is installing an
  *   update to itself and Android is about to stop it (the block is the version being installed).
  */
 class SdkAppInstallRepository(
@@ -38,7 +38,7 @@ class SdkAppInstallRepository(
             }
         } ?: run {
             logger.w(TAG, "[$deviceId] 0x12 GET_PACKAGE_INFO: no answer in ${INFO_TIMEOUT_MS} ms; the transfer app is probably too old")
-            throw HostError.Invalid(ValidationProblem.PhoneAppTooOldForUpdates)
+            throw HostError.Invalid(ValidationProblem.DeviceAppTooOldForUpdates)
         }
         logged(deviceId, "0x12 reply", reply) { decodePackage(ByteBuffer.wrap(reply)) }.also {
             logger.d(TAG, "[$deviceId] <<< 0x12 ${reply.size} bytes in ${System.currentTimeMillis() - started} ms: installed=${it.installed} ${it.versionName} (${it.versionCode})")
@@ -46,8 +46,8 @@ class SdkAppInstallRepository(
     }
 
     override suspend fun install(deviceId: String, apkPath: String, packageName: String): Result<InstallOutcome> = sdkResult {
-        // The phone answers once Android has installed the app, which can take a few minutes for a
-        // large app. Waiting longer than the phone does means its answer is never left unread.
+        // The device answers once Android has installed the app, which can take a few minutes for a
+        // large app. Waiting longer than the device does means its answer is never left unread.
         logger.i(TAG, "[$deviceId] >>> 0x13 INSTALL_PACKAGE $apkPath as $packageName (timeout ${INSTALL_TIMEOUT_MS / 1000} s)")
         val started = System.currentTimeMillis()
         val reply = links.exclusive(deviceId, "0x13 INSTALL_PACKAGE") {
@@ -55,8 +55,8 @@ class SdkAppInstallRepository(
                 client.require(deviceId).executeCustomCommand(CMD_INSTALL_PACKAGE, strings(apkPath, packageName))
             }
         } ?: run {
-            logger.e(TAG, "[$deviceId] 0x13 INSTALL_PACKAGE: no answer from the phone in ${INSTALL_TIMEOUT_MS / 1000} s")
-            throw HostError.OperationFailed("install $packageName (no answer from the phone)")
+            logger.e(TAG, "[$deviceId] 0x13 INSTALL_PACKAGE: no answer from the device in ${INSTALL_TIMEOUT_MS / 1000} s")
+            throw HostError.OperationFailed("install $packageName (no answer from the device)")
         }
         logged(deviceId, "0x13 reply", reply) {
             val buffer = ByteBuffer.wrap(reply)
@@ -123,7 +123,7 @@ class SdkAppInstallRepository(
         /** A transfer app that knows the command answers at once; one that doesn't never answers. */
         const val INFO_TIMEOUT_MS = 8_000L
 
-        /** Longer than the phone's own 3 minute limit, plus copying the APK out of storage. */
+        /** Longer than the device's own 3 minute limit, plus copying the APK out of storage. */
         const val INSTALL_TIMEOUT_MS = 300_000L
     }
 }

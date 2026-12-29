@@ -17,11 +17,11 @@ import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import kotlin.time.TimeSource
 
 /**
- * Firmware on the Go: puts a receiver firmware file on a phone and has the HHTransfer app
- * flash it with SmartNav's own protocol, with nobody touching the phone and SmartNav unchanged.
+ * Firmware on the Go: puts a receiver firmware file on a device and has the HHTransfer app
+ * flash it with SmartNav's own protocol, with nobody touching the device and SmartNav unchanged.
  * Like an app update, it first checks the transfer app knows these commands.
  *
- * Once the receiver is flashed, the uploaded firmware file is deleted from the phone.
+ * Once the receiver is flashed, the uploaded firmware file is deleted from the device.
  */
 class UpdateFirmwareOnTheGoUseCase(
     private val transfers: FileTransferRepository,
@@ -41,7 +41,7 @@ class UpdateFirmwareOnTheGoUseCase(
         onStep(UpdateStep.Checking)
         logger.i(TAG, "[$deviceId] [1/3] Checking the transfer app supports the firmware command")
         val smartNav = installs.installedApp(deviceId, AppUpdateTarget.SMARTNAV_PACKAGE).getOrElse { return fail("check", it) }
-        logger.i(TAG, "[$deviceId] SmartNav on the phone: " + if (smartNav.installed) "${smartNav.versionName} (${smartNav.versionCode})" else "not installed")
+        logger.i(TAG, "[$deviceId] SmartNav on the device: " + if (smartNav.installed) "${smartNav.versionName} (${smartNav.versionCode})" else "not installed")
 
         onStep(UpdateStep.Uploading(0, 0))
         val remote = RemotePath.join(AppUpdateTarget.INBOX, AppUpdateTarget.FIRMWARE_NAME)
@@ -55,7 +55,7 @@ class UpdateFirmwareOnTheGoUseCase(
         logger.i(TAG, "[$deviceId] Upload done in ${uploadStarted.elapsedNow()}")
 
         onStep(UpdateStep.Installing)
-        logger.i(TAG, "[$deviceId] [3/3] Asking the phone to flash the receiver (can take several minutes)")
+        logger.i(TAG, "[$deviceId] [3/3] Asking the device to flash the receiver (can take several minutes)")
         val flashStarted = TimeSource.Monotonic.markNow()
         val outcome = firmware.updateFirmware(deviceId, remote) { progress ->
             onStep(UpdateStep.Flashing(progress.percent, FlashStage.Firmware(progress.step)))

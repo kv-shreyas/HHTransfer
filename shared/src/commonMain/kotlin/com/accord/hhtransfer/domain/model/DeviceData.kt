@@ -34,7 +34,7 @@ data class IgrsZone(
 )
 
 /**
- * A text message the phone received from the satellites (NavIC message type 18), as SmartNav
+ * A text message the device received from the satellites (NavIC message type 18), as SmartNav
  * assembles it block by block. SmartNav writes these; the desktop only reads and deletes them.
  */
 data class Type18Message(
@@ -86,33 +86,33 @@ object ZoneRules {
     }
 }
 
-/** Where a phone's data is looked at and edited from on this computer. */
+/** Where a device's data is looked at and edited from on this computer. */
 sealed interface DataSource {
     /** The workspace on this computer. */
     data object Desktop : DataSource
 
-    /** A connected phone, by device id. */
-    data class Phone(val deviceId: String) : DataSource
+    /** A connected device, by device id. */
+    data class Device(val deviceId: String) : DataSource
 }
 
 /**
- * Where Device management keeps what it fetches from each phone. [cacheRoot] is temporary storage
+ * Where Device management keeps what it fetches from each device. [cacheRoot] is temporary storage
  * outside the workspace, so nothing fetched becomes part of This Computer's data until it is saved
- * there on purpose. One folder per phone, so phones never share a copy.
+ * there on purpose. One folder per device, so devices never share a copy.
  */
 object DeviceDataLayout {
     fun desktopDatabase(workspacePath: String): String =
         "${workspacePath.trimEnd('/')}/${SmartNavDatabase.WORKSPACE_DIR}/${SmartNavDatabase.FILE_NAME}"
 
-    /** The folder holding everything fetched from [deviceId]; deleted when the phone disconnects. */
-    fun phoneFolder(cacheRoot: String, deviceId: String): String = "${cacheRoot.trimEnd('/')}/${safeName(deviceId)}"
+    /** The folder holding everything fetched from [deviceId]; deleted when the device disconnects. */
+    fun deviceFolder(cacheRoot: String, deviceId: String): String = "${cacheRoot.trimEnd('/')}/${safeName(deviceId)}"
 
-    fun phoneCopy(cacheRoot: String, deviceId: String): String = "${phoneFolder(cacheRoot, deviceId)}/${SmartNavDatabase.FILE_NAME}"
+    fun deviceCopy(cacheRoot: String, deviceId: String): String = "${deviceFolder(cacheRoot, deviceId)}/${SmartNavDatabase.FILE_NAME}"
 
     private fun safeName(deviceId: String) = deviceId.replace(Regex("[^A-Za-z0-9._-]"), "_")
 }
 
-/** A file or folder in a listing, on this computer or a phone. */
+/** A file or folder in a listing, on this computer or a device. */
 data class FileEntry(
     val name: String,
     val path: String,

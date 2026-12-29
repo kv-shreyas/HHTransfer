@@ -19,7 +19,7 @@ import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
-import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedDevicesUseCase
 import com.accord.hhtransfer.domain.usecase.RemoveStagedFileUseCase
 import com.accord.hhtransfer.domain.usecase.StageFilesUseCase
 import com.accord.hhtransfer.domain.usecase.ValidateCredentialsUseCase
@@ -81,7 +81,7 @@ class SmartNavViewModel(
     private val calculateStorage: CalculateRemoteStorageUseCase,
     private val pathPicker: LocalPathPicker,
     private val transfers: TransferScheduler,
-    observeConnectedPhones: ObserveConnectedPhonesUseCase,
+    observeConnectedDevices: ObserveConnectedDevicesUseCase,
     private val validateCredentials: ValidateCredentialsUseCase,
     private val removeStagedFile: RemoveStagedFileUseCase,
     private val stageFiles: StageFilesUseCase,
@@ -113,7 +113,7 @@ class SmartNavViewModel(
     init {
         reloadWorkspace(selectAll = true)
         viewModelScope.launch {
-            observeConnectedPhones().collect(::onDevicesChanged)
+            observeConnectedDevices().collect(::onDevicesChanged)
         }
         viewModelScope.launch {
             transfers.items.collect { items -> onTransfersChanged(items) }
@@ -130,7 +130,7 @@ class SmartNavViewModel(
 
     fun clearTargets() = _state.update { it.copy(targetDeviceIds = emptySet()) }
 
-    // A phone plugged in while you provision a batch is most likely meant to be in the batch, so tick it.
+    // A device plugged in while you provision a batch is most likely meant to be in the batch, so tick it.
     private fun onDevicesChanged(connected: List<UsbDevice>) {
         val ids = connected.map { it.id }.toSet()
         val newlySeen = ids - knownDevices
@@ -428,7 +428,7 @@ class SmartNavViewModel(
      * so nothing is overwritten without asking. A [dryRun] only reports what it found.
      */
     /**
-     * With [askIfBusy] (what the upload is called, for the dialog), target phones that are already
+     * With [askIfBusy] (what the upload is called, for the dialog), target devices that are already
      * transferring get the "Data Transfer in Progress" choice first.
      */
     private fun upload(
@@ -457,7 +457,7 @@ class SmartNavViewModel(
         if (_state.value.isWorking || targets.isEmpty() || items.isEmpty()) return
         val files = items.flatMap { it.files }
         viewModelScope.launch {
-            // Checking the phones for existing files waits its turn behind the running transfer.
+            // Checking the devices for existing files waits its turn behind the running transfer.
             _state.update { it.copy(isWorking = true, message = note, error = null) }
             val results = coroutineScope {
                 targets.map { device -> async { device to findConflicts(device.id, files) } }.awaitAll()

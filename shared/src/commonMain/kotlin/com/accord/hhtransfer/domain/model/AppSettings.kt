@@ -26,7 +26,7 @@ enum class AccentColor {
  * The choices on the Settings screen, kept between runs.
  *
  * [workspacePath] is the SmartNav staging folder: the mirror of SmartNav's folders that Clone sends
- * to the phones. [workDirectory] holds this computer's own data: the waypoints and routes database,
+ * to the devices. [workDirectory] holds this computer's own data: the waypoints and routes database,
  * fetched track logs, and what Device management saves to This Computer. Each is null until chosen.
  */
 data class AppSettings(

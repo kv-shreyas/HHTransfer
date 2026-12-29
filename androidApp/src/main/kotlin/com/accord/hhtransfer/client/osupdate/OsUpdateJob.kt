@@ -32,8 +32,8 @@ import com.accord.hhtransfer.client.R
  *
  * Same as SmartNav: payload.bin and payload_properties.txt in the update folder (/sdcard/updateOs),
  * battery at least 10 %, at least 5 GB free, then update_engine applies the payload to the inactive
- * slot while the phone keeps running. Different: started and followed by the host over USB
- * ([start] answers at once; [status] is polled), shown on the phone as a silent notification and
+ * slot while the device keeps running. Different: started and followed by the host over USB
+ * ([start] answers at once; [status] is polled), shown on the device as a silent notification and
  * snackbar, and the restart into the new OS is left to the host ([reboot]).
  */
 @Singleton
@@ -61,7 +61,7 @@ class OsUpdateJob @Inject constructor(
 
     @Synchronized
     fun start(directory: String): OsUpdateStartReply {
-        if (current.phase == OsUpdatePhase.RUNNING) return OsUpdateStartReply(OsUpdateStart.BUSY, "An OS update is already running on this phone.")
+        if (current.phase == OsUpdatePhase.RUNNING) return OsUpdateStartReply(OsUpdateStart.BUSY, "An OS update is already running on this device.")
         val folder = AndroidFilePathResolver.resolve(directory)
         val payload = File(folder, PAYLOAD)
         val properties = File(folder, PROPERTIES)
@@ -71,8 +71,8 @@ class OsUpdateJob @Inject constructor(
             logger.w(TAG, "OS update refused: $message")
             return OsUpdateStartReply(OsUpdateStart.REJECTED, message)
         }
-        if (!payload.isFile || !payload.canRead()) return reject("$PAYLOAD isn't in ${folder.path} on the phone.")
-        if (!properties.isFile) return reject("$PROPERTIES isn't in ${folder.path} on the phone.")
+        if (!payload.isFile || !payload.canRead()) return reject("$PAYLOAD isn't in ${folder.path} on the device.")
+        if (!properties.isFile) return reject("$PROPERTIES isn't in ${folder.path} on the device.")
         val headers = runCatching { properties.readLines().map { it.trim() }.filter { it.isNotEmpty() } }.getOrNull()
         if (headers.isNullOrEmpty()) return reject("$PROPERTIES is empty or can't be read.")
         batteryPercent()?.takeIf { it < MIN_BATTERY_PERCENT }?.let { return reject("Battery is at $it%. An OS update needs at least $MIN_BATTERY_PERCENT%.") }
@@ -80,7 +80,7 @@ class OsUpdateJob @Inject constructor(
         if (freeGb < MIN_FREE_STORAGE_GB) return reject("Only ${"%.1f".format(freeGb)} GB is free. An OS update needs at least $MIN_FREE_STORAGE_GB GB.")
         engine.unavailableReason()?.let { return reject(it) }
         if (engine.state.value.status == EngineState.STATUS_UPDATED_NEED_REBOOT) {
-            return reject("An OS update is already applied and waiting for a restart. Restart the phone first.")
+            return reject("An OS update is already applied and waiting for a restart. Restart the device first.")
         }
 
         current = OsUpdateStatus(OsUpdatePhase.RUNNING, step = "Starting", osVersion = Build.DISPLAY.orEmpty())
@@ -101,11 +101,11 @@ class OsUpdateJob @Inject constructor(
                 val percent = overallPercent(state)
                 val step = OsUpdateEngineClient.statusText(state.status)
                 current = current.copy(engineStatus = state.status, percent = percent, step = step)
-                progress.progress(percent, "$step… Keep the phone connected and charged.")
+                progress.progress(percent, "$step… Keep the device connected and charged.")
                 false
             } else {
                 if (code == 0) {
-                    finish(OsUpdateResult.APPLIED, "OS update applied. Restart the phone to finish.", 0)
+                    finish(OsUpdateResult.APPLIED, "OS update applied. Restart the device to finish.", 0)
                 } else {
                     finish(OsUpdateResult.FAILED, OsUpdateEngineClient.errorText(code), code)
                 }
@@ -127,10 +127,10 @@ class OsUpdateJob @Inject constructor(
         if (result == OsUpdateResult.APPLIED) progress.finished(progress.text(R.string.update_os_applied), message) else progress.failed(progress.text(R.string.update_os_failed), message)
     }
 
-    /** Answers the host first, then restarts the phone into the new OS. */
+    /** Answers the host first, then restarts the device into the new OS. */
     fun reboot(): String? {
-        val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return "The phone can't be restarted from here."
-        logger.i(TAG, "Restarting the phone at the host's request")
+        val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return "The device can't be restarted from here."
+        logger.i(TAG, "Restarting the device at the host's request")
         progress.started(progress.text(R.string.update_os_restarting), progress.text(R.string.update_os_restarting_detail))
         scope.launch {
             delay(REBOOT_DELAY_MS)

@@ -11,7 +11,7 @@ interface UsbLinkRepository {
     /** What the client service reports about the link. */
     val linkState: StateFlow<LinkState>
 
-    /** The transfer the host is running on this phone, if any. */
+    /** The transfer the host is running on this device, if any. */
     val transferProgress: StateFlow<TransferProgress>
 
     val isServiceRunning: StateFlow<Boolean>
@@ -24,7 +24,7 @@ interface UsbLinkRepository {
 
     fun isCableConnected(): Boolean
 
-    /** The host on the cable, once it has switched this phone into accessory mode; null before that. */
+    /** The host on the cable, once it has switched this device into accessory mode; null before that. */
     fun findHost(): HostAccessory?
 
     fun hasPermission(host: HostAccessory): Boolean
@@ -35,7 +35,7 @@ interface UsbLinkRepository {
     /** Starts the client service on [host]; [linkState] follows its progress. */
     fun startClient(host: HostAccessory)
 
-    /** Tells the host this phone is going away. Best effort: a failure is ignored. */
+    /** Tells the host this device is going away. Best effort: a failure is ignored. */
     suspend fun sendDisconnectSignal()
 
     /** Closes the accessory without stopping the service. */

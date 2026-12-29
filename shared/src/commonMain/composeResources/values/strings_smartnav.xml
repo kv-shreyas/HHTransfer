@@ -14,7 +14,7 @@
     <string name="smartnav_targeted_count">%1$s of %2$s targeted</string>
     <string name="smartnav_transfers">Transfers</string>
     <string name="smartnav_send_to">Send to</string>
-    <string name="smartnav_no_phones_connected">No phones connected</string>
+    <string name="smartnav_no_devices_connected">No devices connected</string>
     <string name="smartnav_none_selected">None selected</string>
     <string name="smartnav_view_in_transfers">View in Transfers</string>
     <string name="smartnav_transfers_finished">%1$s finished.</string>
@@ -83,15 +83,15 @@
     <string name="clone_sd_card">SD card</string>
     <string name="clone_smartnav_root">SmartNav root</string>
     <string name="updates_push_packages">Push packages</string>
-    <string name="updates_tick_target">Tick a target phone on the overview first.</string>
+    <string name="updates_tick_target">Tick a target device on the overview first.</string>
     <string name="credentials_device_passwords">Device passwords</string>
     <string name="credentials_hide">Hide %1$s</string>
     <string name="credentials_show">Show %1$s</string>
     <string name="busy_title">Data Transfer in Progress</string>
     <string name="busy_one_queue">%1$s is already transferring data. Add this %2$s to the queue to start it once that transfer finishes, or close and try later.</string>
     <string name="busy_one_wait">%1$s is already transferring data. Wait for the transfer to finish (see Transfers), then start the %2$s.</string>
-    <string name="busy_many_queue">These phones are already transferring data. Add this %1$s to the queue to start it once that transfer finishes, or close and try later.</string>
-    <string name="busy_many_wait">These phones are already transferring data. Wait for the transfer to finish (see Transfers), then start the %1$s.</string>
+    <string name="busy_many_queue">These devices are already transferring data. Add this %1$s to the queue to start it once that transfer finishes, or close and try later.</string>
+    <string name="busy_many_wait">These devices are already transferring data. Wait for the transfer to finish (see Transfers), then start the %1$s.</string>
     <string name="busy_add_to_queue">Add to queue</string>
     <string name="smartnav_banner_description">%1$s, %2$s of %3$s done. Opens Transfers.</string>
     <string name="clone_select_all_folders">Select all folders</string>
@@ -121,7 +121,7 @@
     <string name="overview_tools">Tools</string>
     <string name="overview_tools_logs_running">Logs · %1$s</string>
     <string name="overview_tools_logs_downloaded">Logs · downloaded</string>
-    <string name="tools_subtitle">SmartNav's logs, from every target phone</string>
+    <string name="tools_subtitle">SmartNav's logs, from every target device</string>
     <string name="overview_queue_empty">Queue empty</string>
     <string name="overview_open">Open</string>
     <string name="overview_history">History</string>

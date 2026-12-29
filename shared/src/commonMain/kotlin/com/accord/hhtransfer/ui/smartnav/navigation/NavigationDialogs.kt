@@ -36,16 +36,16 @@ import com.accord.hhtransfer.presentation.navigation.NavigationUiState
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.common_dismiss
 import com.accord.hhtransfer.resources.count_item
-import com.accord.hhtransfer.resources.count_phone
+import com.accord.hhtransfer.resources.count_device
 import com.accord.hhtransfer.resources.count_waypoint
 import com.accord.hhtransfer.resources.navpage_add
-import com.accord.hhtransfer.resources.navpage_copy_from_phone
+import com.accord.hhtransfer.resources.navpage_copy_from_device
 import com.accord.hhtransfer.resources.navpage_create_empty
 import com.accord.hhtransfer.resources.navpage_delete
 import com.accord.hhtransfer.resources.navpage_delete_2
 import com.accord.hhtransfer.resources.navpage_delete_3
 import com.accord.hhtransfer.resources.navpage_delete_from_computer
-import com.accord.hhtransfer.resources.navpage_each_phones_waypoints_routes_become
+import com.accord.hhtransfer.resources.navpage_each_devices_waypoints_routes_become
 import com.accord.hhtransfer.resources.navpage_isnt_any_route
 import com.accord.hhtransfer.resources.navpage_no_database_yet_start_from
 import com.accord.hhtransfer.resources.navpage_no_smartnav_database_computer_yet
@@ -67,7 +67,7 @@ import com.accord.hhtransfer.resources.navpage_use_file
 import com.accord.hhtransfer.resources.navpage_waypoint
 import com.accord.hhtransfer.resources.navpage_waypoint_route
 import com.accord.hhtransfer.resources.navpage_waypoints_routes_here_replaced_those
-import com.accord.hhtransfer.resources.navpage_waypoints_routes_same_name_phone
+import com.accord.hhtransfer.resources.navpage_waypoints_routes_same_name_device
 import com.accord.hhtransfer.ui.components.TooltipIconButton
 import com.accord.hhtransfer.ui.smartnav.common.ConfirmDialog
 import com.accord.hhtransfer.ui.smartnav.common.Muted
@@ -157,13 +157,13 @@ internal fun NavigationConfirmationDialog(confirmation: NavigationConfirmation, 
         is NavigationConfirmation.ReplaceFromDevice -> ConfirmDialog(
             title = stringResource(Res.string.navpage_replace_computers_database),
             body = stringResource(Res.string.navpage_waypoints_routes_here_replaced_those, confirmation.device.label),
-            confirmLabel = stringResource(Res.string.navpage_copy_from_phone),
+            confirmLabel = stringResource(Res.string.navpage_copy_from_device),
             icon = Icons.Outlined.Download,
             onResult = viewModel::confirm,
         )
         is NavigationConfirmation.PushSelected -> ConfirmDialog(
-            title = stringResource(Res.string.navpage_add, countOf(Res.plurals.count_item, confirmation.waypoints.size + confirmation.routes.size), countOf(Res.plurals.count_phone, confirmation.devices.size)),
-            body = stringResource(Res.string.navpage_waypoints_routes_same_name_phone) +
+            title = stringResource(Res.string.navpage_add, countOf(Res.plurals.count_item, confirmation.waypoints.size + confirmation.routes.size), countOf(Res.plurals.count_device, confirmation.devices.size)),
+            body = stringResource(Res.string.navpage_waypoints_routes_same_name_device) +
                 if (confirmation.broughtAlong.isEmpty()) "" else " " + stringResource(Res.string.navpage_routes_own_waypoints_go_too),
             details = confirmation.routes.map { stringResource(Res.string.navpage_route, it) } + confirmation.waypoints.map { stringResource(Res.string.navpage_waypoint, it) } +
                 confirmation.broughtAlong.map { stringResource(Res.string.navpage_waypoint_route, it) },
@@ -172,14 +172,14 @@ internal fun NavigationConfirmationDialog(confirmation: NavigationConfirmation, 
             onResult = viewModel::confirm,
         )
         is NavigationConfirmation.PushToDevices -> ConfirmDialog(
-            title = stringResource(Res.string.navpage_replace_everything, countOf(Res.plurals.count_phone, confirmation.devices.size)),
-            body = stringResource(Res.string.navpage_each_phones_waypoints_routes_become),
+            title = stringResource(Res.string.navpage_replace_everything, countOf(Res.plurals.count_device, confirmation.devices.size)),
+            body = stringResource(Res.string.navpage_each_devices_waypoints_routes_become),
             details = confirmation.devices.map { it.label },
             confirmLabel = stringResource(Res.string.navpage_push),
             icon = Icons.Outlined.Upload,
             onResult = viewModel::confirm,
         )
-        // A phone is already transferring: queue the push behind it, or leave it for now.
+        // A device is already transferring: queue the push behind it, or leave it for now.
         is NavigationConfirmation.TransferInProgress -> TransferInProgressDialog(
             busy = confirmation.busy,
             action = "push",

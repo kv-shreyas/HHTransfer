@@ -87,7 +87,7 @@ import com.accord.hhtransfer.resources.otg_os_pending_restart
 import com.accord.hhtransfer.resources.otg_os_unreachable
 import com.accord.hhtransfer.resources.otg_os_version_unknown
 import com.accord.hhtransfer.resources.otg_os_version_unknown_yet
-import com.accord.hhtransfer.resources.otg_tick_target_phone_first
+import com.accord.hhtransfer.resources.otg_tick_target_device_first
 import com.accord.hhtransfer.resources.td_ticked
 import com.accord.hhtransfer.resources.up_add_files
 import com.accord.hhtransfer.resources.up_battery
@@ -181,7 +181,7 @@ internal fun UpdatesPage(
         UpdateKind.Os to staged(SmartNavPackage.Os, FileExtensions.TXT_SUFFIX).takeIf { it.any { f -> f.name == OsUpdateTarget.PROPERTIES } }
             ?.let { staged(SmartNavPackage.Os, FileExtensions.BIN_SUFFIX).firstOrNull { it.name == OsUpdateTarget.PAYLOAD } },
     )
-    val batteryOf = { id: String -> info.phones[id]?.info?.battery?.levelPercent }
+    val batteryOf = { id: String -> info.devices[id]?.info?.battery?.levelPercent }
     val readiness = { device: UsbDevice -> updates.readinessOf(kind, device.id, batteryOf(device.id)) }
     val ready = state.targets.filter { readiness(it).canStart }
     val versionOf: @Composable (UpdateKind, UsbDevice) -> String = { k, device -> deviceVersion(k, device, updates, info) }
@@ -237,7 +237,7 @@ private fun deviceVersion(kind: UpdateKind, device: UsbDevice, updates: AppUpdat
             else -> stringResource(Res.string.otg_app_version, app.versionName, app.versionCode)
         }
     }
-    UpdateKind.Firmware -> info.phones[device.id]?.info?.firmwareVersion?.let { stringResource(Res.string.up_firmware_version, it) }
+    UpdateKind.Firmware -> info.devices[device.id]?.info?.firmwareVersion?.let { stringResource(Res.string.up_firmware_version, it) }
         ?: stringResource(Res.string.up_firmware_unknown)
     UpdateKind.Os -> {
         val check = updates.osChecks[device.id]
@@ -464,7 +464,7 @@ private fun UpdateDevices(
         onToggle = viewModel::toggleTarget,
         onSelectAll = viewModel::selectAllTargets,
         onClear = viewModel::clearTargets,
-        emptyText = stringResource(Res.string.otg_tick_target_phone_first),
+        emptyText = stringResource(Res.string.otg_tick_target_device_first),
         modifier = modifier,
         footer = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -476,7 +476,7 @@ private fun UpdateDevices(
                 }
             }
         },
-    ) { device -> DeviceDetails(device, kind, deviceVersion(kind, device, updates, info), info.phones[device.id]?.info?.battery?.levelPercent, readiness(device)) }
+    ) { device -> DeviceDetails(device, kind, deviceVersion(kind, device, updates, info), info.devices[device.id]?.info?.battery?.levelPercent, readiness(device)) }
 }
 
 /** After a device's tick: its name, its version for the chosen update, its battery (red when too low), and whether it is ready. */

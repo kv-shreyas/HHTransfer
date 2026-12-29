@@ -25,7 +25,7 @@ import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
-import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedDevicesUseCase
 import com.accord.hhtransfer.domain.usecase.RemoveStagedFileUseCase
 import com.accord.hhtransfer.domain.usecase.StageFilesUseCase
 import com.accord.hhtransfer.domain.usecase.ValidateCredentialsUseCase
@@ -71,7 +71,7 @@ import kotlinx.coroutines.test.setMain
 
 private const val ROOT = SmartNavLayout.APP_ROOT
 
-/** Phones whose file trees map a folder path to the entries in it, one tree per device. */
+/** Devices whose file trees map a folder path to the entries in it, one tree per device. */
 private class FakeDevices(val trees: Map<String, Map<String, List<RemoteFile>>>) : RemoteFileRepository {
     val failing = mutableMapOf<String, Throwable>()
     override suspend fun list(deviceId: String, path: String): Result<List<RemoteFile>> {
@@ -110,7 +110,7 @@ private class RecordingScheduler : TransferScheduler {
     override fun enqueue(deviceId: String, request: TransferRequest): Long {
         requests += deviceId to request
         val id = requests.size.toLong()
-        items.value = items.value + TransferItem(id, deviceId, "Phone $deviceId", request)
+        items.value = items.value + TransferItem(id, deviceId, "Device $deviceId", request)
         return id
     }
     fun on(deviceId: String) = requests.filter { it.first == deviceId }.map { it.second }
@@ -122,12 +122,12 @@ private class RecordingScheduler : TransferScheduler {
 }
 
 private class SmartNavConnections(vararg connectedIds: String) : ConnectionRepository {
-    override val devices = MutableStateFlow(connectedIds.map(::connectedPhone))
+    override val devices = MutableStateFlow(connectedIds.map(::connectedDevice))
     override suspend fun connect(deviceId: String) = Result.success(Unit)
     override suspend fun disconnect(deviceId: String) = Unit
 }
 
-private fun connectedPhone(id: String) = UsbDevice(id, "Phone $id", false, ConnectionState.Connected)
+private fun connectedDevice(id: String) = UsbDevice(id, "Device $id", false, ConnectionState.Connected)
 
 private val passwordFolder = LocalFolder(
     "password",
@@ -164,7 +164,7 @@ private object NoLocalFiles : LocalFileRepository {
     override suspend fun delete(path: String): Result<Unit> { deleted += path; return Result.success(Unit) }
 }
 
-/** A phone that already has password.txt. */
+/** A device that already has password.txt. */
 private val hasPassword = mapOf("$ROOT/password" to listOf(remote("$ROOT/password", "password.txt")))
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -179,7 +179,7 @@ class SmartNavTest {
         connections: SmartNavConnections = SmartNavConnections("a"),
     ) = SmartNavViewModel(
         "/ws", workspace, FindRemoteConflictsUseCase(devices), CalculateRemoteStorageUseCase(devices),
-        FolderPicker(), scheduler, ObserveConnectedPhonesUseCase(connections), ValidateCredentialsUseCase(),
+        FolderPicker(), scheduler, ObserveConnectedDevicesUseCase(connections), ValidateCredentialsUseCase(),
         RemoveStagedFileUseCase(NoLocalFiles), StageFilesUseCase(workspace),
     )
 
@@ -249,11 +249,11 @@ class SmartNavTest {
         assertEquals(setOf("a", "b"), vm.state.value.targetDeviceIds)
 
         vm.toggleTarget("b")
-        connections.devices.value = listOf(connectedPhone("a"), connectedPhone("b"), connectedPhone("c"))
+        connections.devices.value = listOf(connectedDevice("a"), connectedDevice("b"), connectedDevice("c"))
         assertEquals(setOf("a", "c"), vm.state.value.targetDeviceIds)
 
-        connections.devices.value = listOf(connectedPhone("b"), connectedPhone("c"))
-        assertEquals(setOf("c"), vm.state.value.targetDeviceIds, "an unplugged phone stops being a target")
+        connections.devices.value = listOf(connectedDevice("b"), connectedDevice("c"))
+        assertEquals(setOf("c"), vm.state.value.targetDeviceIds, "an unplugged device stops being a target")
     }
 
     @Test
@@ -288,7 +288,7 @@ class SmartNavTest {
         val vm = viewModel(devices, FakeWorkspace(listOf(passwordFolder)), scheduler, SmartNavConnections("a", "b"))
         vm.cloneSelected()
         val confirmation = assertIs<SmartNavConfirmation.ReplaceDeviceFiles>(vm.state.value.confirmation)
-        assertEquals(mapOf("Phone a" to mapOf("$ROOT/password" to listOf("password.txt"))), confirmation.conflicts)
+        assertEquals(mapOf("Device a" to mapOf("$ROOT/password" to listOf("password.txt"))), confirmation.conflicts)
         assertTrue(scheduler.requests.isEmpty())
 
         vm.resolveDeviceConflict(ConflictChoice.Skip)
@@ -324,7 +324,7 @@ class SmartNavTest {
         val vm = viewModel(devices, FakeWorkspace(listOf(mapsFolder)), scheduler, SmartNavConnections("a", "b"))
         vm.cloneSelected()
         assertTrue(scheduler.requests.isEmpty())
-        assertTrue((vm.state.value.error as UiText.Resource).args.contains("Phone b"))
+        assertTrue((vm.state.value.error as UiText.Resource).args.contains("Device b"))
     }
 
     @Test
@@ -444,10 +444,10 @@ class SmartNavTest {
         val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(), scheduler, SmartNavConnections("a", "b"))
         vm.downloadLogs(SmartNavLog.Dev)
         assertEquals(
-            listOf<TransferRequest>(TransferRequest.FetchDirectory(SmartNavLog.Dev.remotePath, "/save/Phone_a", "devLogs")),
+            listOf<TransferRequest>(TransferRequest.FetchDirectory(SmartNavLog.Dev.remotePath, "/save/Device_a", "devLogs")),
             scheduler.on("a"),
         )
-        assertEquals("/save/Phone_b", (scheduler.on("b").single() as TransferRequest.FetchDirectory).localDirectory)
+        assertEquals("/save/Device_b", (scheduler.on("b").single() as TransferRequest.FetchDirectory).localDirectory)
     }
 
     @Test
@@ -669,10 +669,10 @@ class SmartNavTest {
     }
 
     @Test
-    fun aMapUploadToAPhoneThatIsTransferringAsksToQueueOrClose() = runTest {
+    fun aMapUploadToADeviceThatIsTransferringAsksToQueueOrClose() = runTest {
         val scheduler = RecordingScheduler()
         val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(listOf(smartNavMaps)), scheduler)
-        // Something is already running on the phone.
+        // Something is already running on the device.
         scheduler.enqueue("a", TransferRequest.SendFile("/l/big", "/r", "big"))
         vm.toggleMapSet("vector/India_latest")
 

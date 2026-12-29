@@ -58,8 +58,8 @@ import com.accord.hhtransfer.resources.count_route
 
 private const val DIR = SmartNavDatabase.REMOTE_DIRECTORY
 
-/** A phone's database folder: records every operation, in order. */
-private class FakePhone(var files: MutableMap<String, Long> = mutableMapOf("smartnav.db" to 100L)) : RemoteFileRepository, FileTransferRepository {
+/** A device's database folder: records every operation, in order. */
+private class FakeDevice(var files: MutableMap<String, Long> = mutableMapOf("smartnav.db" to 100L)) : RemoteFileRepository, FileTransferRepository {
     val log = mutableListOf<String>()
     var renameWorks = true
 
@@ -154,9 +154,9 @@ class NavigationTest {
 
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(database: FakeDatabase, phone: FakePhone = FakePhone(), queue: TransferScheduler? = null): NavigationDataViewModel {
-        val push = PushNavigationDatabaseUseCase(database, phone, phone)
-        return NavigationDataViewModel(database, push, PushSelectedNavigationUseCase(database, phone, push), PullNavigationDatabaseUseCase(database, phone), NoPicker, queue) { 1_000L }
+    private fun viewModel(database: FakeDatabase, device: FakeDevice = FakeDevice(), queue: TransferScheduler? = null): NavigationDataViewModel {
+        val push = PushNavigationDatabaseUseCase(database, device, device)
+        return NavigationDataViewModel(database, push, PushSelectedNavigationUseCase(database, device, push), PullNavigationDatabaseUseCase(database, device), NoPicker, queue) { 1_000L }
             .also { it.load("/ws") }
     }
 
@@ -201,8 +201,8 @@ class NavigationTest {
 
     @Test
     fun pushUploadsBesideTheLiveFileRemovesOldLogFilesThenSwapsItIn() = runTest {
-        val phone = FakePhone(mutableMapOf("smartnav.db" to 100L, "smartnav.db-wal" to 8L, "smartnav.db-shm" to 32L))
-        val result = PushNavigationDatabaseUseCase(FakeDatabase(), phone, phone)("a", "/ws/database/smartnav.db")
+        val device = FakeDevice(mutableMapOf("smartnav.db" to 100L, "smartnav.db-wal" to 8L, "smartnav.db-shm" to 32L))
+        val result = PushNavigationDatabaseUseCase(FakeDatabase(), device, device)("a", "/ws/database/smartnav.db")
         assertTrue(result.isSuccess, "$result")
         assertEquals(
             listOf(
@@ -211,43 +211,43 @@ class NavigationTest {
                 "delete smartnav.db-shm",
                 "rename smartnav.db.incoming -> smartnav.db",
             ),
-            phone.log,
+            device.log,
         )
-        assertEquals(mapOf("smartnav.db" to 200L), phone.files.toMap())
+        assertEquals(mapOf("smartnav.db" to 200L), device.files.toMap())
     }
 
     @Test
     fun aSwapThatDoesNotHappenIsAFailureAndTheLiveFileIsLeftAsItWas() = runTest {
-        val phone = FakePhone().apply { renameWorks = false }
-        val result = PushNavigationDatabaseUseCase(FakeDatabase(), phone, phone)("a", "/ws/database/smartnav.db")
+        val device = FakeDevice().apply { renameWorks = false }
+        val result = PushNavigationDatabaseUseCase(FakeDatabase(), device, device)("a", "/ws/database/smartnav.db")
         assertIs<HostError.OperationFailed>(result.exceptionOrNull())
-        assertEquals(100L, phone.files["smartnav.db"])
+        assertEquals(100L, device.files["smartnav.db"])
     }
 
     @Test
     fun pullDownloadsIntoItsOwnFolderSoTheMasterIsNeverOverwrittenUnchecked() = runTest {
-        val phone = FakePhone()
+        val device = FakeDevice()
         val database = FakeDatabase()
-        PullNavigationDatabaseUseCase(database, phone)("a", "/ws/database/smartnav.db").getOrThrow()
-        assertEquals(listOf("fetch $DIR/smartnav.db -> /ws/database/pulled/smartnav.db"), phone.log)
+        PullNavigationDatabaseUseCase(database, device)("a", "/ws/database/smartnav.db").getOrThrow()
+        assertEquals(listOf("fetch $DIR/smartnav.db -> /ws/database/pulled/smartnav.db"), device.log)
         assertEquals(listOf("import /ws/database/pulled/smartnav.db -> /ws/database/smartnav.db delete=true"), database.calls)
     }
 
     @Test
-    fun pushingSelectedItemsMergesIntoACopyOfThatPhonesDatabaseThenSwapsItIn() = runTest {
-        val phone = FakePhone()
+    fun pushingSelectedItemsMergesIntoACopyOfThatDevicesDatabaseThenSwapsItIn() = runTest {
+        val device = FakeDevice()
         val database = FakeDatabase()
-        val push = PushNavigationDatabaseUseCase(database, phone, phone)
-        val summary = PushSelectedNavigationUseCase(database, phone, push)("bus_1_port_5", "/ws/database/smartnav.db", listOf(1L), listOf(10L)).getOrThrow()
+        val push = PushNavigationDatabaseUseCase(database, device, device)
+        val summary = PushSelectedNavigationUseCase(database, device, push)("bus_1_port_5", "/ws/database/smartnav.db", listOf(1L), listOf(10L)).getOrThrow()
         assertEquals(MergeSummary(waypointsAdded = 1, routesAdded = 1), summary)
-        assertEquals(listOf("merge /ws/database/smartnav.db -> /ws/database/phones/bus_1_port_5/smartnav.db waypoints=[1] routes=[10]"), database.calls)
+        assertEquals(listOf("merge /ws/database/smartnav.db -> /ws/database/devices/bus_1_port_5/smartnav.db waypoints=[1] routes=[10]"), database.calls)
         assertEquals(
             listOf(
-                "fetch $DIR/smartnav.db -> /ws/database/phones/bus_1_port_5/smartnav.db",
-                "send /ws/database/phones/bus_1_port_5/smartnav.db.outgoing -> $DIR/smartnav.db.incoming",
+                "fetch $DIR/smartnav.db -> /ws/database/devices/bus_1_port_5/smartnav.db",
+                "send /ws/database/devices/bus_1_port_5/smartnav.db.outgoing -> $DIR/smartnav.db.incoming",
                 "rename smartnav.db.incoming -> smartnav.db",
             ),
-            phone.log,
+            device.log,
         )
     }
 
@@ -256,8 +256,8 @@ class NavigationTest {
     @Test
     fun tickedItemsArePushedOnlyAfterSayingWhatGoesIncludingARoutesWaypoints() = runTest {
         val database = FakeDatabase(sample)
-        val phone = FakePhone()
-        val vm = viewModel(database, phone)
+        val device = FakeDevice()
+        val vm = viewModel(database, device)
         vm.toggleWaypointChecked(tower.id)
         vm.selectTab(NavigationTab.Routes)
         vm.checkAllShown()
@@ -265,18 +265,18 @@ class NavigationTest {
         assertEquals(setOf(pair.id), vm.state.value.checkedRoutes)
         assertEquals(2, vm.state.value.checkedCount)
 
-        vm.askPushSelected(listOf(UsbDevice("a", "Phone", isAccessoryMode = true)))
+        vm.askPushSelected(listOf(UsbDevice("a", "Device", isAccessoryMode = true)))
         val ask = assertIs<NavigationConfirmation.PushSelected>(vm.state.value.confirmation)
         assertEquals(listOf("Qutub"), ask.waypoints)
         assertEquals(listOf("Pair"), ask.routes)
         assertEquals(listOf("India Gate", "Red Fort"), ask.broughtAlong)
-        assertTrue(phone.log.isEmpty())
+        assertTrue(device.log.isEmpty())
 
         vm.confirm(true)
         assertTrue(database.calls.single().endsWith("waypoints=[3] routes=[11]"))
         assertEquals(DeviceSync.Pushed(1_000L), vm.state.value.sync["a"])
-        assertEquals(0, vm.state.value.checkedCount, "ticks clear once every phone has them")
-        assertEquals(UiText.Joined(listOf(uiText(Res.string.nav_device_line, "Phone", MergeSummary(waypointsAdded = 1, routesAdded = 1).toUiText()))), vm.state.value.message)
+        assertEquals(0, vm.state.value.checkedCount, "ticks clear once every device has them")
+        assertEquals(UiText.Joined(listOf(uiText(Res.string.nav_device_line, "Device", MergeSummary(waypointsAdded = 1, routesAdded = 1).toUiText()))), vm.state.value.message)
     }
 
     @Test
@@ -408,49 +408,49 @@ class NavigationTest {
     }
 
     @Test
-    fun pushingAsksFirstThenReportsEachPhone() = runTest {
-        val phone = FakePhone()
-        val vm = viewModel(FakeDatabase(sample), phone)
-        val devices = listOf(UsbDevice("a", "Phone", isAccessoryMode = true))
+    fun pushingAsksFirstThenReportsEachDevice() = runTest {
+        val device = FakeDevice()
+        val vm = viewModel(FakeDatabase(sample), device)
+        val devices = listOf(UsbDevice("a", "Device", isAccessoryMode = true))
         vm.askPush(devices)
         assertIs<NavigationConfirmation.PushToDevices>(vm.state.value.confirmation)
-        assertTrue(phone.log.isEmpty())
+        assertTrue(device.log.isEmpty())
         vm.confirm(true)
         assertEquals(DeviceSync.Pushed(1_000L), vm.state.value.sync["a"])
-        assertEquals("rename smartnav.db.incoming -> smartnav.db", phone.log.last())
+        assertEquals("rename smartnav.db.incoming -> smartnav.db", device.log.last())
     }
 
     @Test
-    fun pushingToAPhoneThatIsTransferringAsksToQueueOrClose() = runTest {
-        val phone = FakePhone()
-        val running = TransferItem(1, "a", "Phone", TransferRequest.SendDirectory("/l/maps", "/r", "maps"), TransferStatus.Running(TransferProgress(1, 10), 0))
-        val vm = viewModel(FakeDatabase(sample), phone, FakeQueue(listOf(running)))
-        val devices = listOf(UsbDevice("a", "Phone", isAccessoryMode = true))
+    fun pushingToADeviceThatIsTransferringAsksToQueueOrClose() = runTest {
+        val device = FakeDevice()
+        val running = TransferItem(1, "a", "Device", TransferRequest.SendDirectory("/l/maps", "/r", "maps"), TransferStatus.Running(TransferProgress(1, 10), 0))
+        val vm = viewModel(FakeDatabase(sample), device, FakeQueue(listOf(running)))
+        val devices = listOf(UsbDevice("a", "Device", isAccessoryMode = true))
 
         vm.askPush(devices)
         vm.confirm(true)
         val alert = assertIs<NavigationConfirmation.TransferInProgress>(vm.state.value.confirmation)
-        assertEquals(listOf("Phone"), alert.busy)
-        assertTrue(phone.log.isEmpty(), "nothing is pushed until a choice is made")
+        assertEquals(listOf("Device"), alert.busy)
+        assertTrue(device.log.isEmpty(), "nothing is pushed until a choice is made")
 
         // Close leaves it.
         vm.confirm(false)
         assertNull(vm.state.value.confirmation)
-        assertTrue(phone.log.isEmpty())
+        assertTrue(device.log.isEmpty())
 
-        // Add to queue pushes, once the phone's link is free.
+        // Add to queue pushes, once the device's link is free.
         vm.askPush(devices)
         vm.confirm(true)
         vm.confirm(true)
         assertEquals(DeviceSync.Pushed(1_000L), vm.state.value.sync["a"])
-        assertEquals("rename smartnav.db.incoming -> smartnav.db", phone.log.last())
+        assertEquals("rename smartnav.db.incoming -> smartnav.db", device.log.last())
     }
 
     @Test
     fun finishedTransfersDontHoldUpAPush() = runTest {
-        val done = TransferItem(1, "a", "Phone", TransferRequest.SendFile("/l/a", "/r", "a"), TransferStatus.Completed(5))
-        val vm = viewModel(FakeDatabase(sample), FakePhone(), FakeQueue(listOf(done)))
-        vm.askPush(listOf(UsbDevice("a", "Phone", isAccessoryMode = true)))
+        val done = TransferItem(1, "a", "Device", TransferRequest.SendFile("/l/a", "/r", "a"), TransferStatus.Completed(5))
+        val vm = viewModel(FakeDatabase(sample), FakeDevice(), FakeQueue(listOf(done)))
+        vm.askPush(listOf(UsbDevice("a", "Device", isAccessoryMode = true)))
         vm.confirm(true)
         assertNull(vm.state.value.confirmation)
         assertEquals(DeviceSync.Pushed(1_000L), vm.state.value.sync["a"])

@@ -10,7 +10,7 @@ import java.time.format.DateTimeFormatter
 
 /**
  * Writes every line to standard output and to `~/.hhtransfer/logs/hhtransfer-<date>.log`, so an
- * update on a phone can be traced after the fact even from a packaged build with no console.
+ * update on a device can be traced after the fact even from a packaged build with no console.
  * The folder can be changed with `-Dhhtransfer.logDir=<path>`.
  */
 class FileAppLogger(

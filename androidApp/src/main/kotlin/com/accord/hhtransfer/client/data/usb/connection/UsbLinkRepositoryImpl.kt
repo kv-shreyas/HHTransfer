@@ -36,7 +36,7 @@ private val DISCONNECT_FLUSH_DELAY = 50.milliseconds
 /**
  * [UsbLinkRepository] over Android's USB accessory API, the client service and the secure channel.
  * The presentation layer only sees [HostAccessory]; the real [UsbAccessory] is looked up again here
- * each time, matched by manufacturer and model (a phone is only ever attached to one host).
+ * each time, matched by manufacturer and model (a device is only ever attached to one host).
  */
 @Singleton
 class UsbLinkRepositoryImpl @Inject constructor(

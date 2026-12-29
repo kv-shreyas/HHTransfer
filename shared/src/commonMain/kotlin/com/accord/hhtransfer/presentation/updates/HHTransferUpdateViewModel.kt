@@ -10,15 +10,15 @@ import com.accord.hhtransfer.domain.model.LocalFile
 import com.accord.hhtransfer.domain.model.UpdateStep
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.repository.AppInstallRepository
-import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedDevicesUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateHHTransferOnTheGoUseCase
 import com.accord.hhtransfer.presentation.common.toUiText
 import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.transfer.TransferScheduler
 import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.phone_app_not_apk
-import com.accord.hhtransfer.resources.phone_app_picker_title
+import com.accord.hhtransfer.resources.device_app_not_apk
+import com.accord.hhtransfer.resources.device_app_picker_title
 import com.accord.hhtransfer.resources.update_couldnt_ask
 import com.accord.hhtransfer.resources.update_failed
 import kotlinx.coroutines.async
@@ -32,16 +32,16 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
 /**
- * Updates the HHTransfer app on connected phones from Settings, with no taps on the phones.
- * Phones update side by side; each restarts its app and reconnects on its own.
+ * Updates the HHTransfer app on connected devices from Settings, with no taps on the devices.
+ * Devices update side by side; each restarts its app and reconnects on its own.
  */
 class HHTransferUpdateViewModel(
     private val update: UpdateHHTransferOnTheGoUseCase,
     private val installs: AppInstallRepository,
     private val picker: LocalPathPicker,
-    observeConnectedPhones: ObserveConnectedPhonesUseCase,
+    observeConnectedDevices: ObserveConnectedDevicesUseCase,
     private val logger: AppLogger = NoOpLogger,
-    /** The Transfers screen's queue, to tell when a phone is busy; null leaves the check out. */
+    /** The Transfers screen's queue, to tell when a device is busy; null leaves the check out. */
     private val transfers: TransferScheduler? = null,
 ) : ViewModel() {
 
@@ -49,10 +49,10 @@ class HHTransferUpdateViewModel(
     val state: StateFlow<HHTransferUpdateUiState> = _state.asStateFlow()
 
     init {
-        viewModelScope.launch { observeConnectedPhones().collect(::onDevicesChanged) }
+        viewModelScope.launch { observeConnectedDevices().collect(::onDevicesChanged) }
     }
 
-    /** New phones are ticked and asked their version; a phone restarting mid-update is left alone. */
+    /** New devices are ticked and asked their version; a device restarting mid-update is left alone. */
     private fun onDevicesChanged(connected: List<UsbDevice>) {
         val before = _state.value.connected.map { it.id }.toSet()
         val fresh = connected.filter { it.id !in before }
@@ -95,9 +95,9 @@ class HHTransferUpdateViewModel(
     fun chooseApk() {
         if (_state.value.isBusy) return
         viewModelScope.launch {
-            val picked = picker.pickFile(getString(Res.string.phone_app_picker_title), setOf(FileExtensions.APK)) ?: return@launch
+            val picked = picker.pickFile(getString(Res.string.device_app_picker_title), setOf(FileExtensions.APK)) ?: return@launch
             if (!picked.name.endsWith(FileExtensions.APK_SUFFIX, ignoreCase = true)) {
-                _state.update { it.copy(pickError = uiText(Res.string.phone_app_not_apk, picked.name)) }
+                _state.update { it.copy(pickError = uiText(Res.string.device_app_not_apk, picked.name)) }
                 return@launch
             }
             logger.i(TAG, "HHTransfer APK chosen: ${picked.path} (${picked.sizeBytes} bytes)")
@@ -112,11 +112,11 @@ class HHTransferUpdateViewModel(
     fun askUpdate() {
         val state = _state.value
         if (state.apk == null || state.targets.isEmpty() || state.isBusy) return
-        // HHTransfer restarts as it updates, which would cut off a transfer to that phone, so it isn't offered while one runs.
-        val busy = state.targets.filter { phone -> transfers?.items?.value.orEmpty().any { it.deviceId == phone.id && !it.status.isFinished } }
+        // HHTransfer restarts as it updates, which would cut off a transfer to that device, so it isn't offered while one runs.
+        val busy = state.targets.filter { device -> transfers?.items?.value.orEmpty().any { it.deviceId == device.id && !it.status.isFinished } }
         if (busy.isNotEmpty()) {
             logger.w(TAG, "HHTransfer update not started: ${busy.map { it.id }} transferring data")
-            _state.update { it.copy(blockedByTransfer = busy.map { phone -> phone.label }) }
+            _state.update { it.copy(blockedByTransfer = busy.map { device -> device.label }) }
             return
         }
         _state.update { it.copy(confirm = state.targets) }
@@ -125,13 +125,13 @@ class HHTransferUpdateViewModel(
     fun dismissBlockedByTransfer() = _state.update { it.copy(blockedByTransfer = null) }
 
     fun confirm(accept: Boolean) {
-        val phones = _state.value.confirm ?: return
+        val devices = _state.value.confirm ?: return
         val apk = _state.value.apk
         _state.update { it.copy(confirm = null) }
         if (!accept || apk == null) return
-        logger.i(TAG, "HHTransfer update confirmed: ${apk.path} on ${phones.map { it.id }}")
+        logger.i(TAG, "HHTransfer update confirmed: ${apk.path} on ${devices.map { it.id }}")
         viewModelScope.launch {
-            coroutineScope { phones.map { phone -> async { run(phone.id, apk.path) } }.awaitAll() }
+            coroutineScope { devices.map { device -> async { run(device.id, apk.path) } }.awaitAll() }
         }
     }
 

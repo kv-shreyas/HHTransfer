@@ -53,8 +53,8 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * How a waypoint stands on one phone, as a 10 dp dot: filled when the same there, half filled when it
- * differs, hollow and grey when the phone doesn't have it.
+ * How a waypoint stands on one device, as a 10 dp dot: filled when the same there, half filled when it
+ * differs, hollow and grey when the device doesn't have it.
  */
 @Composable
 internal fun SyncDot(match: WaypointMatch, description: String, modifier: Modifier = Modifier) {

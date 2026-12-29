@@ -18,7 +18,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * The HHTransfer app's `0x1A` device info command (its AppCommandIds and DeviceInfoCommandCodec):
  * no request payload; reply `[4: len][smartNavVersion][4: len][osVersion][4: len][firmwareVersion]`
  * `[4: len][serialNumber][4: batteryPercent][1: status][1: powerSource][1: health][4: capacityMah]`,
- * where an empty string or -1 is a value the phone couldn't read.
+ * where an empty string or -1 is a value the device couldn't read.
  */
 class SdkDeviceInfoRepository(
     private val logger: AppLogger = NoOpLogger,
@@ -36,7 +36,7 @@ class SdkDeviceInfoRepository(
             }
         } ?: run {
             logger.w(TAG, "[$deviceId] 0x1A GET_DEVICE_INFO: no answer in $TIMEOUT_MS ms; the transfer app is probably too old")
-            throw HostError.Invalid(ValidationProblem.PhoneAppTooOldForDeviceInfo)
+            throw HostError.Invalid(ValidationProblem.DeviceAppTooOldForDeviceInfo)
         }
         try {
             decode(ByteBuffer.wrap(reply)).also {
@@ -73,7 +73,7 @@ class SdkDeviceInfoRepository(
         const val TAG = "SdkDeviceInfo"
         const val CMD_GET_DEVICE_INFO: Byte = 0x1A
 
-        /** The phone waits up to 2 s for the receiver; a transfer app that doesn't know the command never answers. */
+        /** The device waits up to 2 s for the receiver; a transfer app that doesn't know the command never answers. */
         const val TIMEOUT_MS = 8_000L
     }
 }

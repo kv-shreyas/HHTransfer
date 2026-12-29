@@ -28,7 +28,7 @@ private const val TAG = "InstallPackageHandler"
 
 /**
  * [AppCommandIds.CMD_INSTALL_PACKAGE]: installs an APK the host already sent, with no prompt on
- * the phone ("Update on the Go"). The reply comes once Android has finished, so the host knows the
+ * the device ("Update on the Go"). The reply comes once Android has finished, so the host knows the
  * outcome and the version now installed.
  */
 @Singleton
@@ -60,7 +60,7 @@ class InstallPackageHandler @Inject constructor(
         }
         var announcedRestart = false
         val reply = if (apk == null) {
-            InstallReply(InstallResult.REJECTED, "The APK $apkPath couldn't be read on the phone.", installer.packageInfo(expectedPackage))
+            InstallReply(InstallResult.REJECTED, "The APK $apkPath couldn't be read on the device.", installer.packageInfo(expectedPackage))
         } else {
             try {
                 installer.install(apk.file, expectedPackage) { incoming ->

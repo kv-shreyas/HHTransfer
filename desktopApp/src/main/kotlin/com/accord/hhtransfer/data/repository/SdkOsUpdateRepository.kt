@@ -21,7 +21,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * - `0x18` status, polled: reply `[1: phase][1: result][1: engineAvailable][4: engineStatus]`
  *   `[4: percent][4: errorCode][4: len][step][4: len][message][4: len][osVersion]`;
  *   phase 0 idle, 1 running, 2 finished; result 0 applied, 1 failed, 2 none.
- * - `0x19` restart: reply `[1: accepted][4: len][message]`, then the phone restarts.
+ * - `0x19` restart: reply `[1: accepted][4: len][message]`, then the device restarts.
  *
  * A transfer app older than these never answers, which is reported as needing a newer HHTransfer.
  */
@@ -59,7 +59,7 @@ class SdkOsUpdateRepository(
         logger.i(TAG, "[$deviceId] <<< 0x17 start=$code: $message")
         when (code) {
             START_STARTED -> Unit
-            START_BUSY -> logger.w(TAG, "[$deviceId] An OS update is already running on the phone; following it")
+            START_BUSY -> logger.w(TAG, "[$deviceId] An OS update is already running on the device; following it")
             else -> return@sdkResult OsUpdateOutcome(applied = false, rejected = true, message = message, osVersionBefore = "")
         }
         follow(deviceId, onProgress)
@@ -85,7 +85,7 @@ class SdkOsUpdateRepository(
             if (status == null) {
                 missed++
                 logger.w(TAG, "[$deviceId] 0x18 status not answered ($missed/${timing.missedPollsAllowed})")
-                if (missed >= timing.missedPollsAllowed) throw HostError.OperationFailed("follow the OS update (the phone stopped answering)")
+                if (missed >= timing.missedPollsAllowed) throw HostError.OperationFailed("follow the OS update (the device stopped answering)")
                 continue
             }
             missed = 0
@@ -100,7 +100,7 @@ class SdkOsUpdateRepository(
                     logger.i(TAG, "[$deviceId] <<< 0x18 finished result=${status.result} code=${status.errorCode} after ${(System.currentTimeMillis() - started) / 1000} s: ${status.message}")
                     return OsUpdateOutcome(applied = status.result == RESULT_APPLIED, rejected = false, message = status.message, osVersionBefore = status.osVersion)
                 }
-                PHASE_IDLE -> throw HostError.OperationFailed("follow the OS update (the phone has no update running; did it restart?)")
+                PHASE_IDLE -> throw HostError.OperationFailed("follow the OS update (the device has no update running; did it restart?)")
             }
         }
         throw HostError.OperationFailed("apply the OS update (it didn't finish in ${timing.overallTimeoutMs / 60_000} minutes)")
@@ -122,7 +122,7 @@ class SdkOsUpdateRepository(
         }
     }
 
-    /** One command at a time on the phone's link; [timeoutMs] counts from when it is this command's turn. */
+    /** One command at a time on the device's link; [timeoutMs] counts from when it is this command's turn. */
     private suspend fun command(deviceId: String, id: Byte, payload: ByteArray, timeoutMs: Long): ByteArray? =
         links.exclusive(deviceId, "OS update command 0x%02x".format(id)) {
             withTimeoutOrNull(timeoutMs.milliseconds) {
@@ -131,7 +131,7 @@ class SdkOsUpdateRepository(
             }
         }
 
-    private fun tooOld() = HostError.Invalid(ValidationProblem.PhoneAppTooOldForOsUpdate)
+    private fun tooOld() = HostError.Invalid(ValidationProblem.DeviceAppTooOldForOsUpdate)
 
     private fun string(value: String): ByteArray {
         val bytes = value.toByteArray(Charsets.UTF_8)

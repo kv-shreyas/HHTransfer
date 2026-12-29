@@ -64,11 +64,11 @@ import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.updates.AppUpdateUiState
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
-import com.accord.hhtransfer.presentation.updates.PhoneUpdate
+import com.accord.hhtransfer.presentation.updates.DeviceUpdate
 import com.accord.hhtransfer.presentation.updates.UpdateKind
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.count_device
-import com.accord.hhtransfer.resources.count_phone
+import com.accord.hhtransfer.resources.count_device
 import com.accord.hhtransfer.resources.otg_android_installing_smartnav_restarts_when
 import com.accord.hhtransfer.resources.otg_android_os
 import com.accord.hhtransfer.resources.otg_android_writing_new_os_spare
@@ -77,9 +77,9 @@ import com.accord.hhtransfer.resources.otg_applying_os
 import com.accord.hhtransfer.resources.otg_check_versions
 import com.accord.hhtransfer.resources.otg_choose_file
 import com.accord.hhtransfer.resources.otg_choose_folder
-import com.accord.hhtransfer.resources.otg_each_phone_checks_battery_least
-import com.accord.hhtransfer.resources.otg_each_phone_checks_file_battery
-import com.accord.hhtransfer.resources.otg_each_phone_then_restarts_into
+import com.accord.hhtransfer.resources.otg_each_device_checks_battery_least
+import com.accord.hhtransfer.resources.otg_each_device_checks_file_battery
+import com.accord.hhtransfer.resources.otg_each_device_then_restarts_into
 import com.accord.hhtransfer.resources.otg_file
 import com.accord.hhtransfer.resources.otg_firmware_update
 import com.accord.hhtransfer.resources.otg_flash
@@ -87,7 +87,7 @@ import com.accord.hhtransfer.resources.otg_flashing_receiver
 import com.accord.hhtransfer.resources.otg_flashing_receiver_up_about_3
 import com.accord.hhtransfer.resources.otg_install
 import com.accord.hhtransfer.resources.otg_installing
-import com.accord.hhtransfer.resources.otg_keep_phones_connected_charged_until
+import com.accord.hhtransfer.resources.otg_keep_devices_connected_charged_until
 import com.accord.hhtransfer.resources.otg_no_file_yet
 import com.accord.hhtransfer.resources.otg_no_os_update_staged
 import com.accord.hhtransfer.resources.otg_no_receiver_firmware_staged
@@ -95,9 +95,9 @@ import com.accord.hhtransfer.resources.otg_no_smartnav_apk_staged
 import com.accord.hhtransfer.resources.otg_os_payload_goes_to
 import com.accord.hhtransfer.resources.otg_os_update
 import com.accord.hhtransfer.resources.otg_receiver_firmware
-import com.accord.hhtransfer.resources.otg_restart_each_phone_afterwards_finish
+import com.accord.hhtransfer.resources.otg_restart_each_device_afterwards_finish
 import com.accord.hhtransfer.resources.otg_smartnav_app
-import com.accord.hhtransfer.resources.otg_smartnav_closes_restarts_each_phone
+import com.accord.hhtransfer.resources.otg_smartnav_closes_restarts_each_device
 import com.accord.hhtransfer.resources.otg_smartnav_update
 import com.accord.hhtransfer.resources.otg_update
 import com.accord.hhtransfer.resources.otg_update_firmware
@@ -174,7 +174,7 @@ private val UpdateKind.missingRes: StringResource
     }
 
 /** The update's progress on [deviceId]. */
-internal fun AppUpdateUiState.progressFor(kind: UpdateKind, deviceId: String): PhoneUpdate = when (kind) {
+internal fun AppUpdateUiState.progressFor(kind: UpdateKind, deviceId: String): DeviceUpdate = when (kind) {
     UpdateKind.App -> progressOf(deviceId)
     UpdateKind.Firmware -> firmwareProgressOf(deviceId)
     UpdateKind.Os -> osProgressOf(deviceId)
@@ -465,7 +465,7 @@ private fun ProgressList(
     versionOf: @Composable (UpdateKind, UsbDevice) -> String,
     formatter: DisplayFormatter,
 ) {
-    val inRun = targets.filter { updates.progressFor(kind, it.id).let { p -> p.stage != null || p is PhoneUpdate.Updated } }
+    val inRun = targets.filter { updates.progressFor(kind, it.id).let { p -> p.stage != null || p is DeviceUpdate.Updated } }
     if (inRun.isEmpty()) return
     val (working, step, hint) = when (kind) {
         UpdateKind.App -> Triple(Res.string.otg_installing, Res.string.otg_install, Res.string.otg_android_installing_smartnav_restarts_when)
@@ -478,7 +478,7 @@ private fun ProgressList(
         RunSummary(inRun.map { updates.progressFor(kind, it.id) })
         inRun.forEachIndexed { index, device ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
-            PhoneRow(device, versionOf(kind, device), updates.progressFor(kind, device.id), stringResource(working), stringResource(step), stringResource(hint), formatter)
+            DeviceRow(device, versionOf(kind, device), updates.progressFor(kind, device.id), stringResource(working), stringResource(step), stringResource(hint), formatter)
         }
     }
 }
@@ -500,29 +500,29 @@ internal fun UpdateDialogs(updates: AppUpdateUiState, appUpdates: AppUpdateViewM
     val pending = updates.confirm ?: return
     val file = updates.fileFor(pending.kind, staged[pending.kind])
     val details = listOfNotNull(file?.let { stringResource(Res.string.otg_file, displayName(pending.kind, it), formatter.size(it.sizeBytes)) }) + pending.devices.map { it.label }
-    val phones = countOf(Res.plurals.count_phone, pending.devices.size)
+    val devices = countOf(Res.plurals.count_device, pending.devices.size)
     when (pending.kind) {
         UpdateKind.App -> ConfirmDialog(
-            title = stringResource(Res.string.otg_update_smartnav, phones),
-            body = stringResource(Res.string.otg_smartnav_closes_restarts_each_phone),
+            title = stringResource(Res.string.otg_update_smartnav, devices),
+            body = stringResource(Res.string.otg_smartnav_closes_restarts_each_device),
             details = details,
             confirmLabel = stringResource(Res.string.otg_update),
             icon = Icons.Outlined.SystemUpdateAlt,
             onResult = appUpdates::confirm,
         )
         UpdateKind.Firmware -> ConfirmDialog(
-            title = stringResource(Res.string.otg_update_receiver_firmware, phones),
-            body = stringResource(Res.string.otg_each_phone_checks_file_battery),
+            title = stringResource(Res.string.otg_update_receiver_firmware, devices),
+            body = stringResource(Res.string.otg_each_device_checks_file_battery),
             details = details,
             confirmLabel = stringResource(Res.string.otg_update_firmware),
             icon = Icons.Outlined.Memory,
             onResult = appUpdates::confirm,
         )
         UpdateKind.Os -> ConfirmDialog(
-            title = stringResource(Res.string.otg_update_os, phones),
-            body = stringResource(Res.string.otg_each_phone_checks_battery_least) + " " +
-                stringResource(if (updates.restartWhenDone) Res.string.otg_each_phone_then_restarts_into else Res.string.otg_restart_each_phone_afterwards_finish) + " " +
-                stringResource(Res.string.otg_keep_phones_connected_charged_until),
+            title = stringResource(Res.string.otg_update_os, devices),
+            body = stringResource(Res.string.otg_each_device_checks_battery_least) + " " +
+                stringResource(if (updates.restartWhenDone) Res.string.otg_each_device_then_restarts_into else Res.string.otg_restart_each_device_afterwards_finish) + " " +
+                stringResource(Res.string.otg_keep_devices_connected_charged_until),
             details = details + listOf(stringResource(Res.string.otg_os_payload_goes_to, OsUpdateTarget.DIRECTORY)),
             confirmLabel = stringResource(Res.string.otg_update_os_2),
             icon = Icons.Outlined.PhonelinkSetup,

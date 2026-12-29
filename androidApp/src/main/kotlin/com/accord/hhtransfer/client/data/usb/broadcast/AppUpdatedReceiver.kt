@@ -20,8 +20,8 @@ import com.accord.hhtransfer.client.R
  * Reconnects to the desktop after this app has been updated, as "Update on the Go" from HHTransfer does.
  *
  * Android stops the app to replace it, and doesn't start it again by itself. The USB cable stays
- * plugged in and the phone stays in accessory mode, so no ACTION_USB_ACCESSORY_ATTACHED arrives
- * either: without this, the phone would sit unreachable until someone opened the app or replugged.
+ * plugged in and the device stays in accessory mode, so no ACTION_USB_ACCESSORY_ATTACHED arrives
+ * either: without this, the device would sit unreachable until someone opened the app or replugged.
  * ACTION_MY_PACKAGE_REPLACED is sent to the newly installed version, so it is what this receiver in
  * the new APK hears. If the accessory is still attached, the client service is started just as an
  * attach would start it; the service finds the attached accessory itself and the desktop, which keeps

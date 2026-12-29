@@ -11,7 +11,7 @@ import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.repository.DeviceInfoRepository
 import com.accord.hhtransfer.domain.usecase.GetDeviceInfoUseCase
-import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedDevicesUseCase
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceInfoViewModel
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -44,8 +44,8 @@ private class FakeDeviceInfo(var reply: Result<DeviceInfo> = Result.success(samp
     }
 }
 
-private class Phones(vararg ids: String) : ConnectionRepository {
-    override val devices = MutableStateFlow(ids.map { UsbDevice(it, "Phone $it", false, ConnectionState.Connected) })
+private class Devices(vararg ids: String) : ConnectionRepository {
+    override val devices = MutableStateFlow(ids.map { UsbDevice(it, "Device $it", false, ConnectionState.Connected) })
     override suspend fun connect(deviceId: String) = Result.success(Unit)
     override suspend fun disconnect(deviceId: String) = Unit
 }
@@ -56,13 +56,13 @@ class DeviceInfoTest {
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun aPhoneIsReadOnceUntilRefreshed() = runTest {
+    fun aDeviceIsReadOnceUntilRefreshed() = runTest {
         val repository = FakeDeviceInfo()
-        val vm = DeviceInfoViewModel(GetDeviceInfoUseCase(repository), ObserveConnectedPhonesUseCase(Phones("a")))
+        val vm = DeviceInfoViewModel(GetDeviceInfoUseCase(repository), ObserveConnectedDevicesUseCase(Devices("a")))
         vm.load("a")
         vm.load("a")
         assertEquals(1, repository.asked)
-        assertEquals(sampleInfo, vm.state.value.phones.getValue("a").info)
+        assertEquals(sampleInfo, vm.state.value.devices.getValue("a").info)
         vm.refresh("a")
         assertEquals(2, repository.asked)
     }
@@ -70,22 +70,22 @@ class DeviceInfoTest {
     @Test
     fun aFailedRefreshKeepsWhatWasShown() = runTest {
         val repository = FakeDeviceInfo()
-        val vm = DeviceInfoViewModel(GetDeviceInfoUseCase(repository), ObserveConnectedPhonesUseCase(Phones("a")))
+        val vm = DeviceInfoViewModel(GetDeviceInfoUseCase(repository), ObserveConnectedDevicesUseCase(Devices("a")))
         vm.load("a")
         repository.reply = Result.failure(HostError.ConnectionLost())
         vm.refresh("a")
-        val phone = vm.state.value.phones.getValue("a")
-        assertEquals(sampleInfo, phone.info)
-        assertNotNull(phone.error)
-        assertFalse(phone.isLoading)
+        val device = vm.state.value.devices.getValue("a")
+        assertEquals(sampleInfo, device.info)
+        assertNotNull(device.error)
+        assertFalse(device.isLoading)
     }
 
     @Test
-    fun aPhoneThatDisconnectsIsForgotten() = runTest {
-        val connections = Phones("a")
-        val vm = DeviceInfoViewModel(GetDeviceInfoUseCase(FakeDeviceInfo()), ObserveConnectedPhonesUseCase(connections))
+    fun aDeviceThatDisconnectsIsForgotten() = runTest {
+        val connections = Devices("a")
+        val vm = DeviceInfoViewModel(GetDeviceInfoUseCase(FakeDeviceInfo()), ObserveConnectedDevicesUseCase(connections))
         vm.load("a")
         connections.devices.value = emptyList()
-        assertNull(vm.state.value.phones["a"])
+        assertNull(vm.state.value.devices["a"])
     }
 }

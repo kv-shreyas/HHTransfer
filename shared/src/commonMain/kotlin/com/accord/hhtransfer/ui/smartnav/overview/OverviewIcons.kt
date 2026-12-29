@@ -36,7 +36,7 @@ internal object OverviewIcons {
         outlined("Routes", circle(6f, 19f, 2f), circle(18f, 5f, 2f), "M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8")
     }
 
-    /** Device: a phone with three lines on its screen (the design's `rect 6,2.5 12×19 r2.5` and `M9 8h6 M9 12h6 M9 16h3`). */
+    /** Device: a device with three lines on its screen (the design's `rect 6,2.5 12×19 r2.5` and `M9 8h6 M9 12h6 M9 16h3`). */
     val Device: ImageVector by lazy {
         outlined(
             "Device",

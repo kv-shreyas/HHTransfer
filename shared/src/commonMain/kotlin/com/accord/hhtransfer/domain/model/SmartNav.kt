@@ -2,12 +2,12 @@ package com.accord.hhtransfer.domain.model
 
 /**
  * Where the SmartNav app on the handheld expects its files, and the staging folder that mirrors them
- * for Clone. The staging folder holds only what is sent to the phones; this computer's own data (the
+ * for Clone. The staging folder holds only what is sent to the devices; this computer's own data (the
  * database, fetched tracks) lives in the work directory instead.
  */
 object SmartNavLayout {
     const val SDCARD_ROOT = "/sdcard"
-    /** SmartNav's own folder on the phone, the last part of [APP_ROOT]. */
+    /** SmartNav's own folder on the device, the last part of [APP_ROOT]. */
     const val APP_DIR_NAME = "SmartNavV3"
     const val APP_ROOT = "/sdcard/Android/data/com.example.smartnav_v3/files/$APP_DIR_NAME"
 
@@ -162,8 +162,8 @@ sealed interface UploadItem {
 
         /**
          * One upload per file. Sending the folder as a single zip stream gives no size or progress on
-         * either side, makes the phone store the whole zip before unpacking (twice the space for maps),
-         * and leaves the SDK stuck if the phone stops answering part way through.
+         * either side, makes the device store the whole zip before unpacking (twice the space for maps),
+         * and leaves the SDK stuck if the device stops answering part way through.
          * Only an empty folder is sent whole, so that it still gets created.
          */
         override fun requests(skip: Set<PlannedFile>): List<TransferRequest> =

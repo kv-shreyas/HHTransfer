@@ -17,16 +17,16 @@ import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import kotlin.time.TimeSource
 
 /**
- * "OS Update on the Go": an A/B OTA (payload.bin + payload_properties.txt) put on a phone and applied
+ * "OS Update on the Go": an A/B OTA (payload.bin + payload_properties.txt) put on a device and applied
  * by the HHTransfer app through Android's update_engine, the way SmartNav's OsUpdateManager
- * does it, with no taps on the phone. update_engine writes the new OS to the spare slot while the
- * phone keeps working; the phone runs it after a restart, which this does too when [restartWhenDone].
+ * does it, with no taps on the device. update_engine writes the new OS to the spare slot while the
+ * device keeps working; the device runs it after a restart, which this does too when [restartWhenDone].
  *
- * The phone is checked first: an update is only sent when the transfer app can reach update_engine,
+ * The device is checked first: an update is only sent when the transfer app can reach update_engine,
  * since the payload is usually a gigabyte or more.
  *
  * Once update_engine has applied the update, payload.bin and payload_properties.txt are deleted from
- * the phone, before any restart: the new OS is already in the spare slot, so they are no longer
+ * the device, before any restart: the new OS is already in the spare slot, so they are no longer
  * needed, and leaving them would make SmartNav offer the same update again.
  */
 class UpdateOsOnTheGoUseCase(
@@ -73,12 +73,12 @@ class UpdateOsOnTheGoUseCase(
 
         onStep(UpdateStep.Flashing(0, FlashStage.OsStarting))
         logger.i(TAG, "[$deviceId] [3/4] Applying with update_engine")
-        val outcome = os.apply(deviceId, OsUpdateTarget.DIRECTORY) { progress -> onStep(UpdateStep.Flashing(progress.percent, FlashStage.Phone(progress.label))) }
+        val outcome = os.apply(deviceId, OsUpdateTarget.DIRECTORY) { progress -> onStep(UpdateStep.Flashing(progress.percent, FlashStage.Device(progress.label))) }
             .getOrElse { return fail("apply", it) }
             .copy(osVersionBefore = check.osVersion)
         if (!outcome.applied) return fail("apply", HostError.InvalidInput(outcome.message))
 
-        // Applied: clear the OTA files now, while the phone is still connected (it may be restarted next).
+        // Applied: clear the OTA files now, while the device is still connected (it may be restarted next).
         remoteFiles.deleteUpdateFiles(
             deviceId,
             listOf(
@@ -94,9 +94,9 @@ class UpdateOsOnTheGoUseCase(
             return Result.success(outcome)
         }
         onStep(UpdateStep.Flashing(100, FlashStage.OsRestarting))
-        logger.i(TAG, "[$deviceId] [4/4] Restarting the phone")
+        logger.i(TAG, "[$deviceId] [4/4] Restarting the device")
         os.restart(deviceId).getOrElse { return fail("restart", it) }
-        logger.i(TAG, "[$deviceId] === OS update END in ${started.elapsedNow()}: applied, phone restarting")
+        logger.i(TAG, "[$deviceId] === OS update END in ${started.elapsedNow()}: applied, device restarting")
         return Result.success(outcome.copy(restarted = true))
     }
 

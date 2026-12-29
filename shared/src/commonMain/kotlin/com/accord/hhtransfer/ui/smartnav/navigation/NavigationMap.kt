@@ -104,15 +104,15 @@ internal fun NavigationMap(
 ) {
     val data = state.data ?: return
     val blank = remember { BlankMap(BlankMap.areaAround(data.waypoints.map { it.point })) }
-    // A phone's waypoints (or routes) are shown instead of this computer's while its tab is open.
-    val phone = state.sourceCopy?.navigation?.data?.takeIf { state.tab == NavigationTab.Waypoints && state.source != null }
-    val phoneRoutes = state.sourceCopy?.navigation?.data?.takeIf { state.tab == NavigationTab.Routes && state.source != null }
+    // A device's waypoints (or routes) are shown instead of this computer's while its tab is open.
+    val device = state.sourceCopy?.navigation?.data?.takeIf { state.tab == NavigationTab.Waypoints && state.source != null }
+    val deviceRoutes = state.sourceCopy?.navigation?.data?.takeIf { state.tab == NavigationTab.Routes && state.source != null }
     // Routes other than the open one: faint (dashed) or hidden, as the Other routes button says.
     var faintOthers by remember { mutableStateOf(true) }
     // One painter per SmartNav symbol in use, shared by every marker that shows it.
     val draft = (state.editor as? NavigationEditor.EditWaypoint)?.draft
     val routePoint = symbolIconOrCategory(NavigationRules.ROUTE_POINT_SUBCATEGORY, WaypointCategory.Building)
-    val symbols = ((phone ?: phoneRoutes ?: data).waypoints.map { symbolIconOrCategory(it.subCategory, it.category) } + listOfNotNull(draft?.let { symbolIconOrCategory(it.subCategory, it.category) }) + routePoint).toSet()
+    val symbols = ((device ?: deviceRoutes ?: data).waypoints.map { symbolIconOrCategory(it.subCategory, it.category) } + listOfNotNull(draft?.let { symbolIconOrCategory(it.subCategory, it.category) }) + routePoint).toSet()
     val painters = symbols.associateWith { key(it) { painterResource(it) } }
     fun Waypoint.marker(label: Boolean = true) =
         MapMarker(WAYPOINT + id, point, category.color, name.takeIf { label }, icon = painters[symbolIconOrCategory(subCategory, category)])
@@ -124,23 +124,23 @@ internal fun NavigationMap(
 
     val openRoute: Pair<String, List<GeoPoint>>? = when {
         editor is NavigationEditor.EditRoute -> editor.draft.name to state.draftPoints(editor.draft)
-        phoneRoutes != null -> state.selectedDeviceRoute?.let { r -> r.name to phoneRoutes.pointsOf(r).map { it.point } }
+        deviceRoutes != null -> state.selectedDeviceRoute?.let { r -> r.name to deviceRoutes.pointsOf(r).map { it.point } }
         else -> null
     }
     val others = when {
         editor is NavigationEditor.EditRoute -> data.routes.filter { it.id != editor.draft.id }.map { data.pointsOf(it).map { w -> w.point } }
-        phoneRoutes != null && state.selectedDeviceRoute != null -> phoneRoutes.routes.filter { it.id != state.selectedDeviceRouteId }.map { phoneRoutes.pointsOf(it).map { w -> w.point } }
+        deviceRoutes != null && state.selectedDeviceRoute != null -> deviceRoutes.routes.filter { it.id != state.selectedDeviceRouteId }.map { deviceRoutes.pointsOf(it).map { w -> w.point } }
         else -> emptyList()
     }
     if (state.tab == NavigationTab.Routes && faintOthers) others.forEach { lines += MapLine(it, routeGrey, dashed = true) }
 
     when {
-        phoneRoutes != null -> {
+        deviceRoutes != null -> {
             val open = state.selectedDeviceRoute
             if (open == null) {
-                phoneRoutes.routes.forEach { lines += MapLine(phoneRoutes.pointsOf(it).map { w -> w.point }, primary.copy(alpha = 0.6f)) }
+                deviceRoutes.routes.forEach { lines += MapLine(deviceRoutes.pointsOf(it).map { w -> w.point }, primary.copy(alpha = 0.6f)) }
             } else {
-                val points = phoneRoutes.pointsOf(open)
+                val points = deviceRoutes.pointsOf(open)
                 lines += MapLine(points.map { it.point }, primary, selected = true)
                 points.forEachIndexed { index, it ->
                     markers += MapMarker(
@@ -150,9 +150,9 @@ internal fun NavigationMap(
                 }
             }
         }
-        phone != null -> phone.waypoints.forEach {
+        device != null -> device.waypoints.forEach {
             markers += MapMarker(
-                DEVICE + it.id, it.point, it.category.color, it.name.takeIf { _ -> phone.waypoints.size <= LABEL_LIMIT || it.id == state.selectedDeviceWaypointId },
+                DEVICE + it.id, it.point, it.category.color, it.name.takeIf { _ -> device.waypoints.size <= LABEL_LIMIT || it.id == state.selectedDeviceWaypointId },
                 icon = painters[symbolIconOrCategory(it.subCategory, it.category)], selected = it.id == state.selectedDeviceWaypointId,
             )
         }
@@ -204,7 +204,7 @@ internal fun NavigationMap(
         attribution = viewer.map != null,
         controlsAtBottom = true,
         onMapClick = when {
-            phone != null || phoneRoutes != null -> null
+            device != null || deviceRoutes != null -> null
             editor is NavigationEditor.EditWaypoint -> viewModel::placeWaypoint
             editor is NavigationEditor.EditRoute -> { point -> viewModel.addRouteStop(RouteStop.NewPoint(point)) }
             addMode -> { point -> viewModel.newWaypoint(point); onAddMode(false) }
@@ -212,7 +212,7 @@ internal fun NavigationMap(
         },
         onMarkerClick = { id ->
             if (id.startsWith(DEVICE)) {
-                if (phone != null) id.removePrefix(DEVICE).toLongOrNull()?.let(viewModel::selectDeviceWaypoint)
+                if (device != null) id.removePrefix(DEVICE).toLongOrNull()?.let(viewModel::selectDeviceWaypoint)
                 return@MapViewport
             }
             val waypointId = id.removePrefix(WAYPOINT).toLongOrNull() ?: return@MapViewport
@@ -235,7 +235,7 @@ internal fun NavigationMap(
                 BaseMapChooser(maps, viewer, mapViewer)
                 if (state.tab == NavigationTab.Routes) {
                     val building = (editor as? NavigationEditor.EditRoute)?.draft?.isNew == true
-                    MapTools(Icons.Outlined.AddRoad, stringResource(Res.string.rt_new_route), building, enabled = phoneRoutes == null && state.hasDatabase) { add ->
+                    MapTools(Icons.Outlined.AddRoad, stringResource(Res.string.rt_new_route), building, enabled = deviceRoutes == null && state.hasDatabase) { add ->
                         when {
                             add && !building -> viewModel.newRoute()
                             !add && building -> viewModel.closeEditor()
@@ -244,7 +244,7 @@ internal fun NavigationMap(
                     OtherRoutesButton(faintOthers) { faintOthers = !faintOthers }
                 }
                 if (state.tab == NavigationTab.Waypoints) {
-                    MapTools(Icons.Outlined.AddLocationAlt, stringResource(Res.string.wp_add_waypoint), addMode || editor is NavigationEditor.EditWaypoint, enabled = phone == null && state.hasDatabase) { add ->
+                    MapTools(Icons.Outlined.AddLocationAlt, stringResource(Res.string.wp_add_waypoint), addMode || editor is NavigationEditor.EditWaypoint, enabled = device == null && state.hasDatabase) { add ->
                         when {
                             add && editor == null -> onAddMode(true)
                             // Add with a waypoint open starts a new one; click the map to place it.
@@ -254,18 +254,18 @@ internal fun NavigationMap(
                     }
                 }
             }
-            (hintFor(state) ?: stringResource(Res.string.wp_click_to_place).takeIf { addMode && editor == null && phone == null })?.let { MapHint(it) }
+            (hintFor(state) ?: stringResource(Res.string.wp_click_to_place).takeIf { addMode && editor == null && device == null })?.let { MapHint(it) }
         }
         if (state.tab == NavigationTab.Routes) {
             val corner = Modifier.align(Alignment.BottomStart)
             if (openRoute != null) {
                 RouteLegend(openRoute.first.ifBlank { stringResource(Res.string.navpage_new_route) }, showOthers = faintOthers && others.isNotEmpty(), corner)
             } else {
-                CountCard(stringResource(Res.string.wp_on_map, countOf(Res.plurals.count_route, (phoneRoutes ?: data).routes.size)), corner)
+                CountCard(stringResource(Res.string.wp_on_map, countOf(Res.plurals.count_route, (deviceRoutes ?: data).routes.size)), corner)
             }
         }
         if (state.tab == NavigationTab.Waypoints) {
-            val count = (phone ?: data).waypoints.size
+            val count = (device ?: data).waypoints.size
             val text = countOf(Res.plurals.count_waypoint, count)
             CountCard(
                 if (count > LABEL_LIMIT) stringResource(Res.string.wp_on_map_names_hidden, text, LABEL_LIMIT) else stringResource(Res.string.wp_on_map, text),

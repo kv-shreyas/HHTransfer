@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="navpage_no_smartnav_database_computer_yet">No SmartNav database on this computer yet</string>
-    <string name="navpage_no_database_yet_start_from">No database yet. Start from a phone's, a file, or an empty one.</string>
+    <string name="navpage_no_database_yet_start_from">No database yet. Start from a device's, a file, or an empty one.</string>
     <string name="navpage_use_file">Use a file…</string>
     <string name="navpage_create_empty">Create empty</string>
     <string name="navpage_delete">Delete %1$s?</string>
@@ -13,7 +13,7 @@
     <string name="navpage_delete_2">Delete</string>
     <string name="navpage_stay_only_route_goes">Its %1$s stay; only the route goes.</string>
     <string name="navpage_delete_from_computer">Delete %1$s from this computer?</string>
-    <string name="navpage_theyre_removed_from_computers_database">They're removed from this computer's database. The phones keep theirs until you push everything to them.</string>
+    <string name="navpage_theyre_removed_from_computers_database">They're removed from this computer's database. The devices keep theirs until you push everything to them.</string>
     <string name="navpage_routes_waypoints_stay">The routes' waypoints stay.</string>
     <string name="navpage_routes_left_fewer_than_two">Routes left with fewer than two points are deleted too.</string>
     <string name="navpage_route">Route: %1$s</string>
@@ -21,14 +21,14 @@
     <string name="navpage_route_deleted_too_few_points">Route deleted (too few points left): %1$s</string>
     <string name="navpage_delete_3">Delete %1$s</string>
     <string name="navpage_replace_computers_database">Replace this computer's database?</string>
-    <string name="navpage_copy_from_phone">Copy from phone</string>
+    <string name="navpage_copy_from_device">Copy from device</string>
     <string name="navpage_add">Add %1$s to %2$s?</string>
-    <string name="navpage_waypoints_routes_same_name_phone">Waypoints and routes with the same name on the phone are updated; the rest are added. Everything else on the phone stays as it is.</string>
+    <string name="navpage_waypoints_routes_same_name_device">Waypoints and routes with the same name on the device are updated; the rest are added. Everything else on the device stays as it is.</string>
     <string name="navpage_routes_own_waypoints_go_too">The routes' own waypoints go too.</string>
     <string name="navpage_waypoint_route">Waypoint (in a route): %1$s</string>
     <string name="navpage_push">Push</string>
     <string name="navpage_replace_everything">Replace everything on %1$s?</string>
-    <string name="navpage_each_phones_waypoints_routes_become">Each phone's waypoints and routes become exactly this computer's. Anything added on a phone since its last copy is lost. SmartNav reloads the new database within a few seconds.</string>
+    <string name="navpage_each_devices_waypoints_routes_become">Each device's waypoints and routes become exactly this computer's. Anything added on a device since its last copy is lost. SmartNav reloads the new database within a few seconds.</string>
     <string name="navpage_new_waypoint">New waypoint</string>
     <string name="navpage_name">Name</string>
     <string name="navpage_latitude">Latitude</string>

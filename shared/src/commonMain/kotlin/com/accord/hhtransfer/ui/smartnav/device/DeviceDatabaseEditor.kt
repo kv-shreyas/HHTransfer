@@ -88,14 +88,14 @@ import com.accord.hhtransfer.resources.devdb_new_igrs_zone
 import com.accord.hhtransfer.resources.devdb_new_route
 import com.accord.hhtransfer.resources.devdb_new_waypoint
 import com.accord.hhtransfer.resources.devdb_note
-import com.accord.hhtransfer.resources.devdb_phones_smartnav_db_replaced_working
+import com.accord.hhtransfer.resources.devdb_devices_smartnav_db_replaced_working
 import com.accord.hhtransfer.resources.devdb_points_most
 import com.accord.hhtransfer.resources.devdb_s_database_any_edits_made
 import com.accord.hhtransfer.resources.devdb_save
 import com.accord.hhtransfer.resources.devdb_save_2
 import com.accord.hhtransfer.resources.devdb_save_computer
 import com.accord.hhtransfer.resources.devdb_save_computer_2
-import com.accord.hhtransfer.resources.devdb_save_phone
+import com.accord.hhtransfer.resources.devdb_save_device
 import com.accord.hhtransfer.resources.devdb_scaling_factor
 import com.accord.hhtransfer.resources.devdb_search_name
 import com.accord.hhtransfer.resources.devdb_show_smartnavs_map
@@ -300,10 +300,10 @@ internal fun DatabaseConfirmationDialog(confirmation: DatabaseConfirmation, view
             details = confirmation.names,
             destructive = true,
         )
-        is DatabaseConfirmation.SaveToPhone -> ConfirmDialog(
+        is DatabaseConfirmation.SaveToDevice -> ConfirmDialog(
             title = stringResource(Res.string.devdb_save_2, confirmation.device.label),
-            body = stringResource(Res.string.devdb_phones_smartnav_db_replaced_working),
-            confirmLabel = stringResource(Res.string.devdb_save_phone),
+            body = stringResource(Res.string.devdb_devices_smartnav_db_replaced_working),
+            confirmLabel = stringResource(Res.string.devdb_save_device),
             onResult = viewModel::resolveConfirmation,
         )
         is DatabaseConfirmation.SaveToComputer -> ConfirmDialog(

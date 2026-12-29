@@ -68,7 +68,7 @@ import com.accord.hhtransfer.client.presentation.ui.components.LinkStatus
 import com.accord.hhtransfer.client.presentation.ui.components.Muted
 import com.accord.hhtransfer.client.presentation.ui.components.SecondaryButton
 
-/** Appearance, the connection reset, and app details: the desktop's Settings, sized for a phone. */
+/** Appearance, the connection reset, and app details: the desktop's Settings, sized for a device. */
 @Composable
 fun SettingsScreen(
     appearance: Appearance,
@@ -195,7 +195,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
     }
 }
 
-/** A setting's name and description; its control sits under it, since a phone is too narrow to share the row. */
+/** A setting's name and description; its control sits under it, since a device is too narrow to share the row. */
 @Composable
 private fun SettingRow(title: String, description: String) {
     Column {

@@ -43,7 +43,7 @@ import kotlinx.coroutines.launch
 /**
  * The Map preview's theme editor and theme library. Every edit is made on a copy of the theme and
  * shown on the open map at once; saving puts it in the library in the work directory, and "Use on
- * handhelds" stages it next to its map so the next Clone sends it to the phones.
+ * handhelds" stages it next to its map so the next Clone sends it to the devices.
  */
 class ThemeEditorViewModel(
     private val repository: MapThemeRepository,

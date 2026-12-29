@@ -116,10 +116,10 @@ internal fun ConfirmDialog(
 }
 
 /**
- * "Data Transfer in Progress": the [busy] phones (by label) are already transferring data. With
+ * "Data Transfer in Progress": the [busy] devices (by label) are already transferring data. With
  * [onAddToQueue], the [action] (such as "push", "upload", "clone") can be queued to start once that
  * transfer finishes, or the dialog closed. Without it the dialog only explains, with Close: for
- * updates that mustn't share the phone's link with a transfer.
+ * updates that mustn't share the device's link with a transfer.
  */
 @Composable
 internal fun TransferInProgressDialog(

@@ -25,7 +25,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Connects the app to the SDK's session manager, which finds devices, switches them to accessory
- * mode and performs the secure handshake. Each phone has its own session, so any number can be
+ * mode and performs the secure handshake. Each device has its own session, so any number can be
  * connected at once.
  */
 class SdkConnectionRepository(
@@ -41,7 +41,7 @@ class SdkConnectionRepository(
     // Declared before init: the collector there runs at once (Unconfined) and uses it.
     private val connected = ConcurrentHashMap<String, ConnectedClient>()
 
-    // The last status logged per phone. The SDK doesn't log why a connect fails, so its status changes are logged here.
+    // The last status logged per device. The SDK doesn't log why a connect fails, so its status changes are logged here.
     private val loggedStatus = ConcurrentHashMap<String, String>()
 
     init {
@@ -66,9 +66,9 @@ class SdkConnectionRepository(
         if (session.isConnecting || session.isReady) return Result.success(Unit)
         com.accord.hhtransfer.platform.ProcessConflictHelper.killConflictingUsbProcesses()
         logger.i(TAG, "[$deviceId] connect requested")
-        // A reconnect soon after a disconnect can fail at once: a reply the phone sent before the
-        // disconnect is still on the USB link and gets read as the handshake answer, and the phone is
-        // then left waiting for the rest of that handshake. Trying again reads past it, and the phone
+        // A reconnect soon after a disconnect can fail at once: a reply the device sent before the
+        // disconnect is still on the USB link and gets read as the handshake answer, and the device is
+        // then left waiting for the rest of that handshake. Trying again reads past it, and the device
         // goes back to waiting for a fresh handshake.
         for (attempt in 1..CONNECT_ATTEMPTS) {
             val started = System.currentTimeMillis()
@@ -131,18 +131,18 @@ class SdkConnectionRepository(
         is DesktopSessionStatus.Disconnected -> ConnectionState.Disconnected
     }
 
-    // The SDK's device name is just the USB port, so show the phone's USB IDs instead.
+    // The SDK's device name is just the USB port, so show the device's USB IDs instead.
     private fun displayName(deviceId: String): String {
         val device = sessions.getSession(deviceId)?.device ?: return deviceId
-        return "Phone %04x:%04x".format(device.vendorId, device.productId)
+        return "Device %04x:%04x".format(device.vendorId, device.productId)
     }
 
     internal fun busNumber(deviceId: String, busNumber: Int?): Int? =
         busNumber ?: deviceId.substringAfter("bus_", "").substringBefore("_port_", "").toIntOrNull()
 
     /**
-     * The port the phone is on. The SDK's id ("bus_1_port_1.4") has the whole chain through any
-     * hubs, which is what tells two phones of the same model apart; the plain port number is the fallback.
+     * The port the device is on. The SDK's id ("bus_1_port_1.4") has the whole chain through any
+     * hubs, which is what tells two devices of the same model apart; the plain port number is the fallback.
      */
     private companion object {
         const val TAG = "Connection"
@@ -154,5 +154,5 @@ class SdkConnectionRepository(
         deviceId.substringAfter("_port_", "").takeIf { it.isNotEmpty() } ?: portNumber?.toString()
 }
 
-/** The SDK client for one connection of a phone; see [SdkConnectionRepository.client]. */
+/** The SDK client for one connection of a device; see [SdkConnectionRepository.client]. */
 private class ConnectedClient(val sdkClient: ISecureTransferClient) : ISecureTransferClient by sdkClient

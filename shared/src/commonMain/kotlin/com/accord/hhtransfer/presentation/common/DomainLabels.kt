@@ -271,7 +271,7 @@ fun FlashStage.toUiText(): UiText = when (this) {
         ?: step.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }.asUiText()
     FlashStage.OsStarting -> uiText(Res.string.flash_os_starting)
     FlashStage.OsRestarting -> uiText(Res.string.flash_os_restarting)
-    is FlashStage.Phone -> text.asUiText()
+    is FlashStage.Device -> text.asUiText()
 }
 
 private val FIRMWARE_STEPS: Map<String, StringResource> = mapOf(

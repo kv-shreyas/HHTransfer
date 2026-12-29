@@ -77,23 +77,23 @@ import com.accord.hhtransfer.ui.theme.Tone
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The chosen phone's details, as SmartNav_V3's About screen shows them: SmartNav's version, the OS
+ * The chosen device's details, as SmartNav_V3's About screen shows them: SmartNav's version, the OS
  * and receiver firmware versions, and the serial number; beside them, the battery's charge, status
- * and rated capacity; below them, how much of the phone SmartNav takes. Values the phone couldn't read
+ * and rated capacity; below them, how much of the device SmartNav takes. Values the device couldn't read
  * say so rather than leaving a gap.
  */
 @Composable
-internal fun DeviceInfoTab(phone: PhoneInfo, storage: PhoneStorage, formatter: DisplayFormatter) {
-    val state = phone.state
+internal fun DeviceInfoTab(device: ChosenDeviceInfo, storage: DeviceStorage, formatter: DisplayFormatter) {
+    val state = device.state
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        CardHeader(stringResource(Res.string.devices_info_title), stringResource(Res.string.devices_info_subtitle, phone.label)) {
+        CardHeader(stringResource(Res.string.devices_info_title), stringResource(Res.string.devices_info_subtitle, device.label)) {
             SecondaryButton(
                 stringResource(Res.string.devices_info_refresh),
-                { phone.onRefresh?.invoke() },
-                enabled = phone.onRefresh != null && state?.isLoading != true,
+                { device.onRefresh?.invoke() },
+                enabled = device.onRefresh != null && state?.isLoading != true,
                 icon = Icons.Outlined.Refresh,
             )
         }
@@ -203,7 +203,7 @@ internal fun InfoSection(title: String, actions: @Composable RowScope.() -> Unit
     }
 }
 
-/** A label and its value; a value the phone couldn't read shows as "Not available". */
+/** A label and its value; a value the device couldn't read shows as "Not available". */
 @Composable
 private fun InfoRow(icon: ImageVector, label: String, value: String?, hint: String? = null) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {

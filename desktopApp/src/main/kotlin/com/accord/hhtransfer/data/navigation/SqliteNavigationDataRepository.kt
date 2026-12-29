@@ -65,7 +65,7 @@ class SqliteNavigationDataRepository(
     override suspend fun mergeInto(sourcePath: String, targetPath: String, waypointIds: Collection<Long>, routeIds: Collection<Long>): Result<MergeSummary> = io {
         val source = open(sourcePath) { it.readData() }
         val routes = source.routes.filter { it.id in routeIds }
-        // A route needs its waypoints on the phone too.
+        // A route needs its waypoints on the device too.
         val wanted = waypointIds.toSet() + routes.flatMap { it.waypointIds }
         edit(targetPath) { db ->
             var summary = MergeSummary()
@@ -101,7 +101,7 @@ class SqliteNavigationDataRepository(
                     db.update("INSERT INTO RouteWaypointMapping (RouteId, WaypointId, WaypointOrder) VALUES (?, ?, ?)", id, waypointId, order)
                 }
             }
-            // The phone's own routes through a moved waypoint are re-measured.
+            // The device's own routes through a moved waypoint are re-measured.
             if (targetIds.isNotEmpty()) {
                 db.query("SELECT DISTINCT RouteId FROM RouteWaypointMapping WHERE WaypointId IN (${targetIds.values.joinToString(",") { "?" }})", *targetIds.values.toTypedArray()) { getLong(1) }
                     .forEach { db.refreshRoute(it) }

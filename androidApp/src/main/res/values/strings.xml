@@ -189,7 +189,7 @@
     <string name="notif_error">Error: %1$s</string>
     <!-- Updates on the go (notification and snackbar) -->
     <string name="update_channel_name">App &amp; firmware updates</string>
-    <string name="update_channel_description">Progress of updates the desktop installs on this phone. Silent; never pops up over other apps.</string>
+    <string name="update_channel_description">Progress of updates the desktop installs on this device. Silent; never pops up over other apps.</string>
     <string name="update_the_app">the app</string>
     <string name="update_version">Version %1$s.</string>
     <string name="update_now_version">Now version %1$s.</string>
@@ -208,13 +208,13 @@
     <string name="update_os_applied">OS update applied</string>
     <string name="update_os_failed">OS update failed</string>
     <string name="update_os_restarting">Restarting</string>
-    <string name="update_os_restarting_detail">The phone restarts in a moment to finish the OS update.</string>
+    <string name="update_os_restarting_detail">The device restarts in a moment to finish the OS update.</string>
     <string name="update_os_restart_failed">Couldn\'t restart</string>
-    <string name="update_os_restart_by_hand">Restart the phone by hand.</string>
+    <string name="update_os_restart_by_hand">Restart the device by hand.</string>
     <string name="update_receiving">Receiving an update</string>
     <string name="update_receiving_detail">%1$s from the desktop</string>
     <string name="update_received">Update received</string>
-    <string name="update_received_detail">%1$s is on the phone; installing it next.</string>
+    <string name="update_received_detail">%1$s is on the device; installing it next.</string>
     <string name="update_not_received">Update not received</string>
 
     <!-- Receiver firmware update steps -->

@@ -29,7 +29,7 @@ typealias ClientProvider = (deviceId: String) -> ISecureTransferClient?
 private fun ClientProvider.require(deviceId: String): ISecureTransferClient = this(deviceId) ?: throw HostError.NotConnected()
 
 /**
- * Folder operations on a phone. Each waits its turn on the phone's link and gives up when the phone
+ * Folder operations on a device. Each waits its turn on the device's link and gives up when the device
  * stops answering or its session ends, rather than waiting forever (see [DeviceLinks.call]).
  */
 class SdkRemoteFileRepository(private val links: DeviceLinks) : RemoteFileRepository {
@@ -86,7 +86,7 @@ class SdkFileTransferRepository(
         request: TransferRequest,
         onProgress: (TransferProgress) -> Unit,
     ): Result<Unit> = sdkResult {
-        // Queued transfers, pushes and commands to this phone take turns on its link.
+        // Queued transfers, pushes and commands to this device take turns on its link.
         links.exclusive(deviceId, "transfer ${request.displayName}") { transfer(deviceId, request, onProgress) }
     }
 
@@ -109,8 +109,8 @@ class SdkFileTransferRepository(
     }
 
     /**
-     * An SDK transfer can stay stuck after the phone stops answering: it never returns and keeps that
-     * session locked. So stop waiting once the phone's session is gone or replaced, or soon after a
+     * An SDK transfer can stay stuck after the device stops answering: it never returns and keeps that
+     * session locked. So stop waiting once the device's session is gone or replaced, or soon after a
      * cancel, and let the next transfer in the queue start.
      */
     private suspend fun awaitWhileConnected(deviceId: String, started: ISecureTransferClient, call: Deferred<Boolean>): Boolean {

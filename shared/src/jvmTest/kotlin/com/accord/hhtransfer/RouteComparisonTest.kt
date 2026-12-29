@@ -21,12 +21,12 @@ class RouteComparisonTest {
             listOf(a, b, c),
             listOf(NavRoute(10, "Loop", listOf(1, 2, 3)), NavRoute(11, "Tour", listOf(1, 2)), NavRoute(12, "Gone", listOf(3))),
         )
-        // On the phone: Loop has B moved and C left out; Tour is the same under other ids.
-        val phone = NavigationData(
+        // On the device: Loop has B moved and C left out; Tour is the same under other ids.
+        val device = NavigationData(
             listOf(waypoint(21, "a"), waypoint(22, "B", lat = 12.5), waypoint(23, "B")),
             listOf(NavRoute(30, "loop", listOf(21, 22)), NavRoute(31, "Tour", listOf(21, 23))),
         )
-        val result = compare(local, phone)
+        val result = compare(local, device)
         assertEquals(WaypointMatch.Differs, result.getValue(10).match)
         assertEquals(2, result.getValue(10).differingPoints)
         assertEquals(WaypointMatch.Same, result.getValue(11).match)

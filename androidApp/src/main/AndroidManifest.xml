@@ -24,12 +24,12 @@
         android:name="android.permission.READ_PRIVILEGED_PHONE_STATE"
         tools:ignore="ProtectedPermissions" />
     <!-- Granted because release builds are signed with the handheld's platform key (SQT-APK-Signer):
-         lets "Update on the Go" install SmartNav updates with no prompt on the phone. -->
+         lets "Update on the Go" install SmartNav updates with no prompt on the device. -->
     <uses-permission
         android:name="android.permission.INSTALL_PACKAGES"
         tools:ignore="ProtectedPermissions" />
     <!-- Receiver firmware update: stop SmartNav while it runs (it shares the receiver), keep the
-         phone awake, and reopen SmartNav afterwards. Granted with the platform signature. -->
+         device awake, and reopen SmartNav afterwards. Granted with the platform signature. -->
     <uses-permission
         android:name="android.permission.FORCE_STOP_PACKAGES"
         tools:ignore="ProtectedPermissions" />
@@ -43,7 +43,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Granted to platform-signed builds: restarts the phone into an applied OS update (CMD_REBOOT). -->
+    <!-- Granted to platform-signed builds: restarts the device into an applied OS update (CMD_REBOOT). -->
     <uses-permission
         android:name="android.permission.REBOOT"
         tools:ignore="ProtectedPermissions" />

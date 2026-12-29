@@ -16,13 +16,13 @@ import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import kotlin.time.TimeSource
 
 /**
- * "Update on the Go": puts a SmartNav APK on a phone and has the HHTransfer app install it,
- * with nobody touching the phone. SmartNav itself takes no part, so it needs no changes.
+ * "Update on the Go": puts a SmartNav APK on a device and has the HHTransfer app install it,
+ * with nobody touching the device. SmartNav itself takes no part, so it needs no changes.
  *
  * The transfer app is asked about SmartNav first: an older transfer app doesn't know the command
  * and never answers, and that is better found out before a 100 MB upload.
  *
- * Once SmartNav is installed, the uploaded APK is deleted from the phone so the inbox is left clean.
+ * Once SmartNav is installed, the uploaded APK is deleted from the device so the inbox is left clean.
  */
 class UpdateOnTheGoUseCase(
     private val transfers: FileTransferRepository,
@@ -60,7 +60,7 @@ class UpdateOnTheGoUseCase(
         logger.i(TAG, "[$deviceId] Upload done in ${uploadStarted.elapsedNow()}")
 
         onStep(UpdateStep.Installing)
-        logger.i(TAG, "[$deviceId] [3/3] Asking the phone to install $remote")
+        logger.i(TAG, "[$deviceId] [3/3] Asking the device to install $remote")
         val installStarted = TimeSource.Monotonic.markNow()
         val outcome = installs.install(deviceId, remote, packageName).getOrElse { return fail("install", it) }
         val summary = "[$deviceId] === App update END: ${outcome.result} (install ${installStarted.elapsedNow()}, total ${started.elapsedNow()}); " +

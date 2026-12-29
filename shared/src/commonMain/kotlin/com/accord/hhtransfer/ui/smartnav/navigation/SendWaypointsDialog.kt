@@ -96,7 +96,7 @@ private const val NAMES_SHOWN = 3
 
 /**
  * Sends the ticked waypoints, or on the Routes tab the ticked routes with their waypoints (all of them
- * when none is ticked), to the phones chosen here: added and updated by name, or replacing everything. It is the confirmation itself; [targets] start ticked.
+ * when none is ticked), to the devices chosen here: added and updated by name, or replacing everything. It is the confirmation itself; [targets] start ticked.
  */
 @Composable
 internal fun SendWaypointsDialog(
@@ -206,7 +206,7 @@ internal fun SendWaypointsDialog(
     }
 }
 
-/** What a send would change on a phone read before: "1 differs, 2 new", "Up to date" or "Not checked". */
+/** What a send would change on a device read before: "1 differs, 2 new", "Up to date" or "Not checked". */
 @Composable
 private fun deviceNote(state: NavigationUiState, deviceId: String, sending: List<Long>, routes: Boolean): String {
     val matches = if (routes) {

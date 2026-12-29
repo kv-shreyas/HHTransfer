@@ -16,9 +16,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Each phone's USB link carries one operation at a time. The SDK session isn't made for several calls
+ * Each device's USB link carries one operation at a time. The SDK session isn't made for several calls
  * at once: a transfer, a folder listing and a custom command sent together can take each other's
- * replies or leave one waiting for good. So every repository that talks to a phone goes through
+ * replies or leave one waiting for good. So every repository that talks to a device goes through
  * [exclusive], and transfers queued on the Transfers screen, pushes from Waypoints & routes and
  * update commands wait their turn instead of interleaving.
  *
@@ -40,7 +40,7 @@ class DeviceLinks(
     suspend fun <T> exclusive(deviceId: String, operation: String, block: suspend () -> T): T {
         val lock = locks.computeIfAbsent(deviceId) { Mutex() }
         if (lock.isLocked) {
-            logger.i(TAG, "[$deviceId] $operation waits for the phone's link (another operation is using it)")
+            logger.i(TAG, "[$deviceId] $operation waits for the device's link (another operation is using it)")
             val waitStarted = System.currentTimeMillis()
             return lock.withLock {
                 logger.i(TAG, "[$deviceId] $operation starts after waiting ${(System.currentTimeMillis() - waitStarted) / 1000.0} s")
@@ -52,7 +52,7 @@ class DeviceLinks(
 
     /**
      * Runs one short SDK call ([block]) on [deviceId]'s link and waits for it, but not forever: it fails
-     * once the phone's session is gone or replaced (unplugged, or reconnected), or after [timeoutMs]
+     * once the device's session is gone or replaced (unplugged, or reconnected), or after [timeoutMs]
      * without an answer. A stuck SDK call is left behind, so the link is free for the next operation.
      */
     suspend fun <T> call(
@@ -78,16 +78,16 @@ class DeviceLinks(
             withTimeoutOrNull(POLL_MS.milliseconds) { call.join() }
             if (call.isCompleted) return call.await()
             if (client(deviceId) !== started) {
-                logger.w(TAG, "[$deviceId] $operation: the phone's session ended while waiting for it")
+                logger.w(TAG, "[$deviceId] $operation: the device's session ended while waiting for it")
                 // Don't leave it reading: on the new connection it would take the next operation's reply.
                 call.cancel()
                 throw HostError.ConnectionLost()
             }
             val waited = System.currentTimeMillis() - startedAt
             if (waited >= timeoutMs) {
-                logger.e(TAG, "[$deviceId] $operation: no answer from the phone in ${waited / 1000} s; giving up")
+                logger.e(TAG, "[$deviceId] $operation: no answer from the device in ${waited / 1000} s; giving up")
                 call.cancel()
-                throw HostError.OperationFailed("$operation (the phone didn't answer in ${waited / 1000} s)")
+                throw HostError.OperationFailed("$operation (the device didn't answer in ${waited / 1000} s)")
             }
         }
     }
@@ -95,7 +95,7 @@ class DeviceLinks(
     private companion object {
         const val TAG = "DeviceLink"
         const val POLL_MS = 1_000L
-        /** Long enough for a listing of a big folder; a phone that answers at all answers well inside it. */
+        /** Long enough for a listing of a big folder; a device that answers at all answers well inside it. */
         const val CALL_TIMEOUT_MS = 60_000L
     }
 }

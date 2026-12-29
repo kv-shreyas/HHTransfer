@@ -27,7 +27,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val TAG = "SilentPackageInstaller"
 
 /**
- * Installs or updates an app from an APK with no prompt on the phone.
+ * Installs or updates an app from an APK with no prompt on the device.
  *
  * Android only skips the confirmation for an installer holding INSTALL_PACKAGES, which it grants to
  * apps signed with the platform key. Release builds of this app are signed with the handheld's
@@ -47,7 +47,7 @@ class SilentPackageInstaller @Inject constructor(
 
     /**
      * Checks [apk] is [expectedPackage], signed with the same key as the installed copy and not
-     * older than it, then installs it. The phone's copy of SmartNav (or any app) is never changed
+     * older than it, then installs it. The device's copy of SmartNav (or any app) is never changed
      * by anything but Android's own installer.
      */
     suspend fun install(
@@ -61,7 +61,7 @@ class SilentPackageInstaller @Inject constructor(
         }
 
         logger.i(TAG, "Checking ${apk.path} (${apk.length()} bytes) for ${expectedPackage.ifEmpty { "<any package>" }}")
-        if (!apk.isFile || apk.length() == 0L) return@withContext reply(InstallResult.REJECTED, "The APK isn't on the phone (${apk.path}).")
+        if (!apk.isFile || apk.length() == 0L) return@withContext reply(InstallResult.REJECTED, "The APK isn't on the device (${apk.path}).")
         val archive = archiveInfo(apk) ?: return@withContext reply(InstallResult.REJECTED, "${apk.name} isn't a valid APK.")
         if (expectedPackage.isNotEmpty() && archive.packageName != expectedPackage) {
             return@withContext reply(InstallResult.REJECTED, "${apk.name} is ${archive.packageName}, not $expectedPackage.")
@@ -107,7 +107,7 @@ class SilentPackageInstaller @Inject constructor(
         val text = when (result) {
             InstallResult.INSTALLED -> "Installed ${archive.versionName}."
             InstallResult.NEEDS_USER_ACTION ->
-                "Android asked for confirmation on the phone. This transfer app isn't signed with the handheld's platform key, so it can't install silently."
+                "Android asked for confirmation on the device. This transfer app isn't signed with the handheld's platform key, so it can't install silently."
             else -> "Android's installer failed: ${message ?: "status $status"}."
         }
         val after = packageInfo(archive.packageName)

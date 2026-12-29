@@ -43,7 +43,7 @@ class UsbTransferViewModel @Inject constructor(
     private val selfUpdateInstaller: SelfUpdateInstaller,
 ) : ViewModel() {
 
-    /** An update the desktop is running on this phone, for the snackbar; null when there is none. */
+    /** An update the desktop is running on this device, for the snackbar; null when there is none. */
     val updateActivity: StateFlow<UpdateActivity?> = updates.current
 
     fun dismissUpdate() = updates.dismiss()
@@ -72,7 +72,7 @@ class UsbTransferViewModel @Inject constructor(
     fun clearLogs() = usbLogger.clearLogs()
     fun getLogFilePath() = usbLogger.getLogFilePath()
 
-    /** Installs the update package the desktop host copied to this phone; the result lands in [selfUpdateResult]. */
+    /** Installs the update package the desktop host copied to this device; the result lands in [selfUpdateResult]. */
     fun installAppUpdate() {
         viewModelScope.launch {
             _selfUpdateResult.value = selfUpdateInstaller.install()

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="connection_unlock_hint">Unlock each phone and open the client app…</string>
+    <string name="connection_unlock_hint">Unlock each device and open the client app…</string>
     <string name="connection_connect_all">Connect all (%1$s)</string>
     <string name="connection_disconnect">Disconnect</string>
     <string name="connection_connect">Connect</string>

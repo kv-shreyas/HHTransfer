@@ -71,7 +71,7 @@ import com.accord.hhtransfer.resources.devices_add_file
 import com.accord.hhtransfer.resources.devices_add_folder
 import com.accord.hhtransfer.resources.devices_already_has_items_these_names
 import com.accord.hhtransfer.resources.devices_cant_undone
-import com.accord.hhtransfer.resources.devices_connect_phone_send_these
+import com.accord.hhtransfer.resources.devices_connect_device_send_these
 import com.accord.hhtransfer.resources.devices_copy_computer
 import com.accord.hhtransfer.resources.devices_copying
 import com.accord.hhtransfer.resources.devices_create
@@ -90,7 +90,7 @@ import com.accord.hhtransfer.resources.devices_replace
 import com.accord.hhtransfer.resources.devices_replace_2
 import com.accord.hhtransfer.resources.devices_selected
 import com.accord.hhtransfer.resources.devices_send
-import com.accord.hhtransfer.resources.devices_send_phone
+import com.accord.hhtransfer.resources.devices_send_device
 import com.accord.hhtransfer.resources.devices_up_one_folder
 import com.accord.hhtransfer.resources.devices_work_directory_empty_what_you
 import com.accord.hhtransfer.ui.components.TooltipIconButton
@@ -121,8 +121,8 @@ internal fun FilesTab(state: DeviceFilesUiState, viewModel: DeviceFilesViewModel
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
         when {
-            state.phoneDisconnected -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Muted(stringResource(Res.string.devices_disconnected_so_files_were_cleared, state.phoneLabel.orEmpty()))
+            state.deviceDisconnected -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Muted(stringResource(Res.string.devices_disconnected_so_files_were_cleared, state.deviceLabel.orEmpty()))
             }
             state.entries.isEmpty() && !state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Muted(if (state.source == DataSource.Desktop && state.relativePath.isEmpty()) stringResource(Res.string.devices_work_directory_empty_what_you) else stringResource(Res.string.devices_folder_empty))
@@ -181,7 +181,7 @@ private fun SelectionBar(state: DeviceFilesUiState, viewModel: DeviceFilesViewMo
     ) {
         Text(stringResource(Res.string.devices_selected, state.checked.size), style = MaterialTheme.typography.labelLarge, color = HHTheme.colors.info.content)
         if (state.source == DataSource.Desktop) {
-            SendToPhoneButton(state, viewModel)
+            SendToDeviceButton(state, viewModel)
         } else {
             SecondaryButton(stringResource(Res.string.devices_copy_computer), viewModel::fetchCheckedToDesktop, enabled = !state.isWorking, icon = Icons.Outlined.Download)
         }
@@ -190,21 +190,21 @@ private fun SelectionBar(state: DeviceFilesUiState, viewModel: DeviceFilesViewMo
     }
 }
 
-/** One phone: a button. Several: a menu to pick which. */
+/** One device: a button. Several: a menu to pick which. */
 @Composable
-private fun SendToPhoneButton(state: DeviceFilesUiState, viewModel: DeviceFilesViewModel) {
-    val phones = state.devices
-    when (phones.size) {
-        0 -> Muted(stringResource(Res.string.devices_connect_phone_send_these))
-        1 -> SecondaryButton(stringResource(Res.string.devices_send, phones.single().label), { viewModel.sendCheckedToPhone(phones.single().id) }, enabled = !state.isWorking, icon = Icons.Outlined.CloudUpload)
+private fun SendToDeviceButton(state: DeviceFilesUiState, viewModel: DeviceFilesViewModel) {
+    val devices = state.devices
+    when (devices.size) {
+        0 -> Muted(stringResource(Res.string.devices_connect_device_send_these))
+        1 -> SecondaryButton(stringResource(Res.string.devices_send, devices.single().label), { viewModel.sendCheckedToDevice(devices.single().id) }, enabled = !state.isWorking, icon = Icons.Outlined.CloudUpload)
         else -> Box {
             var open by remember { mutableStateOf(false) }
-            SecondaryButton(stringResource(Res.string.devices_send_phone), { open = true }, enabled = !state.isWorking, icon = Icons.Outlined.CloudUpload)
+            SecondaryButton(stringResource(Res.string.devices_send_device), { open = true }, enabled = !state.isWorking, icon = Icons.Outlined.CloudUpload)
             DropdownMenu(open, onDismissRequest = { open = false }) {
-                phones.forEach { phone ->
-                    DropdownMenuItem(text = { Text(phone.label) }, onClick = {
+                devices.forEach { device ->
+                    DropdownMenuItem(text = { Text(device.label) }, onClick = {
                         open = false
-                        viewModel.sendCheckedToPhone(phone.id)
+                        viewModel.sendCheckedToDevice(device.id)
                     })
                 }
             }

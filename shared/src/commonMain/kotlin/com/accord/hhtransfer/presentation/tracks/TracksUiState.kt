@@ -7,7 +7,7 @@ import com.accord.hhtransfer.domain.model.TrackLayout
 import com.accord.hhtransfer.presentation.common.UiText
 import kotlinx.coroutines.flow.update
 
-/** Copying track logs from the phones: how many downloads are done, and how it ended. */
+/** Copying track logs from the devices: how many downloads are done, and how it ended. */
 sealed interface TrackFetchState {
     data object Idle : TrackFetchState
     data class Running(val done: Int, val total: Int) : TrackFetchState

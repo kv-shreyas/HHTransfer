@@ -79,7 +79,7 @@ import com.accord.hhtransfer.ui.smartnav.navigation.icon
 import com.accord.hhtransfer.ui.theme.HHTheme
 import org.jetbrains.compose.resources.stringResource
 
-/** Clone to device, opened from the Overview: pick the staging folders and copy them to the phones. */
+/** Clone to device, opened from the Overview: pick the staging folders and copy them to the devices. */
 @Composable
 internal fun ClonePage(state: SmartNavUiState, viewModel: SmartNavViewModel, onBack: () -> Unit, onOpenTransfers: () -> Unit, onOpenSettings: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {

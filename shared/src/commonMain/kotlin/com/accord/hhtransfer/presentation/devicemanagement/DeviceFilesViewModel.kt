@@ -14,7 +14,7 @@ import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.repository.LocalFileRepository
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
-import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedDevicesUseCase
 import com.accord.hhtransfer.presentation.common.UiText
 import com.accord.hhtransfer.presentation.common.toUiText
 import com.accord.hhtransfer.presentation.common.uiPlural
@@ -27,13 +27,13 @@ import com.accord.hhtransfer.resources.count_copy
 import com.accord.hhtransfer.resources.count_item
 import com.accord.hhtransfer.resources.count_transfer
 import com.accord.hhtransfer.resources.files_added
-import com.accord.hhtransfer.resources.files_adding_to_phone
+import com.accord.hhtransfer.resources.files_adding_to_device
 import com.accord.hhtransfer.resources.files_copies_failed
 import com.accord.hhtransfer.resources.files_copying
 import com.accord.hhtransfer.resources.files_delete_database_warning
-import com.accord.hhtransfer.resources.files_delete_phone_warning
+import com.accord.hhtransfer.resources.files_delete_device_warning
 import com.accord.hhtransfer.resources.files_deleted
-import com.accord.hhtransfer.resources.files_phone_disconnected
+import com.accord.hhtransfer.resources.files_device_disconnected
 import com.accord.hhtransfer.resources.files_queued
 import com.accord.hhtransfer.resources.files_sending
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,10 +43,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Device management's files half: the SmartNav folder on a phone, or this computer's work directory,
+ * Device management's files half: the SmartNav folder on a device, or this computer's work directory,
  * with the usual folder chores on either side. Copies between them keep the same place in the
  * tree, so a file sent from work directory/maps/vector lands in SmartNavV3/maps/vector, and back.
- * Copies to and from a phone go through the transfer queue, so they show on the Transfers screen.
+ * Copies to and from a device go through the transfer queue, so they show on the Transfers screen.
  */
 class DeviceFilesViewModel(
     private val localFiles: LocalFileRepository,
@@ -54,14 +54,14 @@ class DeviceFilesViewModel(
     private val remote: RemoteFileRepository,
     private val transfers: TransferScheduler,
     private val pathPicker: LocalPathPicker,
-    observeConnectedPhones: ObserveConnectedPhonesUseCase,
+    observeConnectedDevices: ObserveConnectedDevicesUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DeviceFilesUiState())
     val state: StateFlow<DeviceFilesUiState> = _state.asStateFlow()
 
     init {
-        viewModelScope.launch { observeConnectedPhones().collect(::onDevicesChanged) }
+        viewModelScope.launch { observeConnectedDevices().collect(::onDevicesChanged) }
         viewModelScope.launch { transfers.items.collect(::onTransfersChanged) }
     }
 
@@ -72,7 +72,7 @@ class DeviceFilesViewModel(
     }
 
     /**
-     * A phone that disconnects has its listing cleared; when it comes back it is listed afresh from
+     * A device that disconnects has its listing cleared; when it comes back it is listed afresh from
      * the top, since anything on it may have changed meanwhile.
      */
     private fun onDevicesChanged(connected: List<UsbDevice>) {
@@ -80,12 +80,12 @@ class DeviceFilesViewModel(
         val ids = connected.map { it.id }.toSet()
         val wasConnected = before.devices.map { it.id }.toSet()
         _state.update { it.copy(devices = connected, labels = it.labels + connected.associate { d -> d.id to d.label }) }
-        val source = before.source as? DataSource.Phone ?: return
+        val source = before.source as? DataSource.Device ?: return
         when {
             source.deviceId in wasConnected && source.deviceId !in ids -> _state.update {
                 it.copy(
                     entries = emptyList(), checked = emptySet(), editor = null, confirmation = null, currentPath = it.root,
-                    message = uiText(Res.string.files_phone_disconnected, it.phoneLabel.orEmpty()),
+                    message = uiText(Res.string.files_device_disconnected, it.deviceLabel.orEmpty()),
                 )
             }
             source.deviceId !in wasConnected && source.deviceId in ids -> openSource(source)
@@ -139,7 +139,7 @@ class DeviceFilesViewModel(
 
     fun refresh() {
         val state = _state.value
-        if (state.currentPath.isEmpty() || state.phoneDisconnected) return
+        if (state.currentPath.isEmpty() || state.deviceDisconnected) return
         val path = state.currentPath
         val source = state.source
         _state.update { it.copy(isLoading = true) }
@@ -157,7 +157,7 @@ class DeviceFilesViewModel(
 
     private suspend fun list(source: DataSource, path: String): Result<List<FileEntry>> = when (source) {
         DataSource.Desktop -> localFiles.list(path)
-        is DataSource.Phone -> remote.list(source.deviceId, path).map { files ->
+        is DataSource.Device -> remote.list(source.deviceId, path).map { files ->
             files.map { FileEntry(it.name, it.path, it.isDirectory, it.sizeBytes, it.lastModifiedEpochMs) }
                 .sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
         }
@@ -213,12 +213,12 @@ class DeviceFilesViewModel(
                     val path = RemotePath.join(state.currentPath, name)
                     when (val source = state.source) {
                         DataSource.Desktop -> localFiles.createFolder(path)
-                        is DataSource.Phone -> remote.createFolder(source.deviceId, path)
+                        is DataSource.Device -> remote.createFolder(source.deviceId, path)
                     }
                 }
                 is FileEditor.Rename -> when (val source = state.source) {
                     DataSource.Desktop -> localFiles.rename(editor.entry.path, name)
-                    is DataSource.Phone -> remote.rename(source.deviceId, editor.entry.path, name)
+                    is DataSource.Device -> remote.rename(source.deviceId, editor.entry.path, name)
                 }
             }
             result
@@ -231,12 +231,12 @@ class DeviceFilesViewModel(
 
     fun askDelete(entries: List<FileEntry> = _state.value.checkedEntries) {
         if (entries.isEmpty()) return
-        val phone = _state.value.source is DataSource.Phone
+        val device = _state.value.source is DataSource.Device
         val database = RemotePath.join(SmartNavDatabase.REMOTE_DIRECTORY, SmartNavDatabase.FILE_NAME)
         val warning = when {
-            phone && entries.any { it.path == database || it.path == SmartNavDatabase.REMOTE_DIRECTORY } ->
+            device && entries.any { it.path == database || it.path == SmartNavDatabase.REMOTE_DIRECTORY } ->
                 uiText(Res.string.files_delete_database_warning)
-            phone -> uiText(Res.string.files_delete_phone_warning)
+            device -> uiText(Res.string.files_delete_device_warning)
             else -> null
         }
         _state.update { it.copy(confirmation = FileConfirmation.Delete(entries, warning)) }
@@ -249,7 +249,7 @@ class DeviceFilesViewModel(
             for (entry in entries) {
                 val result = when (source) {
                     DataSource.Desktop -> localFiles.delete(entry.path)
-                    is DataSource.Phone -> remote.delete(source.deviceId, entry.path)
+                    is DataSource.Device -> remote.delete(source.deviceId, entry.path)
                 }
                 result.onFailure { error ->
                     failed++
@@ -271,27 +271,27 @@ class DeviceFilesViewModel(
             val directory = state.currentPath
             when (val source = state.source) {
                 DataSource.Desktop -> confirmOrRun(listOf(picked.name), directory, PendingCopy.AddToDesktop(picked.path, directory))
-                is DataSource.Phone -> {
+                is DataSource.Device -> {
                     val requests = if (folder) {
                         workspace.readFolder(picked.path).getOrElse { error -> return@launch _state.update { it.copy(error = error.toUiText()) } }
                             .let { UploadItem.Folder(it, directory).requests(emptySet()) }
                     } else {
                         listOf(TransferRequest.SendFile(picked.path, directory, picked.name))
                     }
-                    confirmOrRun(listOf(picked.name), directory, PendingCopy.AddToPhone(source.deviceId, requests))
+                    confirmOrRun(listOf(picked.name), directory, PendingCopy.AddToDevice(source.deviceId, requests))
                 }
             }
         }
     }
 
-    // ---- Copying between this computer and a phone, to the same place in the tree
+    // ---- Copying between this computer and a device, to the same place in the tree
 
     /** Sends the ticked work directory items to [deviceId], each into the same folder under SmartNavV3. */
-    fun sendCheckedToPhone(deviceId: String) {
+    fun sendCheckedToDevice(deviceId: String) {
         val state = _state.value
         if (state.source != DataSource.Desktop) return
         val entries = state.checkedEntries.ifEmpty { return }
-        val remoteDirectory = phoneDirectoryFor(state.relativePath)
+        val remoteDirectory = deviceDirectoryFor(state.relativePath)
         viewModelScope.launch {
             val requests = mutableListOf<TransferRequest>()
             for (entry in entries) {
@@ -312,10 +312,10 @@ class DeviceFilesViewModel(
         }
     }
 
-    /** Copies the ticked phone items into the same folder of the work directory. */
+    /** Copies the ticked device items into the same folder of the work directory. */
     fun fetchCheckedToDesktop() {
         val state = _state.value
-        val source = state.source as? DataSource.Phone ?: return
+        val source = state.source as? DataSource.Device ?: return
         val entries = state.checkedEntries.ifEmpty { return }
         val localDirectory = listOf(state.workDirectory.trimEnd('/'), state.relativePath).filter { it.isNotEmpty() }.joinToString("/")
         val requests = entries.map { entry ->
@@ -336,10 +336,10 @@ class DeviceFilesViewModel(
     }
 
     /**
-     * The phone folder that mirrors a work directory folder. The SmartNav updater reads updateApp and
+     * The device folder that mirrors a work directory folder. The SmartNav updater reads updateApp and
      * updateOs from /sdcard, so those two go there; everything else goes under SmartNavV3.
      */
-    private fun phoneDirectoryFor(relativePath: String): String {
+    private fun deviceDirectoryFor(relativePath: String): String {
         if (relativePath.isEmpty()) return SmartNavLayout.APP_ROOT
         val top = relativePath.substringBefore('/')
         return RemotePath.join(SmartNavLayout.remoteParentFor(top), relativePath)
@@ -357,7 +357,7 @@ class DeviceFilesViewModel(
                     .onSuccess { _state.update { it.copy(message = uiText(Res.string.files_added, action.sourcePath.substringAfterLast('/'))) } }
                     .onFailure { error -> _state.update { it.copy(error = error.toUiText()) } }
             }
-            is PendingCopy.AddToPhone -> queue(action.deviceId, action.requests, uiText(Res.string.files_adding_to_phone))
+            is PendingCopy.AddToDevice -> queue(action.deviceId, action.requests, uiText(Res.string.files_adding_to_device))
             is PendingCopy.Transfer -> queue(action.deviceId, action.requests, action.label)
         }
     }

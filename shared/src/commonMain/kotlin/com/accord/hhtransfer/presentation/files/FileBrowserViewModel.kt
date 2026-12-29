@@ -29,7 +29,7 @@ class FileBrowserViewModel(
 
     private var loadJob: Job? = null
 
-    // Switching between phones comes back to the folder you were in on each one.
+    // Switching between devices comes back to the folder you were in on each one.
     private val lastPaths = mutableMapOf<String, String>()
 
     /** Shows [deviceId]'s files, or nothing when it is null. */

@@ -136,7 +136,7 @@ class NavigationDataRepositoryTest {
     }
 
     @Test
-    fun theCopyForAPhoneAndAnImportAreCompactRollbackJournalFilesWithABackup() = runBlocking<Unit> {
+    fun theCopyForADeviceAndAnImportAreCompactRollbackJournalFilesWithABackup() = runBlocking<Unit> {
         empty()
         save("A", 28.0, 77.0)
         // A file in write-ahead-log mode, as an older SmartNav left them.
@@ -171,7 +171,7 @@ class NavigationDataRepositoryTest {
     }
 
     @Test
-    fun pushingSelectedItemsAddsOrUpdatesThemByNameAndKeepsEverythingElseOnThePhone() = runBlocking<Unit> {
+    fun pushingSelectedItemsAddsOrUpdatesThemByNameAndKeepsEverythingElseOnTheDevice() = runBlocking<Unit> {
         // The desktop master.
         empty()
         val gate = save("India Gate", 28.6129, 77.2295)
@@ -180,32 +180,32 @@ class NavigationDataRepositoryTest {
         save("Not ticked", 1.0, 1.0)
         val tour = repository.saveRoute(db, NavRoute(name = "Tour", waypointIds = emptyList()), listOf(fort, qutub).map { RouteStop.Existing(it.id) }).getOrThrow()
 
-        // The phone: its own waypoint and route, and an older "india gate" in a route of its own.
-        val phone = File(root, "phone/smartnav.db").path
-        repository.createEmpty(phone).getOrThrow()
-        val oldGate = repository.saveWaypoint(phone, Waypoint(name = "india gate", latitude = 10.0, longitude = 10.0)).getOrThrow()
-        val camp = repository.saveWaypoint(phone, Waypoint(name = "Camp", latitude = 11.0, longitude = 11.0)).getOrThrow()
-        repository.saveRoute(phone, NavRoute(name = "Patrol", waypointIds = emptyList()), listOf(oldGate, camp).map { RouteStop.Existing(it.id) }).getOrThrow()
+        // The device: its own waypoint and route, and an older "india gate" in a route of its own.
+        val device = File(root, "device/smartnav.db").path
+        repository.createEmpty(device).getOrThrow()
+        val oldGate = repository.saveWaypoint(device, Waypoint(name = "india gate", latitude = 10.0, longitude = 10.0)).getOrThrow()
+        val camp = repository.saveWaypoint(device, Waypoint(name = "Camp", latitude = 11.0, longitude = 11.0)).getOrThrow()
+        repository.saveRoute(device, NavRoute(name = "Patrol", waypointIds = emptyList()), listOf(oldGate, camp).map { RouteStop.Existing(it.id) }).getOrThrow()
 
-        val summary = repository.mergeInto(db, phone, waypointIds = listOf(gate.id), routeIds = listOf(tour.id)).getOrThrow()
+        val summary = repository.mergeInto(db, device, waypointIds = listOf(gate.id), routeIds = listOf(tour.id)).getOrThrow()
         assertEquals(MergeSummary(waypointsAdded = 2, waypointsUpdated = 1, routesAdded = 1), summary)
         assertEquals("2 waypoints added, 1 waypoint updated, 1 route added", summary.toString())
 
-        val after = repository.load(phone).getOrThrow()
+        val after = repository.load(device).getOrThrow()
         assertEquals(setOf("Camp", "India Gate", "Qutub", "Red Fort"), after.waypoints.map { it.name }.toSet(), "the untouched one stays; the unticked one doesn't come")
         val updatedGate = after.waypoints.single { it.name == "India Gate" }
-        assertEquals(oldGate.id, updatedGate.id, "updated in place, so the phone's routes keep it")
+        assertEquals(oldGate.id, updatedGate.id, "updated in place, so the device's routes keep it")
         assertEquals(28.6129, updatedGate.latitude)
         val patrol = after.routes.single { it.name == "Patrol" }
-        assertEquals(NavigationRules.distanceMeters(updatedGate.point, camp.point), patrol.distanceMeters, 1e-6, "the phone's own route is re-measured")
+        assertEquals(NavigationRules.distanceMeters(updatedGate.point, camp.point), patrol.distanceMeters, 1e-6, "the device's own route is re-measured")
         val newTour = after.routes.single { it.name == "Tour" }
         assertEquals(listOf("Red Fort", "Qutub"), after.pointsOf(newTour).map { it.name })
         assertEquals(NavigationRules.distanceMeters(fort.point, qutub.point), newTour.distanceMeters, 1e-6)
 
         // Pushing the same again changes nothing new: everything is now matched by name.
-        val again = repository.mergeInto(db, phone, waypointIds = listOf(gate.id), routeIds = listOf(tour.id)).getOrThrow()
+        val again = repository.mergeInto(db, device, waypointIds = listOf(gate.id), routeIds = listOf(tour.id)).getOrThrow()
         assertEquals(MergeSummary(waypointsUpdated = 3, routesUpdated = 1), again)
-        assertEquals(4, repository.load(phone).getOrThrow().waypoints.size)
+        assertEquals(4, repository.load(device).getOrThrow().waypoints.size)
     }
 }
 
@@ -283,16 +283,16 @@ class LocalFileRepositoryTest {
 
 class UsbPositionTest {
     @Test
-    fun phonesAreNamedWithTheirBusAndPort() {
-        val direct = com.accord.hhtransfer.domain.model.UsbDevice("bus_1_port_3", "Phone 18d1:4ee7", false, busNumber = 1, portPath = "3")
+    fun devicesAreNamedWithTheirBusAndPort() {
+        val direct = com.accord.hhtransfer.domain.model.UsbDevice("bus_1_port_3", "Device 18d1:4ee7", false, busNumber = 1, portPath = "3")
         assertEquals("Bus 1 · Port 3", direct.usbPosition)
-        assertEquals("Phone 18d1:4ee7 · Bus 1 · Port 3", direct.label)
-        val unknown = com.accord.hhtransfer.domain.model.UsbDevice("x", "Phone", false)
-        assertEquals("Phone", unknown.label)
+        assertEquals("Device 18d1:4ee7 · Bus 1 · Port 3", direct.label)
+        val unknown = com.accord.hhtransfer.domain.model.UsbDevice("x", "Device", false)
+        assertEquals("Device", unknown.label)
     }
 
     @Test
-    fun aPhoneBehindAHubShowsTheWholePortChain() {
+    fun aDeviceBehindAHubShowsTheWholePortChain() {
         val sessions = com.accord.hhtransfer.data.repository.SdkConnectionRepository(
             com.example.secureqt.sdk.SecureQtSdk.run { com.example.secureqt.sdk.host.DesktopUsbSessionManager<com.example.secureqt.sdk.host.DesktopUsbSession, com.example.secureqt.sdk.host.DesktopSessionState>(com.example.secureqt.sdk.host.DesktopUsbDeviceManager()) { error("unused") } },
         )
@@ -324,14 +324,14 @@ class WorkDirectorySetupTest {
     fun theFirstRunMovesTheDatabaseAndTracksOutOfStagingOnce() {
         File(staging, "database/backups").mkdirs()
         File(staging, "database/smartnav.db").writeText("db")
-        File(staging, "tracks/Phone_a").mkdirs()
-        File(staging, "tracks/Phone_a/t.atf").writeText("t")
+        File(staging, "tracks/Device_a").mkdirs()
+        File(staging, "tracks/Device_a/t.atf").writeText("t")
         File(staging, "maps/vector").mkdirs()
         val settings = Memory()
 
         prepare(settings)
         assertEquals("db", File(work, "database/smartnav.db").readText())
-        assertEquals("t", File(work, "tracks/Phone_a/t.atf").readText())
+        assertEquals("t", File(work, "tracks/Device_a/t.atf").readText())
         assertFalse(File(staging, "database").exists())
         assertFalse(File(staging, "tracks").exists())
         assertTrue(File(staging, "maps/vector").isDirectory, "what Clone sends stays in staging")

@@ -21,7 +21,7 @@ class DeviceTransferActivityTest {
     ) = TransferItem(
         id = id,
         deviceId = device,
-        deviceName = "Phone $device",
+        deviceName = "Device $device",
         request = TransferRequest.SendFile("/local/f$id", "/remote", "f$id"),
         status = status,
         finishedAtEpochMs = finishedAt,
@@ -38,7 +38,7 @@ class DeviceTransferActivityTest {
 
         assertEquals(listOf("B", "A"), groups.map { it.deviceId })
         assertEquals(listOf(0L, 2L), groups.first().items.map { it.id })
-        assertEquals("Phone B", groups.first().deviceName)
+        assertEquals("Device B", groups.first().deviceName)
     }
 
     @Test

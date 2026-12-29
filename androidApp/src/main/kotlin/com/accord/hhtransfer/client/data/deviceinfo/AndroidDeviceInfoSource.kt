@@ -13,7 +13,7 @@ import com.accord.hhtransfer.client.domain.constants.Constants
 import com.accord.hhtransfer.client.domain.model.deviceinfo.BatteryHealth
 import com.accord.hhtransfer.client.domain.model.deviceinfo.BatteryInfo
 import com.accord.hhtransfer.client.domain.model.deviceinfo.BatteryStatus
-import com.accord.hhtransfer.client.domain.model.deviceinfo.PhoneDeviceInfo
+import com.accord.hhtransfer.client.domain.model.deviceinfo.DeviceInfo
 import com.accord.hhtransfer.client.domain.model.deviceinfo.PowerSource
 import com.accord.hhtransfer.client.domain.repo.DeviceInfoSource
 import com.accord.hhtransfer.client.firmware.receiver.ReceiverVersionReader
@@ -43,8 +43,8 @@ class AndroidDeviceInfoSource @Inject constructor(
     private val logger: UsbLogger,
 ) : DeviceInfoSource {
 
-    override suspend fun read(): PhoneDeviceInfo = withContext(Dispatchers.IO) {
-        PhoneDeviceInfo(
+    override suspend fun read(): DeviceInfo = withContext(Dispatchers.IO) {
+        DeviceInfo(
             smartNavVersion = smartNavVersion(),
             osVersion = osVersion(),
             firmwareVersion = runCatching { receiver.read() }.onFailure { logger.w(TAG, "Firmware version read failed", it) }.getOrNull(),

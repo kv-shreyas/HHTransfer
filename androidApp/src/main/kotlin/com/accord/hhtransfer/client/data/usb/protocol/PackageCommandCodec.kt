@@ -12,7 +12,7 @@ data class InstalledPackage(
 
 /** How a [AppCommandIds.CMD_INSTALL_PACKAGE] ended. */
 enum class InstallResult(val code: Byte) {
-    /** Installed; the reply carries the version now on the phone. */
+    /** Installed; the reply carries the version now on the device. */
     INSTALLED(0),
 
     /** Not attempted: wrong app, different signing key, older version, or the APK is missing. */
@@ -21,7 +21,7 @@ enum class InstallResult(val code: Byte) {
     /** Android's installer refused or failed. */
     FAILED(2),
 
-    /** Android wants someone to confirm on the phone: the client lacks the platform signature. */
+    /** Android wants someone to confirm on the device: the client lacks the platform signature. */
     NEEDS_USER_ACTION(3),
 
     /**

@@ -24,10 +24,10 @@ data class FirmwareReply(val result: FirmwareResult, val message: String, val fi
 enum class FirmwareStart(val code: Byte) {
     STARTED(0),
 
-    /** An update is already running on this phone; follow it with the status command. */
+    /** An update is already running on this device; follow it with the status command. */
     BUSY(1),
 
-    /** Not started, e.g. the file isn't on the phone; the reason is in the message. */
+    /** Not started, e.g. the file isn't on the device; the reason is in the message. */
     REJECTED(2), ;
 
     companion object {
@@ -49,7 +49,7 @@ enum class FirmwarePhase(val code: Byte) {
 /**
  * The background firmware update as [AppCommandIds.CMD_GET_FIRMWARE_STATUS] reports it.
  * [step] is a `FirmwareUpgradeStep` name (or `PREPARING` before the upgrade protocol starts);
- * [percent] is the overall 0..100 the phone shows; [result], [message] and [firmwareVersion] are
+ * [percent] is the overall 0..100 the device shows; [result], [message] and [firmwareVersion] are
  * meaningful once [phase] is [FirmwarePhase.FINISHED].
  */
 data class FirmwareStatus(

@@ -6,7 +6,7 @@ import java.nio.ByteBuffer
 enum class OsUpdateStart(val code: Byte) {
     STARTED(0),
 
-    /** An OS update is already running on this phone; follow it with the status command. */
+    /** An OS update is already running on this device; follow it with the status command. */
     BUSY(1),
 
     /** Not started: files missing, low battery or storage, or the OS updater unreachable. */
@@ -28,7 +28,7 @@ enum class OsUpdatePhase(val code: Byte) {
 }
 
 enum class OsUpdateResult(val code: Byte) {
-    /** Written to the inactive slot; the phone boots into it on its next restart. */
+    /** Written to the inactive slot; the device boots into it on its next restart. */
     APPLIED(0),
     FAILED(1),
     NONE(2), ;
@@ -43,7 +43,7 @@ enum class OsUpdateResult(val code: Byte) {
  * [engineAvailable] is false when this app can't reach Android's update_engine at all.
  * [engineStatus] is update_engine's own status number, [percent] the overall 0..100,
  * [errorCode] update_engine's result code once finished, [step] a readable name for the stage,
- * [osVersion] the build the phone is running now (Build.DISPLAY).
+ * [osVersion] the build the device is running now (Build.DISPLAY).
  */
 data class OsUpdateStatus(
     val phase: OsUpdatePhase,
@@ -62,7 +62,7 @@ data class OsUpdateStatus(
  * - start request `[4: len][directory]`, reply `[1: start][4: len][message]`
  * - status reply `[1: phase][1: result][1: engineAvailable][4: engineStatus][4: percent][4: errorCode]`
  *   `[4: len][step][4: len][message][4: len][osVersion]`
- * - restart reply `[1: accepted][4: len][message]`, after which the phone restarts.
+ * - restart reply `[1: accepted][4: len][message]`, after which the device restarts.
  */
 object OsUpdateCommandCodec {
     fun encodeStart(reply: OsUpdateStartReply): ByteArray {

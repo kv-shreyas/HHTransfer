@@ -96,7 +96,7 @@ class TransferViewModel(
 
     private suspend fun run(item: TransferItem) {
         val queued = TimeSource.Monotonic.markNow()
-        // The clock starts at the first chunk, not here: execute first waits its turn on the phone's link
+        // The clock starts at the first chunk, not here: execute first waits its turn on the device's link
         // (behind a listing, a command or another transfer), and counting that wait made the speed shown
         // a fraction of the real one.
         var started: TimeSource.Monotonic.ValueTimeMark? = null

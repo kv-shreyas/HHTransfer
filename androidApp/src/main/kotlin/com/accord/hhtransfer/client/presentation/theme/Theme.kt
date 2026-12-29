@@ -111,7 +111,7 @@ private val DarkExtended = HHColors(
 )
 
 /**
- * The ink header, the phone's counterpart of the desktop's ink sidebar. It is dark in both light and
+ * The ink header, the device's counterpart of the desktop's ink sidebar. It is dark in both light and
  * dark mode, so these colours are fixed rather than part of the colour scheme.
  */
 object InkColors {

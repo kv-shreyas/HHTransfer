@@ -71,8 +71,8 @@ import com.accord.hhtransfer.ui.smartnav.common.countOf
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The Routes tab's list: whose routes (this computer's, or a phone's, read-only), search and filters,
- * the routes with each phone's dot, and what to do with those ticked.
+ * The Routes tab's list: whose routes (this computer's, or a device's, read-only), search and filters,
+ * the routes with each device's dot, and what to do with those ticked.
  */
 @Composable
 internal fun RouteListPanel(
@@ -184,7 +184,7 @@ private fun RouteFilters(state: NavigationUiState, viewModel: NavigationDataView
     }
 }
 
-/** How many are ticked, then delete and send (this computer) or copy here with their waypoints (a phone). */
+/** How many are ticked, then delete and send (this computer) or copy here with their waypoints (a device). */
 @Composable
 private fun RouteFooter(state: NavigationUiState, viewModel: NavigationDataViewModel, device: UsbDevice?, devices: List<UsbDevice>, ticked: Int, onSend: () -> Unit) {
     SelectionFooter(

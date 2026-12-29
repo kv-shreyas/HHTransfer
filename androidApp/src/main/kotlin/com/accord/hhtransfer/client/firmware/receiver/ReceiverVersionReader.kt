@@ -22,7 +22,7 @@ private const val TAG = "ReceiverVersion"
 /**
  * Asks the GNSS receiver for its firmware version the way SmartNav_V3's About screen does: the
  * version request frame on L5, then the `$ACVER` reply, waiting at most [TIMEOUT_MS]. Null when the
- * phone has no receiver service, a firmware update is using the receiver, or nothing came back (for
+ * device has no receiver service, a firmware update is using the receiver, or nothing came back (for
  * instance with the receiver in standby).
  */
 @Singleton

@@ -9,11 +9,11 @@ enum class DeviceReadiness {
     Running,
     Failed,
     Updated,
-    /** Firmware and OS only: the phone would refuse under [UpdateRules.MIN_BATTERY_PERCENT]. */
+    /** Firmware and OS only: the device would refuse under [UpdateRules.MIN_BATTERY_PERCENT]. */
     LowBattery,
-    /** OS only: the phone did not answer the OS check. */
+    /** OS only: the device did not answer the OS check. */
     Unreachable,
-    /** OS only: an update is applied and waits for the phone to restart. */
+    /** OS only: an update is applied and waits for the device to restart. */
     RestartPending,
     /** App only: SmartNav is not installed yet, so this installs it. */
     NotInstalled,
@@ -32,10 +32,10 @@ fun AppUpdateUiState.readinessOf(kind: UpdateKind, deviceId: String, batteryPerc
     }
     val os = osChecks[deviceId]
     return when {
-        progress is PhoneUpdate.ReadingVersion -> DeviceReadiness.Checking
+        progress is DeviceUpdate.ReadingVersion -> DeviceReadiness.Checking
         progress.isBusy -> DeviceReadiness.Running
-        progress is PhoneUpdate.Failed && progress.at != null -> DeviceReadiness.Failed
-        progress is PhoneUpdate.Updated -> DeviceReadiness.Updated
+        progress is DeviceUpdate.Failed && progress.at != null -> DeviceReadiness.Failed
+        progress is DeviceUpdate.Updated -> DeviceReadiness.Updated
         kind != UpdateKind.App && !UpdateRules.hasBatteryFor(batteryPercent) -> DeviceReadiness.LowBattery
         kind == UpdateKind.Os && os != null && !os.reachable -> DeviceReadiness.Unreachable
         kind == UpdateKind.Os && os?.pendingRestart == true -> DeviceReadiness.RestartPending

@@ -18,7 +18,7 @@ import com.accord.hhtransfer.domain.repository.LocalFileRepository
 import com.accord.hhtransfer.domain.repository.NavigationDataRepository
 import com.accord.hhtransfer.domain.repository.SmartNavExtrasRepository
 import com.accord.hhtransfer.domain.usecase.FetchDeviceDatabaseUseCase
-import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.domain.usecase.ObserveConnectedDevicesUseCase
 import com.accord.hhtransfer.domain.usecase.SaveDeviceDatabaseUseCase
 import com.accord.hhtransfer.presentation.common.UiText
 import com.accord.hhtransfer.presentation.common.toUiText
@@ -30,12 +30,12 @@ import com.accord.hhtransfer.resources.db_busy_deleting
 import com.accord.hhtransfer.resources.db_busy_fetching
 import com.accord.hhtransfer.resources.db_busy_saving
 import com.accord.hhtransfer.resources.db_busy_saving_computer
-import com.accord.hhtransfer.resources.db_busy_saving_phone
-import com.accord.hhtransfer.resources.db_phone_disconnected
+import com.accord.hhtransfer.resources.db_busy_saving_device
+import com.accord.hhtransfer.resources.db_device_disconnected
 import com.accord.hhtransfer.resources.db_routes_deleted_too
 import com.accord.hhtransfer.resources.db_routes_lose_point
 import com.accord.hhtransfer.resources.db_saved_computer
-import com.accord.hhtransfer.resources.db_saved_phone
+import com.accord.hhtransfer.resources.db_saved_device
 import com.accord.hhtransfer.resources.db_waypoints_kept
 import com.accord.hhtransfer.resources.db_zone_in_use
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,15 +45,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Device management's database half: everything in smartnav.db, on this computer or on a phone.
+ * Device management's database half: everything in smartnav.db, on this computer or on a device.
  *
- * The desktop source edits the work directory's master database directly. A phone can't be edited in
+ * The desktop source edits the work directory's master database directly. A device can't be edited in
  * place, so its database is fetched into temporary storage ([cacheRoot], outside the work directory);
- * edits go into that copy and are put back on the phone with Save to phone, using the same safe
+ * edits go into that copy and are put back on the device with Save to device, using the same safe
  * swap as a push. Nothing fetched reaches This Computer's data unless Save to this computer is used.
  *
- * A phone's fetched data only lives while it is connected: unplugging it clears it, and it is
- * fetched afresh as soon as the phone is chosen or comes back.
+ * A device's fetched data only lives while it is connected: unplugging it clears it, and it is
+ * fetched afresh as soon as the device is chosen or comes back.
  */
 class DeviceDatabaseViewModel(
     private val navigation: NavigationDataRepository,
@@ -61,7 +61,7 @@ class DeviceDatabaseViewModel(
     private val fetch: FetchDeviceDatabaseUseCase,
     private val save: SaveDeviceDatabaseUseCase,
     private val localFiles: LocalFileRepository,
-    observeConnectedPhones: ObserveConnectedPhonesUseCase,
+    observeConnectedDevices: ObserveConnectedDevicesUseCase,
     private val cacheRoot: String,
     private val now: () -> Long = { 0L },
 ) : ViewModel() {
@@ -73,7 +73,7 @@ class DeviceDatabaseViewModel(
         viewModelScope.launch {
             // Whatever an earlier run fetched is stale: start with nothing.
             localFiles.delete(cacheRoot)
-            observeConnectedPhones().collect(::onDevicesChanged)
+            observeConnectedDevices().collect(::onDevicesChanged)
         }
     }
 
@@ -92,17 +92,17 @@ class DeviceDatabaseViewModel(
             state.copy(
                 devices = connected,
                 labels = state.labels + connected.associate { it.id to it.label },
-                phoneCopies = state.phoneCopies - gone.toSet(),
+                deviceCopies = state.deviceCopies - gone.toSet(),
             )
         }
-        // A disconnected phone's fetched data is cleared, from the screen and from temporary storage.
-        gone.forEach { id -> viewModelScope.launch { localFiles.delete(DeviceDataLayout.phoneFolder(cacheRoot, id)) } }
-        val source = before.source as? DataSource.Phone ?: return
+        // A disconnected device's fetched data is cleared, from the screen and from temporary storage.
+        gone.forEach { id -> viewModelScope.launch { localFiles.delete(DeviceDataLayout.deviceFolder(cacheRoot, id)) } }
+        val source = before.source as? DataSource.Device ?: return
         when (source.deviceId) {
             in gone -> _state.update {
                 it.copy(
                     data = null, extras = null, hasDatabase = false, checked = emptySet(), editor = null, confirmation = null,
-                    message = uiText(Res.string.db_phone_disconnected, it.phoneLabel.orEmpty()),
+                    message = uiText(Res.string.db_device_disconnected, it.deviceLabel.orEmpty()),
                 )
             }
             in back -> connected.firstOrNull { it.id == source.deviceId }?.let(::doFetch)
@@ -114,23 +114,23 @@ class DeviceDatabaseViewModel(
     fun selectSource(source: DataSource) {
         if (source == _state.value.source) return
         openSource(source)
-        // A phone not fetched yet this connection is fetched straight away.
+        // A device not fetched yet this connection is fetched straight away.
         val state = _state.value
-        if (source is DataSource.Phone && state.phoneCopy == null) state.phone?.let(::doFetch)
+        if (source is DataSource.Device && state.deviceCopy == null) state.device?.let(::doFetch)
     }
 
     private fun openSource(source: DataSource) {
         val workspace = _state.value.workDirectory
         val path = when (source) {
             DataSource.Desktop -> DeviceDataLayout.desktopDatabase(workspace)
-            is DataSource.Phone -> DeviceDataLayout.phoneCopy(cacheRoot, source.deviceId)
+            is DataSource.Device -> DeviceDataLayout.deviceCopy(cacheRoot, source.deviceId)
         }
         _state.update {
             it.copy(source = source, dbPath = path, data = null, extras = null, hasDatabase = false, checked = emptySet(), editor = null, query = "", error = null)
         }
-        // A phone's copy is only shown once copied this session, so it is never mistaken for what the phone has now.
-        val copied = source !is DataSource.Phone || _state.value.phoneCopies.containsKey(source.deviceId)
-        if ((source is DataSource.Phone || workspace.isNotEmpty()) && copied) viewModelScope.launch { reload() }
+        // A device's copy is only shown once copied this session, so it is never mistaken for what the device has now.
+        val copied = source !is DataSource.Device || _state.value.deviceCopies.containsKey(source.deviceId)
+        if ((source is DataSource.Device || workspace.isNotEmpty()) && copied) viewModelScope.launch { reload() }
     }
 
     private suspend fun reload() {
@@ -160,11 +160,11 @@ class DeviceDatabaseViewModel(
         }
     }
 
-    /** Fetches the phone's database again, asking first if that would lose edits. */
-    fun fetchFromPhone() {
+    /** Fetches the device's database again, asking first if that would lose edits. */
+    fun fetchFromDevice() {
         val state = _state.value
-        val device = state.phone ?: return
-        if (state.phoneCopy?.unsaved == true) {
+        val device = state.device ?: return
+        if (state.deviceCopy?.unsaved == true) {
             _state.update { it.copy(confirmation = DatabaseConfirmation.DiscardEdits(device)) }
         } else {
             doFetch(device)
@@ -174,10 +174,10 @@ class DeviceDatabaseViewModel(
     private fun doFetch(device: UsbDevice) = runBusy(uiText(Res.string.db_busy_fetching, device.label)) {
         fetch(device.id, cacheRoot)
             .onSuccess {
-                // The phone may have gone while it was fetching.
+                // The device may have gone while it was fetching.
                 if (_state.value.devices.none { it.id == device.id }) return@onSuccess
-                _state.update { it.copy(phoneCopies = it.phoneCopies + (device.id to PhoneCopyState(now()))) }
-                if (_state.value.source == DataSource.Phone(device.id)) reload()
+                _state.update { it.copy(deviceCopies = it.deviceCopies + (device.id to DeviceCopyState(now()))) }
+                if (_state.value.source == DataSource.Device(device.id)) reload()
             }
             .onFailure { error -> _state.update { it.copy(error = error.toUiText()) } }
     }
@@ -185,29 +185,29 @@ class DeviceDatabaseViewModel(
     /** Asks before making the fetched copy this computer's database. */
     fun saveToComputer() {
         val state = _state.value
-        val device = state.phone ?: return
-        if (state.phoneCopy == null || state.workDirectory.isEmpty()) return
+        val device = state.device ?: return
+        if (state.deviceCopy == null || state.workDirectory.isEmpty()) return
         _state.update { it.copy(confirmation = DatabaseConfirmation.SaveToComputer(device)) }
     }
 
     private fun doSaveToComputer(device: UsbDevice) = runBusy(uiText(Res.string.db_busy_saving_computer, device.label)) {
         val target = DeviceDataLayout.desktopDatabase(_state.value.workDirectory)
-        navigation.importDatabase(DeviceDataLayout.phoneCopy(cacheRoot, device.id), target, deleteSource = false)
+        navigation.importDatabase(DeviceDataLayout.deviceCopy(cacheRoot, device.id), target, deleteSource = false)
             .onSuccess { _state.update { it.copy(message = uiText(Res.string.db_saved_computer)) } }
             .onFailure { error -> _state.update { it.copy(error = error.toUiText()) } }
     }
 
-    fun saveToPhone() {
-        val device = _state.value.phone ?: return
-        _state.update { it.copy(confirmation = DatabaseConfirmation.SaveToPhone(device)) }
+    fun saveToDevice() {
+        val device = _state.value.device ?: return
+        _state.update { it.copy(confirmation = DatabaseConfirmation.SaveToDevice(device)) }
     }
 
-    private fun doSave(device: UsbDevice) = runBusy(uiText(Res.string.db_busy_saving_phone, device.label)) {
+    private fun doSave(device: UsbDevice) = runBusy(uiText(Res.string.db_busy_saving_device, device.label)) {
         save(device.id, cacheRoot)
             .onSuccess {
                 _state.update { state ->
-                    val copy = state.phoneCopies[device.id]?.copy(unsaved = false) ?: PhoneCopyState(now())
-                    state.copy(phoneCopies = state.phoneCopies + (device.id to copy), message = uiText(Res.string.db_saved_phone, device.label))
+                    val copy = state.deviceCopies[device.id]?.copy(unsaved = false) ?: DeviceCopyState(now())
+                    state.copy(deviceCopies = state.deviceCopies + (device.id to copy), message = uiText(Res.string.db_saved_device, device.label))
                 }
             }
             .onFailure { error -> _state.update { it.copy(error = error.toUiText()) } }
@@ -354,7 +354,7 @@ class DeviceDatabaseViewModel(
         if (!confirmed) return
         when (confirmation) {
             is DatabaseConfirmation.Delete -> delete(confirmation)
-            is DatabaseConfirmation.SaveToPhone -> doSave(confirmation.device)
+            is DatabaseConfirmation.SaveToDevice -> doSave(confirmation.device)
             is DatabaseConfirmation.DiscardEdits -> doFetch(confirmation.device)
             is DatabaseConfirmation.SaveToComputer -> doSaveToComputer(confirmation.device)
         }
@@ -379,13 +379,13 @@ class DeviceDatabaseViewModel(
         }
     }
 
-    /** After an edit: a phone's copy now differs from the phone. */
+    /** After an edit: a device's copy now differs from the device. */
     private suspend fun changed() {
         val source = _state.value.source
-        if (source is DataSource.Phone) {
+        if (source is DataSource.Device) {
             _state.update { state ->
-                val copy = state.phoneCopies[source.deviceId] ?: return@update state
-                state.copy(phoneCopies = state.phoneCopies + (source.deviceId to copy.copy(unsaved = true)))
+                val copy = state.deviceCopies[source.deviceId] ?: return@update state
+                state.copy(deviceCopies = state.deviceCopies + (source.deviceId to copy.copy(unsaved = true)))
             }
         }
         reload()

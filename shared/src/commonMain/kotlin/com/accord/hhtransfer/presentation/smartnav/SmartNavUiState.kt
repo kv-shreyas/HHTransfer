@@ -32,7 +32,7 @@ sealed interface SmartNavConfirmation {
     }
 
     /**
-     * An upload ([action]: what it is called, e.g. "map upload") was asked for, but [busy] target phones
+     * An upload ([action]: what it is called, e.g. "map upload") was asked for, but [busy] target devices
      * (by label) are already transferring. Adding it to the queue checks and queues it once their link is free.
      */
     data class TransferInProgress(val busy: List<String>, val action: StringResource) : SmartNavConfirmation

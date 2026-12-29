@@ -172,7 +172,7 @@ private fun BoxScope.CornerDot(color: Color) {
 
 /**
  * The rail, as in the design: the app icon; the pages, each an icon over its name; the Flash Station
- * and a button per phone (clicking one makes it the active phone and offers Connect or Disconnect);
+ * and a button per device (clicking one makes it the active device and offers Connect or Disconnect);
  * then, at the foot, the button that moves the rail to the other edge, and who is signed in.
  */
 @Composable
@@ -243,9 +243,9 @@ internal fun SidebarRail(
 }
 
 /**
- * A phone, named by its port, with a dot for whether its secure link is up and a ring while it transfers.
- * Clicking it makes it the active phone and opens a menu: its status, why it failed or what to do while it
- * connects, and Connect or Disconnect (and Connect all, when more than one phone is waiting).
+ * A device, named by its port, with a dot for whether its secure link is up and a ring while it transfers.
+ * Clicking it makes it the active device and opens a menu: its status, why it failed or what to do while it
+ * connects, and Connect or Disconnect (and Connect all, when more than one device is waiting).
  */
 @Composable
 private fun DeviceItem(
@@ -279,7 +279,7 @@ private fun DeviceItem(
                 menu = true
             },
         ) {
-            // While the phone transfers, a ring around it fills with the batch's progress.
+            // While the device transfers, a ring around it fills with the batch's progress.
             if (activity != null) {
                 CircularProgressIndicator(
                     progress = { activity.batchFraction },

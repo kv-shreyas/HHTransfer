@@ -19,7 +19,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Text a ViewModel hands to the UI without wording it itself: a string resource, a plural, or text that
- * arrived already worded (a file name, the phone's own error message). The UI resolves it in its language.
+ * arrived already worded (a file name, the device's own error message). The UI resolves it in its language.
  *
  * Arguments may themselves be [UiText]; they are resolved first.
  */

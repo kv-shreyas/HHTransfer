@@ -45,11 +45,11 @@ class FirmwareUpdateJob @Inject constructor(
     fun start(path: String, cmdCtx: CommandContext): FirmwareStartReply {
         if (status.phase == FirmwarePhase.RUNNING) {
             usbLogger.w(TAG, "Firmware update for $path refused: one is already running (${status.step} ${status.percent}%)")
-            return FirmwareStartReply(FirmwareStart.BUSY, "A receiver firmware update is already running on this phone.")
+            return FirmwareStartReply(FirmwareStart.BUSY, "A receiver firmware update is already running on this device.")
         }
         val file = AndroidFilePathResolver.resolve(path)
         usbLogger.i(TAG, "Start firmware update: $path -> ${file.path} (exists=${file.exists()}, ${file.length()} bytes)")
-        if (!file.isFile) return FirmwareStartReply(FirmwareStart.REJECTED, "The firmware file isn't on the phone ($path).")
+        if (!file.isFile) return FirmwareStartReply(FirmwareStart.REJECTED, "The firmware file isn't on the device ($path).")
 
         status = FirmwareStatus(FirmwarePhase.RUNNING, step = "PREPARING", percent = 0)
         scope.launch {
@@ -65,7 +65,7 @@ class FirmwareUpdateJob @Inject constructor(
                 throw error
             } catch (error: Exception) {
                 usbLogger.e(TAG, "Firmware update threw", error)
-                FirmwareRunResult(FirmwareRunResult.Outcome.FAILED, "The firmware update failed on the phone: ${error.message ?: error.javaClass.simpleName}.")
+                FirmwareRunResult(FirmwareRunResult.Outcome.FAILED, "The firmware update failed on the device: ${error.message ?: error.javaClass.simpleName}.")
             }
             val code = when (result.outcome) {
                 FirmwareRunResult.Outcome.UPDATED -> FirmwareResult.UPDATED

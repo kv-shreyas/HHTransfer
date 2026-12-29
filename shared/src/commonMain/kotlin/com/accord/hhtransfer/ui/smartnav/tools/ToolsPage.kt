@@ -49,7 +49,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * SmartNav's tools, opened from the Overview's Tools card. Logs comes first: SmartNav's dev and GNSS
- * logs, downloaded from every target phone.
+ * logs, downloaded from every target device.
  */
 @Composable
 internal fun ToolsPage(
@@ -68,8 +68,8 @@ internal fun ToolsPage(
     ToolSection(Icons.AutoMirrored.Outlined.Article, stringResource(Res.string.overview_logs), stringResource(Res.string.overview_logs_hint))
     if (state.targets.size > 1) InfoCallout(stringResource(Res.string.devices_logs_from_each_device_saved))
 
-    // Each log's size, once its phone's storage has been read in Device management (only with one target).
-    val single = state.targets.singleOrNull()?.let { storage.phones[it.id]?.report }
+    // Each log's size, once its device's storage has been read in Device management (only with one target).
+    val single = state.targets.singleOrNull()?.let { storage.devices[it.id]?.report }
     Columns(minWidth = 320) {
         SmartNavLog.entries.map { log ->
             @Composable {

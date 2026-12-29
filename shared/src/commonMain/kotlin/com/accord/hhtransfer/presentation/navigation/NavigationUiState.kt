@@ -94,8 +94,8 @@ sealed interface NavigationConfirmation {
     ) : NavigationConfirmation
 
     /**
-     * A push was confirmed, but [busy] phones (by label) are already transferring. Adding it to the
-     * queue runs [push] anyway: it waits its turn on each phone's link and starts once that phone's
+     * A push was confirmed, but [busy] devices (by label) are already transferring. Adding it to the
+     * queue runs [push] anyway: it waits its turn on each device's link and starts once that device's
      * transfer is done.
      */
     data class TransferInProgress(val busy: List<String>, val push: NavigationConfirmation) : NavigationConfirmation
@@ -120,30 +120,30 @@ data class NavigationUiState(
     val selectedWaypointId: Long? = null,
     val selectedRouteId: Long? = null,
     val editor: NavigationEditor? = null,
-    /** Ticked in the lists, for pushing only these to the phones. */
+    /** Ticked in the lists, for pushing only these to the devices. */
     val checkedWaypoints: Set<Long> = emptySet(),
     val checkedRoutes: Set<Long> = emptySet(),
     val confirmation: NavigationConfirmation? = null,
     val sync: Map<String, DeviceSync> = emptyMap(),
     val message: UiText? = null,
     val error: UiText? = null,
-    /** Whose waypoints the Waypoints list shows: this computer's when null, else that phone's, read-only. */
+    /** Whose waypoints the Waypoints list shows: this computer's when null, else that device's, read-only. */
     val source: String? = null,
-    /** The phones read so far, by device id. */
+    /** The devices read so far, by device id. */
     val deviceCopies: Map<String, DeviceCopy> = emptyMap(),
-    /** For each phone read, by device id: how each of this computer's waypoints (by id) stands there. */
+    /** For each device read, by device id: how each of this computer's waypoints (by id) stands there. */
     val comparisons: Map<String, Map<Long, WaypointComparison>> = emptyMap(),
-    /** Ticked in a phone's list, by that phone's ids, to copy to this computer. */
+    /** Ticked in a device's list, by that device's ids, to copy to this computer. */
     val checkedDeviceWaypoints: Set<Long> = emptySet(),
-    /** The phone's waypoint shown, read-only, beside the map. */
+    /** The device's waypoint shown, read-only, beside the map. */
     val selectedDeviceWaypointId: Long? = null,
     val sort: WaypointSort = WaypointSort.NameAscending,
     val deviceFilter: DeviceFilter = DeviceFilter.Any,
-    /** For each phone read, by device id: how each of this computer's routes (by id) stands there. */
+    /** For each device read, by device id: how each of this computer's routes (by id) stands there. */
     val routeComparisons: Map<String, Map<Long, RouteComparison>> = emptyMap(),
-    /** Ticked in a phone's route list, by that phone's ids, to copy to this computer. */
+    /** Ticked in a device's route list, by that device's ids, to copy to this computer. */
     val checkedDeviceRoutes: Set<Long> = emptySet(),
-    /** The phone's route shown, read-only, beside the map. */
+    /** The device's route shown, read-only, beside the map. */
     val selectedDeviceRouteId: Long? = null,
     val routeSort: RouteSort = RouteSort.NameAscending,
     val routeDistance: RouteDistance = RouteDistance.Any,
@@ -154,7 +154,7 @@ data class NavigationUiState(
     val visibleWaypoints: List<Waypoint>
         get() = waypoints.filter { matchesSearch(it) && matchesDevices(comparisons.values.map { m -> m[it.id]?.match }) }.sortedFor(sort)
 
-    /** The phone being viewed, once read. */
+    /** The device being viewed, once read. */
     val sourceCopy: DeviceCopy.Read? get() = source?.let { deviceCopies[it] as? DeviceCopy.Read }
 
     val deviceWaypoints: List<Waypoint> get() = sourceCopy?.navigation?.data?.waypoints.orEmpty()
@@ -166,7 +166,7 @@ data class NavigationUiState(
     private fun matchesSearch(waypoint: Waypoint): Boolean =
         (categoryFilter == null || waypoint.category == categoryFilter) && waypoint.name.contains(query.trim(), ignoreCase = true)
 
-    /** [found] is how the item stands on each phone read (null where it couldn't be compared). */
+    /** [found] is how the item stands on each device read (null where it couldn't be compared). */
     private fun matchesDevices(found: List<WaypointMatch?>): Boolean {
         if (deviceFilter == DeviceFilter.Any || found.isEmpty()) return true
         val matches = found.filterNotNull()

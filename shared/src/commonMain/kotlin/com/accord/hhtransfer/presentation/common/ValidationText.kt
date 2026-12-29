@@ -34,11 +34,11 @@ import com.accord.hhtransfer.resources.input_not_mapsforge
 import com.accord.hhtransfer.resources.input_not_mapsforge_detail
 import com.accord.hhtransfer.resources.input_not_mbtiles
 import com.accord.hhtransfer.resources.input_os_update_pending_restart
-import com.accord.hhtransfer.resources.input_phone_app_too_old_os
-import com.accord.hhtransfer.resources.input_phone_app_too_old_device_info
-import com.accord.hhtransfer.resources.input_phone_app_too_old_updates
-import com.accord.hhtransfer.resources.input_phone_db_fetch_failed
-import com.accord.hhtransfer.resources.input_phone_db_merge_failed
+import com.accord.hhtransfer.resources.input_device_app_too_old_os
+import com.accord.hhtransfer.resources.input_device_app_too_old_device_info
+import com.accord.hhtransfer.resources.input_device_app_too_old_updates
+import com.accord.hhtransfer.resources.input_device_db_fetch_failed
+import com.accord.hhtransfer.resources.input_device_db_merge_failed
 import com.accord.hhtransfer.resources.input_raster_no_theme
 import com.accord.hhtransfer.resources.input_record_gone
 import com.accord.hhtransfer.resources.input_route_waypoint_deleted
@@ -136,15 +136,15 @@ fun ValidationProblem.toUiText(): UiText = when (this) {
     is ValidationProblem.DatabaseUnsupported -> uiText(Res.string.input_db_unsupported, name, version ?: uiText(Res.string.input_db_version_unknown), supported)
     is ValidationProblem.DatabaseDamaged -> uiText(Res.string.input_db_damaged, name, detail)
     is ValidationProblem.DatabaseBrokenRoutes -> uiText(Res.string.input_db_broken_routes, name)
-    is ValidationProblem.PhoneDatabaseFetchFailed -> uiText(Res.string.input_phone_db_fetch_failed, detail)
-    is ValidationProblem.PhoneDatabaseMergeFailed -> uiText(Res.string.input_phone_db_merge_failed, detail)
+    is ValidationProblem.DeviceDatabaseFetchFailed -> uiText(Res.string.input_device_db_fetch_failed, detail)
+    is ValidationProblem.DeviceDatabaseMergeFailed -> uiText(Res.string.input_device_db_merge_failed, detail)
     ValidationProblem.WorkDirectoryNotSet -> uiText(Res.string.input_work_directory_not_set)
     is ValidationProblem.CommandIdReserved -> uiText(Res.string.input_command_id_reserved, id)
     ValidationProblem.DeviceIdBlank -> uiText(Res.string.input_device_id_blank)
     ValidationProblem.OsUpdatePendingRestart -> uiText(Res.string.input_os_update_pending_restart)
-    ValidationProblem.PhoneAppTooOldForOsUpdate -> uiText(Res.string.input_phone_app_too_old_os)
-    ValidationProblem.PhoneAppTooOldForUpdates -> uiText(Res.string.input_phone_app_too_old_updates)
-    ValidationProblem.PhoneAppTooOldForDeviceInfo -> uiText(Res.string.input_phone_app_too_old_device_info)
+    ValidationProblem.DeviceAppTooOldForOsUpdate -> uiText(Res.string.input_device_app_too_old_os)
+    ValidationProblem.DeviceAppTooOldForUpdates -> uiText(Res.string.input_device_app_too_old_updates)
+    ValidationProblem.DeviceAppTooOldForDeviceInfo -> uiText(Res.string.input_device_app_too_old_device_info)
     ValidationProblem.SelfUpdateNoReconnect -> uiText(Res.string.input_self_update_no_reconnect)
     is ValidationProblem.SelfUpdateNotInstalled -> if (expectedName == null) uiText(Res.string.input_self_update_not_installed, versionName, versionCode) else uiText(Res.string.input_self_update_not_installed_expected, versionName, versionCode, expectedName, expectedCode ?: "")
     ValidationProblem.CombineNoTilesInArea -> uiText(Res.string.input_combine_no_tiles_area)

@@ -17,7 +17,7 @@ data class TransferProgress(
     val queue: List<String> = emptyList()
 )
 
-/** Which way a transfer goes, seen from this phone. */
+/** Which way a transfer goes, seen from this device. */
 enum class TransferDirection { Receiving, Sending }
 
 /** What a transfer is doing. Data only; the UI words it. */

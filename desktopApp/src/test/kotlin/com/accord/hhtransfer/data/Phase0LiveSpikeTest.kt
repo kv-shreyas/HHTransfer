@@ -18,7 +18,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 /**
- * PHASE 0 LIVE SPIKE — temporary, deleted after the run. Replaces smartnav.db on a connected phone
+ * PHASE 0 LIVE SPIKE — temporary, deleted after the run. Replaces smartnav.db on a connected device
  * the way the sync will (upload to smartnav.db.incoming, rename over smartnav.db), then restores the
  * original the same way. The original is backed up locally first.
  */
@@ -42,8 +42,8 @@ class Phase0LiveSpikeTest {
         log("$label: " + listRemoteFiles(db).joinToString { "${it.name}(${it.size})" })
 
     @Test
-    fun replaceDatabaseOnPhone() = runBlocking<Unit> {
-        // Only on request (a RUN file in the output folder): it needs a phone and changes its database.
+    fun replaceDatabaseOnDevice() = runBlocking<Unit> {
+        // Only on request (a RUN file in the output folder): it needs a device and changes its database.
         assumeTrue(File(out, "RUN").exists())
         out.mkdirs()
         val deviceManager = DesktopUsbDeviceManager()
@@ -60,7 +60,7 @@ class Phase0LiveSpikeTest {
             log("connected $id")
             client.listing("before")
 
-            // 1. Back up the phone's database.
+            // 1. Back up the device's database.
             val backupDir = File(out, "backup").apply { deleteRecursively(); mkdirs() }
             check(client.fetchFile("$db/smartnav.db", backupDir) { _, _ -> }) { "fetch failed" }
             val backup = File(backupDir, "smartnav.db")
@@ -93,7 +93,7 @@ class Phase0LiveSpikeTest {
             delay(10.seconds)
             val readBack = File(out, "readback").apply { deleteRecursively(); mkdirs() }
             check(client.fetchFile("$db/smartnav.db", readBack) { _, _ -> }) { "read back failed" }
-            log("on phone ${describe(File(readBack, "smartnav.db"))}")
+            log("on device ${describe(File(readBack, "smartnav.db"))}")
             log("PAUSE: check SmartNav's waypoint list for HH_PHASE0 now (30 s)")
             delay(30.seconds)
 

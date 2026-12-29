@@ -18,11 +18,11 @@ class WaypointComparisonTest {
     @Test
     fun `matches by name ignoring case and tells same, differs and missing apart`() {
         val local = listOf(waypoint(1, "Fuel"), waypoint(2, "Temple"), waypoint(3, "Home"))
-        val phone = listOf(
+        val device = listOf(
             waypoint(10, "fuel"),
             waypoint(11, "Temple", lat = 12.01, category = WaypointCategory.Worship),
         )
-        val result = compare(local, phone)
+        val result = compare(local, device)
         assertEquals(WaypointMatch.Same, result.getValue(1).match)
         assertEquals(WaypointMatch.Differs, result.getValue(2).match)
         assertEquals(setOf(WaypointDifference.Position, WaypointDifference.Symbol), result.getValue(2).differences)

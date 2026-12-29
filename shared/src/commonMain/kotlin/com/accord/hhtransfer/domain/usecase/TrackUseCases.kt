@@ -55,23 +55,23 @@ class DeleteWorkspaceTracksUseCase(private val remover: TrackFileRemover) {
 }
 
 /**
- * The downloads that copy SmartNav's track logs from each phone into the workspace: one folder per
- * phone under `tracks`, so logs with the same name from different phones don't overwrite each other.
+ * The downloads that copy SmartNav's track logs from each device into the workspace: one folder per
+ * device under `tracks`, so logs with the same name from different devices don't overwrite each other.
  */
 class PlanTrackFetchUseCase {
-    operator fun invoke(workspacePath: String, phones: List<UsbDevice>): List<Pair<String, TransferRequest>> =
-        phones.map { phone ->
-            phone.id to TransferRequest.FetchDirectory(
+    operator fun invoke(workspacePath: String, devices: List<UsbDevice>): List<Pair<String, TransferRequest>> =
+        devices.map { device ->
+            device.id to TransferRequest.FetchDirectory(
                 remotePath = TrackLayout.REMOTE_PATH,
-                localDirectory = "$workspacePath/${TrackLayout.FOLDER}/${TrackLayout.deviceFolder(phone)}",
+                localDirectory = "$workspacePath/${TrackLayout.FOLDER}/${TrackLayout.deviceFolder(device)}",
                 directoryName = TrackLayout.FOLDER,
             )
         }
 
-    /** The downloads that copy just [tracks] from [phone] into its folder in the workspace. */
-    fun tracks(workspacePath: String, phone: UsbDevice, tracks: List<DeviceTrack>): List<Pair<String, TransferRequest>> {
-        val folder = "$workspacePath/${TrackLayout.FOLDER}/${TrackLayout.deviceFolder(phone)}"
-        return tracks.map { phone.id to TransferRequest.FetchFile(it.remotePath, "$folder/${it.name}", it.name) }
+    /** The downloads that copy just [tracks] from [device] into its folder in the workspace. */
+    fun tracks(workspacePath: String, device: UsbDevice, tracks: List<DeviceTrack>): List<Pair<String, TransferRequest>> {
+        val folder = "$workspacePath/${TrackLayout.FOLDER}/${TrackLayout.deviceFolder(device)}"
+        return tracks.map { device.id to TransferRequest.FetchFile(it.remotePath, "$folder/${it.name}", it.name) }
     }
 }
 

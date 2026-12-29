@@ -15,7 +15,7 @@ object Constants {
         const val LEGACY_DEMO_DESCRIPTION = "Handshake Demo"
     }
 
-    /** Paths on the phone's shared storage, as the desktop host sends them. */
+    /** Paths on the device's shared storage, as the desktop host sends them. */
     object Storage {
         /** The legacy alias for shared storage that the desktop uses in remote paths. */
         const val SDCARD = "/sdcard"

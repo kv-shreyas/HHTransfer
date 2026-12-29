@@ -192,7 +192,7 @@ private fun BandButton(icon: ImageVector, label: String, onClick: () -> Unit, a1
 }
 
 /**
- * The phones uploads go to: how many are ticked of how many are plugged in. It opens a list to tick or
+ * The devices uploads go to: how many are ticked of how many are plugged in. It opens a list to tick or
  * untick each, as the other pages' device strip does.
  */
 @Composable

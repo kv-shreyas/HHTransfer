@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 import com.accord.hhtransfer.domain.model.FileExtensions
 
 /**
- * The theme library lives in the work directory, which never goes to the phones:
+ * The theme library lives in the work directory, which never goes to the devices:
  * `map-themes/India_latest/Night.xml`. Only "Use on handhelds" writes into the staging folder.
  */
 class FileMapThemeRepository : MapThemeRepository {

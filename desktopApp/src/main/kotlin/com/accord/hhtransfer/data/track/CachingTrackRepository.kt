@@ -9,7 +9,7 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Keeps the last [capacity] tracks read, so switching one off and on, or replaying it again, doesn't
- * read and parse the file again. A file changed on disk since (a log fetched again from the phone,
+ * read and parse the file again. A file changed on disk since (a log fetched again from the device,
  * where the current one keeps growing) is read again.
  */
 class CachingTrackRepository(

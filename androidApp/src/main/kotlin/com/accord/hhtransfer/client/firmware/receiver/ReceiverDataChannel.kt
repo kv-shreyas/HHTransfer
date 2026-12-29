@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * The handheld ROM's receiver service ("receiverdataservice", android.hardware.nav.ReceiverDataManager),
  * reached the way SmartNav_V3's ReceiverHelper and SdkReflection reach it: the manager by reflection,
- * the callback as an IReceiverDataCallback.Stub. The stub's class comes from the phone's framework;
+ * the callback as an IReceiverDataCallback.Stub. The stub's class comes from the device's framework;
  * libs/receiver-service-stubs.jar only lets this compile.
  */
 @Singleton

@@ -41,7 +41,7 @@ import androidx.compose.ui.res.stringResource
 import com.accord.hhtransfer.client.R
 
 /**
- * A snackbar-style card for an update the desktop is running on this phone. It sits at the bottom of
+ * A snackbar-style card for an update the desktop is running on this device. It sits at the bottom of
  * the screen, never blocks it and never takes focus, so whatever was being done carries on. While it
  * runs it shows a progress bar; once finished it stays a few seconds, or until dismissed.
  */

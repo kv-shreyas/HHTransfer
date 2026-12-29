@@ -97,15 +97,15 @@ sealed interface ValidationProblem {
     data class DatabaseUnsupported(val name: String, val version: Int?, val supported: Int) : ValidationProblem
     data class DatabaseDamaged(val name: String, val detail: String) : ValidationProblem
     data class DatabaseBrokenRoutes(val name: String) : ValidationProblem
-    data class PhoneDatabaseFetchFailed(val detail: String) : ValidationProblem
-    data class PhoneDatabaseMergeFailed(val detail: String) : ValidationProblem
+    data class DeviceDatabaseFetchFailed(val detail: String) : ValidationProblem
+    data class DeviceDatabaseMergeFailed(val detail: String) : ValidationProblem
     data object WorkDirectoryNotSet : ValidationProblem
     data class CommandIdReserved(val id: Int) : ValidationProblem
     data object DeviceIdBlank : ValidationProblem
     data object OsUpdatePendingRestart : ValidationProblem
-    data object PhoneAppTooOldForOsUpdate : ValidationProblem
-    data object PhoneAppTooOldForUpdates : ValidationProblem
-    data object PhoneAppTooOldForDeviceInfo : ValidationProblem
+    data object DeviceAppTooOldForOsUpdate : ValidationProblem
+    data object DeviceAppTooOldForUpdates : ValidationProblem
+    data object DeviceAppTooOldForDeviceInfo : ValidationProblem
     data object SelfUpdateNoReconnect : ValidationProblem
     data class SelfUpdateNotInstalled(val versionName: String, val versionCode: Long, val expectedName: String?, val expectedCode: Long?) : ValidationProblem
     data object CombineNoTilesInArea : ValidationProblem
@@ -117,7 +117,7 @@ sealed interface ValidationProblem {
     data class GdalProgramMissing(val program: String) : ValidationProblem
     data class WrongJar(val artifact: String) : ValidationProblem
 
-    // Files on the phone or this computer
+    // Files on the device or this computer
     data object FileNameInvalid : ValidationProblem
     data class FileAlreadyHere(val name: String) : ValidationProblem
 }

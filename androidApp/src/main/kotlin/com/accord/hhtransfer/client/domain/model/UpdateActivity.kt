@@ -1,6 +1,6 @@
 package com.accord.hhtransfer.client.domain.model
 
-/** What an "on the Go" update from the host is doing on this phone right now, or just did. */
+/** What an "on the Go" update from the host is doing on this device right now, or just did. */
 data class UpdateActivity(
     val title: String,
     val detail: String,

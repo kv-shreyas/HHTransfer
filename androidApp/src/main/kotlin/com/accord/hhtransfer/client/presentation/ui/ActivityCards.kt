@@ -70,7 +70,7 @@ import com.accord.hhtransfer.client.domain.model.TransferDirection
 
 /**
  * A transfer the host is running, shown in place on the home screen rather than in a dialog, so
- * nothing on the phone is blocked while it runs. Once it finishes, Done clears it.
+ * nothing on the device is blocked while it runs. Once it finishes, Done clears it.
  */
 @Composable
 internal fun TransferCard(progress: TransferProgress, onDismiss: () -> Unit) {

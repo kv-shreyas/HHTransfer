@@ -4,7 +4,7 @@ package com.accord.hhtransfer.client.domain.model.deviceinfo
  * What SmartNav_V3's About screen shows about this handheld, for the host's Device info. A value
  * that couldn't be read is null.
  */
-data class PhoneDeviceInfo(
+data class DeviceInfo(
     val smartNavVersion: String?,
     val osVersion: String?,
     val firmwareVersion: String?,

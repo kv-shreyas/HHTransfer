@@ -132,7 +132,7 @@ private class PointLine(val name: String, val detail: String)
 
 /**
  * The route being built or edited, beside the map: its name, points, total distance and the point limit, how
- * it stands on each phone, then its points in order to reorder, reverse, add to or take out.
+ * it stands on each device, then its points in order to reorder, reverse, add to or take out.
  */
 @Composable
 internal fun RouteEditPanel(draft: RouteDraft, state: NavigationUiState, viewModel: NavigationDataViewModel, devices: List<UsbDevice>, modifier: Modifier = Modifier) {
@@ -203,7 +203,7 @@ internal fun RouteEditPanel(draft: RouteDraft, state: NavigationUiState, viewMod
     }
 }
 
-/** A phone's route, read-only, with a way to copy it (and its waypoints) to this computer. */
+/** A device's route, read-only, with a way to copy it (and its waypoints) to this computer. */
 @Composable
 internal fun DeviceRoutePanel(route: NavRoute, data: NavigationData, device: UsbDevice, state: NavigationUiState, viewModel: NavigationDataViewModel, modifier: Modifier = Modifier) {
     val saved = stringResource(Res.string.rt_saved_waypoint)
@@ -283,7 +283,7 @@ private fun StatTile(value: String, label: String, modifier: Modifier, warn: Boo
     }
 }
 
-/** How the route stands on each connected phone, or that the phone hasn't been read yet. */
+/** How the route stands on each connected device, or that the device hasn't been read yet. */
 @Composable
 private fun RouteOnDevices(routeId: Long, state: NavigationUiState, viewModel: NavigationDataViewModel, devices: List<UsbDevice>) {
     if (devices.isEmpty()) return

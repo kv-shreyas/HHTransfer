@@ -1,11 +1,11 @@
 package com.accord.hhtransfer.domain.model
 
 /**
- * A phone seen on USB. Several can be connected at once, each with its own [connection].
+ * A device seen on USB. Several can be connected at once, each with its own [connection].
  *
- * Where a phone is plugged in is what tells connected devices apart: [busNumber] and [portPath]
+ * Where a device is plugged in is what tells connected devices apart: [busNumber] and [portPath]
  * (the port, or the chain of ports through hubs, such as "1.4"). [usbPosition] puts that in words,
- * and [label] exposes only the port information (never the phone name), which is how a device is
+ * and [label] exposes only the port information (never the device name), which is how a device is
  * shown across the desktop app. [location] is a free-text fallback when bus and port aren't known.
  */
 data class UsbDevice(

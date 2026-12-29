@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 interface ClientLog {
     val logLines: StateFlow<List<String>>
 
-    /** Where the log is saved on the phone, for the user to find it. */
+    /** Where the log is saved on the device, for the user to find it. */
     fun getLogFilePath(): String
 
     fun clearLogs()

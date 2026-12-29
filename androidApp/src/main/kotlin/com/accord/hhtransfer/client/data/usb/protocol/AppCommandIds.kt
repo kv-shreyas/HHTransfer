@@ -63,7 +63,7 @@ object AppCommandIds {
     const val CMD_GET_PACKAGE_INFO: Byte = 0x12
 
     /**
-     * Install or update an app from an APK already sent to the client, with no prompt on the phone.
+     * Install or update an app from an APK already sent to the client, with no prompt on the device.
      * Request `[4: len][apkPath][4: len][expectedPackageName]`; reply in [PackageCommandCodec].
      * Works because the client is signed with the handheld's platform key (INSTALL_PACKAGES).
      */
@@ -71,7 +71,7 @@ object AppCommandIds {
 
     /**
      * Update the GNSS receiver firmware from a file already sent to the client, with no taps on the
-     * phone, using SmartNav_V3's own SWUG protocol. Request `[4: len][firmwarePath]`; reply in
+     * device, using SmartNav_V3's own SWUG protocol. Request `[4: len][firmwarePath]`; reply in
      * [FirmwareCommandCodec], sent once the update has finished.
      */
     const val CMD_UPDATE_FIRMWARE: Byte = 0x14
@@ -102,7 +102,7 @@ object AppCommandIds {
      */
     const val CMD_GET_OS_UPDATE_STATUS: Byte = 0x18
 
-    /** Restart the phone (to boot into an applied OS update). Answers first, then restarts. */
+    /** Restart the device (to boot into an applied OS update). Answers first, then restarts. */
     const val CMD_REBOOT: Byte = 0x19
 
     /**

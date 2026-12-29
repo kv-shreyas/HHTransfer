@@ -12,7 +12,7 @@ import com.accord.hhtransfer.resources.stage_send
 import kotlinx.coroutines.flow.update
 import org.jetbrains.compose.resources.StringResource
 
-/** The four steps of a HHTransfer self-update on a phone, in order. */
+/** The four steps of a HHTransfer self-update on a device, in order. */
 enum class SelfUpdateStage(val label: StringResource) {
     Check(Res.string.stage_check),
     Send(Res.string.stage_send),
@@ -20,7 +20,7 @@ enum class SelfUpdateStage(val label: StringResource) {
     Reconnect(Res.string.stage_reconnect),
 }
 
-/** Where a HHTransfer update is on one phone. */
+/** Where a HHTransfer update is on one device. */
 sealed interface SelfUpdateStatus {
     data object Idle : SelfUpdateStatus
     data object ReadingVersion : SelfUpdateStatus
@@ -33,10 +33,10 @@ sealed interface SelfUpdateStatus {
 
     data object Installing : SelfUpdateStatus
 
-    /** The app was replaced and is starting again; the phone is being reconnected. */
+    /** The app was replaced and is starting again; the device is being reconnected. */
     data object Reconnecting : SelfUpdateStatus
 
-    /** [changed] is false when the phone came back with the version it had before. */
+    /** [changed] is false when the device came back with the version it had before. */
     data class Updated(val from: String, val to: String, val changed: Boolean) : SelfUpdateStatus
 
     /** [at] is null when it wasn't part of an update (a version check). */
@@ -55,34 +55,34 @@ sealed interface SelfUpdateStatus {
         }
 }
 
-/** A phone in the list: connected now, or taking part in an update while it restarts. */
-data class SelfUpdatePhone(val id: String, val label: String, val connected: Boolean)
+/** A device in the list: connected now, or taking part in an update while it restarts. */
+data class SelfUpdateDevice(val id: String, val label: String, val connected: Boolean)
 
 data class HHTransferUpdateUiState(
     val connected: List<UsbDevice> = emptyList(),
-    /** Every phone seen this session, so one restarting mid-update keeps its name and row. */
+    /** Every device seen this session, so one restarting mid-update keeps its name and row. */
     val labels: Map<String, String> = emptyMap(),
     val selected: Set<String> = emptySet(),
     val versions: Map<String, InstalledApp> = emptyMap(),
     val progress: Map<String, SelfUpdateStatus> = emptyMap(),
     val apk: LocalFile? = null,
     val pickError: UiText? = null,
-    /** Phones waiting for the "are you sure" answer. */
-    val confirm: List<SelfUpdatePhone>? = null,
-    /** Phones (by label) that kept the update from starting because they are transferring data; it only explains. */
+    /** Devices waiting for the "are you sure" answer. */
+    val confirm: List<SelfUpdateDevice>? = null,
+    /** Devices (by label) that kept the update from starting because they are transferring data; it only explains. */
     val blockedByTransfer: List<String>? = null,
 ) {
     fun statusOf(id: String): SelfUpdateStatus = progress[id] ?: SelfUpdateStatus.Idle
 
     val isBusy: Boolean get() = progress.values.any { it.isBusy }
 
-    /** Connected phones, then any that left mid-update or finished one, so their result stays in view. */
-    val phones: List<SelfUpdatePhone>
+    /** Connected devices, then any that left mid-update or finished one, so their result stays in view. */
+    val devices: List<SelfUpdateDevice>
         get() {
             val ids = connected.map { it.id }.toSet()
             val inRun = progress.filter { (id, status) -> id !in ids && (status.stage != null || status is SelfUpdateStatus.Updated) }.keys
-            return connected.map { SelfUpdatePhone(it.id, it.label, true) } + inRun.map { SelfUpdatePhone(it, labels[it] ?: it, false) }
+            return connected.map { SelfUpdateDevice(it.id, it.label, true) } + inRun.map { SelfUpdateDevice(it, labels[it] ?: it, false) }
         }
 
-    val targets: List<SelfUpdatePhone> get() = phones.filter { it.connected && it.id in selected }
+    val targets: List<SelfUpdateDevice> get() = devices.filter { it.connected && it.id in selected }
 }

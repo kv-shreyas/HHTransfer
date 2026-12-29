@@ -34,14 +34,14 @@ class SdkFirmwareUpdateRepository(
     private val links: DeviceLinks = DeviceLinks(client, logger),
 ) : FirmwareUpdateRepository {
 
-    /** How long to wait for the phone; tests shorten these. */
+    /** How long to wait for the device; tests shorten these. */
     data class Timing(
         /** A transfer app that knows a command answers at once; an older one never answers. */
         val commandTimeoutMs: Long = 8_000,
         val pollIntervalMs: Long = 1_000,
-        /** SmartNav's protocol allows 3 minutes and the phone gives up at 4; the file check and SmartNav restart come on top. */
+        /** SmartNav's protocol allows 3 minutes and the device gives up at 4; the file check and SmartNav restart come on top. */
         val overallTimeoutMs: Long = 7 * 60_000L,
-        /** Polls in a row the phone may miss before the update is given up on. */
+        /** Polls in a row the device may miss before the update is given up on. */
         val missedPollsAllowed: Int = 5,
     )
 
@@ -60,13 +60,13 @@ class SdkFirmwareUpdateRepository(
         when (code) {
             START_STARTED -> Unit
             // Already running (e.g. a second click after a reconnect): follow that one.
-            START_BUSY -> logger.w(TAG, "[$deviceId] A firmware update is already running on the phone; following it")
+            START_BUSY -> logger.w(TAG, "[$deviceId] A firmware update is already running on the device; following it")
             else -> return@sdkResult FirmwareOutcome(updated = false, rejected = true, message = message, firmwareVersion = "")
         }
         follow(deviceId, onProgress)
     }
 
-    /** Polls the phone until the update finishes, passing each step and percentage on. */
+    /** Polls the device until the update finishes, passing each step and percentage on. */
     private suspend fun follow(deviceId: String, onProgress: (FirmwareProgress) -> Unit): FirmwareOutcome {
         val started = System.currentTimeMillis()
         var missed = 0
@@ -78,7 +78,7 @@ class SdkFirmwareUpdateRepository(
                 missed++
                 logger.w(TAG, "[$deviceId] 0x16 status not answered ($missed/${timing.missedPollsAllowed})")
                 if (missed >= timing.missedPollsAllowed) {
-                    throw HostError.OperationFailed("follow the receiver firmware update (the phone stopped answering)")
+                    throw HostError.OperationFailed("follow the receiver firmware update (the device stopped answering)")
                 }
                 continue
             }
@@ -100,7 +100,7 @@ class SdkFirmwareUpdateRepository(
                     )
                     return outcome
                 }
-                PHASE_IDLE -> throw HostError.OperationFailed("follow the receiver firmware update (the phone has no update running; did it restart?)")
+                PHASE_IDLE -> throw HostError.OperationFailed("follow the receiver firmware update (the device has no update running; did it restart?)")
             }
         }
         logger.e(TAG, "[$deviceId] Firmware update didn't finish in ${timing.overallTimeoutMs / 60_000} min (last ${last?.step} ${last?.percent}%)")
@@ -112,8 +112,8 @@ class SdkFirmwareUpdateRepository(
         logger.i(TAG, "[$deviceId] >>> 0x14 UPDATE_FIRMWARE $firmwarePath (timeout ${timing.overallTimeoutMs / 60_000} min)")
         val started = System.currentTimeMillis()
         val reply = command(deviceId, CMD_UPDATE_FIRMWARE, request, timing.overallTimeoutMs) ?: run {
-            logger.e(TAG, "[$deviceId] 0x14 UPDATE_FIRMWARE: no answer from the phone in ${timing.overallTimeoutMs / 60_000} min")
-            throw HostError.OperationFailed("update the receiver firmware (no answer from the phone)")
+            logger.e(TAG, "[$deviceId] 0x14 UPDATE_FIRMWARE: no answer from the device in ${timing.overallTimeoutMs / 60_000} min")
+            throw HostError.OperationFailed("update the receiver firmware (no answer from the device)")
         }
         return decoded(deviceId, "0x14 reply", reply) {
             val buffer = ByteBuffer.wrap(reply)
@@ -128,7 +128,7 @@ class SdkFirmwareUpdateRepository(
         }
     }
 
-    /** Sends a command and waits up to [timeoutMs] for its answer; null when the phone doesn't answer in time. */
+    /** Sends a command and waits up to [timeoutMs] for its answer; null when the device doesn't answer in time. */
     private suspend fun command(deviceId: String, id: Byte, payload: ByteArray, timeoutMs: Long): ByteArray? =
         links.exclusive(deviceId, "firmware command 0x%02x".format(id)) {
             withTimeoutOrNull(timeoutMs.milliseconds) {

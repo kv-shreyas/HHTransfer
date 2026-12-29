@@ -4,7 +4,7 @@
     <string name="login_headline_emphasis">securely.</string>
     <string name="login_tagline">One console for files, maps and updates across all your connected Android devices.</string>
     <string name="login_feature_usb_title">Encrypted USB link</string>
-    <string name="login_feature_usb_body">A secure session with each phone, many at once.</string>
+    <string name="login_feature_usb_body">A secure session with each device, many at once.</string>
     <string name="login_feature_maps_title">SmartNav maps &amp; tracks</string>
     <string name="login_feature_maps_body">Generate, preview and deploy offline maps.</string>
     <string name="login_feature_updates_title">Updates on the go</string>

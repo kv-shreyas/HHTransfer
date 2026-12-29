@@ -14,11 +14,11 @@
     <string name="up_ready_count">Ready to update %1$d of %2$d ticked</string>
     <string name="up_check_file">File ready</string>
     <string name="up_check_versions">Versions read</string>
-    <string name="up_check_signing">Phone checks signing key and version</string>
+    <string name="up_check_signing">Device checks signing key and version</string>
     <string name="up_check_smartnav_restarts">SmartNav restarts</string>
     <string name="up_check_smartnav_closes">SmartNav closes while flashing</string>
     <string name="up_check_battery">Battery %1$d% or more</string>
-    <string name="up_check_free_space">Phone checks %1$s free</string>
+    <string name="up_check_free_space">Device checks %1$s free</string>
     <string name="up_restart_applied">Restart when applied</string>
     <string name="up_restart_applied_off">Off: waits for the next restart</string>
     <string name="up_install_on">Install on %1$s</string>

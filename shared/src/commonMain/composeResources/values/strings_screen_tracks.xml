@@ -84,7 +84,7 @@
     <!-- Kept from the earlier Tracks screen -->
     <string name="tracks_reading">Reading…</string>
     <string name="tracks_delete">Delete %1$s?</string>
-    <string name="tracks_they_deleted_from_work_directory">They are deleted from the work directory on this computer, with SmartNav's summary of each. The phones keep their own copies, so they can be fetched again.</string>
+    <string name="tracks_they_deleted_from_work_directory">They are deleted from the work directory on this computer, with SmartNav's summary of each. The devices keep their own copies, so they can be fetched again.</string>
     <string name="tracks_delete_2">Delete</string>
     <string name="tracks_switch_track_see">Switch on a track to see it</string>
     <string name="tracks_replay_one_pick_base_map">Or ▶ to replay one. Pick a base map at the top left to see the roads under it.</string>

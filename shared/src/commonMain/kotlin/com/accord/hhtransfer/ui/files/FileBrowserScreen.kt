@@ -87,11 +87,11 @@ import com.accord.hhtransfer.resources.files_name
 import com.accord.hhtransfer.resources.files_new_folder
 import com.accord.hhtransfer.resources.files_no_device_connected
 import com.accord.hhtransfer.resources.files_parent_folder
-import com.accord.hhtransfer.resources.files_permanently_deletes_from_phone_you
-import com.accord.hhtransfer.resources.files_phone
+import com.accord.hhtransfer.resources.files_permanently_deletes_from_device_you
+import com.accord.hhtransfer.resources.files_device
 import com.accord.hhtransfer.resources.files_refresh
 import com.accord.hhtransfer.resources.files_rename
-import com.accord.hhtransfer.resources.files_select_phone_sidebar_choose_connect
+import com.accord.hhtransfer.resources.files_select_device_sidebar_choose_connect
 import com.accord.hhtransfer.resources.files_send_file
 import com.accord.hhtransfer.resources.files_send_file_folder_add_here
 import com.accord.hhtransfer.resources.files_send_folder
@@ -123,7 +123,7 @@ fun FileBrowserScreen(
         EmptyState(
             Icons.Outlined.Usb,
             stringResource(Res.string.files_no_device_connected),
-            stringResource(Res.string.files_select_phone_sidebar_choose_connect),
+            stringResource(Res.string.files_select_device_sidebar_choose_connect),
         )
         return
     }
@@ -196,7 +196,7 @@ fun FileBrowserScreen(
         )
         is FileDialog.Delete -> ConfirmationDialog(
             title = stringResource(Res.string.files_delete, current.file.name),
-            message = stringResource(Res.string.files_permanently_deletes_from_phone_you),
+            message = stringResource(Res.string.files_permanently_deletes_from_device_you),
             confirmLabel = stringResource(Res.string.files_delete_2),
             destructive = true,
             onResult = { ok ->
@@ -244,7 +244,7 @@ private fun PathBar(path: String, onOpen: (String) -> Unit, onUp: () -> Unit, on
 private fun Breadcrumbs(path: String, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
     val segments = path.split('/').filter { it.isNotEmpty() }
     Row(modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-        Crumb(stringResource(Res.string.files_phone), isCurrent = segments.isEmpty()) { onOpen("/") }
+        Crumb(stringResource(Res.string.files_device), isCurrent = segments.isEmpty()) { onOpen("/") }
         segments.forEachIndexed { index, segment ->
             Icon(
                 Icons.Outlined.ChevronRight,

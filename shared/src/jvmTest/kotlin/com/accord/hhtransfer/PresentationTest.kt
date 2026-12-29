@@ -12,9 +12,9 @@ import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.repository.DeviceCommandRepository
 import com.accord.hhtransfer.domain.repository.FileTransferRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
-import com.accord.hhtransfer.domain.usecase.ConnectPhoneUseCase
+import com.accord.hhtransfer.domain.usecase.ConnectDeviceUseCase
 import com.accord.hhtransfer.domain.usecase.CreateRemoteFolderUseCase
-import com.accord.hhtransfer.domain.usecase.DisconnectPhoneUseCase
+import com.accord.hhtransfer.domain.usecase.DisconnectDeviceUseCase
 import com.accord.hhtransfer.domain.usecase.ListRemoteFilesUseCase
 import com.accord.hhtransfer.domain.usecase.ObserveUsbDevicesUseCase
 import com.accord.hhtransfer.domain.usecase.RenameRemoteFileUseCase
@@ -83,8 +83,8 @@ private class FakeConnections(devices: List<UsbDevice> = emptyList()) : Connecti
     override suspend fun disconnect(deviceId: String) = Unit
 }
 
-private fun phone(id: String, connected: Boolean = false) =
-    UsbDevice(id, "Phone $id", false, if (connected) ConnectionState.Connected else ConnectionState.Disconnected)
+private fun device(id: String, connected: Boolean = false) =
+    UsbDevice(id, "Device $id", false, if (connected) ConnectionState.Connected else ConnectionState.Disconnected)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PresentationTest {
@@ -100,7 +100,7 @@ class PresentationTest {
     ).apply { showDevice(deviceId) }
 
     private fun transfers(fake: FakeTransfers) =
-        TransferViewModel(fake, FakePicker(), { 7L }) { "Phone $it" }
+        TransferViewModel(fake, FakePicker(), { 7L }) { "Device $it" }
 
     private fun send(name: String) = TransferRequest.SendFile("/l/$name", "/r", name)
 
@@ -188,7 +188,7 @@ class PresentationTest {
         viewModel.enqueue("b", send("two"))
         assertEquals(listOf("one", "two"), fake.executed)
         assertTrue(viewModel.items.value.all { it.status is TransferStatus.Running })
-        assertEquals(listOf("Phone a", "Phone b"), viewModel.items.value.map { it.deviceName })
+        assertEquals(listOf("Device a", "Device b"), viewModel.items.value.map { it.deviceName })
     }
 
     @Test
@@ -228,18 +228,18 @@ class PresentationTest {
     }
 
     private fun connectionViewModel(connections: ConnectionRepository) = ConnectionViewModel(
-        ObserveUsbDevicesUseCase(connections), ConnectPhoneUseCase(connections), DisconnectPhoneUseCase(connections),
+        ObserveUsbDevicesUseCase(connections), ConnectDeviceUseCase(connections), DisconnectDeviceUseCase(connections),
     )
 
     @Test
-    fun onlyAPluggedInPhoneThatIsNotConnectedIsConnected() = runTest {
+    fun onlyAPluggedInDeviceThatIsNotConnectedIsConnected() = runTest {
         val asked = mutableListOf<String>()
         val connections = object : ConnectionRepository {
-            override val devices = MutableStateFlow(listOf(phone("a"), phone("b", connected = true)))
+            override val devices = MutableStateFlow(listOf(device("a"), device("b", connected = true)))
             override suspend fun connect(deviceId: String) = Result.success(Unit).also { asked += deviceId }
             override suspend fun disconnect(deviceId: String) = Unit
         }
-        val connect = ConnectPhoneUseCase(connections)
+        val connect = ConnectDeviceUseCase(connections)
         connect("a")
         connect("b") // already connected
         connect("gone") // not plugged in
@@ -248,26 +248,26 @@ class PresentationTest {
 
     @Test
     fun aSingleDeviceIsSelectedAutomatically() = runTest {
-        val viewModel = connectionViewModel(FakeConnections(listOf(phone("usb-1"))))
+        val viewModel = connectionViewModel(FakeConnections(listOf(device("usb-1"))))
         assertEquals("usb-1", viewModel.state.value.selectedDeviceId)
         assertEquals(null, viewModel.state.value.activeDevice)
     }
 
     @Test
     fun selectionMovesToAConnectedDeviceAndStaysPutAfterThat() = runTest {
-        val connections = FakeConnections(listOf(phone("a"), phone("b")))
+        val connections = FakeConnections(listOf(device("a"), device("b")))
         val viewModel = connectionViewModel(connections)
         assertEquals(null, viewModel.state.value.selectedDeviceId)
 
-        connections.devices.value = listOf(phone("a"), phone("b", connected = true))
+        connections.devices.value = listOf(device("a"), device("b", connected = true))
         assertEquals("b", viewModel.state.value.activeDevice?.id)
 
-        connections.devices.value = listOf(phone("a", connected = true), phone("b", connected = true))
+        connections.devices.value = listOf(device("a", connected = true), device("b", connected = true))
         assertEquals("b", viewModel.state.value.activeDevice?.id, "a second connection doesn't steal the selection")
         assertEquals(2, viewModel.state.value.connectedDevices.size)
 
-        connections.devices.value = listOf(phone("a", connected = true))
-        assertEquals("a", viewModel.state.value.activeDevice?.id, "unplugging the selected phone moves to another")
+        connections.devices.value = listOf(device("a", connected = true))
+        assertEquals("a", viewModel.state.value.activeDevice?.id, "unplugging the selected device moves to another")
     }
 
     @Test

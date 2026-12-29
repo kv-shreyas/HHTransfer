@@ -15,7 +15,7 @@ sealed interface TransferStatus {
 }
 
 /**
- * [deviceName] is captured when queued, so the row still makes sense after that phone is unplugged.
+ * [deviceName] is captured when queued, so the row still makes sense after that device is unplugged.
  * [queuedAtEpochMs] is when it was queued; [finishedAtEpochMs] is set once the transfer completes,
  * fails or is cancelled. Together they tell which transfers ran in the same go (see [DeviceTransferActivity.batch]).
  */

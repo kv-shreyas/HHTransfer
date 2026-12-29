@@ -79,33 +79,33 @@ import com.accord.hhtransfer.ui.theme.HHTheme
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The Info tab's storage section: how much of the chosen phone SmartNav takes against its 128 GB. It is
- * read when Connected devices first shows the phone (Recalculate reads it again). Collapsed, it shows
+ * The Info tab's storage section: how much of the chosen device SmartNav takes against its 128 GB. It is
+ * read when Connected devices first shows the device (Recalculate reads it again). Collapsed, it shows
  * the total and the bar; the arrow opens the folder-by-folder details. What was last read for each
- * phone stays shown, but can't be read again, once the phone is unplugged.
+ * device stays shown, but can't be read again, once the device is unplugged.
  */
 @Composable
-internal fun StorageSection(phone: PhoneStorage, formatter: DisplayFormatter) {
-    val storage = phone.state
+internal fun StorageSection(device: DeviceStorage, formatter: DisplayFormatter) {
+    val storage = device.state
     val calculating = storage?.isCalculating == true
     val report = storage?.report
     val hasDetails = report != null && (report.folders.isNotEmpty() || report.files.isNotEmpty())
-    // Closed for each phone until opened; a view choice only, so it lives here rather than in a ViewModel.
-    var expanded by rememberSaveable(phone.label) { mutableStateOf(false) }
+    // Closed for each device until opened; a view choice only, so it lives here rather than in a ViewModel.
+    var expanded by rememberSaveable(device.label) { mutableStateOf(false) }
     InfoSection(
         stringResource(Res.string.devices_device_storage),
         actions = {
             SecondaryButton(
                 stringResource(Res.string.devices_recalculate),
-                { phone.onCalculate?.invoke() },
-                enabled = phone.onCalculate != null && !calculating,
+                { device.onCalculate?.invoke() },
+                enabled = device.onCalculate != null && !calculating,
                 icon = Icons.Outlined.Refresh,
             )
             if (hasDetails) ExpandButton(expanded) { expanded = !expanded }
         },
     ) {
         Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Muted(stringResource(Res.string.devices_128_gb_total, phone.label))
+            Muted(stringResource(Res.string.devices_128_gb_total, device.label))
             if (calculating) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (report == null) Muted(stringResource(Res.string.devices_storage_calculating))
@@ -158,7 +158,7 @@ private fun ExpandButton(expanded: Boolean, onToggle: () -> Unit) = TooltipIconB
 
 private const val TOTAL_DEVICE_STORAGE_BYTES = 128L * 1024L * 1024L * 1024L // 128 GB
 
-/** What SmartNav takes of the phone's 128 GB: the total, a bar of the largest folders, and its legend. */
+/** What SmartNav takes of the device's 128 GB: the total, a bar of the largest folders, and its legend. */
 @Composable
 private fun StorageSummary(report: StorageReport, formatter: DisplayFormatter) {
     val totalDeviceBytes = TOTAL_DEVICE_STORAGE_BYTES
@@ -209,7 +209,7 @@ private fun StorageSummary(report: StorageReport, formatter: DisplayFormatter) {
     }
 }
 
-/** Each folder (and the loose files) against SmartNav's total, then SmartNav against the phone's 128 GB. */
+/** Each folder (and the loose files) against SmartNav's total, then SmartNav against the device's 128 GB. */
 @Composable
 private fun StorageDetails(report: StorageReport, formatter: DisplayFormatter) {
     val totalDeviceBytes = TOTAL_DEVICE_STORAGE_BYTES

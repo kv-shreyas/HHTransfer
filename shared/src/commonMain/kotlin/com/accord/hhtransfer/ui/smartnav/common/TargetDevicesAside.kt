@@ -51,7 +51,7 @@ private const val SEARCH_FROM = 6
 
 /**
  * The devices a SmartNav page sends to, down its right side: "Target devices" with Select all (or
- * Clear), a search box once there are many, a row per device with its tick and phone icon followed
+ * Clear), a search box once there are many, a row per device with its tick and device icon followed
  * by the page's own [row] content, and the page's [footer] along the bottom.
  */
 @Composable

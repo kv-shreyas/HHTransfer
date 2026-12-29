@@ -467,7 +467,7 @@ private fun DeviceSlot(number: Int, device: UsbDevice?, ticked: Boolean, onClick
             // The home button.
             Box(Modifier.size(width = 14.dp, height = 5.dp).border(1.5.dp, outline, RoundedCornerShape(2.dp)))
         }
-        // The slot number, under the phone.
+        // The slot number, under the device.
         Text(number.toString().padStart(2, '0'), color = if (ticked) HeroColors.Mint else HeroColors.SlotLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
     }
@@ -789,7 +789,7 @@ private fun NavigationAndTools(
             Illustration.Tracks,
         ) { open(SmartNavPage.Tracks) },
     )
-    // Storage is read per phone in Device management; with one phone read, the tile shows what it uses.
+    // Storage is read per device in Device management; with one device read, the tile shows what it uses.
     val used = storage.singleUsedBytes
     val logs = state.task(SmartNavTask.Logs)
     val toolTiles = listOf(
@@ -954,17 +954,17 @@ private fun DrawScope.drawIllustration(kind: Illustration, c: Art, numbers: Text
                 }
                 drawPath(second, c.accent, style = Stroke(2f))
             }
-            // As the design draws it: a phone, linked by dashed lines to a folder (files) and a stack of
+            // As the design draws it: a device, linked by dashed lines to a folder (files) and a stack of
             // discs (database), all in the design's own coordinates.
             Illustration.Device -> {
-                // The phone: white, outlined, with three faint screen lines and a home button.
+                // The device: white, outlined, with three faint screen lines and a home button.
                 drawRoundRect(c.onInk, Offset(46f, 9f), Size(26f, 54f), CornerRadius(5f))
                 drawRoundRect(c.ink, Offset(46f, 9f), Size(26f, 54f), CornerRadius(5f), style = Stroke(1.6f))
                 drawRoundRect(c.faint, Offset(51f, 16f), Size(16f, 3f), CornerRadius(1.5f))
                 drawRoundRect(c.faint, Offset(51f, 22f), Size(12f, 3f), CornerRadius(1.5f))
                 drawRoundRect(c.faint, Offset(51f, 28f), Size(14f, 3f), CornerRadius(1.5f))
                 drawCircle(c.ink, 2f, Offset(59f, 56f))
-                // The links: out of the phone, then up to the folder and along to the database.
+                // The links: out of the device, then up to the folder and along to the database.
                 drawPath(
                     svgPath("M74 36 H92 M92 24 V48 M92 24 H104 M92 48 H136"),
                     c.accent,

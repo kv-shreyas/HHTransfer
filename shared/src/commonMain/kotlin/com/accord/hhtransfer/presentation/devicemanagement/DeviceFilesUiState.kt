@@ -29,14 +29,14 @@ sealed interface FileConfirmation {
 /** A copy waiting for a Replace answer. */
 sealed interface PendingCopy {
     data class AddToDesktop(val sourcePath: String, val directory: String) : PendingCopy
-    data class AddToPhone(val deviceId: String, val requests: List<TransferRequest>) : PendingCopy
+    data class AddToDevice(val deviceId: String, val requests: List<TransferRequest>) : PendingCopy
     data class Transfer(val deviceId: String, val requests: List<TransferRequest>, val label: UiText) : PendingCopy
 }
 
 data class DeviceFilesUiState(
     val workDirectory: String = "",
     val devices: List<UsbDevice> = emptyList(),
-    /** Every phone seen this session by id, so a disconnected one can still be named. */
+    /** Every device seen this session by id, so a disconnected one can still be named. */
     val labels: Map<String, String> = emptyMap(),
     val source: DataSource = DataSource.Desktop,
     val currentPath: String = "",
@@ -52,15 +52,15 @@ data class DeviceFilesUiState(
     val message: UiText? = null,
     val error: UiText? = null,
 ) {
-    /** The top of what can be browsed: the work directory, or SmartNav's folder on the phone. */
+    /** The top of what can be browsed: the work directory, or SmartNav's folder on the device. */
     val root: String get() = if (source == DataSource.Desktop) workDirectory.trimEnd('/') else SmartNavLayout.APP_ROOT
 
-    val phone: UsbDevice? get() = (source as? DataSource.Phone)?.let { s -> devices.firstOrNull { it.id == s.deviceId } }
+    val device: UsbDevice? get() = (source as? DataSource.Device)?.let { s -> devices.firstOrNull { it.id == s.deviceId } }
 
-    /** The chosen phone is not connected: its listing was cleared and is fetched again when it reconnects. */
-    val phoneDisconnected: Boolean get() = source is DataSource.Phone && phone == null
+    /** The chosen device is not connected: its listing was cleared and is fetched again when it reconnects. */
+    val deviceDisconnected: Boolean get() = source is DataSource.Device && device == null
 
-    val phoneLabel: String? get() = (source as? DataSource.Phone)?.let { labels[it.deviceId] ?: it.deviceId }
+    val deviceLabel: String? get() = (source as? DataSource.Device)?.let { labels[it.deviceId] ?: it.deviceId }
 
     val canGoUp: Boolean get() = currentPath.trimEnd('/') != root
 

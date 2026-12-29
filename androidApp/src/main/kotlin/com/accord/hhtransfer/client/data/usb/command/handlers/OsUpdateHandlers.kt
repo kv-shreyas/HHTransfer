@@ -50,7 +50,7 @@ class GetOsUpdateStatusHandler @Inject constructor(
     }
 }
 
-/** [AppCommandIds.CMD_REBOOT]: answers, then restarts the phone (into an applied OS update). */
+/** [AppCommandIds.CMD_REBOOT]: answers, then restarts the device (into an applied OS update). */
 @Singleton
 class RebootHandler @Inject constructor(
     private val channel: SecureChannel,

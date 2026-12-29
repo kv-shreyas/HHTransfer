@@ -69,8 +69,8 @@ import com.accord.hhtransfer.ui.smartnav.common.countOf
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The Waypoints page's list: whose waypoints (this computer's, or a phone's, read-only), search and
- * filters, the list with each phone's dot, and what to do with those ticked.
+ * The Waypoints page's list: whose waypoints (this computer's, or a device's, read-only), search and
+ * filters, the list with each device's dot, and what to do with those ticked.
  */
 @Composable
 internal fun WaypointListPanel(
@@ -82,7 +82,7 @@ internal fun WaypointListPanel(
     modifier: Modifier = Modifier,
 ) {
     val device = devices.firstOrNull { it.id == state.source }
-    // The phones this computer's waypoints have been compared with, in the tabs' order.
+    // The devices this computer's waypoints have been compared with, in the tabs' order.
     val compared = devices.filter { it.id in state.comparisons }
     Column(modifier.background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
         if (devices.isNotEmpty()) SourceTabs(state, devices, state.waypoints.size, { it.waypoints.size }, viewModel::viewSource)
@@ -176,7 +176,7 @@ private fun SearchAndFilters(state: NavigationUiState, viewModel: NavigationData
 
 // ---- Footer
 
-/** How many are ticked, then delete and send (this computer) or copy here (a phone). */
+/** How many are ticked, then delete and send (this computer) or copy here (a device). */
 @Composable
 private fun ListFooter(state: NavigationUiState, viewModel: NavigationDataViewModel, device: UsbDevice?, devices: List<UsbDevice>, ticked: Int, onSend: () -> Unit) {
     SelectionFooter(

@@ -48,7 +48,7 @@ import com.accord.hhtransfer.resources.command_no_device_connected
 import com.accord.hhtransfer.resources.command_payload_hex_optional
 import com.accord.hhtransfer.resources.command_response
 import com.accord.hhtransfer.resources.command_run
-import com.accord.hhtransfer.resources.command_select_phone_sidebar_choose_connect
+import com.accord.hhtransfer.resources.command_select_device_sidebar_choose_connect
 import com.accord.hhtransfer.resources.command_send
 import com.accord.hhtransfer.resources.command_send_device_id_your_own
 import com.accord.hhtransfer.resources.command_tells_client_app_which_id
@@ -65,7 +65,7 @@ fun CommandScreen(viewModel: CommandViewModel, device: UsbDevice?) {
         EmptyState(
             Icons.Outlined.Usb,
             stringResource(Res.string.command_no_device_connected),
-            stringResource(Res.string.command_select_phone_sidebar_choose_connect),
+            stringResource(Res.string.command_select_device_sidebar_choose_connect),
         )
         return
     }

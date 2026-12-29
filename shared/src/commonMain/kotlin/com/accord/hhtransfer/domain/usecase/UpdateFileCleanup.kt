@@ -4,7 +4,7 @@ import com.accord.hhtransfer.domain.logging.AppLogger
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 
 /**
- * Deletes the files an "on the Go" update uploaded to a phone, once that update has succeeded, so the
+ * Deletes the files an "on the Go" update uploaded to a device, once that update has succeeded, so the
  * update folders don't keep a stale APK, firmware or OTA payload (a gigabyte or more) after it.
  *
  * Best effort: the update has already succeeded, so a file that can't be deleted is logged and
@@ -30,6 +30,6 @@ internal suspend fun RemoteFileRepository.deleteUpdateFiles(
             },
         )
     }
-    if (left.isNotEmpty()) logger.w(tag, "[$deviceId] Cleanup: ${left.size} of ${paths.size} update file(s) left on the phone")
+    if (left.isNotEmpty()) logger.w(tag, "[$deviceId] Cleanup: ${left.size} of ${paths.size} update file(s) left on the device")
     return left
 }

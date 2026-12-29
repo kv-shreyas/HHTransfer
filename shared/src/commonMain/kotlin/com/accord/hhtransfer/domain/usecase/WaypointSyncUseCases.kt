@@ -12,8 +12,8 @@ import com.accord.hhtransfer.domain.repository.NavigationDataRepository
 import kotlin.math.abs
 
 /**
- * Reads a phone's waypoints and routes: its smartnav.db is copied to [cacheRoot] and opened from
- * there. The phone is not changed. [cacheRoot] is the Waypoints page's own, apart from Device
+ * Reads a device's waypoints and routes: its smartnav.db is copied to [cacheRoot] and opened from
+ * there. The device is not changed. [cacheRoot] is the Waypoints page's own, apart from Device
  * management's, whose copies may hold edits not saved yet.
  */
 class LoadDeviceNavigationUseCase(
@@ -28,7 +28,7 @@ class LoadDeviceNavigationUseCase(
 }
 
 /**
- * How each of this computer's waypoints stands on a phone: the same, different, or not there at all.
+ * How each of this computer's waypoints stands on a device: the same, different, or not there at all.
  * They are matched by name, ignoring case, as a push matches them.
  */
 class CompareWaypointsUseCase {
@@ -57,7 +57,7 @@ class CompareWaypointsUseCase {
 }
 
 /**
- * Adds waypoints and routes from a phone's copy ([devicePath]) to this computer's database ([dbPath]).
+ * Adds waypoints and routes from a device's copy ([devicePath]) to this computer's database ([dbPath]).
  * A route brings its waypoints. Those with a name already here update it; everything else here stays.
  */
 class CopyNavigationFromDeviceUseCase(private val database: NavigationDataRepository) {
@@ -66,7 +66,7 @@ class CopyNavigationFromDeviceUseCase(private val database: NavigationDataReposi
 }
 
 /**
- * How each of this computer's routes stands on a phone, matched by name ignoring case. A route is the
+ * How each of this computer's routes stands on a device, matched by name ignoring case. A route is the
  * same when its points, in order, have the same names and places there.
  */
 class CompareRoutesUseCase {

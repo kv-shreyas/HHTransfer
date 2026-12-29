@@ -12,9 +12,9 @@
     <string name="devices_selected">%1$s selected</string>
     <string name="devices_copy_computer">Copy to this computer</string>
     <string name="devices_delete">Delete</string>
-    <string name="devices_connect_phone_send_these">Connect a phone to send these to it.</string>
+    <string name="devices_connect_device_send_these">Connect a device to send these to it.</string>
     <string name="devices_send">Send to %1$s</string>
-    <string name="devices_send_phone">Send to phone…</string>
+    <string name="devices_send_device">Send to device…</string>
     <string name="devices_folder">Folder</string>
     <string name="devices_rename">Rename</string>
     <string name="devices_rename_2">Rename %1$s</string>
@@ -31,11 +31,11 @@
     <string name="devices_edits_saved_straight_away">Edits are saved straight away.</string>
     <string name="devices_connected_devices">Connected devices</string>
     <string name="devices_nothing_saved_computer_unless_you">Nothing is saved to this computer unless you choose to.</string>
-    <string name="devices_no_phones_connected">No phones connected</string>
-    <string name="devices_connect_phone_usb_cable_data">Connect a phone with a USB cable. Its data is fetched as soon as it is connected and chosen here.</string>
-    <string name="devices_choose_phone">Choose a phone</string>
-    <string name="devices_pick_one_connected_phones_above">Pick one of the connected phones above.</string>
-    <string name="devices_phones_data_cleared_when_unplugged">A phone's data is cleared when it is unplugged. To keep it, use Save or Copy to this computer.</string>
+    <string name="devices_no_devices_connected">No devices connected</string>
+    <string name="devices_connect_device_usb_cable_data">Connect a device with a USB cable. Its data is fetched as soon as it is connected and chosen here.</string>
+    <string name="devices_choose_device">Choose a device</string>
+    <string name="devices_pick_one_connected_devices_above">Pick one of the connected devices above.</string>
+    <string name="devices_devices_data_cleared_when_unplugged">A device's data is cleared when it is unplugged. To keep it, use Save or Copy to this computer.</string>
     <string name="devices_more">and %1$s more</string>
     <string name="devices_disconnected">%1$s · disconnected</string>
     <string name="devices_logs_from_each_device_saved">Logs from each device are saved in a folder named after that device.</string>
@@ -55,8 +55,8 @@
     <string name="devices_total_device_storage">Total device storage</string>
     <string name="devices_128_gb_used_available_2">%1$s of 128 GB is used (%2$s available)</string>
     <string name="devices_open_work_directory">Open the work directory</string>
-    <string name="devices_fetch_phones_database_smartnav_folders">Fetch a phone's database and SmartNav folders to look at and edit. Fetched data stays off this computer unless you save it here.</string>
-    <string name="devices_waiting_phone">Waiting for a phone</string>
+    <string name="devices_fetch_devices_database_smartnav_folders">Fetch a device's database and SmartNav folders to look at and edit. Fetched data stays off this computer unless you save it here.</string>
+    <string name="devices_waiting_device">Waiting for a device</string>
     <string name="devices_open">Open %1$s</string>
     <string name="devices_none">None</string>
     <string name="devices_connected">%1$s connected</string>
@@ -84,7 +84,7 @@
     <string name="devices_storage_calculating">Calculating storage… this can take a while with large maps.</string>
     <string name="devices_storage_show_details">Show storage details</string>
     <string name="devices_storage_hide_details">Hide storage details</string>
-    <string name="devices_info_reading">Reading the phone's details…</string>
+    <string name="devices_info_reading">Reading the device's details…</string>
     <string name="devices_info_status_charging">Charging</string>
     <string name="devices_info_status_discharging">Discharging</string>
     <string name="devices_info_status_not_charging">Not charging</string>
@@ -100,7 +100,7 @@
     <string name="devices_info_health_over_voltage">Over voltage</string>
     <string name="devices_info_health_failure">Failed</string>
     <string name="devices_info_health_cold">Too cold</string>
-    <string name="devices_computer_description">The work directory on this computer: its smartnav.db with waypoints, routes and zones, fetched tracks, and files saved from phones.</string>
+    <string name="devices_computer_description">The work directory on this computer: its smartnav.db with waypoints, routes and zones, fetched tracks, and files saved from devices.</string>
     <string name="devices_storage_description">Total device storage 128 GB: %1$s of 128 GB is used, %2$s available</string>
     <string name="devices_0_b_128_gb">0 B / 128 GB</string>
     <string name="devices_0_b_128_gb_used_2">0 B / 128 GB used</string>
