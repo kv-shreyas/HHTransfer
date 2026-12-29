@@ -49,19 +49,21 @@ import com.accord.hhtransfer.ui.navigation.BackHandler
 import com.accord.hhtransfer.ui.navigation.LocalPageActive
 import com.accord.hhtransfer.ui.smartnav.clone.ClonePage
 import com.accord.hhtransfer.ui.smartnav.common.LocalBackLabel
+import com.accord.hhtransfer.ui.smartnav.common.SmartNavBand
 import com.accord.hhtransfer.ui.smartnav.common.TaskBanner
 import com.accord.hhtransfer.ui.smartnav.credentials.CredentialsPage
 import com.accord.hhtransfer.ui.smartnav.device.DeviceManagementPage
+import com.accord.hhtransfer.ui.smartnav.generation.GenerationSummary
 import com.accord.hhtransfer.ui.smartnav.generation.MapGenerationPage
 import com.accord.hhtransfer.ui.smartnav.maps.CombineMapsPage
 import com.accord.hhtransfer.ui.smartnav.maps.CombineNoticeDialog
 import com.accord.hhtransfer.ui.smartnav.maps.CombineSummary
 import com.accord.hhtransfer.ui.smartnav.maps.MapsBand
+import com.accord.hhtransfer.ui.smartnav.maps.MapsPage
 import com.accord.hhtransfer.ui.smartnav.maps.StagedSummary
 import com.accord.hhtransfer.ui.smartnav.maps.rememberDockState
-import com.accord.hhtransfer.ui.smartnav.generation.GenerationSummary
-import com.accord.hhtransfer.ui.smartnav.maps.MapsPage
 import com.accord.hhtransfer.ui.smartnav.navigation.NavigationPage
+import com.accord.hhtransfer.ui.smartnav.navigation.NavigationSummary
 import com.accord.hhtransfer.ui.smartnav.navigation.color
 import com.accord.hhtransfer.ui.smartnav.overview.OverviewPage
 import com.accord.hhtransfer.ui.smartnav.tools.ToolsPage
@@ -139,7 +141,7 @@ fun SmartNavScreen(
     // The overview's Track replay card shows how many tracks the work directory has.
     LaunchedEffect(page, workDirectory, shown) { if (shown && page == SmartNavPage.Overview) tracks.refresh(workDirectory) }
     LaunchedEffect(page, workDirectory, shown) {
-        if (shown && (page == SmartNavPage.Navigation || page == SmartNavPage.Overview)) navigation.load(workDirectory)
+        if (shown && (page.navigationTab != null || page == SmartNavPage.Overview)) navigation.load(workDirectory)
     }
 
     state.confirmation?.let { Confirmation(it, viewModel) }
@@ -207,6 +209,23 @@ fun SmartNavScreen(
             CombineNoticeDialog(combine)
             return@Column
         }
+        // Waypoints and Routes: each opens from its own Overview card, under the dark band.
+        val navigationTab = page.navigationTab
+        if (navigationTab != null) {
+            LaunchedEffect(navigationTab) { navigation.selectTab(navigationTab) }
+            SmartNavBand(
+                stringResource(page.title), state, viewModel,
+                onOpenOverview = { goUp(SmartNavPage.Overview) },
+                onOpenSettings = onOpenSettings,
+            ) { NavigationSummary(navigationState, navigationTab) }
+            // Drawn once the page's tab is open, so the other screen never shows for a frame.
+            if (navigationState.tab == navigationTab) {
+                NavigationPage(navigationState, navigation, state.devices, state.targets, state.offlineMaps, mapViewerState, mapViewer, Modifier.weight(1f))
+            } else {
+                Box(Modifier.weight(1f))
+            }
+            return@Column
+        }
         TopBar(
             page, state, activeTransfers, onOpen = goUp, onOpenTransfers = onOpenTransfers,
             onToggleTarget = viewModel::toggleTarget, onTickAll = viewModel::selectAllTargets, onUntickAll = viewModel::clearTargets,
@@ -223,10 +242,6 @@ fun SmartNavScreen(
             )
             return@Column
         }
-        if (page == SmartNavPage.Navigation) {
-            NavigationPage(navigationState, navigation, state.targets, state.offlineMaps, mapViewerState, mapViewer, formatter, Modifier.weight(1f))
-            return@Column
-        }
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
             Column(
                 // Task pages keep a readable width.
@@ -239,7 +254,7 @@ fun SmartNavScreen(
                 val backLabel = stringResource(page.parent?.takeIf { it != SmartNavPage.Overview }?.title ?: SmartNavPage.Overview.title)
                 CompositionLocalProvider(LocalBackLabel provides backLabel) {
                 when (page) {
-                    SmartNavPage.Overview, SmartNavPage.Maps, SmartNavPage.MapCombine, SmartNavPage.MapGeneration, SmartNavPage.Navigation, SmartNavPage.Tracks, SmartNavPage.DeviceManagement -> Unit
+                    SmartNavPage.Overview, SmartNavPage.Maps, SmartNavPage.MapCombine, SmartNavPage.MapGeneration, SmartNavPage.Waypoints, SmartNavPage.Routes, SmartNavPage.Tracks, SmartNavPage.DeviceManagement -> Unit
                     SmartNavPage.Clone -> ClonePage(state, viewModel, back, onOpenTransfers, onOpenSettings)
                     SmartNavPage.Credentials -> CredentialsPage(state, viewModel, back, onOpenTransfers)
                     SmartNavPage.Updates -> UpdatesPage(state, viewModel, appUpdates, formatter, back)

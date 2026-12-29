@@ -171,17 +171,18 @@ class SqliteNavigationDataRepository(
             NavigationRules.nameProblem(name, taken)?.let { throw HostError.Invalid(it) }
             NavigationRules.routeProblem(stops)?.let { throw HostError.Invalid(it) }
 
-            // Points placed on the map become waypoints, named the way SmartNav names them.
-            var next = NavigationRules.nextRoutePointNumber(db.query("SELECT Name FROM Waypoint WHERE Name LIKE ?", "${NavigationRules.ROUTE_POINT_PREFIX}%") { getString(1).orEmpty() })
+            // Points placed on the map become waypoints, named the way SmartNav names them (and as the editor showed them).
+            val pointNames = db.query("SELECT Name FROM Waypoint WHERE Name LIKE ?", "${NavigationRules.ROUTE_POINT_PREFIX}%") { getString(1).orEmpty() }
+            val names = NavigationRules.routePointNames(stops, pointNames) { null }
             val time = now()
-            val ids = stops.map { stop ->
+            val ids = stops.mapIndexed { index, stop ->
                 when (stop) {
                     is RouteStop.Existing -> stop.waypointId.also {
                         if (db.query("SELECT 1 FROM Waypoint WHERE Id = ?", it) { 1 }.isEmpty()) throw HostError.Invalid(ValidationProblem.RouteWaypointDeleted)
                     }
                     is RouteStop.NewPoint -> db.insert(
                         "INSERT INTO Waypoint (Name, Latitude, Longitude, Altitude, Category, SubCategory, Note, TimeStamp, IsOnMap) VALUES (?, ?, ?, 0, ?, ?, NULL, ?, 0)",
-                        "${NavigationRules.ROUTE_POINT_PREFIX}${next++}", stop.point.latitude, stop.point.longitude,
+                        names[index], stop.point.latitude, stop.point.longitude,
                         WaypointCategory.Building.id, NavigationRules.ROUTE_POINT_SUBCATEGORY, time,
                     )
                 }

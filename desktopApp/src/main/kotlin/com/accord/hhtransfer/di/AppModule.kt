@@ -59,6 +59,9 @@ import com.accord.hhtransfer.domain.repository.SmartNavExtrasRepository
 import com.accord.hhtransfer.domain.repository.TrackFileRemover
 import com.accord.hhtransfer.domain.repository.TrackRepository
 import com.accord.hhtransfer.domain.usecase.CalculateDeviceStorageUseCase
+import com.accord.hhtransfer.domain.usecase.CompareWaypointsUseCase
+import com.accord.hhtransfer.domain.usecase.CompareRoutesUseCase
+import com.accord.hhtransfer.domain.usecase.CopyNavigationFromDeviceUseCase
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.ChangePasswordUseCase
 import com.accord.hhtransfer.domain.usecase.ConnectPhoneUseCase
@@ -68,6 +71,7 @@ import com.accord.hhtransfer.domain.usecase.DisconnectPhoneUseCase
 import com.accord.hhtransfer.domain.usecase.FetchDeviceDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
 import com.accord.hhtransfer.domain.usecase.GetDeviceInfoUseCase
+import com.accord.hhtransfer.domain.usecase.LoadDeviceNavigationUseCase
 import com.accord.hhtransfer.domain.usecase.ListRemoteFilesUseCase
 import com.accord.hhtransfer.domain.usecase.ListWorkspaceTracksUseCase
 import com.accord.hhtransfer.domain.usecase.LoadTrackUseCase
@@ -160,6 +164,10 @@ internal val MAP_COMBINE = named("mapCombine")
 // What Device management fetches from phones. Temporary storage of its own, outside the workspace, so
 // nothing fetched becomes This Computer's data unless saved there on purpose; it is emptied at start.
 private val DEVICE_DATA_CACHE = File(System.getProperty("java.io.tmpdir"), "hhtransfer-${System.getProperty("user.name")}/device-data").path
+
+// Where the Waypoints page reads phones' databases to show and compare them: apart from Device
+// management's copies, which may hold edits not saved yet.
+private val WAYPOINT_COMPARE_CACHE = File(System.getProperty("java.io.tmpdir"), "hhtransfer-${System.getProperty("user.name")}/waypoint-compare").path
 
 // The packaged app's launcher sets jpackage.app-version; keep the fallback in step with packageVersion in build.gradle.kts.
 private val APP_INFO = AppInfo(name = "HHTransfer", version = System.getProperty("jpackage.app-version") ?: "1.0.0")
@@ -256,6 +264,10 @@ private val useCaseModule = module {
     factoryOf(::SaveDeviceDatabaseUseCase)
     factoryOf(::PullNavigationDatabaseUseCase)
     factoryOf(::PushSelectedNavigationUseCase)
+    factory { LoadDeviceNavigationUseCase(fetch = get(), database = get(), cacheRoot = WAYPOINT_COMPARE_CACHE) }
+    factory { CopyNavigationFromDeviceUseCase(database = get()) }
+    factory { CompareRoutesUseCase() }
+    factory { CompareWaypointsUseCase() }
     factoryOf(::UpdateOnTheGoUseCase)
     factory { UpdateHHTransferOnTheGoUseCase(transfers = get(), installs = get(), connections = get(), remoteFiles = get(), logger = get()) }
     factoryOf(::UpdateFirmwareOnTheGoUseCase)
@@ -298,7 +310,12 @@ private val viewModelModule = module {
             update = get(), installs = get(), picker = get(), observeConnectedPhones = get(), logger = get(), transfers = get<TransferViewModel>(),
         )
     }
-    single { NavigationDataViewModel(get(), get(), get(), get(), get(), get<TransferViewModel>()) { System.currentTimeMillis() } }
+    single {
+        NavigationDataViewModel(
+            repository = get(), push = get(), pushSelected = get(), pull = get(), pathPicker = get(), transfers = get<TransferViewModel>(),
+            loadDevice = get(), copyFromDevice = get(), compare = get(), compareRoutes = get(), now = System::currentTimeMillis,
+        )
+    }
     single {
         DeviceDatabaseViewModel(
             navigation = get(), extras = get(), fetch = get(), save = get(), localFiles = get(), observeConnectedPhones = get(),

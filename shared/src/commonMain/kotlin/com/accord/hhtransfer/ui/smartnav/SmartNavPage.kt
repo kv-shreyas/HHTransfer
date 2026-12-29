@@ -2,6 +2,7 @@ package com.accord.hhtransfer.ui.smartnav
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.accord.hhtransfer.presentation.navigation.NavigationTab
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.smartnav_page_clone
 import com.accord.hhtransfer.resources.smartnav_page_credentials
@@ -9,11 +10,12 @@ import com.accord.hhtransfer.resources.smartnav_page_device_management
 import com.accord.hhtransfer.resources.smartnav_page_map_combine
 import com.accord.hhtransfer.resources.smartnav_page_map_generation
 import com.accord.hhtransfer.resources.smartnav_page_maps
-import com.accord.hhtransfer.resources.smartnav_page_navigation
 import com.accord.hhtransfer.resources.smartnav_page_overview
 import com.accord.hhtransfer.resources.smartnav_page_tools
 import com.accord.hhtransfer.resources.smartnav_page_tracks
 import com.accord.hhtransfer.resources.smartnav_page_updates
+import com.accord.hhtransfer.resources.wp_routes
+import com.accord.hhtransfer.resources.wp_waypoints
 import org.jetbrains.compose.resources.StringResource
 
 /** Hub and spoke: the overview is the hub, and every task screen has a breadcrumb and a way back to it. */
@@ -26,7 +28,8 @@ internal enum class SmartNavPage(val title: StringResource) {
     Tools(Res.string.smartnav_page_tools),
     MapCombine(Res.string.smartnav_page_map_combine),
     MapGeneration(Res.string.smartnav_page_map_generation),
-    Navigation(Res.string.smartnav_page_navigation),
+    Waypoints(Res.string.wp_waypoints),
+    Routes(Res.string.wp_routes),
     Tracks(Res.string.smartnav_page_tracks),
     DeviceManagement(Res.string.smartnav_page_device_management);
 
@@ -38,5 +41,12 @@ internal enum class SmartNavPage(val title: StringResource) {
         Overview -> null
         MapCombine, MapGeneration -> Maps
         else -> Overview
+    }
+
+    /** Waypoints and Routes are two screens over the same navigation data, each its own Overview card. */
+    val navigationTab: NavigationTab? get() = when (this) {
+        Waypoints -> NavigationTab.Waypoints
+        Routes -> NavigationTab.Routes
+        else -> null
     }
 }

@@ -129,6 +129,23 @@ object NavigationRules {
         names.mapNotNull { it.takeIf { n -> n.startsWith(ROUTE_POINT_PREFIX, ignoreCase = true) }?.drop(ROUTE_POINT_PREFIX.length)?.toIntOrNull() }
             .maxOrNull()?.plus(1) ?: 0
 
+    /**
+     * The name each of [stops] has, or gets when saved: a saved waypoint keeps its own ([nameOf]; null
+     * when it was deleted), and each point placed on the map takes the next RWP_<n> after those in
+     * [takenNames], in the route's order.
+     */
+    fun routePointNames(stops: List<RouteStop>, takenNames: Collection<String>, nameOf: (Long) -> String?): List<String?> {
+        var next = nextRoutePointNumber(takenNames)
+        return stops.map { stop ->
+            when (stop) {
+                is RouteStop.Existing -> nameOf(stop.waypointId)
+                is RouteStop.NewPoint -> routePointName(next++)
+            }
+        }
+    }
+
+    fun routePointName(number: Int): String = "$ROUTE_POINT_PREFIX$number"
+
     private fun Double.toRadians() = this * kotlin.math.PI / 180.0
 }
 

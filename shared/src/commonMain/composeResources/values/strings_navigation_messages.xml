@@ -13,4 +13,5 @@
     <string name="nav_push_failed">Push failed.</string>
     <string name="nav_device_line">%1$s: %2$s.</string>
     <string name="merge_nothing_changed">nothing changed</string>
+    <string name="nav_copied_from_device">Copied from %2$s: %1$s.</string>
 </resources>

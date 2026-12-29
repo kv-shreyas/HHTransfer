@@ -1,11 +1,9 @@
 package com.accord.hhtransfer.ui.smartnav.navigation
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,11 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Apartment
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -28,7 +24,6 @@ import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.SportsSoccer
 import androidx.compose.material.icons.outlined.TempleHindu
-import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.domain.model.NavRoute
 import com.accord.hhtransfer.domain.model.OfflineMapFile
@@ -54,31 +49,22 @@ import com.accord.hhtransfer.domain.model.WaypointCategory
 import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.maps.MapViewerUiState
 import com.accord.hhtransfer.presentation.maps.MapViewerViewModel
-import com.accord.hhtransfer.presentation.navigation.DeviceSync
 import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
 import com.accord.hhtransfer.presentation.navigation.NavigationEditor
+import com.accord.hhtransfer.presentation.navigation.NavigationTab
 import com.accord.hhtransfer.presentation.navigation.NavigationUiState
-import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.count_route
+import com.accord.hhtransfer.resources.count_waypoint
 import com.accord.hhtransfer.resources.navpage_copy_from_phone
-import com.accord.hhtransfer.resources.navpage_failed
-import com.accord.hhtransfer.resources.navpage_no_target_phones_connect_phones
-import com.accord.hhtransfer.resources.navpage_not_pushed
-import com.accord.hhtransfer.resources.navpage_only_ticked_items_pushed_rest
 import com.accord.hhtransfer.resources.navpage_opening_database
-import com.accord.hhtransfer.resources.navpage_push_2
-import com.accord.hhtransfer.resources.navpage_push_all
-import com.accord.hhtransfer.resources.navpage_pushed
-import com.accord.hhtransfer.resources.navpage_pushing
-import com.accord.hhtransfer.resources.navpage_save_close_editor_before_pushing
-import com.accord.hhtransfer.resources.navpage_target_phones
+import com.accord.hhtransfer.resources.wp_on_this_computer
 import com.accord.hhtransfer.ui.navigation.BackHandler
-import com.accord.hhtransfer.ui.smartnav.common.Eyebrow
+import com.accord.hhtransfer.ui.smartnav.common.BandSummary
 import com.accord.hhtransfer.ui.smartnav.common.InfoCallout
 import com.accord.hhtransfer.ui.smartnav.common.Muted
-import com.accord.hhtransfer.ui.smartnav.common.Pill
-import com.accord.hhtransfer.ui.smartnav.common.PrimaryButton
 import com.accord.hhtransfer.ui.smartnav.common.SecondaryButton
+import com.accord.hhtransfer.ui.smartnav.common.countOf
 import com.accord.hhtransfer.ui.smartnav.map.BlankMap
 import com.accord.hhtransfer.ui.smartnav.map.MapFocus
 import com.accord.hhtransfer.ui.theme.HHTheme
@@ -86,97 +72,95 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Create, edit and delete SmartNav waypoints and routes on a map, in the work directory's master
- * smartnav.db, then push it to the target phones. Laid out like Map preview: list, map, editor.
+ * smartnav.db, and send them to the phones. Waypoints: whose waypoints (this computer's or a phone's,
+ * read-only) in a list, the map, and the waypoint open beside it. Routes: their list, the map and the
+ * route being edited.
  */
 @Composable
 internal fun NavigationPage(
     state: NavigationUiState,
     viewModel: NavigationDataViewModel,
+    devices: List<UsbDevice>,
     targets: List<UsbDevice>,
     maps: List<OfflineMapFile>,
     viewer: MapViewerUiState,
     mapViewer: MapViewerViewModel,
-    formatter: DisplayFormatter,
     modifier: Modifier = Modifier,
 ) {
     state.confirmation?.let { NavigationConfirmationDialog(it, viewModel) }
     // Back closes the waypoint or route being edited, as its Close button does.
     BackHandler(state.editor != null) { viewModel.closeEditor() }
+    // A phone unplugged is no longer viewed or compared with.
+    LaunchedEffect(devices) { viewModel.keepDevices(devices.map { it.id }.toSet()) }
     // Moves the map to what was picked in a list; clicks on the map itself don't move it.
     var focus by remember { mutableStateOf<MapFocus?>(null) }
+    var addMode by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
     val focusOn: (Waypoint) -> Unit = { focus = MapFocus(point = it.point, minZoom = 13.0) }
-    val focusOnRoute: (NavRoute) -> Unit = { route ->
-        BlankMap.areaAround(state.data?.pointsOf(route).orEmpty().map { it.point }, margin = 0.25)?.let { focus = MapFocus(area = it) }
+    val focusOnRoute: (NavRoute, Boolean) -> Unit = { route, fromDevice ->
+        val data = if (fromDevice) state.sourceCopy?.navigation?.data else state.data
+        BlankMap.areaAround(data?.pointsOf(route).orEmpty().map { it.point }, margin = 0.25)?.let { focus = MapFocus(area = it) }
     }
+    val waypoints = state.tab == NavigationTab.Waypoints
+    val sourceDevice = devices.firstOrNull { it.id == state.source }
 
-    Row(modifier.fillMaxSize()) {
-        ListPanel(state, viewModel, targets, formatter, focusOn, focusOnRoute, Modifier.width(340.dp).fillMaxHeight())
-        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Box(Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer)) {
-            when {
-                state.isLoading && state.data == null -> Centered { Muted(stringResource(Res.string.navpage_opening_database)) }
-                !state.hasDatabase && state.error == null -> NoDatabase(viewModel, targets)
-                state.data == null -> Centered { InfoCallout(state.error?.asString().orEmpty(), tone = HHTheme.colors.danger, icon = Icons.Outlined.ErrorOutline) }
-                else -> NavigationMap(state, viewModel, maps, viewer, mapViewer, focus)
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // The design's 440 dp list and 380 dp panel, narrower when the window is.
+        val roomy = maxWidth >= 1280.dp
+        Row(Modifier.fillMaxSize()) {
+            if (waypoints) {
+                WaypointListPanel(state, viewModel, devices, focusOn, onSend = { sending = true }, modifier = Modifier.width(if (roomy) 440.dp else 360.dp).fillMaxHeight())
+            } else {
+                RouteListPanel(state, viewModel, devices, focusOnRoute, onSend = { sending = true }, modifier = Modifier.width(if (roomy) 440.dp else 360.dp).fillMaxHeight())
             }
-            Banner(state, viewModel::dismissMessage, Modifier.align(Alignment.BottomCenter).padding(bottom = 52.dp))
-            if (state.isBusy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter))
-        }
-        state.editor?.let { editor ->
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Column(Modifier.width(360.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
-                when (editor) {
-                    is NavigationEditor.EditWaypoint -> WaypointEditor(editor.draft, state, viewModel)
-                    is NavigationEditor.EditRoute -> RouteEditor(editor.draft, state, viewModel)
+            Box(Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer)) {
+                when {
+                    state.isLoading && state.data == null -> Centered { Muted(stringResource(Res.string.navpage_opening_database)) }
+                    !state.hasDatabase && state.error == null -> NoDatabase(viewModel, targets)
+                    state.data == null -> Centered { InfoCallout(state.error?.asString().orEmpty(), tone = HHTheme.colors.danger, icon = Icons.Outlined.ErrorOutline) }
+                    else -> NavigationMap(state, viewModel, maps, viewer, mapViewer, focus, addMode, onAddMode = { addMode = it })
+                }
+                Banner(state, viewModel::dismissMessage, Modifier.align(Alignment.BottomCenter).padding(bottom = 52.dp))
+                if (state.isBusy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter))
+            }
+            val panel = Modifier.width(if (roomy) 380.dp else 340.dp).fillMaxHeight()
+            val editor = state.editor
+            val deviceWaypoint = state.selectedDeviceWaypoint.takeIf { waypoints }
+            val deviceRoute = state.selectedDeviceRoute.takeIf { !waypoints }
+            val deviceData = state.sourceCopy?.navigation?.data
+            when {
+                editor is NavigationEditor.EditWaypoint -> {
+                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    WaypointEditPanel(editor.draft, state, viewModel, devices, panel)
+                }
+                editor is NavigationEditor.EditRoute -> {
+                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    RouteEditPanel(editor.draft, state, viewModel, devices, Modifier.width(if (roomy) 400.dp else 360.dp).fillMaxHeight())
+                }
+                deviceWaypoint != null && sourceDevice != null -> {
+                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    DeviceWaypointPanel(deviceWaypoint, sourceDevice, state, viewModel, panel)
+                }
+                deviceRoute != null && sourceDevice != null && deviceData != null -> {
+                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    DeviceRoutePanel(deviceRoute, deviceData, sourceDevice, state, viewModel, Modifier.width(if (roomy) 400.dp else 360.dp).fillMaxHeight())
                 }
             }
         }
     }
+    if (sending) SendWaypointsDialog(state, viewModel, devices, targets, onDismiss = { sending = false })
+}
+
+/** What the Waypoints page's band says: how many waypoints (or routes) this computer has. */
+@Composable
+internal fun NavigationSummary(state: NavigationUiState, tab: NavigationTab) {
+    val count = if (tab == NavigationTab.Waypoints) state.waypoints.size else state.routes.size
+    val text = countOf(if (tab == NavigationTab.Waypoints) Res.plurals.count_waypoint else Res.plurals.count_route, count)
+    BandSummary(stringResource(Res.string.wp_on_this_computer, text), count.toString())
 }
 
 // ---- Left panel
-
-/** The target phones, how each push went, and the two ways data moves: from a phone, or to all of them. */
-@Composable
-internal fun SyncPanel(state: NavigationUiState, viewModel: NavigationDataViewModel, targets: List<UsbDevice>, formatter: DisplayFormatter) {
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Eyebrow(stringResource(Res.string.navpage_target_phones))
-        if (targets.isEmpty()) {
-            Muted(stringResource(Res.string.navpage_no_target_phones_connect_phones))
-        }
-        targets.forEach { device ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(device.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                when (val sync = state.sync[device.id]) {
-                    null -> Pill(stringResource(Res.string.navpage_not_pushed), HHTheme.colors.neutral)
-                    DeviceSync.Pushing -> Pill(stringResource(Res.string.navpage_pushing), HHTheme.colors.info)
-                    is DeviceSync.Pushed -> Pill(stringResource(Res.string.navpage_pushed, formatter.date(sync.atEpochMs).substringAfter(' ')), HHTheme.colors.success, icon = Icons.Outlined.CheckCircle)
-                    is DeviceSync.Failed -> Pill(stringResource(Res.string.navpage_failed), HHTheme.colors.danger)
-                }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            PullButton(targets, enabled = !state.isBusy && !state.isPushing, onPull = viewModel::askPull)
-            Spacer(Modifier.weight(1f))
-            val selective = state.checkedCount > 0
-            PrimaryButton(
-                when {
-                    // Short enough for one line in the panel; the bar above the list says what is ticked.
-                    selective -> stringResource(Res.string.navpage_push_2, state.checkedCount)
-                    else -> stringResource(Res.string.navpage_push_all)
-                },
-                { if (selective) viewModel.askPushSelected(targets) else viewModel.askPush(targets) },
-                enabled = targets.isNotEmpty() && state.hasDatabase && !state.isBusy && state.editor == null,
-                icon = Icons.Outlined.Upload,
-                busy = state.isPushing,
-            )
-        }
-        when {
-            state.editor != null -> Muted(stringResource(Res.string.navpage_save_close_editor_before_pushing))
-            state.checkedCount > 0 -> Muted(stringResource(Res.string.navpage_only_ticked_items_pushed_rest))
-        }
-    }
-}
 
 @Composable
 internal fun PullButton(targets: List<UsbDevice>, enabled: Boolean, onPull: (UsbDevice) -> Unit) {
@@ -202,17 +186,34 @@ internal const val WAYPOINT = "wp:"
 
 internal const val NEW_STOP = "new:"
 
+/** A phone's waypoint on the map, while its tab is open. */
+internal const val DEVICE = "dev:"
+
 internal const val DRAFT = "draft"
 
 /** Beyond this many waypoints, names are only shown for the one being edited, to keep the map readable. */
 internal const val LABEL_LIMIT = 80
 
 /** SmartNav's distance: metres up to a kilometre, then kilometres. */
-internal fun distance(meters: Double): String = when {
-    meters < 1000 -> "${meters.toLong()} m"
-    else -> {
-        val tenths = (meters / 100).toLong()
-        "${tenths / 10}.${tenths % 10} km"
+/** The unit a route's total distance is shown in. */
+internal const val DISTANCE_UNIT = "km"
+
+/** A route's total distance with its unit: 0.45 km, 7.82 km, 12.4 km. */
+internal fun distance(meters: Double): String = "${distanceValue(meters)} $DISTANCE_UNIT"
+
+/**
+ * A route's total distance in km, without the unit: to 0.01 km under 10 km (0.45, 7.82), then to
+ * 0.1 km (12.4). Rounded, and written with a point whatever the locale, as SmartNav shows it.
+ */
+internal fun distanceValue(meters: Double): String {
+    val km = meters.coerceAtLeast(0.0) / 1000
+    // Decided after rounding, so 9,999 m reads 10.0 rather than 10.00.
+    val hundredths = kotlin.math.round(km * 100).toLong()
+    return if (hundredths < 1000) {
+        "${hundredths / 100}.${(hundredths % 100).toString().padStart(2, '0')}"
+    } else {
+        val tenths = kotlin.math.round(km * 10).toLong()
+        "${tenths / 10}.${tenths % 10}"
     }
 }
 

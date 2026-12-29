@@ -8,7 +8,6 @@
     <string name="smartnav_page_tools">Tools</string>
     <string name="smartnav_page_map_preview">Map preview</string>
     <string name="smartnav_page_map_generation">Map generation</string>
-    <string name="smartnav_page_navigation">Waypoints &amp; routes</string>
     <string name="smartnav_page_tracks">Track replay</string>
     <string name="smartnav_page_device_management">Device management</string>
     <string name="smartnav_no_devices">No devices</string>

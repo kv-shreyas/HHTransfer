@@ -54,8 +54,8 @@ import com.accord.hhtransfer.resources.gen_map_generation
 import com.accord.hhtransfer.resources.gen_tools_of_ready
 import com.accord.hhtransfer.resources.maps_band_tools
 import com.accord.hhtransfer.ui.components.dialog.ErrorDialog
+import com.accord.hhtransfer.ui.smartnav.common.BandSummary
 import com.accord.hhtransfer.ui.smartnav.common.Pill
-import com.accord.hhtransfer.ui.smartnav.maps.BandSummary
 import com.accord.hhtransfer.ui.smartnav.maps.MapsIcons
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.brandHeadingFont

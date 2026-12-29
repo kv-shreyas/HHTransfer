@@ -185,6 +185,14 @@ class NavigationTest {
 
         assertEquals(5, NavigationRules.nextRoutePointNumber(listOf("RWP_4", "rwp_2", "RWP_x", "WP_9")))
         assertEquals(0, NavigationRules.nextRoutePointNumber(emptyList()))
+        // Points placed on the map continue from the highest RWP_ in route order; saved waypoints keep their names.
+        assertEquals(
+            listOf("RWP_5", "Fort", "RWP_6", null),
+            NavigationRules.routePointNames(
+                listOf(RouteStop.NewPoint(GeoPoint(1.0, 1.0)), RouteStop.Existing(1), RouteStop.NewPoint(GeoPoint(2.0, 2.0)), RouteStop.Existing(9)),
+                listOf("RWP_4", "Fort"),
+            ) { id -> "Fort".takeIf { id == 1L } },
+        )
         assertEquals(WaypointCategory.Worship, WaypointCategory.of(8))
         assertEquals(listOf("Worship00", "Worship01", "Worship02"), WaypointCategory.Worship.subCategories)
     }

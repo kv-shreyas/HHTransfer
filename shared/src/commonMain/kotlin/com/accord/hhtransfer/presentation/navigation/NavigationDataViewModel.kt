@@ -11,7 +11,13 @@ import com.accord.hhtransfer.domain.model.SmartNavDatabase
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.model.Waypoint
 import com.accord.hhtransfer.domain.model.WaypointCategory
+import com.accord.hhtransfer.domain.model.WaypointComparison
+import com.accord.hhtransfer.domain.model.RouteComparison
 import com.accord.hhtransfer.domain.repository.NavigationDataRepository
+import com.accord.hhtransfer.domain.usecase.CompareWaypointsUseCase
+import com.accord.hhtransfer.domain.usecase.CompareRoutesUseCase
+import com.accord.hhtransfer.domain.usecase.CopyNavigationFromDeviceUseCase
+import com.accord.hhtransfer.domain.usecase.LoadDeviceNavigationUseCase
 import com.accord.hhtransfer.domain.usecase.PullNavigationDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.PushNavigationDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.PushSelectedNavigationUseCase
@@ -47,6 +53,7 @@ import com.accord.hhtransfer.resources.nav_pull_failed
 import com.accord.hhtransfer.resources.nav_pushed
 import com.accord.hhtransfer.resources.nav_device_line
 import com.accord.hhtransfer.resources.nav_push_failed
+import com.accord.hhtransfer.resources.nav_copied_from_device
 
 /**
  * Waypoints and routes in the work directory's master smartnav.db. Edits are saved straight into it;
@@ -60,6 +67,11 @@ class NavigationDataViewModel(
     private val pathPicker: LocalPathPicker,
     /** The Transfers screen's queue, to tell when a phone is already busy; null leaves the check out. */
     private val transfers: TransferScheduler? = null,
+    /** Reads a phone's waypoints, to view them and compare; null leaves phones out of the Waypoints list. */
+    private val loadDevice: LoadDeviceNavigationUseCase? = null,
+    private val copyFromDevice: CopyNavigationFromDeviceUseCase? = null,
+    private val compare: CompareWaypointsUseCase = CompareWaypointsUseCase(),
+    private val compareRoutes: CompareRoutesUseCase = CompareRoutesUseCase(),
     private val now: () -> Long = { 0L },
 ) : ViewModel() {
 
@@ -84,6 +96,8 @@ class NavigationDataViewModel(
                         selectedRouteId = state.selectedRouteId?.takeIf { id -> data.routes.any { it.id == id } },
                         checkedWaypoints = state.checkedWaypoints.filterTo(mutableSetOf()) { data.waypoint(it) != null },
                         checkedRoutes = state.checkedRoutes.filterTo(mutableSetOf()) { id -> data.routes.any { it.id == id } },
+                        comparisons = compareAll(data.waypoints, state.deviceCopies),
+                        routeComparisons = compareAllRoutes(data, state.deviceCopies),
                     )
                 }
             }
@@ -131,6 +145,142 @@ class NavigationDataViewModel(
     }
 
     fun clearChecked() = _state.update { it.copy(checkedWaypoints = emptySet(), checkedRoutes = emptySet()) }
+
+    fun sortBy(sort: WaypointSort) = _state.update { it.copy(sort = sort) }
+
+    fun filterDevices(filter: DeviceFilter) = _state.update { it.copy(deviceFilter = filter) }
+
+    // ---- Phones' waypoints
+
+    /**
+     * Shows a phone's waypoints, read-only, or this computer's again ([deviceId] null). A phone not read
+     * yet is read now. The waypoint being edited is closed: a phone's list can't be edited.
+     */
+    fun viewSource(deviceId: String?) {
+        if (deviceId != null && loadDevice == null) return
+        _state.update {
+            it.copy(
+                source = deviceId, checkedDeviceWaypoints = emptySet(), selectedDeviceWaypointId = null, checkedDeviceRoutes = emptySet(), selectedDeviceRouteId = null,
+                editor = if (deviceId == null) it.editor else null,
+            )
+        }
+        if (deviceId != null && _state.value.deviceCopies[deviceId] !is DeviceCopy.Read) readDevice(deviceId)
+    }
+
+    /** Reads (again) a phone's waypoints, to view them and to compare them with this computer's. */
+    fun readDevice(deviceId: String) {
+        val load = loadDevice ?: return
+        if (_state.value.deviceCopies[deviceId] == DeviceCopy.Reading) return
+        _state.update { it.copy(deviceCopies = it.deviceCopies + (deviceId to DeviceCopy.Reading)) }
+        viewModelScope.launch {
+            val copy = load(deviceId).fold({ DeviceCopy.Read(it, now()) }, { DeviceCopy.Failed(it.toUiText()) })
+            _state.update { state ->
+                val copies = state.deviceCopies + (deviceId to copy)
+                state.copy(
+                    deviceCopies = copies,
+                    comparisons = compareAll(state.waypoints, copies),
+                    routeComparisons = state.data?.let { data -> compareAllRoutes(data, copies) }.orEmpty(),
+                    // Ticks and the waypoint shown were by the old copy's ids.
+                    checkedDeviceWaypoints = if (state.source == deviceId) emptySet() else state.checkedDeviceWaypoints,
+                    selectedDeviceWaypointId = if (state.source == deviceId) null else state.selectedDeviceWaypointId,
+                    checkedDeviceRoutes = if (state.source == deviceId) emptySet() else state.checkedDeviceRoutes,
+                    selectedDeviceRouteId = if (state.source == deviceId) null else state.selectedDeviceRouteId,
+                )
+            }
+        }
+    }
+
+    /** Forgets phones that are no longer connected, so nothing is compared with a phone that's gone. */
+    fun keepDevices(connected: Set<String>) = _state.update { state ->
+        if (state.deviceCopies.keys.all { it in connected } && (state.source == null || state.source in connected)) return@update state
+        val copies = state.deviceCopies.filterKeys { it in connected }
+        val gone = state.source != null && state.source !in connected
+        state.copy(
+            deviceCopies = copies,
+            comparisons = state.comparisons.filterKeys { it in connected },
+            routeComparisons = state.routeComparisons.filterKeys { it in connected },
+            checkedDeviceRoutes = if (gone) emptySet() else state.checkedDeviceRoutes,
+            selectedDeviceRouteId = if (gone) null else state.selectedDeviceRouteId,
+            source = if (gone) null else state.source,
+            checkedDeviceWaypoints = if (gone) emptySet() else state.checkedDeviceWaypoints,
+            selectedDeviceWaypointId = if (gone) null else state.selectedDeviceWaypointId,
+        )
+    }
+
+    fun selectDeviceWaypoint(id: Long?) = _state.update { it.copy(selectedDeviceWaypointId = id) }
+
+    fun toggleDeviceWaypointChecked(id: Long) = _state.update {
+        it.copy(checkedDeviceWaypoints = if (id in it.checkedDeviceWaypoints) it.checkedDeviceWaypoints - id else it.checkedDeviceWaypoints + id)
+    }
+
+    fun checkAllDeviceWaypoints() = _state.update { it.copy(checkedDeviceWaypoints = it.checkedDeviceWaypoints + it.visibleDeviceWaypoints.map { w -> w.id }) }
+
+    fun clearDeviceChecked() = _state.update { it.copy(checkedDeviceWaypoints = emptySet()) }
+
+    fun selectDeviceRoute(id: Long?) = _state.update { it.copy(selectedDeviceRouteId = id) }
+
+    fun toggleDeviceRouteChecked(id: Long) = _state.update {
+        it.copy(checkedDeviceRoutes = if (id in it.checkedDeviceRoutes) it.checkedDeviceRoutes - id else it.checkedDeviceRoutes + id)
+    }
+
+    fun checkAllDeviceRoutes() = _state.update { it.copy(checkedDeviceRoutes = it.checkedDeviceRoutes + it.visibleDeviceRoutes.map { r -> r.id }) }
+
+    fun clearDeviceRoutesChecked() = _state.update { it.copy(checkedDeviceRoutes = emptySet()) }
+
+    fun sortRoutesBy(sort: RouteSort) = _state.update { it.copy(routeSort = sort) }
+
+    fun filterRouteDistance(distance: RouteDistance) = _state.update { it.copy(routeDistance = distance) }
+
+    /** Turns the route being edited round: the last point becomes the first. */
+    fun reverseRoute() = updateRouteDraft { it.copy(stops = it.stops.reversed()) }
+
+    /**
+     * Adds the phone's [waypointIds] (by default those ticked, or all of them when none is) to this
+     * computer's database. Same names are updated; everything else here stays.
+     */
+    fun copyFromDevice(device: UsbDevice, waypointIds: Set<Long>? = null) {
+        val copyIn = copyFromDevice ?: return
+        val state = _state.value
+        val read = state.deviceCopies[device.id] as? DeviceCopy.Read ?: return
+        if (!state.hasDatabase) return
+        val ids = waypointIds ?: state.checkedDeviceWaypoints.ifEmpty { read.navigation.data.waypoints.map { it.id }.toSet() }
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            busy { copyIn(read.navigation.path, state.dbPath, ids) }?.let { summary ->
+                _state.update { it.copy(checkedDeviceWaypoints = emptySet(), message = uiText(Res.string.nav_copied_from_device, summary.toUiText(), device.label)) }
+            }
+        }
+    }
+
+    /**
+     * Adds the phone's [routeIds] (by default those ticked, or all of them when none is) to this
+     * computer's database, with their waypoints. Same names are updated; everything else here stays.
+     */
+    fun copyRoutesFromDevice(device: UsbDevice, routeIds: Set<Long>? = null) {
+        val copyIn = copyFromDevice ?: return
+        val state = _state.value
+        val read = state.deviceCopies[device.id] as? DeviceCopy.Read ?: return
+        if (!state.hasDatabase) return
+        val ids = routeIds ?: state.checkedDeviceRoutes.ifEmpty { read.navigation.data.routes.map { it.id }.toSet() }
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            busy { copyIn(read.navigation.path, state.dbPath, emptyList(), ids) }?.let { summary ->
+                _state.update { it.copy(checkedDeviceRoutes = emptySet(), message = uiText(Res.string.nav_copied_from_device, summary.toUiText(), device.label)) }
+            }
+        }
+    }
+
+    private fun compareAllRoutes(local: NavigationData, copies: Map<String, DeviceCopy>): Map<String, Map<Long, RouteComparison>> =
+        copies.mapNotNull { (id, copy) -> (copy as? DeviceCopy.Read)?.let { id to compareRoutes(local, it.navigation.data) } }.toMap()
+
+    private fun compareAll(local: List<Waypoint>, copies: Map<String, DeviceCopy>): Map<String, Map<Long, WaypointComparison>> =
+        copies.mapNotNull { (id, copy) -> (copy as? DeviceCopy.Read)?.let { id to compare(local, it.navigation.data.waypoints) } }.toMap()
+
+    /** Opens a route for editing on the Routes tab, as a waypoint's "In routes" list links to it. */
+    fun openRoute(id: Long) {
+        _state.update { it.copy(tab = NavigationTab.Routes, query = "") }
+        editRoute(id)
+    }
 
     // ---- Waypoint editing
 
@@ -323,8 +473,49 @@ class NavigationDataViewModel(
                     waypoints = data.waypoints.filter { w -> w.id in state.checkedWaypoints }.map { w -> w.name },
                     routes = routes.map { r -> r.name },
                     broughtAlong = data.waypoints.filter { w -> w.id in alongIds }.map { w -> w.name },
+                    waypointIds = state.checkedWaypoints,
+                    routeIds = state.checkedRoutes,
                 ),
             )
+        }
+    }
+
+    /**
+     * Sends from the Send dialog, which is itself the confirmation. Add and update sends the ticked
+     * waypoints (on the Routes tab, routes with their waypoints), or all of them when none is ticked;
+     * Replace everything sends the database.
+     */
+    fun send(devices: List<UsbDevice>, mode: SendMode) {
+        val state = _state.value
+        val data = state.data ?: return
+        if (devices.isEmpty() || !state.hasDatabase || state.isBusy) return
+        val push = when (mode) {
+            SendMode.ReplaceEverything -> NavigationConfirmation.PushToDevices(devices)
+            SendMode.AddAndUpdate -> if (state.tab == NavigationTab.Routes) {
+                val ids = state.checkedRoutes.ifEmpty { data.routes.map { it.id }.toSet() }
+                NavigationConfirmation.PushSelected(
+                    devices,
+                    waypoints = emptyList(),
+                    routes = data.routes.filter { it.id in ids }.map { it.name },
+                    broughtAlong = emptyList(),
+                    routeIds = ids,
+                )
+            } else {
+                val ids = state.checkedWaypoints.ifEmpty { data.waypoints.map { it.id }.toSet() }
+                NavigationConfirmation.PushSelected(
+                    devices,
+                    waypoints = data.waypoints.filter { it.id in ids }.map { it.name },
+                    routes = emptyList(),
+                    broughtAlong = emptyList(),
+                    waypointIds = ids,
+                )
+            }
+        }
+        val busy = devices.filter { isTransferring(it) }
+        if (busy.isEmpty()) {
+            startPush(push, queuedBehind = emptyList())
+        } else {
+            _state.update { it.copy(confirmation = NavigationConfirmation.TransferInProgress(busy.map { d -> d.label }, push)) }
         }
     }
 
@@ -374,7 +565,13 @@ class NavigationDataViewModel(
         val note = if (queuedBehind.isEmpty()) null else uiText(Res.string.nav_queued_pushes, queuedBehind.joinToString())
         when (push) {
             is NavigationConfirmation.PushToDevices -> pushTo(push.devices, note)
-            is NavigationConfirmation.PushSelected -> pushSelectedTo(push.devices, note)
+            is NavigationConfirmation.PushSelected -> pushSelectedTo(
+                push.devices,
+                // A push without ids sends what is ticked.
+                waypoints = if (push.waypointIds.isEmpty() && push.routeIds.isEmpty()) _state.value.checkedWaypoints else push.waypointIds,
+                routes = if (push.waypointIds.isEmpty() && push.routeIds.isEmpty()) _state.value.checkedRoutes else push.routeIds,
+                note = note,
+            )
             else -> Unit
         }
     }
@@ -436,14 +633,13 @@ class NavigationDataViewModel(
                     error = if (failed.isEmpty()) null else perDevice(failed) { it.exceptionOrNull()?.toUiText() },
                 )
             }
+            rereadAfterPush(results.filter { it.second.isSuccess }.map { it.first })
         }
     }
 
     /** Adds the ticked items to each phone's own database, which keeps everything else it has. */
-    private fun pushSelectedTo(devices: List<UsbDevice>, note: UiText? = null) {
+    private fun pushSelectedTo(devices: List<UsbDevice>, waypoints: Set<Long>, routes: Set<Long>, note: UiText? = null) {
         val state = _state.value
-        val waypoints = state.checkedWaypoints
-        val routes = state.checkedRoutes
         viewModelScope.launch {
             _state.update { it.copy(sync = it.sync + devices.associate { d -> d.id to DeviceSync.Pushing }, message = note, error = null) }
             val results = coroutineScope {
@@ -463,7 +659,13 @@ class NavigationDataViewModel(
                     error = if (failed.isEmpty()) null else perDevice(failed) { it.exceptionOrNull()?.toUiText() },
                 )
             }
+            rereadAfterPush(results.filter { it.second.isSuccess }.map { it.first })
         }
+    }
+
+    /** A phone read before a push is read again, so the list compares with what it has now. */
+    private fun rereadAfterPush(pushed: List<UsbDevice>) {
+        pushed.filter { it.id in _state.value.deviceCopies }.forEach { readDevice(it.id) }
     }
 
     /** Runs a database change, then reloads. Returns its value, or null after showing why it failed. */

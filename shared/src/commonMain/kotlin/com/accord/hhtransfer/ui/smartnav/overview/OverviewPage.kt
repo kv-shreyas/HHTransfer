@@ -768,7 +768,7 @@ private fun NavigationAndTools(
                 else -> noDatabase
             },
             Illustration.Waypoints,
-        ) { open(SmartNavPage.Navigation) },
+        ) { open(SmartNavPage.Waypoints) },
         NavTileData(
             OverviewIcons.Routes, stringResource(Res.string.overview_routes),
             when {
@@ -777,7 +777,7 @@ private fun NavigationAndTools(
                 else -> noDatabase
             },
             Illustration.Routes,
-        ) { open(SmartNavPage.Navigation) },
+        ) { open(SmartNavPage.Routes) },
         NavTileData(
             Icons.Outlined.Timeline, stringResource(Res.string.overview_tracks),
             when {

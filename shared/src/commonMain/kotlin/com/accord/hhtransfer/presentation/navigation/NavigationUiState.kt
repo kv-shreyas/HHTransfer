@@ -3,10 +3,14 @@ package com.accord.hhtransfer.presentation.navigation
 import com.accord.hhtransfer.domain.model.GeoPoint
 import com.accord.hhtransfer.domain.model.NavRoute
 import com.accord.hhtransfer.domain.model.NavigationData
+import com.accord.hhtransfer.domain.model.NavigationRules
+import com.accord.hhtransfer.domain.model.RouteComparison
 import com.accord.hhtransfer.domain.model.RouteStop
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.model.Waypoint
 import com.accord.hhtransfer.domain.model.WaypointCategory
+import com.accord.hhtransfer.domain.model.WaypointComparison
+import com.accord.hhtransfer.domain.model.WaypointMatch
 import com.accord.hhtransfer.presentation.common.UiText
 
 enum class NavigationTab { Waypoints, Routes }
@@ -84,6 +88,9 @@ sealed interface NavigationConfirmation {
         val waypoints: List<String>,
         val routes: List<String>,
         val broughtAlong: List<String>,
+        /** What is sent, by id: the ticked items when empty. */
+        val waypointIds: Set<Long> = emptySet(),
+        val routeIds: Set<Long> = emptySet(),
     ) : NavigationConfirmation
 
     /**
@@ -120,14 +127,68 @@ data class NavigationUiState(
     val sync: Map<String, DeviceSync> = emptyMap(),
     val message: UiText? = null,
     val error: UiText? = null,
+    /** Whose waypoints the Waypoints list shows: this computer's when null, else that phone's, read-only. */
+    val source: String? = null,
+    /** The phones read so far, by device id. */
+    val deviceCopies: Map<String, DeviceCopy> = emptyMap(),
+    /** For each phone read, by device id: how each of this computer's waypoints (by id) stands there. */
+    val comparisons: Map<String, Map<Long, WaypointComparison>> = emptyMap(),
+    /** Ticked in a phone's list, by that phone's ids, to copy to this computer. */
+    val checkedDeviceWaypoints: Set<Long> = emptySet(),
+    /** The phone's waypoint shown, read-only, beside the map. */
+    val selectedDeviceWaypointId: Long? = null,
+    val sort: WaypointSort = WaypointSort.NameAscending,
+    val deviceFilter: DeviceFilter = DeviceFilter.Any,
+    /** For each phone read, by device id: how each of this computer's routes (by id) stands there. */
+    val routeComparisons: Map<String, Map<Long, RouteComparison>> = emptyMap(),
+    /** Ticked in a phone's route list, by that phone's ids, to copy to this computer. */
+    val checkedDeviceRoutes: Set<Long> = emptySet(),
+    /** The phone's route shown, read-only, beside the map. */
+    val selectedDeviceRouteId: Long? = null,
+    val routeSort: RouteSort = RouteSort.NameAscending,
+    val routeDistance: RouteDistance = RouteDistance.Any,
 ) {
     val waypoints: List<Waypoint> get() = data?.waypoints.orEmpty()
     val routes: List<NavRoute> get() = data?.routes.orEmpty()
 
     val visibleWaypoints: List<Waypoint>
-        get() = waypoints.filter { (categoryFilter == null || it.category == categoryFilter) && it.name.contains(query.trim(), ignoreCase = true) }
+        get() = waypoints.filter { matchesSearch(it) && matchesDevices(comparisons.values.map { m -> m[it.id]?.match }) }.sortedFor(sort)
 
-    val visibleRoutes: List<NavRoute> get() = routes.filter { it.name.contains(query.trim(), ignoreCase = true) }
+    /** The phone being viewed, once read. */
+    val sourceCopy: DeviceCopy.Read? get() = source?.let { deviceCopies[it] as? DeviceCopy.Read }
+
+    val deviceWaypoints: List<Waypoint> get() = sourceCopy?.navigation?.data?.waypoints.orEmpty()
+
+    val visibleDeviceWaypoints: List<Waypoint> get() = deviceWaypoints.filter(::matchesSearch).sortedFor(sort)
+
+    val selectedDeviceWaypoint: Waypoint? get() = selectedDeviceWaypointId?.let { sourceCopy?.navigation?.data?.waypoint(it) }
+
+    private fun matchesSearch(waypoint: Waypoint): Boolean =
+        (categoryFilter == null || waypoint.category == categoryFilter) && waypoint.name.contains(query.trim(), ignoreCase = true)
+
+    /** [found] is how the item stands on each phone read (null where it couldn't be compared). */
+    private fun matchesDevices(found: List<WaypointMatch?>): Boolean {
+        if (deviceFilter == DeviceFilter.Any || found.isEmpty()) return true
+        val matches = found.filterNotNull()
+        return when (deviceFilter) {
+            DeviceFilter.Any -> true
+            DeviceFilter.Differs -> WaypointMatch.Differs in matches
+            DeviceFilter.Missing -> WaypointMatch.Missing in matches
+            DeviceFilter.Same -> matches.isNotEmpty() && matches.all { it == WaypointMatch.Same }
+        }
+    }
+
+    val visibleRoutes: List<NavRoute>
+        get() = routes.filter { matchesRouteSearch(it) && matchesDevices(routeComparisons.values.map { m -> m[it.id]?.match }) }.sortedRoutes(routeSort)
+
+    val deviceRoutes: List<NavRoute> get() = sourceCopy?.navigation?.data?.routes.orEmpty()
+
+    val visibleDeviceRoutes: List<NavRoute> get() = deviceRoutes.filter(::matchesRouteSearch).sortedRoutes(routeSort)
+
+    val selectedDeviceRoute: NavRoute? get() = selectedDeviceRouteId?.let { id -> deviceRoutes.firstOrNull { it.id == id } }
+
+    private fun matchesRouteSearch(route: NavRoute): Boolean =
+        route.name.contains(query.trim(), ignoreCase = true) && route.distanceMeters >= routeDistance.fromMeters && route.distanceMeters < routeDistance.belowMeters
 
     val isPushing: Boolean get() = sync.values.any { it is DeviceSync.Pushing }
 
@@ -140,6 +201,17 @@ data class NavigationUiState(
             is RouteStop.NewPoint -> stop.point
         }
     }
+
+    /**
+     * What each point of the route being edited is called: a waypoint's own name (null if it was
+     * deleted), or for a point placed on the map the RWP_<n> it will be saved as.
+     */
+    fun draftPointNames(draft: RouteDraft): List<String?> =
+        NavigationRules.routePointNames(draft.stops, waypoints.map { it.name }) { id -> data?.waypoint(id)?.name }
+
+    /** The RWP_<n> the next point placed on the map will be named. */
+    fun nextDraftPointName(draft: RouteDraft): String =
+        NavigationRules.routePointName(NavigationRules.nextRoutePointNumber(waypoints.map { it.name } + draftPointNames(draft).filterNotNull()))
 
     /** Names of existing waypoints, other than the one being edited, for the duplicate check. */
     fun takenWaypointNames(exceptId: Long): List<String> = waypoints.filter { it.id != exceptId }.map { it.name }
@@ -155,4 +227,17 @@ internal fun Double.coordinate(): String {
     val sign = if (scaled < 0) "-" else ""
     val abs = kotlin.math.abs(scaled)
     return "$sign${abs / 1_000_000}.${(abs % 1_000_000).toString().padStart(6, '0')}"
+}
+
+private fun List<Waypoint>.sortedFor(sort: WaypointSort): List<Waypoint> = when (sort) {
+    WaypointSort.NameAscending -> sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    WaypointSort.NameDescending -> sortedWith(compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.name })
+    WaypointSort.Newest -> sortedByDescending { it.timeStamp }
+}
+
+private fun List<NavRoute>.sortedRoutes(sort: RouteSort): List<NavRoute> = when (sort) {
+    RouteSort.NameAscending -> sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    RouteSort.NameDescending -> sortedWith(compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.name })
+    RouteSort.MostPoints -> sortedByDescending { it.waypointIds.size }
+    RouteSort.Farthest -> sortedByDescending { it.distanceMeters }
 }

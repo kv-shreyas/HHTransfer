@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Band -->
+    <string name="wp_waypoints">Waypoints</string>
+    <string name="wp_routes">Routes</string>
+    <string name="wp_on_this_computer">%1$s on this computer</string>
+
+    <!-- List -->
+    <string name="wp_source">Whose waypoints</string>
+    <string name="wp_this_computer">This computer</string>
+    <string name="wp_more_devices">+%1$d more</string>
+    <string name="wp_more_devices_a11y">%1$d more devices</string>
+    <string name="wp_reading">Reading…</string>
+    <string name="wp_not_read">Not read</string>
+    <string name="wp_read_failed">Couldn’t read</string>
+    <string name="wp_viewing_read_only">Viewing %1$s · read-only.</string>
+    <string name="wp_reading_device">Reading %1$s’s waypoints…</string>
+    <string name="wp_read_again">Read again</string>
+    <string name="wp_try_again">Try again</string>
+    <string name="wp_search_n">Search %1$d waypoints</string>
+    <string name="wp_search">Search waypoints</string>
+    <string name="wp_sort_label">Sort: %1$s</string>
+    <string name="wp_sort_name_az">Name A–Z</string>
+    <string name="wp_sort_name_za">Name Z–A</string>
+    <string name="wp_sort_newest">Newest first</string>
+    <string name="wp_symbol_label">Symbol: %1$s</string>
+    <string name="wp_all">All</string>
+    <string name="wp_devices_label">Devices: %1$s</string>
+    <string name="wp_devices_any">Any</string>
+    <string name="wp_devices_differs">Differs on a device</string>
+    <string name="wp_devices_missing">Missing from a device</string>
+    <string name="wp_devices_same">Same everywhere</string>
+    <string name="wp_same">same</string>
+    <string name="wp_differs">differs</string>
+    <string name="wp_missing">missing</string>
+    <string name="wp_device_state_a11y">%1$s: %2$s</string>
+    <string name="wp_n_shown">· %1$d shown</string>
+    <string name="wp_select_all_n">Select all %1$d</string>
+    <string name="wp_selected">%1$s selected</string>
+    <string name="wp_tick_to_send">Tick waypoints to send or delete them</string>
+    <string name="wp_tick_to_copy">Tick waypoints to copy them</string>
+    <string name="wp_delete">Delete</string>
+    <string name="wp_send_n">Send %1$d to devices…</string>
+    <string name="wp_send_all">Send all to devices…</string>
+    <string name="wp_copy_n">Copy %1$d to this computer</string>
+    <string name="wp_copy_all">Copy all to this computer</string>
+
+    <!-- Map -->
+    <string name="wp_map_tools">Map tools</string>
+    <string name="wp_select">Select</string>
+    <string name="wp_add_waypoint">Add waypoint</string>
+    <string name="wp_click_to_place">Click the map to place a new waypoint</string>
+    <string name="wp_on_map">%1$s on the map</string>
+    <string name="wp_on_map_names_hidden">%1$s on the map · names show for %2$d or fewer</string>
+
+    <!-- Panel -->
+    <string name="wp_waypoint">Waypoint</string>
+    <string name="wp_close">Close</string>
+    <string name="wp_symbol_of">Symbol · %1$s</string>
+    <string name="wp_drag_or_type">Drag the pin or type decimal degrees (WGS 84).</string>
+    <string name="wp_on_map_detail">SmartNav draws it on its map, not only in its list.</string>
+    <string name="wp_in_routes">In %1$s</string>
+    <string name="wp_open_in_routes">Open in Routes</string>
+    <string name="wp_route_point">%1$s · point %2$d of %3$d</string>
+    <string name="wp_on_devices">On devices</string>
+    <string name="wp_state_same">Same</string>
+    <string name="wp_state_differs">Differs · %1$s</string>
+    <string name="wp_state_missing">Not on it</string>
+    <string name="wp_state_not_read">Not read yet</string>
+    <string name="wp_read">Read</string>
+    <string name="wp_diff_position">position</string>
+    <string name="wp_diff_altitude">altitude</string>
+    <string name="wp_diff_symbol">symbol</string>
+    <string name="wp_diff_note">note</string>
+    <string name="wp_save_changes">Save changes</string>
+    <string name="wp_read_only_note">Read-only on a device. Copy it to this computer to edit.</string>
+    <string name="wp_copy_this">Copy to this computer</string>
+
+    <!-- Send dialog -->
+    <string name="wp_send_title">Send %1$s</string>
+    <string name="wp_send_all_title">Send all %1$s</string>
+    <string name="wp_and_more">%1$s and %2$d more</string>
+    <string name="wp_target_devices">Target devices</string>
+    <string name="wp_search_devices">Search %1$d devices</string>
+    <string name="wp_note_differ">%1$d differ</string>
+    <string name="wp_note_new">%1$d new</string>
+    <string name="wp_note_up_to_date">Up to date</string>
+    <string name="wp_note_not_checked">Not checked</string>
+    <string name="wp_how">How</string>
+    <string name="wp_add_update">Add and update</string>
+    <string name="wp_add_update_detail">Same names are updated; everything else on the device stays.</string>
+    <string name="wp_replace">Replace everything</string>
+    <string name="wp_replace_detail">Devices get exactly this computer’s copy, routes included.</string>
+    <string name="wp_replace_warning">Anything added on a device since its last copy is lost.</string>
+    <string name="wp_tick_device">Tick a device</string>
+    <string name="wp_send_to">Send to %1$s</string>
+
+    <!-- Routes -->
+    <string name="rt_search_n">Search %1$d routes</string>
+    <string name="rt_sort_most_points">Most points</string>
+    <string name="rt_sort_farthest">Total distance, high to low</string>
+    <string name="rt_total_distance_label">Total distance: %1$s</string>
+    <string name="rt_distance_under_5">Under 5 km</string>
+    <string name="rt_distance_5_20">5–20 km</string>
+    <string name="rt_distance_over_20">Over 20 km</string>
+    <string name="rt_tick_to_send">Tick routes to send or delete them</string>
+    <string name="rt_tick_to_copy">Tick routes to copy them</string>
+    <string name="rt_copy_n">Copy %1$s and their waypoints</string>
+    <string name="rt_copy_all">Copy all routes and their waypoints</string>
+    <string name="rt_new_route">New route</string>
+    <string name="rt_other_faint">Other routes: faint</string>
+    <string name="rt_other_hidden">Other routes: hidden</string>
+    <string name="rt_other_in_view">other routes in view</string>
+    <string name="rt_route">Route</string>
+    <string name="rt_points">points</string>
+    <string name="rt_total_distance">total distance</string>
+    <string name="rt_point_limit">point limit</string>
+    <string name="rt_points_n">Points · %1$d</string>
+    <string name="rt_reverse">Reverse</string>
+    <string name="rt_add_point">+ Add waypoint</string>
+    <string name="rt_click_map_hint">Or click the map to place a route point; it is named %1$s.</string>
+    <string name="rt_drag_point">Drag to reorder point %1$d</string>
+    <string name="rt_drag_hint">Drag a point by its handle to change the order</string>
+    <string name="rt_move_up">Move %1$s up</string>
+    <string name="rt_move_down">Move %1$s down</string>
+    <string name="rt_remove_point">Remove point %1$d</string>
+    <string name="rt_saved_waypoint">Waypoint</string>
+    <string name="rt_new_point">New route point · saved with the route</string>
+    <string name="rt_with_waypoints">%1$s · with their waypoints</string>
+</resources>

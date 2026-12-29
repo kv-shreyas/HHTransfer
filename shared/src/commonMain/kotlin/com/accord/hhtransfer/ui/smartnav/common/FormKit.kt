@@ -215,7 +215,7 @@ internal fun FormField(
             cursorBrush = SolidColor(colors.primary),
             keyboardOptions = if (numeric) KeyboardOptions(keyboardType = KeyboardType.Decimal) else KeyboardOptions.Default,
             decorationBox = { field ->
-                FieldBox(error != null) {
+                FieldBox(error != null, enabled) {
                     Box(Modifier.weight(1f)) {
                         if (value.isEmpty() && placeholder != null) Text(placeholder, style = textStyle.copy(color = colors.outline), maxLines = 1)
                         field()
@@ -266,11 +266,11 @@ internal fun FieldLabel(text: String) {
 }
 
 @Composable
-private fun FieldBox(error: Boolean, content: @Composable RowScope.() -> Unit) {
+private fun FieldBox(error: Boolean, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().height(38.dp)
-            .background(colors.surfaceContainerLowest, RoundedCornerShape(10.dp))
+            .background(if (enabled) colors.surfaceContainerLowest else colors.surfaceContainerLow, RoundedCornerShape(10.dp))
             .border(1.dp, if (error) HHTheme.colors.danger.content else colors.surfaceContainerHighest, RoundedCornerShape(10.dp))
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -280,10 +280,11 @@ private fun FieldBox(error: Boolean, content: @Composable RowScope.() -> Unit) {
 }
 
 /** How a [FormButton] is drawn. */
-internal enum class FormButtonStyle { Outline, Dark, Mint }
+internal enum class FormButtonStyle { Outline, Dark, Mint, Primary }
 
 /**
- * The design's buttons: outlined white (the usual), dark ink (Save) or mint (Generate on the dark bar).
+ * The design's buttons: outlined white (the usual), dark ink (Save), mint (Generate on the dark bar) or
+ * the accent (Save changes beside the map).
  */
 @Composable
 internal fun FormButton(
@@ -301,6 +302,7 @@ internal fun FormButton(
         FormButtonStyle.Outline -> colors.surfaceContainerLowest to colors.onSurface
         FormButtonStyle.Dark -> HeroColors.Ink to Color.White
         FormButtonStyle.Mint -> HeroColors.Mint to HeroColors.OnMint
+        FormButtonStyle.Primary -> colors.primary to colors.onPrimary
     }
     val on = enabled && !busy
     Surface(

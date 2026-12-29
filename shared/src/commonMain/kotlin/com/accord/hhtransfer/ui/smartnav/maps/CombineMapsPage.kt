@@ -59,6 +59,7 @@ import com.accord.hhtransfer.ui.smartnav.common.ZoomLevelStrip
 import com.accord.hhtransfer.ui.smartnav.common.countOf
 import com.accord.hhtransfer.ui.smartnav.map.MapViewport
 import com.accord.hhtransfer.ui.theme.HHTheme
+import com.accord.hhtransfer.ui.smartnav.common.BandSummary
 import org.jetbrains.compose.resources.stringResource
 
 /** Where combined maps are saved, as the band says it. */
