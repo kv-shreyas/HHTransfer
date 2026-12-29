@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The target devices list beside a SmartNav page -->
+    <string name="td_caption">Target devices</string>
+    <string name="td_select_all">Select all %1$d</string>
+    <string name="td_search">Search %1$d devices</string>
+    <string name="td_no_match">No device matches “%1$s”.</string>
+    <string name="td_ticked">%1$d of %2$d ticked</string>
+</resources>

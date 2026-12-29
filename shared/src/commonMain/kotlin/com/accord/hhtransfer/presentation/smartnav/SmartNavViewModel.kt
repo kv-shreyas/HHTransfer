@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.accord.hhtransfer.domain.model.CredentialProblem
 import com.accord.hhtransfer.domain.model.CredentialRules
 import com.accord.hhtransfer.domain.model.HostError
+import com.accord.hhtransfer.domain.model.LocalFile
 import com.accord.hhtransfer.domain.model.MapEntry
 import com.accord.hhtransfer.domain.model.MapType
 import com.accord.hhtransfer.domain.model.PlannedFile
@@ -19,6 +20,8 @@ import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
 import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.domain.usecase.RemoveStagedFileUseCase
+import com.accord.hhtransfer.domain.usecase.StageFilesUseCase
 import com.accord.hhtransfer.domain.usecase.ValidateCredentialsUseCase
 import com.accord.hhtransfer.presentation.common.UiText
 import com.accord.hhtransfer.presentation.common.labelRes
@@ -28,6 +31,7 @@ import com.accord.hhtransfer.presentation.common.toUiText
 import com.accord.hhtransfer.presentation.common.toUiTextOrNull
 import com.accord.hhtransfer.presentation.common.uiPlural
 import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.port.LocalPath
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.transfer.TransferItem
 import com.accord.hhtransfer.presentation.transfer.TransferScheduler
@@ -59,6 +63,7 @@ import com.accord.hhtransfer.resources.smartnav_summary_uploading
 import com.accord.hhtransfer.resources.smartnav_summary_writing
 import com.accord.hhtransfer.resources.smartnav_uploads_queued
 import com.accord.hhtransfer.resources.smartnav_uploads_queued_across
+import com.accord.hhtransfer.resources.up_removed
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -78,6 +83,8 @@ class SmartNavViewModel(
     private val transfers: TransferScheduler,
     observeConnectedPhones: ObserveConnectedPhonesUseCase,
     private val validateCredentials: ValidateCredentialsUseCase,
+    private val removeStagedFile: RemoveStagedFileUseCase,
+    private val stageFiles: StageFilesUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SmartNavUiState(workspacePath = initialWorkspace))
@@ -257,6 +264,27 @@ class SmartNavViewModel(
     }
 
     /** Copies a package file into its workspace folder, ready to push. */
+    /** Takes [file] out of its staged package; the device keeps whatever it already has. */
+    fun removePackageFile(file: LocalFile) {
+        viewModelScope.launch {
+            removeStagedFile(file.path)
+                .onSuccess { _state.update { it.copy(message = uiText(Res.string.up_removed, file.name), error = null) } }
+                .onFailure { error -> _state.update { it.copy(error = error.toUiText()) } }
+            reloadWorkspace()
+        }
+    }
+
+    /** Files dragged onto [pkg]'s row are staged in its folder, as Add does. */
+    fun stageDroppedFiles(pkg: SmartNavPackage, files: List<LocalPath>) {
+        if (files.isEmpty()) return
+        viewModelScope.launch {
+            stageFiles(files.map { it.path }, "${_state.value.workspacePath}/${pkg.folderName}")
+                .onSuccess { _state.update { it.copy(message = uiText(Res.string.smartnav_staged, files.joinToString { f -> f.name }), error = null) } }
+                .onFailure { error -> _state.update { it.copy(error = error.toUiText()) } }
+            reloadWorkspace()
+        }
+    }
+
     fun addPackageFile(pkg: SmartNavPackage) = stageInto("${_state.value.workspacePath}/${pkg.folderName}", pickFolder = false)
 
     /** Pushes every ticked package that has files staged. */

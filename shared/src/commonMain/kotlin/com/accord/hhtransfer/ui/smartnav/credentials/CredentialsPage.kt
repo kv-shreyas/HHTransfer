@@ -2,13 +2,12 @@ package com.accord.hhtransfer.ui.smartnav.credentials
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,15 +16,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -43,12 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -76,7 +68,6 @@ import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.common_clear
 import com.accord.hhtransfer.resources.count_changed_password
 import com.accord.hhtransfer.resources.count_device
 import com.accord.hhtransfer.resources.cr_all_default
@@ -96,7 +87,6 @@ import com.accord.hhtransfer.resources.cr_last_at
 import com.accord.hhtransfer.resources.cr_last_never
 import com.accord.hhtransfer.resources.cr_length
 import com.accord.hhtransfer.resources.cr_no_devices
-import com.accord.hhtransfer.resources.cr_no_match
 import com.accord.hhtransfer.resources.cr_not_checked
 import com.accord.hhtransfer.resources.cr_note_all
 import com.accord.hhtransfer.resources.cr_note_changed
@@ -107,8 +97,6 @@ import com.accord.hhtransfer.resources.cr_problem_short
 import com.accord.hhtransfer.resources.cr_reset_all
 import com.accord.hhtransfer.resources.cr_reset_one
 import com.accord.hhtransfer.resources.cr_rule
-import com.accord.hhtransfer.resources.cr_search
-import com.accord.hhtransfer.resources.cr_select_all
 import com.accord.hhtransfer.resources.cr_some_default
 import com.accord.hhtransfer.resources.cr_state_defaults
 import com.accord.hhtransfer.resources.cr_state_differs
@@ -117,7 +105,6 @@ import com.accord.hhtransfer.resources.cr_state_unknown
 import com.accord.hhtransfer.resources.cr_state_up_to_date
 import com.accord.hhtransfer.resources.cr_subtitle
 import com.accord.hhtransfer.resources.cr_summary
-import com.accord.hhtransfer.resources.cr_target_devices
 import com.accord.hhtransfer.resources.cr_tick_device
 import com.accord.hhtransfer.resources.cr_undo_edit
 import com.accord.hhtransfer.resources.cr_write_all
@@ -135,21 +122,16 @@ import com.accord.hhtransfer.ui.smartnav.common.BandSummary
 import com.accord.hhtransfer.ui.smartnav.common.FormButton
 import com.accord.hhtransfer.ui.smartnav.common.FormButtonStyle
 import com.accord.hhtransfer.ui.smartnav.common.HeroColors
-import com.accord.hhtransfer.ui.smartnav.common.ListCaption
 import com.accord.hhtransfer.ui.smartnav.common.Pill
+import com.accord.hhtransfer.ui.smartnav.common.TargetDevicesAside
 import com.accord.hhtransfer.ui.smartnav.common.TaskBanner
 import com.accord.hhtransfer.ui.smartnav.common.countOf
 import com.accord.hhtransfer.ui.smartnav.navigation.LinkText
-import com.accord.hhtransfer.ui.smartnav.navigation.SearchBox
-import com.accord.hhtransfer.ui.smartnav.navigation.TickBox
 import com.accord.hhtransfer.ui.theme.CodeTextStyle
 import com.accord.hhtransfer.ui.theme.HHTheme
 import com.accord.hhtransfer.ui.theme.Tone
 import com.accord.hhtransfer.ui.theme.brandHeadingFont
 import org.jetbrains.compose.resources.stringResource
-
-/** From this many devices, the list gets a search box. */
-private const val SEARCH_FROM = 6
 
 /** The symbols SmartNav allows, spaced out to read: "! @ # $ % ^ * _". */
 private val SYMBOLS_SHOWN = CredentialRules.SYMBOLS.toList().joinToString(" ")
@@ -410,6 +392,7 @@ private fun PasswordField(name: String, value: String, invalid: Boolean, onChang
 
 // ---- Devices
 
+/** The devices to write to, each with when it was last written and what it holds now, and the write buttons. */
 @Composable
 private fun DevicesColumn(
     state: SmartNavUiState,
@@ -419,49 +402,27 @@ private fun DevicesColumn(
     formatter: DisplayFormatter,
     modifier: Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
-    var query by remember { mutableStateOf("") }
     val all = state.devices
-    val shown = all.filter { query.isBlank() || it.label.contains(query.trim(), ignoreCase = true) }
-    val allTicked = all.isNotEmpty() && all.all { it.id in state.targetDeviceIds }
-    Column(modifier.background(colors.surfaceContainerLowest)) {
-        Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            ListCaption(stringResource(Res.string.cr_target_devices), Modifier.weight(1f))
-            if (all.isNotEmpty()) {
-                LinkText(stringResource(Res.string.cr_check_again), enabled = all.none { devices.devices[it.id] == DeviceCredentialsState.Checking }) {
-                    all.forEach { deviceCredentials.check(it.id) }
-                }
-                if (allTicked) LinkText(stringResource(Res.string.common_clear), onClick = viewModel::clearTargets)
-                else LinkText(stringResource(Res.string.cr_select_all, all.size), onClick = viewModel::selectAllTargets)
+    TargetDevicesAside(
+        devices = all,
+        ticked = state.targetDeviceIds,
+        onToggle = viewModel::toggleTarget,
+        onSelectAll = viewModel::selectAllTargets,
+        onClear = viewModel::clearTargets,
+        emptyText = stringResource(Res.string.cr_no_devices),
+        modifier = modifier,
+        headerActions = {
+            LinkText(stringResource(Res.string.cr_check_again), enabled = all.none { devices.devices[it.id] == DeviceCredentialsState.Checking }) {
+                all.forEach { deviceCredentials.check(it.id) }
             }
-        }
-        if (all.size >= SEARCH_FROM) {
-            Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)) { SearchBox(query, stringResource(Res.string.cr_search, all.size)) { query = it } }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                all.isEmpty() -> EmptyNote(stringResource(Res.string.cr_no_devices))
-                shown.isEmpty() -> EmptyNote(stringResource(Res.string.cr_no_match, query.trim()))
-            }
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                items(shown, key = { it.id }) { device ->
-                    DeviceRow(device, device.id in state.targetDeviceIds, devices.devices[device.id], state, formatter) { viewModel.toggleTarget(device.id) }
-                }
-            }
-        }
-        WriteFooter(state, viewModel)
-    }
+        },
+        footer = { WriteFooter(state, viewModel) },
+    ) { device -> DeviceDetails(device, devices.devices[device.id], state, formatter) }
 }
 
+/** After a device's tick: its name, when it was last written, and what it holds now. */
 @Composable
-private fun EmptyNote(text: String) {
-    Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 22.dp, vertical = 16.dp))
-}
-
-/** A device to write to: its tick, its name, when it was last written, and what it holds now. */
-@Composable
-private fun DeviceRow(device: UsbDevice, ticked: Boolean, read: DeviceCredentialsState?, state: SmartNavUiState, formatter: DisplayFormatter, onToggle: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
+private fun RowScope.DeviceDetails(device: UsbDevice, read: DeviceCredentialsState?, state: SmartNavUiState, formatter: DisplayFormatter) {
     val writtenAt = state.credentialWrites[device.id]
     val detail = when {
         read == DeviceCredentialsState.Checking -> stringResource(Res.string.cr_checking)
@@ -470,28 +431,20 @@ private fun DeviceRow(device: UsbDevice, ticked: Boolean, read: DeviceCredential
         read is DeviceCredentialsState.Read -> stringResource(Res.string.cr_last_never)
         else -> stringResource(Res.string.cr_not_checked)
     }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Checkbox, onClick = onToggle).padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TickBox(ticked)
-        Icon(Icons.Outlined.PhoneAndroid, contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(18.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(device.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(detail, fontSize = 12.sp, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(device.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+    if (read is DeviceCredentialsState.Read) {
+        val comparison = read.credentials.compareWith(state.writtenCredentials)
+        when (comparison.status) {
+            CredentialsOnDevice.NotSet -> Pill(stringResource(Res.string.cr_state_not_set, comparison.count), HHTheme.colors.danger, dot = true)
+            CredentialsOnDevice.Defaults -> Pill(stringResource(Res.string.cr_state_defaults), HHTheme.colors.warning, dot = true)
+            CredentialsOnDevice.UpToDate -> Pill(stringResource(Res.string.cr_state_up_to_date), HHTheme.colors.success, dot = true)
+            CredentialsOnDevice.Differs -> Pill(stringResource(Res.string.cr_state_differs, comparison.count), Tone(HeroColors.Ink, Color.White), dot = true)
         }
-        if (read is DeviceCredentialsState.Read) {
-            val comparison = read.credentials.compareWith(state.writtenCredentials)
-            when (comparison.status) {
-                CredentialsOnDevice.NotSet -> Pill(stringResource(Res.string.cr_state_not_set, comparison.count), HHTheme.colors.danger, dot = true)
-                CredentialsOnDevice.Defaults -> Pill(stringResource(Res.string.cr_state_defaults), HHTheme.colors.warning, dot = true)
-                CredentialsOnDevice.UpToDate -> Pill(stringResource(Res.string.cr_state_up_to_date), HHTheme.colors.success, dot = true)
-                CredentialsOnDevice.Differs -> Pill(stringResource(Res.string.cr_state_differs, comparison.count), Tone(HeroColors.Ink, Color.White), dot = true)
-            }
-        } else {
-            Pill(stringResource(Res.string.cr_state_unknown), HHTheme.colors.neutral, dot = true)
-        }
+    } else {
+        Pill(stringResource(Res.string.cr_state_unknown), HHTheme.colors.neutral, dot = true)
     }
 }
 
@@ -502,7 +455,6 @@ private fun DeviceRow(device: UsbDevice, ticked: Boolean, read: DeviceCredential
 @Composable
 private fun WriteFooter(state: SmartNavUiState, viewModel: SmartNavViewModel) {
     val colors = MaterialTheme.colorScheme
-    val line = colors.outlineVariant
     val total = SmartNavCredential.entries.size
     val targets = state.targets.size
     val changed = state.unwrittenCredentials
@@ -512,12 +464,7 @@ private fun WriteFooter(state: SmartNavUiState, viewModel: SmartNavViewModel) {
     val changedValid = changed.none { it in state.credentialProblems }
     val allValid = state.credentialProblems.isEmpty()
     val blocked = if (changed.isNotEmpty()) !changedValid else !allValid
-    Column(
-        Modifier.fillMaxWidth().background(colors.surfaceContainerLow)
-            .drawBehind { drawLine(line, Offset(0f, 0.5f), Offset(size.width, 0.5f), 1.dp.toPx()) }
-            .padding(horizontal = 22.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 when {

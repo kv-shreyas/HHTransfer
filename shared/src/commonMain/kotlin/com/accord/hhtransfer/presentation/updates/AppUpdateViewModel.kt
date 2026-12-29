@@ -17,6 +17,7 @@ import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOsOnTheGoUseCase
 import com.accord.hhtransfer.presentation.common.toUiText
 import com.accord.hhtransfer.presentation.common.uiText
+import com.accord.hhtransfer.presentation.port.LocalPath
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.transfer.TransferScheduler
 import com.accord.hhtransfer.resources.Res
@@ -117,34 +118,58 @@ class AppUpdateViewModel(
         if (kind == UpdateKind.Os) return chooseOsFolder()
         viewModelScope.launch {
             val picked = picker.pickFile(getString(Res.string.update_choose_file, getString(kind.fileLabel)), setOf(kind.extension)) ?: return@launch
-            if (!kind.accepts(picked.name)) {
-                logger.w(TAG, "$kind file ${picked.path} refused: not a .${kind.extension} file")
-                _state.update { it.copy(pickErrors = it.pickErrors + (kind to uiText(Res.string.update_wrong_file_type, picked.name, kind.extension, uiText(kind.fileLabel)))) }
-                return@launch
-            }
-            logger.i(TAG, "$kind file chosen from this computer: ${picked.path} (${picked.sizeBytes} bytes)")
-            val file = LocalFile(relativeDirectory = "", name = picked.name, path = picked.path, sizeBytes = picked.sizeBytes)
-            _state.update { it.copy(chosenFiles = it.chosenFiles + (kind to file), pickErrors = it.pickErrors - kind) }
+            useFile(kind, picked)
         }
+    }
+
+    /**
+     * Files dragged onto [kind]'s file box take the place of the staged one, checked as a picked file is.
+     * For the OS: the update's folder, or its two files (their folder is used).
+     */
+    fun useDroppedFiles(kind: UpdateKind, dropped: List<LocalPath>) {
+        if (_state.value.isBusy || dropped.isEmpty()) return
+        if (kind == UpdateKind.Os) {
+            val payload = dropped.firstOrNull { it.name == OsUpdateTarget.PAYLOAD }
+            val folder = payload?.let { LocalPath(it.path.dropLast(it.name.length + 1), "") } ?: dropped.first()
+            val named = if (folder.name.isEmpty()) folder.copy(name = folder.path.substringAfterLast('/').substringAfterLast('\\')) else folder
+            viewModelScope.launch { useOsFolder(named) }
+            return
+        }
+        useFile(kind, dropped.firstOrNull { kind.accepts(it.name) } ?: dropped.first())
+    }
+
+    private fun useFile(kind: UpdateKind, picked: LocalPath) {
+        if (!kind.accepts(picked.name)) {
+            logger.w(TAG, "$kind file ${picked.path} refused: not a .${kind.extension} file")
+            _state.update { it.copy(pickErrors = it.pickErrors + (kind to uiText(Res.string.update_wrong_file_type, picked.name, kind.extension, uiText(kind.fileLabel)))) }
+            return
+        }
+        logger.i(TAG, "$kind file chosen from this computer: ${picked.path} (${picked.sizeBytes} bytes)")
+        val file = LocalFile(relativeDirectory = "", name = picked.name, path = picked.path, sizeBytes = picked.sizeBytes)
+        _state.update { it.copy(chosenFiles = it.chosenFiles + (kind to file), pickErrors = it.pickErrors - kind) }
     }
 
     /** An OS update is two files, so a folder holding payload.bin and payload_properties.txt is chosen. */
     private fun chooseOsFolder() {
         viewModelScope.launch {
             val picked = picker.pickDirectory() ?: return@launch
-            val files = workspace?.readFolder(picked.path)?.getOrNull()?.files?.filter { it.relativeDirectory.isEmpty() }.orEmpty()
-            val payload = files.firstOrNull { it.name == OsUpdateTarget.PAYLOAD }
-            val missing = listOfNotNull(
-                OsUpdateTarget.PAYLOAD.takeIf { payload == null },
-                OsUpdateTarget.PROPERTIES.takeIf { files.none { it.name == OsUpdateTarget.PROPERTIES } },
-            )
-            if (payload == null || missing.isNotEmpty()) {
-                _state.update { it.copy(pickErrors = it.pickErrors + (UpdateKind.Os to uiText(Res.string.update_os_folder_missing, picked.name, missing.joinToString(" + ")))) }
-                return@launch
-            }
-            logger.i(TAG, "OS update chosen from this computer: ${picked.path} (payload ${payload.sizeBytes} bytes)")
-            _state.update { it.copy(chosenFiles = it.chosenFiles + (UpdateKind.Os to payload), pickErrors = it.pickErrors - UpdateKind.Os) }
+            useOsFolder(picked)
         }
+    }
+
+    private suspend fun useOsFolder(picked: LocalPath) {
+        val files = workspace?.readFolder(picked.path)?.getOrNull()?.files?.filter { it.relativeDirectory.isEmpty() }.orEmpty()
+        val payload = files.firstOrNull { it.name == OsUpdateTarget.PAYLOAD }
+        val missing = listOfNotNull(
+            OsUpdateTarget.PAYLOAD.takeIf { payload == null },
+            OsUpdateTarget.PROPERTIES.takeIf { files.none { it.name == OsUpdateTarget.PROPERTIES } },
+        )
+        if (payload == null || missing.isNotEmpty()) {
+            _state.update { it.copy(pickErrors = it.pickErrors + (UpdateKind.Os to uiText(Res.string.update_os_folder_missing, picked.name, missing.joinToString(" + ")))) }
+            return
+        }
+        logger.i(TAG, "OS update chosen from this computer: ${picked.path} (payload ${payload.sizeBytes} bytes)")
+        _state.update { it.copy(chosenFiles = it.chosenFiles + (UpdateKind.Os to payload), pickErrors = it.pickErrors - UpdateKind.Os) }
     }
 
     /** Goes back to the staged file for [kind]. */

@@ -2,6 +2,7 @@ package com.accord.hhtransfer
 
 import com.accord.hhtransfer.domain.model.ConnectionState
 import com.accord.hhtransfer.domain.model.CredentialProblem
+import com.accord.hhtransfer.domain.model.FileEntry
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.LocalFile
 import com.accord.hhtransfer.domain.model.LocalFolder
@@ -19,11 +20,14 @@ import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.model.WorkspaceFile
 import com.accord.hhtransfer.domain.model.groupMapEntries
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
+import com.accord.hhtransfer.domain.repository.LocalFileRepository
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
 import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.domain.usecase.RemoveStagedFileUseCase
+import com.accord.hhtransfer.domain.usecase.StageFilesUseCase
 import com.accord.hhtransfer.domain.usecase.ValidateCredentialsUseCase
 import com.accord.hhtransfer.presentation.common.UiText
 import com.accord.hhtransfer.presentation.common.asUiText
@@ -151,6 +155,15 @@ private val smartNavMaps = LocalFolder(
 private val smartNavMapsKeys = listOf("vector/India_latest", "vector/symbols", "raster/Delhi", "raster/SOUTH_AF_raster")
 private val updateFolder = LocalFolder("updateApp", "/ws/updateApp", listOf(LocalFile("", "app.apk", "/ws/updateApp/app.apk")))
 
+/** Records what was deleted from the staging workspace. */
+private object NoLocalFiles : LocalFileRepository {
+    val deleted = mutableListOf<String>()
+    override suspend fun list(directory: String): Result<List<FileEntry>> = Result.success(emptyList())
+    override suspend fun createFolder(path: String) = Result.success(Unit)
+    override suspend fun rename(path: String, newName: String) = Result.success(Unit)
+    override suspend fun delete(path: String): Result<Unit> { deleted += path; return Result.success(Unit) }
+}
+
 /** A phone that already has password.txt. */
 private val hasPassword = mapOf("$ROOT/password" to listOf(remote("$ROOT/password", "password.txt")))
 
@@ -167,6 +180,7 @@ class SmartNavTest {
     ) = SmartNavViewModel(
         "/ws", workspace, FindRemoteConflictsUseCase(devices), CalculateRemoteStorageUseCase(devices),
         FolderPicker(), scheduler, ObserveConnectedPhonesUseCase(connections), ValidateCredentialsUseCase(),
+        RemoveStagedFileUseCase(NoLocalFiles), StageFilesUseCase(workspace),
     )
 
     @Test
@@ -366,6 +380,24 @@ class SmartNavTest {
         // The others can still be written on their own.
         vm.uploadCredentials(listOf(SmartNavCredential.Password))
         assertEquals(1, scheduler.on("a").size)
+    }
+
+    @Test
+    fun droppedFilesAreStagedInThePackageFolder() = runTest {
+        val workspace = FakeWorkspace()
+        val vm = viewModel(FakeDevices(emptyMap()), workspace, RecordingScheduler())
+        vm.stageDroppedFiles(SmartNavPackage.Firmware, listOf(LocalPath("/home/me/fw.bin", "fw.bin"), LocalPath("/home/me/notes.txt", "notes.txt")))
+        assertEquals(listOf("/home/me/fw.bin" to "/ws/firmwareUpgrade", "/home/me/notes.txt" to "/ws/firmwareUpgrade"), workspace.copies)
+    }
+
+    @Test
+    fun removingAStagedFileDeletesOnlyTheStagingCopy() = runTest {
+        val scheduler = RecordingScheduler()
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(listOf(updateFolder)), scheduler)
+        val file = updateFolder.files.single()
+        vm.removePackageFile(file)
+        assertTrue(file.path in NoLocalFiles.deleted)
+        assertTrue(scheduler.requests.isEmpty(), "nothing is sent to or deleted from the device")
     }
 
     @Test

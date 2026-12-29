@@ -70,6 +70,7 @@ import com.accord.hhtransfer.ui.smartnav.navigation.color
 import com.accord.hhtransfer.ui.smartnav.overview.OverviewPage
 import com.accord.hhtransfer.ui.smartnav.tools.ToolsPage
 import com.accord.hhtransfer.ui.smartnav.updates.UpdatesPage
+import com.accord.hhtransfer.ui.smartnav.updates.UpdatesSummary
 import com.accord.hhtransfer.ui.tracks.TracksPage
 import org.jetbrains.compose.resources.stringResource
 
@@ -231,6 +232,16 @@ fun SmartNavScreen(
             }
             return@Column
         }
+        // App & firmware: Update on the Go and Push packages, with the devices beside them, under the dark band.
+        if (page == SmartNavPage.Updates) {
+            SmartNavBand(
+                stringResource(page.title), state, viewModel,
+                onOpenOverview = { goUp(SmartNavPage.Overview) },
+                onOpenSettings = onOpenSettings,
+            ) { UpdatesSummary(state) }
+            UpdatesPage(state, viewModel, appUpdates, deviceInfo, formatter, onOpenTransfers, Modifier.weight(1f))
+            return@Column
+        }
         // Credentials: the passwords and the devices to write them to, side by side under the dark band.
         if (page == SmartNavPage.Credentials) {
             SmartNavBand(
@@ -269,9 +280,8 @@ fun SmartNavScreen(
                 val backLabel = stringResource(page.parent?.takeIf { it != SmartNavPage.Overview }?.title ?: SmartNavPage.Overview.title)
                 CompositionLocalProvider(LocalBackLabel provides backLabel) {
                 when (page) {
-                    SmartNavPage.Overview, SmartNavPage.Maps, SmartNavPage.MapCombine, SmartNavPage.MapGeneration, SmartNavPage.Waypoints, SmartNavPage.Routes, SmartNavPage.Tracks, SmartNavPage.DeviceManagement, SmartNavPage.Credentials -> Unit
+                    SmartNavPage.Overview, SmartNavPage.Maps, SmartNavPage.MapCombine, SmartNavPage.MapGeneration, SmartNavPage.Waypoints, SmartNavPage.Routes, SmartNavPage.Tracks, SmartNavPage.DeviceManagement, SmartNavPage.Credentials, SmartNavPage.Updates -> Unit
                     SmartNavPage.Clone -> ClonePage(state, viewModel, back, onOpenTransfers, onOpenSettings)
-                    SmartNavPage.Updates -> UpdatesPage(state, viewModel, appUpdates, formatter, back)
                     SmartNavPage.Tools -> ToolsPage(state, storageState, viewModel, formatter, back)
                 }
                 }

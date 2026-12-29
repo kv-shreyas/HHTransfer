@@ -85,10 +85,12 @@ import com.accord.hhtransfer.domain.usecase.PullNavigationDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.PushNavigationDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.PushSelectedNavigationUseCase
 import com.accord.hhtransfer.domain.usecase.ReadDeviceCredentialsUseCase
+import com.accord.hhtransfer.domain.usecase.RemoveStagedFileUseCase
 import com.accord.hhtransfer.domain.usecase.RenameRemoteFileUseCase
 import com.accord.hhtransfer.domain.usecase.SaveDeviceDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.SendDeviceIdUseCase
 import com.accord.hhtransfer.domain.usecase.SignInUseCase
+import com.accord.hhtransfer.domain.usecase.StageFilesUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateFirmwareOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateHHTransferOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
@@ -273,6 +275,8 @@ private val useCaseModule = module {
     factoryOf(::PushSelectedNavigationUseCase)
     factory { LoadDeviceNavigationUseCase(fetch = get(), database = get(), cacheRoot = WAYPOINT_COMPARE_CACHE) }
     factory { ValidateCredentialsUseCase() }
+    factory { RemoveStagedFileUseCase(files = get()) }
+    factory { StageFilesUseCase(workspace = get()) }
     factory {
         ReadDeviceCredentialsUseCase(remote = get(), transfers = get(), texts = get(), localFiles = get(), cacheRoot = CREDENTIALS_CHECK_CACHE)
     }
@@ -339,7 +343,7 @@ private val viewModelModule = module {
     single { DeviceCredentialsViewModel(read = get(), observeConnectedPhones = get()) }
     single {
         val workspace = get<SettingsRepository>().load().workspacePath ?: DEFAULT_SMARTNAV_WORKSPACE
-        SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get(), get())
+        SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get(), get(), get(), get())
     }
     // Remembers the workspace SmartNav last used, so the next run opens it again.
     single {

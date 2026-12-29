@@ -311,6 +311,21 @@ class AppUpdateTest {
     }
 
     @Test
+    fun aDroppedFileIsCheckedAsAPickedOneIs() = runTest {
+        val vm = viewModel(FakePhones(), UpdateFilePicker(null))
+
+        vm.useDroppedFiles(UpdateKind.Firmware, listOf(LocalPath("/home/me/notes.txt", "notes.txt")))
+        assertNull(vm.state.value.chosenFiles[UpdateKind.Firmware])
+        assertTrue(UpdateKind.Firmware in vm.state.value.pickErrors)
+
+        // Of several dropped, the one of the right type is taken.
+        vm.useDroppedFiles(UpdateKind.Firmware, listOf(LocalPath("/home/me/notes.txt", "notes.txt"), LocalPath("/home/me/rx_2.1.bin", "rx_2.1.bin", 2048)))
+        assertEquals("/home/me/rx_2.1.bin", vm.state.value.chosenFiles[UpdateKind.Firmware]?.path)
+        assertEquals(2048, vm.state.value.chosenFiles[UpdateKind.Firmware]?.sizeBytes)
+        assertNull(vm.state.value.pickErrors[UpdateKind.Firmware])
+    }
+
+    @Test
     fun anUpdateWithTheWrongFileTypeIsNeverAskedFor() = runTest {
         val vm = viewModel(FakePhones())
         vm.askFirmwareUpdate(listOf(phone("a")), "/home/me/app.apk")

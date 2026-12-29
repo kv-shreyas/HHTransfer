@@ -4,7 +4,7 @@
     <string name="smartnav_page_clone">Clone to device</string>
     <string name="smartnav_page_maps">Maps</string>
     <string name="smartnav_page_credentials">Credentials</string>
-    <string name="smartnav_page_updates">App &amp; firmware updates</string>
+    <string name="smartnav_page_updates">App &amp; firmware</string>
     <string name="smartnav_page_tools">Tools</string>
     <string name="smartnav_page_map_preview">Map preview</string>
     <string name="smartnav_page_map_generation">Map generation</string>
@@ -82,17 +82,8 @@
     <string name="clone_files">Files</string>
     <string name="clone_sd_card">SD card</string>
     <string name="clone_smartnav_root">SmartNav root</string>
-    <string name="updates_install_on_the_go">Install on the Go</string>
     <string name="updates_push_packages">Push packages</string>
-    <string name="updates_package">Package</string>
-    <string name="updates_folder_on_phone">Folder on the phone</string>
-    <string name="updates_staged">Staged</string>
-    <string name="updates_selection_summary">%1$s selected · %2$s</string>
     <string name="updates_tick_target">Tick a target phone on the overview first.</string>
-    <string name="updates_push_to_phones">Push to %1$s</string>
-    <string name="updates_ready_to_push">Ready to push</string>
-    <string name="updates_nothing_staged">Nothing staged</string>
-    <string name="updates_add_file">Add file…</string>
     <string name="credentials_device_passwords">Device passwords</string>
     <string name="credentials_hide">Hide %1$s</string>
     <string name="credentials_show">Show %1$s</string>
