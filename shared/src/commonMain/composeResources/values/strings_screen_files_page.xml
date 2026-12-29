@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Files page: devices aside -->
+    <string name="fs_summary_connected">%1$s connected</string>
+    <string name="fs_devices">Devices</string>
+    <string name="fs_search_devices">Search %1$d devices</string>
+    <string name="fs_encrypted">Encrypted</string>
+    <string name="fs_waiting">Waiting</string>
+    <string name="fs_connecting">Connecting…</string>
+    <string name="fs_not_connected">Not connected</string>
+    <string name="fs_failed">Couldn’t connect</string>
+    <string name="fs_unlock_hint">Unlock each device and open the client app to connect.</string>
+    <string name="fs_no_device_match">No device matches “%1$s”.</string>
+
+    <!-- Files page: browser -->
+    <string name="fs_back">Back</string>
+    <string name="fs_forward">Forward</string>
+    <string name="fs_search_folder">Search %1$s</string>
+    <string name="fs_browsing_all">Browsing all of %1$s’s storage.</string>
+    <string name="fs_list_view">List view</string>
+    <string name="fs_grid_view">Grid view</string>
+    <string name="fs_col_type">Type</string>
+    <string name="fs_download">Download</string>
+    <string name="fs_open">Open</string>
+    <string name="fs_items">%1$s · %2$s · %3$s</string>
+    <string name="fs_selected">%1$d selected · %2$s</string>
+    <string name="fs_footer_hint">Double-click a folder to open it · drop files here to send</string>
+    <string name="fs_drop_to">Drop to send to %1$s</string>
+    <string name="fs_queued">%1$s queued to send. Transfers shows how it goes.</string>
+    <string name="fs_no_match">Nothing in this folder matches “%1$s”.</string>
+    <string name="fs_choose_device">Choose a device</string>
+    <string name="fs_choose_device_hint">Pick a device on the left to browse its files.</string>
+    <string name="fs_connect_to_browse">%1$s isn’t connected</string>
+    <string name="fs_connect_to_browse_hint">Connect it to browse its files. Unlock it and open the client app first.</string>
+    <!-- What kind of file each is, in the Type column; %2$s is the extension, as JPG. -->
+    <string name="fk_image">Image</string>
+    <string name="fk_video">Video</string>
+    <string name="fk_audio">Audio</string>
+    <string name="fk_pdf">PDF</string>
+    <string name="fk_document">Document</string>
+    <string name="fk_spreadsheet">Spreadsheet</string>
+    <string name="fk_presentation">Presentation</string>
+    <string name="fk_text">Text</string>
+    <string name="fk_archive">Archive</string>
+    <string name="fk_apk">Android app</string>
+    <string name="fk_map">Map data</string>
+    <string name="fk_database">Database</string>
+    <string name="fk_typed">%1$s · %2$s</string>
+    <string name="fk_other">%1$s file</string>
+    <!-- Looking at a photo on its own. -->
+    <string name="fs_preview">Preview</string>
+    <string name="fs_preview_unavailable">This picture can’t be shown here. Download it to open it on this computer.</string>
+    <string name="fs_viewer_position">%1$d of %2$d</string>
+    <string name="fs_previous">Previous</string>
+    <string name="fs_next">Next</string>
+    <string name="fs_close">Close</string>
+</resources>

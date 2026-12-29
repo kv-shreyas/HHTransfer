@@ -10,15 +10,12 @@ import com.accord.hhtransfer.data.map.FileMapThemeRepository
 import com.accord.hhtransfer.data.map.FileOfflineMapRepository
 import com.accord.hhtransfer.data.map.MbTilesCombiner
 import com.accord.hhtransfer.data.navigation.SqliteNavigationDataRepository
+import com.accord.hhtransfer.data.repository.CachedRemotePreviewRepository
 import com.accord.hhtransfer.data.repository.DeviceLinks
 import com.accord.hhtransfer.data.repository.FileLocalFileRepository
 import com.accord.hhtransfer.data.repository.FileLocalWorkspaceRepository
 import com.accord.hhtransfer.data.repository.FileTextFileRepository
 import com.accord.hhtransfer.data.repository.PreferencesSettingsRepository
-import com.accord.hhtransfer.presentation.tools.ToolsViewModel
-import com.accord.hhtransfer.domain.usecase.SetToolPinnedUseCase
-import com.accord.hhtransfer.domain.usecase.LoadPinnedToolsUseCase
-import com.accord.hhtransfer.domain.repository.ToolPreferencesRepository
 import com.accord.hhtransfer.data.repository.PreferencesToolPreferencesRepository
 import com.accord.hhtransfer.data.repository.SdkAppInstallRepository
 import com.accord.hhtransfer.data.repository.SdkConnectionRepository
@@ -60,9 +57,11 @@ import com.accord.hhtransfer.domain.repository.OsUpdateRepository
 import com.accord.hhtransfer.domain.repository.PasswordVerifier
 import com.accord.hhtransfer.domain.repository.PasswordWriter
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
+import com.accord.hhtransfer.domain.repository.RemotePreviewRepository
 import com.accord.hhtransfer.domain.repository.SettingsRepository
 import com.accord.hhtransfer.domain.repository.SmartNavExtrasRepository
 import com.accord.hhtransfer.domain.repository.TextFileRepository
+import com.accord.hhtransfer.domain.repository.ToolPreferencesRepository
 import com.accord.hhtransfer.domain.repository.TrackFileRemover
 import com.accord.hhtransfer.domain.repository.TrackRepository
 import com.accord.hhtransfer.domain.usecase.CalculateDeviceStorageUseCase
@@ -82,12 +81,15 @@ import com.accord.hhtransfer.domain.usecase.ListDeviceTracksUseCase
 import com.accord.hhtransfer.domain.usecase.ListRemoteFilesUseCase
 import com.accord.hhtransfer.domain.usecase.ListWorkspaceTracksUseCase
 import com.accord.hhtransfer.domain.usecase.LoadDeviceNavigationUseCase
+import com.accord.hhtransfer.domain.usecase.LoadFilePreviewUseCase
+import com.accord.hhtransfer.domain.usecase.LoadPinnedToolsUseCase
 import com.accord.hhtransfer.domain.usecase.LoadTrackUseCase
 import com.accord.hhtransfer.domain.usecase.ObserveConnectedDevicesUseCase
 import com.accord.hhtransfer.domain.usecase.ObserveUsbDevicesUseCase
 import com.accord.hhtransfer.domain.usecase.PasswordTargetsUseCase
 import com.accord.hhtransfer.domain.usecase.PlanTrackFetchUseCase
 import com.accord.hhtransfer.domain.usecase.PullNavigationDatabaseUseCase
+import com.accord.hhtransfer.domain.usecase.PushHHTransferPackageUseCase
 import com.accord.hhtransfer.domain.usecase.PushNavigationDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.PushSelectedNavigationUseCase
 import com.accord.hhtransfer.domain.usecase.ReadDeviceCredentialsUseCase
@@ -95,10 +97,10 @@ import com.accord.hhtransfer.domain.usecase.RemoveStagedFileUseCase
 import com.accord.hhtransfer.domain.usecase.RenameRemoteFileUseCase
 import com.accord.hhtransfer.domain.usecase.SaveDeviceDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.SendDeviceIdUseCase
+import com.accord.hhtransfer.domain.usecase.SetToolPinnedUseCase
 import com.accord.hhtransfer.domain.usecase.SignInUseCase
 import com.accord.hhtransfer.domain.usecase.StageFilesUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateFirmwareOnTheGoUseCase
-import com.accord.hhtransfer.domain.usecase.PushHHTransferPackageUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateHHTransferOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOsOnTheGoUseCase
@@ -123,6 +125,7 @@ import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceInfoViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceStorageViewModel
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
+import com.accord.hhtransfer.presentation.files.FilePreviewsViewModel
 import com.accord.hhtransfer.presentation.maps.CombineViewModel
 import com.accord.hhtransfer.presentation.maps.MapGenerationViewModel
 import com.accord.hhtransfer.presentation.maps.MapInfoViewModel
@@ -137,6 +140,7 @@ import com.accord.hhtransfer.presentation.settings.AppInfo
 import com.accord.hhtransfer.presentation.settings.SettingsViewModel
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.tools.FlashStationViewModel
+import com.accord.hhtransfer.presentation.tools.ToolsViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
@@ -175,6 +179,9 @@ internal val MAP_COMBINE = named("mapCombine")
 
 // What Device management fetches from devices. Temporary storage of its own, outside the workspace, so
 // nothing fetched becomes This Computer's data unless saved there on purpose; it is emptied at start.
+/** Pictures of devices' photos, made for the Files page. */
+private val FILE_PREVIEW_CACHE = File(System.getProperty("java.io.tmpdir"), "hhtransfer-${System.getProperty("user.name")}/file-previews").path
+
 private val DEVICE_DATA_CACHE = File(System.getProperty("java.io.tmpdir"), "hhtransfer-${System.getProperty("user.name")}/device-data").path
 
 // Where the Waypoints page reads devices' databases to show and compare them: apart from Device
@@ -214,6 +221,7 @@ private val repositoryModule = module {
     // One per app: every repository below shares it, so each device's link carries one operation at a time.
     single { DeviceLinks(get<SdkConnectionRepository>()::client, get<AppLogger>()) }
     single<RemoteFileRepository> { SdkRemoteFileRepository(get<DeviceLinks>()) }
+    single<RemotePreviewRepository> { CachedRemotePreviewRepository(get<DeviceLinks>(), File(FILE_PREVIEW_CACHE)) }
     single<FileTransferRepository> { SdkFileTransferRepository(get<SdkConnectionRepository>()::client, get<DeviceLinks>()) }
     single<DeviceCommandRepository> { SdkDeviceCommandRepository(get<SdkConnectionRepository>()::client, get<DeviceLinks>()) }
     singleOf(::FileLocalWorkspaceRepository) { bindAs<LocalWorkspaceRepository>() }
@@ -267,6 +275,7 @@ private val useCaseModule = module {
     factoryOf(::ListRemoteFilesUseCase)
     factoryOf(::CreateRemoteFolderUseCase)
     factoryOf(::RenameRemoteFileUseCase)
+    factoryOf(::LoadFilePreviewUseCase)
     factoryOf(::SendDeviceIdUseCase)
     factoryOf(::FindRemoteConflictsUseCase)
     factoryOf(::CalculateRemoteStorageUseCase)
@@ -312,6 +321,7 @@ private val viewModelModule = module {
     singleOf(::ConnectionViewModel)
     singleOf(::FlashStationViewModel)
     single { FileBrowserViewModel(DEFAULT_REMOTE_PATH, get(), get(), get(), get()) }
+    single { FilePreviewsViewModel(get()) }
     single {
         val connections = get<ConnectionRepository>()
         TransferViewModel(get(), get(), { System.currentTimeMillis() }) { id -> connections.devices.value.firstOrNull { it.id == id }?.label ?: id }

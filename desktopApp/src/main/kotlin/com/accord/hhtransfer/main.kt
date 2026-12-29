@@ -6,12 +6,12 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import com.accord.hhtransfer.di.HostSessions
-import com.accord.hhtransfer.di.appModules
 import com.accord.hhtransfer.di.DEFAULT_SMARTNAV_WORKSPACE
 import com.accord.hhtransfer.di.DEFAULT_WORK_DIRECTORY
+import com.accord.hhtransfer.di.HostSessions
 import com.accord.hhtransfer.di.MAP_COMBINE
 import com.accord.hhtransfer.di.MAP_GENERATION
+import com.accord.hhtransfer.di.appModules
 import com.accord.hhtransfer.platform.FileAppLogger
 import com.accord.hhtransfer.platform.WorkDirectorySetup
 import com.accord.hhtransfer.ui.App
@@ -46,6 +46,7 @@ fun main() {
             App(
                 connectionViewModel = koin.get(),
                 fileBrowserViewModel = koin.get(),
+                filePreviewsViewModel = koin.get(),
                 transferViewModel = koin.get(),
                 commandViewModel = koin.get(),
                 smartNavViewModel = koin.get(),

@@ -1,48 +1,49 @@
 package com.accord.hhtransfer.domain.repository
 
 import com.accord.hhtransfer.domain.model.AppSettings
-import com.accord.hhtransfer.domain.model.Tool
-import com.accord.hhtransfer.domain.model.DeviceInfo
-import com.accord.hhtransfer.domain.model.FileEntry
-import com.accord.hhtransfer.domain.model.GenerationEvent
-import com.accord.hhtransfer.domain.model.MapTool
-import com.accord.hhtransfer.domain.model.RasterMapRequest
-import com.accord.hhtransfer.domain.model.ToolStatus
-import com.accord.hhtransfer.domain.model.VectorMapRequest
-import com.accord.hhtransfer.domain.model.GeoBounds
-import com.accord.hhtransfer.domain.model.FirmwareOutcome
-import com.accord.hhtransfer.domain.model.IgrsZone
-import com.accord.hhtransfer.domain.model.ProjectionZone
-import com.accord.hhtransfer.domain.model.SmartNavExtras
-import com.accord.hhtransfer.domain.model.FirmwareProgress
-import com.accord.hhtransfer.domain.model.InstallOutcome
-import com.accord.hhtransfer.domain.model.InstalledApp
-import com.accord.hhtransfer.domain.model.LocalFolder
-import com.accord.hhtransfer.domain.model.MergeSummary
-import com.accord.hhtransfer.domain.model.OsUpdateCheck
-import com.accord.hhtransfer.domain.model.OsUpdateOutcome
-import com.accord.hhtransfer.domain.model.OsUpdateProgress
-import com.accord.hhtransfer.domain.model.NavRoute
-import com.accord.hhtransfer.domain.model.NavigationData
-import com.accord.hhtransfer.domain.model.RouteStop
-import com.accord.hhtransfer.domain.model.OfflineMap
-import com.accord.hhtransfer.domain.model.OfflineMapFile
-import com.accord.hhtransfer.domain.model.OfflineMapInfo
 import com.accord.hhtransfer.domain.model.CombineEstimate
 import com.accord.hhtransfer.domain.model.CombineLayer
 import com.accord.hhtransfer.domain.model.CombineProgress
+import com.accord.hhtransfer.domain.model.DeviceInfo
+import com.accord.hhtransfer.domain.model.FileEntry
+import com.accord.hhtransfer.domain.model.FirmwareOutcome
+import com.accord.hhtransfer.domain.model.FirmwareProgress
+import com.accord.hhtransfer.domain.model.GenerationEvent
+import com.accord.hhtransfer.domain.model.GeoBounds
+import com.accord.hhtransfer.domain.model.IgrsZone
+import com.accord.hhtransfer.domain.model.InstallOutcome
+import com.accord.hhtransfer.domain.model.InstalledApp
+import com.accord.hhtransfer.domain.model.LocalFolder
 import com.accord.hhtransfer.domain.model.MapMetadata
 import com.accord.hhtransfer.domain.model.MapStyle
+import com.accord.hhtransfer.domain.model.MapTool
+import com.accord.hhtransfer.domain.model.MergeSummary
+import com.accord.hhtransfer.domain.model.NavRoute
+import com.accord.hhtransfer.domain.model.NavigationData
+import com.accord.hhtransfer.domain.model.OfflineMap
+import com.accord.hhtransfer.domain.model.OfflineMapFile
+import com.accord.hhtransfer.domain.model.OfflineMapInfo
+import com.accord.hhtransfer.domain.model.OsUpdateCheck
+import com.accord.hhtransfer.domain.model.OsUpdateOutcome
+import com.accord.hhtransfer.domain.model.OsUpdateProgress
+import com.accord.hhtransfer.domain.model.PreviewSize
+import com.accord.hhtransfer.domain.model.ProjectionZone
+import com.accord.hhtransfer.domain.model.RasterMapRequest
+import com.accord.hhtransfer.domain.model.RemoteFile
+import com.accord.hhtransfer.domain.model.RouteStop
 import com.accord.hhtransfer.domain.model.SavedTheme
+import com.accord.hhtransfer.domain.model.SmartNavExtras
 import com.accord.hhtransfer.domain.model.ThemeEdit
-import com.accord.hhtransfer.domain.model.TileResolution
 import com.accord.hhtransfer.domain.model.ThemeSource
+import com.accord.hhtransfer.domain.model.TileResolution
+import com.accord.hhtransfer.domain.model.Tool
+import com.accord.hhtransfer.domain.model.ToolStatus
 import com.accord.hhtransfer.domain.model.Track
 import com.accord.hhtransfer.domain.model.TrackFile
-import com.accord.hhtransfer.domain.model.RemoteFile
 import com.accord.hhtransfer.domain.model.TransferProgress
 import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UsbDevice
+import com.accord.hhtransfer.domain.model.VectorMapRequest
 import com.accord.hhtransfer.domain.model.Waypoint
 import com.accord.hhtransfer.domain.model.WorkspaceFile
 import kotlinx.coroutines.flow.Flow
@@ -62,6 +63,15 @@ interface RemoteFileRepository {
     suspend fun createFolder(deviceId: String, path: String): Result<Unit>
     suspend fun rename(deviceId: String, path: String, newName: String): Result<Unit>
     suspend fun delete(deviceId: String, path: String): Result<Unit>
+}
+
+/** Pictures of a device's files, made on this computer (the device sends only the file itself). */
+interface RemotePreviewRepository {
+    /** Whether a picture can be made of a file with this name at all, so nothing is fetched in vain. */
+    fun canPreview(fileName: String): Boolean
+
+    /** A picture of [file] at [size], as encoded image bytes. Made once, then kept while the file is unchanged. */
+    suspend fun preview(deviceId: String, file: RemoteFile, size: PreviewSize): Result<ByteArray>
 }
 
 interface FileTransferRepository {

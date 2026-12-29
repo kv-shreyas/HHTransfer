@@ -40,6 +40,7 @@ import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceInfoViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceStorageViewModel
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
+import com.accord.hhtransfer.presentation.files.FilePreviewsViewModel
 import com.accord.hhtransfer.presentation.maps.CombineViewModel
 import com.accord.hhtransfer.presentation.maps.MapGenerationViewModel
 import com.accord.hhtransfer.presentation.maps.MapInfoViewModel
@@ -57,6 +58,7 @@ import com.accord.hhtransfer.presentation.transfer.byDevice
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.accord.hhtransfer.presentation.updates.HHTransferUpdateViewModel
 import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.files_files
 import com.accord.hhtransfer.resources.settings_title
 import com.accord.hhtransfer.resources.transfer_transfers
 import com.accord.hhtransfer.ui.auth.LocalSignedIn
@@ -68,6 +70,7 @@ import com.accord.hhtransfer.ui.dock.DockedSidebar
 import com.accord.hhtransfer.ui.dock.SidebarLayout
 import com.accord.hhtransfer.ui.dock.SidebarLayoutStore
 import com.accord.hhtransfer.ui.files.FileBrowserScreen
+import com.accord.hhtransfer.ui.files.FilesSummary
 import com.accord.hhtransfer.ui.navigation.BackDispatcher
 import com.accord.hhtransfer.ui.navigation.BackHandler
 import com.accord.hhtransfer.ui.navigation.LocalBackDispatcher
@@ -96,6 +99,7 @@ private fun Modifier.hiddenUnless(visible: Boolean): Modifier =
 fun App(
     connectionViewModel: ConnectionViewModel,
     fileBrowserViewModel: FileBrowserViewModel,
+    filePreviewsViewModel: FilePreviewsViewModel,
     transferViewModel: TransferViewModel,
     commandViewModel: CommandViewModel,
     smartNavViewModel: SmartNavViewModel,
@@ -159,6 +163,7 @@ fun App(
 
     LaunchedEffect(activeDevice?.id) {
         fileBrowserViewModel.showDevice(activeDevice?.id)
+        filePreviewsViewModel.showDevice(activeDevice?.id)
     }
     LaunchedEffect(Unit) {
         transferViewModel.uploadCompleted.collect { deviceId ->
@@ -252,12 +257,26 @@ fun App(
                                 CompositionLocalProvider(LocalPageActive provides active) {
                                     Box(Modifier.hiddenUnless(active).fillMaxSize()) {
                                         when (page) {
-                                            Destination.Files -> FileBrowserScreen(
-                                                viewModel = fileBrowserViewModel,
-                                                transferViewModel = transferViewModel,
-                                                formatter = formatter,
-                                                device = activeDevice,
-                                            )
+                                            // Under SmartNav's dark band, with the devices beside the chosen one's storage.
+                                            Destination.Files -> Column(Modifier.fillMaxSize()) {
+                                                SmartNavBand(
+                                                    stringResource(Res.string.files_files), smartNav, smartNavViewModel,
+                                                    onOpenOverview = { navigate(Destination.SmartNav) },
+                                                    onOpenSettings = { navigate(Destination.Settings) },
+                                                ) { FilesSummary(connection) }
+                                                FileBrowserScreen(
+                                                    viewModel = fileBrowserViewModel,
+                                                    transferViewModel = transferViewModel,
+                                                    previewsViewModel = filePreviewsViewModel,
+                                                    formatter = formatter,
+                                                    connection = connection,
+                                                    onSelectDevice = connectionViewModel::selectDevice,
+                                                    onConnect = connectionViewModel::connect,
+                                                    onConnectAll = connectionViewModel::connectAll,
+                                                    onDisconnect = connectionViewModel::disconnect,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
                                             // Under SmartNav's dark band, as its pages are: the breadcrumb leads back to SmartNav.
                                             Destination.Transfers -> Column(Modifier.fillMaxSize()) {
                                                 SmartNavBand(

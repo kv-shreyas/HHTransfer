@@ -24,6 +24,7 @@ import com.accord.hhtransfer.presentation.common.toUiText
 import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
+import com.accord.hhtransfer.presentation.files.FileSortColumn
 import com.accord.hhtransfer.presentation.port.LocalPath
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.presentation.transfer.TransferStatus
@@ -309,5 +310,94 @@ class PresentationTest {
         assertContentEquals(byteArrayOf(0x0A, 0x1B), received.third)
         assertEquals("4F 4B", viewModel.state.value.responseHex)
         assertEquals("OK", viewModel.state.value.responseText)
+    }
+
+    @Test
+    fun shownFilesKeepFoldersFirstWhateverTheOrderAndMatchTheSearch() = runTest {
+        val files = FakeFiles().apply {
+            listing = Result.success(
+                listOf(
+                    RemoteFile("big.zip", "/root/big.zip", false, 900, 3),
+                    RemoteFile("maps", "/root/maps", true, 0, 1),
+                    RemoteFile("note.txt", "/root/note.txt", false, 10, 9),
+                ),
+            )
+        }
+        val viewModel = browser(files)
+
+        viewModel.sortBy(FileSortColumn.Size)
+        assertEquals(listOf("maps", "note.txt", "big.zip"), viewModel.state.value.shown.map { it.name })
+        viewModel.sortBy(FileSortColumn.Size)
+        assertEquals(listOf("maps", "big.zip", "note.txt"), viewModel.state.value.shown.map { it.name })
+
+        viewModel.setQuery(" ZIP ")
+        assertEquals(listOf("big.zip"), viewModel.state.value.shown.map { it.name })
+    }
+
+    @Test
+    fun backAndForwardRetraceTheFoldersAndANewFolderClearsSearchAndSelection() = runTest {
+        val files = FakeFiles().apply { listing = Result.success(listOf(file("maps", true))) }
+        val viewModel = browser(files)
+        viewModel.select("/root/maps")
+        viewModel.setQuery("ma")
+
+        viewModel.open("/root/maps")
+        viewModel.open("/root/maps/vector")
+        with(viewModel.state.value) {
+            assertEquals("/root/maps/vector", currentPath)
+            assertEquals(listOf("/root", "/root/maps"), backStack)
+            assertEquals("", query)
+            assertEquals(null, selectedPath)
+        }
+
+        viewModel.back()
+        viewModel.back()
+        assertEquals("/root", viewModel.state.value.currentPath)
+        assertTrue(!viewModel.state.value.canGoBack)
+        assertEquals(listOf("/root/maps/vector", "/root/maps"), viewModel.state.value.forwardStack)
+
+        viewModel.forward()
+        assertEquals("/root/maps", viewModel.state.value.currentPath)
+
+        // Opening somewhere new drops the way forward.
+        viewModel.open("/root/tracks")
+        assertTrue(!viewModel.state.value.canGoForward)
+    }
+
+    @Test
+    fun aRefreshKeepsTheSearchAndASelectionStillThere() = runTest {
+        val files = FakeFiles().apply { listing = Result.success(listOf(file("a.txt"))) }
+        val viewModel = browser(files)
+        viewModel.select("/root/a.txt")
+        viewModel.setQuery("a")
+
+        viewModel.refresh()
+        assertEquals("/root/a.txt", viewModel.state.value.selectedPath)
+        assertEquals("a", viewModel.state.value.query)
+        assertTrue(viewModel.state.value.backStack.isEmpty())
+
+        files.listing = Result.success(emptyList())
+        viewModel.refresh()
+        assertEquals(null, viewModel.state.value.selectedPath)
+    }
+
+    @Test
+    fun droppedFilesAndFoldersAreEachQueuedToTheOpenFolder() = runTest {
+        val fake = FakeTransfers()
+        val viewModel = transfers(fake)
+
+        val queued = viewModel.sendDropped(
+            "a", "/sdcard/Download",
+            listOf(LocalPath("/l/photos", "photos", isDirectory = true), LocalPath("/l/a.pdf", "a.pdf", 5)),
+        )
+
+        assertEquals(2, queued)
+        assertEquals(
+            listOf(
+                TransferRequest.SendDirectory("/l/photos", "/sdcard/Download", "photos"),
+                TransferRequest.SendFile("/l/a.pdf", "/sdcard/Download", "a.pdf"),
+            ),
+            viewModel.items.value.map { it.request },
+        )
     }
 }

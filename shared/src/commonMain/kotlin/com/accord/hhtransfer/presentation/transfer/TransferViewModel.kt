@@ -9,6 +9,7 @@ import com.accord.hhtransfer.domain.model.TransferProgress
 import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.repository.FileTransferRepository
 import com.accord.hhtransfer.presentation.common.toUiText
+import com.accord.hhtransfer.presentation.port.LocalPath
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.transfer_failed_fallback
@@ -50,6 +51,21 @@ class TransferViewModel(
 
     fun sendDirectory(deviceId: String, remoteDirectory: String) = pickThenEnqueue(deviceId) {
         pathPicker.pickDirectory()?.let { TransferRequest.SendDirectory(it.path, remoteDirectory, it.name) }
+    }
+
+    /**
+     * Sends files and folders dragged in from the computer to [remoteDirectory] on [deviceId], each as
+     * its own transfer, as Send file and Send folder would. Returns how many were queued.
+     */
+    fun sendDropped(deviceId: String, remoteDirectory: String, items: List<LocalPath>): Int {
+        items.forEach { item ->
+            enqueue(
+                deviceId,
+                if (item.isDirectory) TransferRequest.SendDirectory(item.path, remoteDirectory, item.name)
+                else TransferRequest.SendFile(item.path, remoteDirectory, item.name),
+            )
+        }
+        return items.size
     }
 
     fun download(deviceId: String, file: RemoteFile) = pickThenEnqueue(deviceId) {

@@ -1,52 +1,26 @@
 package com.accord.hhtransfer.ui.files
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.CreateNewFolder
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Upload
-import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Usb
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,122 +28,93 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.accord.hhtransfer.domain.model.RemoteFile
+import com.accord.hhtransfer.domain.model.ConnectionState
 import com.accord.hhtransfer.domain.model.UsbDevice
-import com.accord.hhtransfer.presentation.common.asString
+import com.accord.hhtransfer.presentation.connection.ConnectionUiState
 import com.accord.hhtransfer.presentation.files.FileBrowserViewModel
+import com.accord.hhtransfer.presentation.files.FilePreviewsViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.resources.Res
+import com.accord.hhtransfer.resources.connection_connect
 import com.accord.hhtransfer.resources.files_create
 import com.accord.hhtransfer.resources.files_delete
 import com.accord.hhtransfer.resources.files_delete_2
-import com.accord.hhtransfer.resources.files_download
-import com.accord.hhtransfer.resources.files_file
-import com.accord.hhtransfer.resources.files_files
-import com.accord.hhtransfer.resources.files_folder
-import com.accord.hhtransfer.resources.files_folder_empty
-import com.accord.hhtransfer.resources.files_modified
-import com.accord.hhtransfer.resources.files_more_actions
 import com.accord.hhtransfer.resources.files_name
 import com.accord.hhtransfer.resources.files_new_folder
-import com.accord.hhtransfer.resources.files_no_device_connected
-import com.accord.hhtransfer.resources.files_parent_folder
 import com.accord.hhtransfer.resources.files_permanently_deletes_from_device_you
-import com.accord.hhtransfer.resources.files_device
-import com.accord.hhtransfer.resources.files_refresh
 import com.accord.hhtransfer.resources.files_rename
-import com.accord.hhtransfer.resources.files_select_device_sidebar_choose_connect
-import com.accord.hhtransfer.resources.files_send_file
-import com.accord.hhtransfer.resources.files_send_file_folder_add_here
-import com.accord.hhtransfer.resources.files_send_folder
-import com.accord.hhtransfer.resources.files_size
-import com.accord.hhtransfer.resources.files_type_path
-import com.accord.hhtransfer.ui.components.EmptyState
-import com.accord.hhtransfer.ui.components.ErrorBanner
-import com.accord.hhtransfer.ui.components.ScreenHeader
-import com.accord.hhtransfer.ui.components.SectionCard
-import com.accord.hhtransfer.ui.components.TooltipIconButton
+import com.accord.hhtransfer.resources.fs_choose_device
+import com.accord.hhtransfer.resources.fs_choose_device_hint
+import com.accord.hhtransfer.resources.fs_connect_to_browse
+import com.accord.hhtransfer.resources.fs_connect_to_browse_hint
+import com.accord.hhtransfer.resources.fs_summary_connected
+import com.accord.hhtransfer.ui.components.IconBadge
 import com.accord.hhtransfer.ui.components.dialog.ConfirmationDialog
 import com.accord.hhtransfer.ui.components.dialog.InputDialog
 import com.accord.hhtransfer.ui.navigation.BackHandler
+import com.accord.hhtransfer.ui.smartnav.common.BandSummary
+import com.accord.hhtransfer.ui.smartnav.common.FormButton
+import com.accord.hhtransfer.ui.smartnav.common.FormButtonStyle
 import org.jetbrains.compose.resources.stringResource
 
+/** "5 connected" in the dark band over Files. */
+@Composable
+internal fun FilesSummary(connection: ConnectionUiState) {
+    val count = connection.connectedDevices.size
+    BandSummary(stringResource(Res.string.fs_summary_connected, count.toString()), count.toString())
+}
+
+/**
+ * Files: the devices on the left (to choose one, and to connect or disconnect them), and the chosen
+ * one's storage on the right: a toolbar to move around and send, the folder as a list or a grid, and
+ * a line of counts. Files dragged onto the folder are sent into it. Narrow windows put the devices in
+ * a menu over the folder instead.
+ */
 @Composable
 fun FileBrowserScreen(
     viewModel: FileBrowserViewModel,
     transferViewModel: TransferViewModel,
+    previewsViewModel: FilePreviewsViewModel,
     formatter: DisplayFormatter,
-    device: UsbDevice?,
+    connection: ConnectionUiState,
+    onSelectDevice: (String) -> Unit,
+    onConnect: (String) -> Unit,
+    onConnectAll: () -> Unit,
+    onDisconnect: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
     var dialog by remember { mutableStateOf<FileDialog?>(null) }
-    // Back goes up one folder, until the top.
-    BackHandler(device != null && state.currentPath != "/") { viewModel.navigateUp() }
+    val chosen = connection.devices.firstOrNull { it.id == connection.selectedDeviceId }
+    val device = connection.activeDevice
+    // Back (Alt+Left, the mouse's Back button) goes back through the folders visited.
+    BackHandler(device != null && state.canGoBack) { viewModel.back() }
 
-    if (device == null) {
-        EmptyState(
-            Icons.Outlined.Usb,
-            stringResource(Res.string.files_no_device_connected),
-            stringResource(Res.string.files_select_device_sidebar_choose_connect),
-        )
-        return
-    }
-
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenHeader(stringResource(Res.string.files_files), device.label) {
-            TooltipIconButton(Icons.Outlined.CreateNewFolder, stringResource(Res.string.files_new_folder), { dialog = FileDialog.NewFolder })
-            FilledTonalButton({ transferViewModel.sendDirectory(device.id, state.currentPath) }) {
-                ButtonIcon(Icons.Outlined.Upload)
-                Text(stringResource(Res.string.files_send_folder))
-            }
-            Button({ transferViewModel.sendFile(device.id, state.currentPath) }) {
-                ButtonIcon(Icons.Outlined.UploadFile)
-                Text(stringResource(Res.string.files_send_file))
-            }
-        }
-        PathBar(state.currentPath, onOpen = viewModel::open, onUp = viewModel::navigateUp, onRefresh = viewModel::refresh)
-        state.message?.let { ErrorBanner(it.asString(), viewModel::dismissMessage) }
-
-        SectionCard(Modifier.weight(1f).fillMaxWidth()) {
-            Column {
-                val showDates = state.files.any { it.lastModifiedEpochMs > 0 }
-                TableHeader(showDates)
-                // Fixed height, so the list doesn't jump when loading starts and ends.
-                Box(Modifier.fillMaxWidth().height(2.dp)) {
-                    if (state.isLoading) {
-                        LinearProgressIndicator(Modifier.fillMaxSize())
-                    } else {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    }
-                }
-                if (state.files.isEmpty() && !state.isLoading && state.message == null) {
-                    EmptyState(Icons.Outlined.FolderOpen, stringResource(Res.string.files_folder_empty), stringResource(Res.string.files_send_file_folder_add_here))
-                }
-                LazyColumn(Modifier.fillMaxSize()) {
-                    items(state.files, key = { it.path }) { file ->
-                        FileRow(
-                            file = file,
-                            formatter = formatter,
-                            showDates = showDates,
-                            onOpen = { viewModel.open(file.path) },
-                            onDownload = { transferViewModel.download(device.id, file) },
-                            onRename = { dialog = FileDialog.Rename(file) },
-                            onDelete = { dialog = FileDialog.Delete(file) },
-                        )
-                    }
+    val actions = DeviceActions(onSelectDevice, onConnect, onConnectAll, onDisconnect)
+    BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+        // Read here: the scopes below can't see BoxWithConstraints' own values.
+        val aside = maxWidth >= ASIDE_MIN_WIDTH
+        val asideWidth = if (maxWidth >= WIDE_ASIDE_MIN_WIDTH) 300.dp else 252.dp
+        // With no aside, the devices are a menu at the start of the role line; typed so the lambda is composable.
+        val devicesMenu: (@Composable () -> Unit)? = if (aside) null else ({ DevicesMenu(connection, actions) })
+        Row(Modifier.fillMaxSize()) {
+            if (aside) DevicesAside(connection, actions, Modifier.width(asideWidth).fillMaxHeight())
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                when {
+                    device != null -> Browser(
+                        state = state,
+                        device = device,
+                        viewModel = viewModel,
+                        transfers = transferViewModel,
+                        formatter = formatter,
+                        previews = previewsViewModel,
+                        devicesMenu = devicesMenu,
+                        onDialog = { dialog = it },
+                    )
+                    else -> NoBrowser(chosen, connection, actions, showMenu = !aside)
                 }
             }
         }
@@ -208,188 +153,51 @@ fun FileBrowserScreen(
     }
 }
 
-@Composable
-private fun ButtonIcon(icon: ImageVector) {
-    Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-    Spacer(Modifier.width(8.dp))
-}
+/** What the devices aside (or menu) can do to the devices. */
+internal class DeviceActions(
+    val select: (String) -> Unit,
+    val connect: (String) -> Unit,
+    val connectAll: () -> Unit,
+    val disconnect: (String) -> Unit,
+)
 
-/** Breadcrumbs for moving around, with a text field for jumping straight to a typed path. */
+/** No folder to show: none chosen yet, or the chosen device isn't connected (with Connect, unless it is on its way). */
 @Composable
-private fun PathBar(path: String, onOpen: (String) -> Unit, onUp: () -> Unit, onRefresh: () -> Unit) {
-    var editing by remember { mutableStateOf(false) }
-    // Back stops typing a path before it goes up a folder.
-    BackHandler(editing) { editing = false }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
-        TooltipIconButton(Icons.Outlined.ArrowUpward, stringResource(Res.string.files_parent_folder), onUp, enabled = path != "/")
-        if (editing) {
-            PathField(
-                path,
-                modifier = Modifier.weight(1f),
-                onSubmit = {
-                    editing = false
-                    onOpen(it)
-                },
-                onCancel = { editing = false },
-            )
-        } else {
-            Breadcrumbs(path, onOpen, Modifier.weight(1f))
-            TooltipIconButton(Icons.Outlined.Edit, stringResource(Res.string.files_type_path), { editing = true })
-        }
-        TooltipIconButton(Icons.Outlined.Refresh, stringResource(Res.string.files_refresh), onRefresh)
-    }
-}
-
-@Composable
-private fun Breadcrumbs(path: String, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
-    val segments = path.split('/').filter { it.isNotEmpty() }
-    Row(modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-        Crumb(stringResource(Res.string.files_device), isCurrent = segments.isEmpty()) { onOpen("/") }
-        segments.forEachIndexed { index, segment ->
-            Icon(
-                Icons.Outlined.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-            Crumb(segment, isCurrent = index == segments.lastIndex) {
-                onOpen("/" + segments.take(index + 1).joinToString("/"))
+private fun NoBrowser(chosen: UsbDevice?, connection: ConnectionUiState, actions: DeviceActions, showMenu: Boolean) {
+    Column(Modifier.fillMaxSize()) {
+        if (showMenu) Box(Modifier.padding(horizontal = 24.dp, vertical = 14.dp)) { DevicesMenu(connection, actions) }
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier.widthIn(max = 380.dp).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                IconBadge(
+                    if (chosen == null) Icons.Outlined.PhoneAndroid else Icons.Outlined.Usb, size = 56,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, borderColor = MaterialTheme.colorScheme.outlineVariant,
+                )
+                Text(
+                    if (chosen == null) stringResource(Res.string.fs_choose_device) else stringResource(Res.string.fs_connect_to_browse, chosen.label),
+                    style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
+                )
+                Text(
+                    stringResource(if (chosen == null) Res.string.fs_choose_device_hint else Res.string.fs_connect_to_browse_hint),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+                )
+                if (chosen != null && chosen.connection !is ConnectionState.Connecting) {
+                    FormButton(
+                        stringResource(Res.string.connection_connect), { actions.connect(chosen.id) },
+                        icon = Icons.Outlined.Link, style = FormButtonStyle.Dark, height = 40.dp,
+                        modifier = Modifier.padding(top = 8.dp).widthIn(min = 140.dp),
+                    )
+                }
             }
         }
     }
 }
 
-@Composable
-private fun Crumb(label: String, isCurrent: Boolean, onClick: () -> Unit) {
-    TextButton(onClick, enabled = !isCurrent, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (isCurrent) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
+/** Below this the devices go into a menu, so the folder keeps the room. */
+private val ASIDE_MIN_WIDTH = 760.dp
 
-@Composable
-private fun PathField(path: String, modifier: Modifier, onSubmit: (String) -> Unit, onCancel: () -> Unit) {
-    var value by remember { mutableStateOf(TextFieldValue(path, TextRange(0, path.length))) }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    OutlinedTextField(
-        value = value,
-        onValueChange = { value = it },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium,
-        modifier = modifier.focusRequester(focus).onEnterOrEscape(
-            onEnter = { if (value.text.isNotBlank()) onSubmit(value.text.trim()) },
-            onEscape = onCancel,
-        ),
-    )
-}
-
-@Composable
-private fun TableHeader(showDates: Boolean) {
-    val style = MaterialTheme.typography.labelMedium
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp)) {
-        Text(stringResource(Res.string.files_name), style = style, color = color, modifier = Modifier.weight(1f))
-        if (showDates) Text(stringResource(Res.string.files_modified), style = style, color = color, modifier = Modifier.width(DateColumnWidth))
-        Text(stringResource(Res.string.files_size), style = style, color = color, modifier = Modifier.width(SizeColumnWidth))
-        Spacer(Modifier.width(ActionsColumnWidth))
-    }
-}
-
-@Composable
-private fun FileRow(
-    file: RemoteFile,
-    formatter: DisplayFormatter,
-    showDates: Boolean,
-    onOpen: () -> Unit,
-    onDownload: () -> Unit,
-    onRename: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(enabled = file.isDirectory, onClick = onOpen)
-            .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                if (file.isDirectory) Icons.Outlined.Folder else Icons.Outlined.Description,
-                contentDescription = if (file.isDirectory) stringResource(Res.string.files_folder) else stringResource(Res.string.files_file),
-                tint = if (file.isDirectory) colors.primary else colors.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-            Text(file.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (showDates) {
-            Text(
-                formatter.date(file.lastModifiedEpochMs),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.width(DateColumnWidth),
-            )
-        }
-        Text(
-            if (file.isDirectory) "—" else formatter.size(file.sizeBytes),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier.width(SizeColumnWidth),
-        )
-        Row(Modifier.width(ActionsColumnWidth), horizontalArrangement = Arrangement.End) {
-            TooltipIconButton(Icons.Outlined.Download, stringResource(Res.string.files_download, file.name), onDownload)
-            MoreMenu(file.name, onRename, onDelete)
-        }
-    }
-}
-
-@Composable
-private fun MoreMenu(name: String, onRename: () -> Unit, onDelete: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        TooltipIconButton(Icons.Outlined.MoreVert, stringResource(Res.string.files_more_actions, name), { open = true })
-        DropdownMenu(open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.files_rename)) },
-                leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = null) },
-                onClick = {
-                    open = false
-                    onRename()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.files_delete_2), color = MaterialTheme.colorScheme.error) },
-                leadingIcon = {
-                    Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                },
-                onClick = {
-                    open = false
-                    onDelete()
-                },
-            )
-        }
-    }
-}
-
-private fun Modifier.onEnterOrEscape(onEnter: () -> Unit, onEscape: () -> Unit) = onPreviewKeyEvent { event ->
-    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-    when (event.key) {
-        Key.Enter, Key.NumPadEnter -> { onEnter(); true }
-        Key.Escape -> { onEscape(); true }
-        else -> false
-    }
-}
-
-private val SizeColumnWidth = 96.dp
-
-private val DateColumnWidth = 150.dp
-
-private val ActionsColumnWidth = 92.dp
+/** From this width the aside is the design's 300 wide; narrower, it gives a little back. */
+private val WIDE_ASIDE_MIN_WIDTH = 1100.dp
