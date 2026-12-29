@@ -202,22 +202,6 @@ internal fun TextAction(text: String, onClick: () -> Unit, enabled: Boolean = tr
     }
 }
 
-/** Bottom bar of a task card: what the action will do, then the action itself. */
-@Composable
-internal fun ActionFooter(summary: String, detail: String?, actions: @Composable RowScope.() -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 20.dp, vertical = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(summary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            detail?.let { Muted(it) }
-        }
-        actions()
-    }
-}
-
 /** Informational callout in the cobalt tint. */
 @Composable
 internal fun InfoCallout(text: String, tone: Tone = HHTheme.colors.info, icon: ImageVector = Icons.Outlined.Info) {

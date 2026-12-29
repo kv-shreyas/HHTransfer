@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Environment
+import android.os.StatFs
 import com.accord.hhtransfer.client.data.logging.UsbLogger
 import com.accord.hhtransfer.client.data.usb.install.SilentPackageInstaller
 import com.accord.hhtransfer.client.data.usb.storage.SmartNavStorageResolver
@@ -15,6 +17,7 @@ import com.accord.hhtransfer.client.domain.model.deviceinfo.BatteryInfo
 import com.accord.hhtransfer.client.domain.model.deviceinfo.BatteryStatus
 import com.accord.hhtransfer.client.domain.model.deviceinfo.DeviceInfo
 import com.accord.hhtransfer.client.domain.model.deviceinfo.PowerSource
+import com.accord.hhtransfer.client.domain.model.deviceinfo.StorageSpace
 import com.accord.hhtransfer.client.domain.repo.DeviceInfoSource
 import com.accord.hhtransfer.client.firmware.receiver.ReceiverVersionReader
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -33,6 +36,7 @@ private const val TAG = "DeviceInfo"
  * - Serial: the first field of SmartNav's `IMEI/deviceID.txt`, else the hardware serial.
  * - Firmware: asked of the receiver ([ReceiverVersionReader]).
  * - Battery: Android's battery broadcast, and the rated capacity from the power profile.
+ * - Storage: free and total space on the shared storage SmartNav's files are on.
  * Each is read on its own; one that fails is left null.
  */
 @Singleton
@@ -50,12 +54,20 @@ class AndroidDeviceInfoSource @Inject constructor(
             firmwareVersion = runCatching { receiver.read() }.onFailure { logger.w(TAG, "Firmware version read failed", it) }.getOrNull(),
             serialNumber = serialNumber(),
             battery = battery(),
+            storage = storage(),
         ).also { logger.i(TAG, "Device info: $it") }
     }
 
     private fun smartNavVersion(): String? = runCatching {
         installer.packageInfo(Constants.SmartNav.PACKAGE).takeIf { it.installed }?.versionName?.takeIf { it.isNotBlank() }
     }.getOrNull()
+
+    // SmartNav's folder and the update folders are all on the shared storage behind /sdcard.
+    @Suppress("DEPRECATION")
+    private fun storage(): StorageSpace? = runCatching {
+        val stat = StatFs(Environment.getExternalStorageDirectory().path)
+        StorageSpace(freeBytes = stat.availableBytes, totalBytes = stat.totalBytes)
+    }.onFailure { logger.w(TAG, "Storage space read failed", it) }.getOrNull()
 
     private fun osVersion(): String? = Build.ID?.substringBefore("_1p")?.takeIf { it.isNotBlank() }
 

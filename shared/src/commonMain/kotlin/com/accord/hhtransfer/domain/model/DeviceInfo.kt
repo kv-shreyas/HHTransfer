@@ -11,6 +11,8 @@ data class DeviceInfo(
     val firmwareVersion: String?,
     val serialNumber: String?,
     val battery: BatteryInfo,
+    /** Null when the device couldn't read it, or its HHTransfer app is too old to send it. */
+    val storage: StorageSpace? = null,
 )
 
 /** The device's battery. [capacityMah] is its rated size, [levelPercent] how full it is now. */

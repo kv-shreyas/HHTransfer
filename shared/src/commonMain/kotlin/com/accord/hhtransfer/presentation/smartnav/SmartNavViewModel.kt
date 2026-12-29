@@ -48,6 +48,7 @@ import com.accord.hhtransfer.resources.smartnav_action_map_upload
 import com.accord.hhtransfer.resources.smartnav_base_ready
 import com.accord.hhtransfer.resources.smartnav_couldnt_check_device
 import com.accord.hhtransfer.resources.smartnav_couldnt_check_maps
+import com.accord.hhtransfer.resources.smartnav_drop_folders_only
 import com.accord.hhtransfer.resources.smartnav_dry_run_found
 import com.accord.hhtransfer.resources.smartnav_dry_run_none
 import com.accord.hhtransfer.resources.smartnav_enter_value
@@ -139,6 +140,8 @@ class SmartNavViewModel(
             it.copy(
                 devices = connected,
                 targetDeviceIds = (it.targetDeviceIds intersect ids) + newlySeen,
+                // A device unplugged and plugged back in may have changed meanwhile: check it again.
+                cloneChecks = it.cloneChecks.filterKeys(ids::contains),
             )
         }
     }
@@ -280,6 +283,33 @@ class SmartNavViewModel(
         viewModelScope.launch {
             stageFiles(files.map { it.path }, "${_state.value.workspacePath}/${pkg.folderName}")
                 .onSuccess { _state.update { it.copy(message = uiText(Res.string.smartnav_staged, files.joinToString { f -> f.name }), error = null) } }
+                .onFailure { error -> _state.update { it.copy(error = error.toUiText()) } }
+            reloadWorkspace()
+        }
+    }
+
+    /**
+     * Folders dropped on Clone to device are copied into the staging folder and ticked, as if they had
+     * been put there by hand. Dropped files are refused: only folders are cloned.
+     */
+    fun stageDroppedFolders(items: List<LocalPath>) {
+        if (items.isEmpty()) return
+        val folders = items.filter { it.isDirectory }
+        if (folders.isEmpty()) {
+            _state.update { it.copy(error = uiText(Res.string.smartnav_drop_folders_only)) }
+            return
+        }
+        viewModelScope.launch {
+            stageFiles(folders.map { it.path }, _state.value.workspacePath)
+                .onSuccess {
+                    _state.update { state ->
+                        state.copy(
+                            selectedFolders = state.selectedFolders + folders.map { it.name },
+                            message = uiText(Res.string.smartnav_staged, folders.joinToString { f -> f.name }),
+                            error = null,
+                        )
+                    }
+                }
                 .onFailure { error -> _state.update { it.copy(error = error.toUiText()) } }
             reloadWorkspace()
         }
@@ -470,6 +500,10 @@ class SmartNavViewModel(
             }
             val conflicts = results.associate { (device, result) -> device.id to result.getOrThrow().toSet() }
             val conflictCount = conflicts.values.sumOf { it.size }
+            if (task == SmartNavTask.Clone) {
+                val folders = items.filterIsInstance<UploadItem.Folder>().map { it.folder.name }.toSet()
+                _state.update { state -> state.copy(cloneChecks = state.cloneChecks + conflicts.mapValues { (_, found) -> CloneCheck(found.size, folders) }) }
+            }
             if (dryRun) {
                 val found = if (conflictCount == 0) {
                     uiText(Res.string.smartnav_dry_run_none, devicesLabel(targets.size))
@@ -498,6 +532,8 @@ class SmartNavViewModel(
             items.flatMap { it.requests(skipped) }.map { request -> transfers.enqueue(deviceId, request) }
         }
         recordRun(task, ids)
+        // Once the clone is on its way, what the check found about those devices no longer holds.
+        if (task == SmartNavTask.Clone) _state.update { state -> state.copy(cloneChecks = state.cloneChecks - skip.keys) }
         val message = when {
             ids.isEmpty() -> uiText(Res.string.smartnav_nothing_to_upload)
             skip.size > 1 -> uiPlural(Res.plurals.smartnav_uploads_queued_across, ids.size, ids.size, devicesLabel(skip.size))

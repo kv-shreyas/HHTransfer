@@ -27,7 +27,6 @@
     <string name="smartnav_workspace">Workspace</string>
     <string name="smartnav_replace_files">Replace %1$s</string>
     <string name="smartnav_ready">Ready</string>
-    <string name="smartnav_choose_in_settings">Choose one in Settings</string>
     <string name="smartnav_not_chosen">Not chosen</string>
     <string name="smartnav_rescan">Rescan</string>
     <string name="smartnav_change">Change</string>
@@ -70,14 +69,11 @@
     <string name="transfer_status_cancelled">Cancelled</string>
     <string name="clone_folders_to_clone">Folders to clone</string>
     <string name="clone_no_folders">No folders staged yet.</string>
-    <string name="clone_database_hint">The database is sent from Waypoints &amp; routes.</string>
-    <string name="clone_selection_summary">%1$s · %2$s selected</string>
-    <string name="clone_tick_target">Tick a target device on the overview first.</string>
+    <string name="clone_tick_target">Tick a target device on the right.</string>
     <string name="clone_tick_folder">Tick at least one folder to clone.</string>
-    <string name="clone_check_device">Check device first</string>
+    <string name="clone_check_device">Check devices first</string>
     <string name="clone_to_devices">Clone to %1$s</string>
     <string name="clone_folder">Folder</string>
-    <string name="clone_destination">Destination</string>
     <string name="clone_location">Location</string>
     <string name="clone_files">Files</string>
     <string name="clone_sd_card">SD card</string>
@@ -94,7 +90,6 @@
     <string name="busy_many_wait">These devices are already transferring data. Wait for the transfer to finish (see Transfers), then start the %1$s.</string>
     <string name="busy_add_to_queue">Add to queue</string>
     <string name="smartnav_banner_description">%1$s, %2$s of %3$s done. Opens Transfers.</string>
-    <string name="clone_select_all_folders">Select all folders</string>
     <string name="overview_devices_none">No devices connected</string>
     <string name="overview_devices_hint_none">Plug in by USB. Jobs go to every ticked device.</string>
     <string name="overview_devices_hint">Jobs go to every ticked device. Click a device to tick or untick it.</string>

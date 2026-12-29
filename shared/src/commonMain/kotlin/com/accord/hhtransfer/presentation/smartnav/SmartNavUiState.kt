@@ -82,6 +82,8 @@ data class SmartNavUiState(
     val targetDeviceIds: Set<String> = emptySet(),
     val folders: List<LocalFolder> = emptyList(),
     val selectedFolders: Set<String> = emptySet(),
+    /** What checking each device (by id) for the clone found, this session. See [cloneCheckFor]. */
+    val cloneChecks: Map<String, CloneCheck> = emptyMap(),
     /** Every base file is in the workspace. */
     val baseStructureReady: Boolean = false,
     val credentials: Map<SmartNavCredential, String> = SmartNavCredential.entries.associateWith { it.defaultValue },
@@ -113,6 +115,10 @@ data class SmartNavUiState(
 
     val foldersToClone: List<LocalFolder> get() = cloneableFolders.filter { it.name in selectedFolders }
     val targets: List<UsbDevice> get() = devices.filter { it.id in targetDeviceIds }
+
+    /** [deviceId]'s clone check, while it still holds for the folders ticked now; null if it was never checked or no longer holds. */
+    fun cloneCheckFor(deviceId: String): CloneCheck? =
+        cloneChecks[deviceId]?.takeIf { it.folders == foldersToClone.map { f -> f.name }.toSet() }
 
     /** Map sets staged in the workspace's maps/vector and maps/raster folders: maps first, then other folders. */
     val mapSets: List<MapSet>

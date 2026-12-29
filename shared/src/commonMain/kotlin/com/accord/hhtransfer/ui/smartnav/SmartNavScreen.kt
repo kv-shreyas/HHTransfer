@@ -49,6 +49,7 @@ import com.accord.hhtransfer.ui.components.ErrorBanner
 import com.accord.hhtransfer.ui.navigation.BackHandler
 import com.accord.hhtransfer.ui.navigation.LocalPageActive
 import com.accord.hhtransfer.ui.smartnav.clone.ClonePage
+import com.accord.hhtransfer.ui.smartnav.clone.CloneSummary
 import com.accord.hhtransfer.ui.smartnav.common.LocalBackLabel
 import com.accord.hhtransfer.ui.smartnav.common.SmartNavBand
 import com.accord.hhtransfer.ui.smartnav.common.TaskBanner
@@ -274,6 +275,16 @@ fun SmartNavScreen(
             CredentialsPage(state, viewModel, deviceCredentialsState, deviceCredentials, formatter, onOpenTransfers, Modifier.weight(1f))
             return@Column
         }
+        // Clone to device: the staging folders to copy and the devices they go to, under the dark band.
+        if (page == SmartNavPage.Clone) {
+            SmartNavBand(
+                stringResource(page.title), state, viewModel,
+                onOpenOverview = { goUp(SmartNavPage.Overview) },
+                onOpenSettings = onOpenSettings,
+            ) { CloneSummary(state) }
+            ClonePage(state, viewModel, deviceInfo, formatter, onOpenTransfers, onOpenSettings, onOpenCredentials = { open(SmartNavPage.Credentials) }, Modifier.weight(1f))
+            return@Column
+        }
         TopBar(
             page, state, activeTransfers, onOpen = goUp, onOpenTransfers = onOpenTransfers,
             onToggleTarget = viewModel::toggleTarget, onTickAll = viewModel::selectAllTargets, onUntickAll = viewModel::clearTargets,
@@ -290,8 +301,7 @@ fun SmartNavScreen(
                 val backLabel = stringResource(page.parent?.takeIf { it != SmartNavPage.Overview }?.title ?: SmartNavPage.Overview.title)
                 CompositionLocalProvider(LocalBackLabel provides backLabel) {
                 when (page) {
-                    SmartNavPage.Overview, SmartNavPage.Maps, SmartNavPage.MapCombine, SmartNavPage.MapGeneration, SmartNavPage.Waypoints, SmartNavPage.Routes, SmartNavPage.Tracks, SmartNavPage.DeviceManagement, SmartNavPage.Credentials, SmartNavPage.Updates -> Unit
-                    SmartNavPage.Clone -> ClonePage(state, viewModel, back, onOpenTransfers, onOpenSettings)
+                    SmartNavPage.Overview, SmartNavPage.Maps, SmartNavPage.MapCombine, SmartNavPage.MapGeneration, SmartNavPage.Waypoints, SmartNavPage.Routes, SmartNavPage.Tracks, SmartNavPage.DeviceManagement, SmartNavPage.Credentials, SmartNavPage.Updates, SmartNavPage.Clone -> Unit
                     SmartNavPage.Tools -> ToolsPage(state, storageState, viewModel, formatter, back)
                 }
                 }

@@ -71,6 +71,14 @@ data class LocalFolder(val name: String, val path: String, val files: List<Local
     /** Files other than [SmartNavLayout.KEEP_FILE] markers. */
     val contentFiles: List<LocalFile> get() = files.filter { it.name != SmartNavLayout.KEEP_FILE }
     val sizeBytes: Long get() = files.sumOf { it.sizeBytes }
+
+    /** The folders directly inside this one, by name (A to Z), with how many files each holds at any depth. */
+    val subfolders: Map<String, Int>
+        get() = contentFiles.filter { it.relativeDirectory.isNotEmpty() }
+            .groupingBy { it.relativeDirectory.substringBefore('/') }
+            .eachCount()
+            .entries.sortedBy { it.key.lowercase() }
+            .associate { it.key to it.value }
 }
 
 /** [relativeDirectory] is relative to the folder being uploaded, and empty for its top level. */

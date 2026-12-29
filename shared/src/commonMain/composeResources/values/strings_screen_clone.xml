@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Clone to device: the staging folders to copy, and the devices they go to. -->
+    <string name="cl_summary">%1$s · %2$s</string>
+    <string name="cl_stat_folders">folders ticked</string>
+    <string name="cl_stat_files">files</string>
+    <string name="cl_stat_size">to copy</string>
+    <string name="cl_ticked">%1$d of %2$d ticked</string>
+    <string name="cl_select_all">Select all</string>
+    <string name="cl_clear_all">Clear all</string>
+    <string name="cl_goes_to">Goes to</string>
+    <string name="cl_expand">Expand %1$s</string>
+    <string name="cl_collapse">Collapse %1$s</string>
+    <string name="cl_edit_in_credentials">Edit in Credentials</string>
+    <string name="cl_not_cloned">Not cloned</string>
+    <string name="cl_kept_in_work_directory">Kept in the work directory</string>
+    <string name="cl_sent_from_waypoints">Sent from Waypoints &amp; routes</string>
+    <string name="cl_drop">Drop a folder to add it to the staging folder</string>
+    <string name="cl_drop_strong">Drop a folder</string>
+    <string name="cl_footer_title">Clone %1$s to %2$s</string>
+    <string name="cl_not_checked">Check the devices first to see which of their files would be replaced.</string>
+    <string name="cl_checked_none">Checked: nothing on %1$s would be replaced.</string>
+    <plurals name="cl_checked_replacing">
+        <item quantity="one">Checked: %1$d file on %2$s would be replaced.</item>
+        <item quantity="other">Checked: %1$d files on %2$s would be replaced.</item>
+    </plurals>
+    <string name="cl_no_conflicts">No conflicts</string>
+    <string name="cl_to_replace">%1$d to replace</string>
+    <string name="cl_status_not_checked">Not checked</string>
+    <string name="cl_keep_connected">Keep devices connected until it finishes.</string>
+    <string name="cl_free">%1$s free</string>
+    <string name="cl_reading_space">Reading free space…</string>
+    <string name="cl_not_enough_room">Not enough room on %1$s: this clone needs %2$s.</string>
+    <string name="cl_no_devices">Connect a device to clone to it.</string>
+</resources>

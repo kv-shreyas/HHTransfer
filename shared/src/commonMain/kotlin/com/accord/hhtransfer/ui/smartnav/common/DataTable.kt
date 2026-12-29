@@ -94,6 +94,8 @@ internal fun TableRow(
     ticked: Boolean? = null,
     onTick: () -> Unit = {},
     onClick: (() -> Unit)? = null,
+    /** Keeps the tick column's room on a row with no tick of its own (a sub-row), so the cells line up. */
+    reserveTick: Boolean = false,
     cells: @Composable RowScope.(index: Int, column: TableColumn) -> Unit,
 ) {
     val line = MaterialTheme.colorScheme.outlineVariant
@@ -107,6 +109,8 @@ internal fun TableRow(
     ) {
         if (ticked != null) {
             Box(Modifier.width(TICK_WIDTH).toggleable(ticked, role = Role.Checkbox) { onTick() }) { TickBox(ticked) }
+        } else if (reserveTick) {
+            Box(Modifier.width(TICK_WIDTH))
         }
         columns.forEachIndexed { index, column ->
             Row(

@@ -8,6 +8,7 @@ import com.accord.hhtransfer.domain.model.BatteryStatus
 import com.accord.hhtransfer.domain.model.DeviceInfo
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.PowerSource
+import com.accord.hhtransfer.domain.model.StorageSpace
 import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.repository.DeviceInfoRepository
 import java.nio.ByteBuffer
@@ -17,8 +18,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * The HHTransfer app's `0x1A` device info command (its AppCommandIds and DeviceInfoCommandCodec):
  * no request payload; reply `[4: len][smartNavVersion][4: len][osVersion][4: len][firmwareVersion]`
- * `[4: len][serialNumber][4: batteryPercent][1: status][1: powerSource][1: health][4: capacityMah]`,
- * where an empty string or -1 is a value the device couldn't read.
+ * `[4: len][serialNumber][4: batteryPercent][1: status][1: powerSource][1: health][4: capacityMah]`
+ * `[8: freeBytes][8: totalBytes]`, where an empty string or -1 is a value the device couldn't read.
+ * An older transfer app stops after the battery, so the storage is read only when it is there.
  */
 class SdkDeviceInfoRepository(
     private val logger: AppLogger = NoOpLogger,
@@ -60,7 +62,14 @@ class SdkDeviceInfoRepository(
             health = BatteryHealth.entries.getOrElse(buffer.get().toInt()) { BatteryHealth.Unknown },
             capacityMah = buffer.int.takeIf { it > 0 },
         )
-        return DeviceInfo(smartNav.ifBlank { null }, os.ifBlank { null }, firmware.ifBlank { null }, serial.ifBlank { null }, battery)
+        val storage = if (buffer.remaining() >= 16) {
+            val free = buffer.long
+            val total = buffer.long
+            StorageSpace(free, total).takeIf { free >= 0 && total > 0 }
+        } else {
+            null
+        }
+        return DeviceInfo(smartNav.ifBlank { null }, os.ifBlank { null }, firmware.ifBlank { null }, serial.ifBlank { null }, battery, storage)
     }
 
     private fun ByteBuffer.readString(): String {

@@ -15,22 +15,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,17 +41,8 @@ import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import com.accord.hhtransfer.presentation.smartnav.TaskState
 import com.accord.hhtransfer.resources.Res
-import com.accord.hhtransfer.resources.count_file
-import com.accord.hhtransfer.resources.count_folder
 import com.accord.hhtransfer.resources.count_transfer
-import com.accord.hhtransfer.resources.settings_no_base
-import com.accord.hhtransfer.resources.settings_staging_folder
 import com.accord.hhtransfer.resources.smartnav_banner_description
-import com.accord.hhtransfer.resources.smartnav_change
-import com.accord.hhtransfer.resources.smartnav_choose_in_settings
-import com.accord.hhtransfer.resources.smartnav_not_chosen
-import com.accord.hhtransfer.resources.smartnav_ready
-import com.accord.hhtransfer.resources.smartnav_rescan
 import com.accord.hhtransfer.resources.smartnav_task_done_clone
 import com.accord.hhtransfer.resources.smartnav_task_done_credentials
 import com.accord.hhtransfer.resources.smartnav_task_done_logs
@@ -81,53 +64,6 @@ import com.accord.hhtransfer.ui.smartnav.navigation.color
 import com.accord.hhtransfer.ui.theme.HHTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-
-/**
- * Which staging folder is in use, what is in it and whether the base structure is there. It is chosen
- * in Settings, so this only names it and links there; the full path shows on hover. Pages that list
- * its contents pass [onRescan] to pick up files added on disk.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun StagingInfo(state: SmartNavUiState, onOpenSettings: () -> Unit, onRescan: (() -> Unit)? = null) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val path = state.workspacePath.trimEnd('/')
-    val folders = state.cloneableFolders
-    val status = if (state.baseStructureReady) stringResource(Res.string.smartnav_ready) to HHTheme.colors.success else stringResource(Res.string.settings_no_base) to HHTheme.colors.warning
-    Row(
-        Modifier.padding(top = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Outlined.Folder, contentDescription = null, tint = muted, modifier = Modifier.size(16.dp))
-        Text(stringResource(Res.string.settings_staging_folder), style = MaterialTheme.typography.bodySmall, color = muted)
-        TooltipBox(
-            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-            tooltip = { PlainTooltip { Text(path.ifEmpty { stringResource(Res.string.smartnav_choose_in_settings) }) } },
-            state = rememberTooltipState(),
-        ) {
-            Text(
-                path.substringAfterLast('/').ifEmpty { path.ifEmpty { stringResource(Res.string.smartnav_not_chosen) } },
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 260.dp),
-            )
-        }
-        Text("·", style = MaterialTheme.typography.bodySmall, color = muted)
-        Text(
-            "${countOf(Res.plurals.count_folder, folders.size)}, ${countOf(Res.plurals.count_file, folders.sumOf { it.contentFiles.size })}",
-            style = MaterialTheme.typography.bodySmall,
-            color = muted,
-        )
-        Text("·", style = MaterialTheme.typography.bodySmall, color = muted)
-        // A pill, not bare tinted text: amber on the canvas falls short of 4.5:1, on its container it passes.
-        Pill(status.first, status.second, dot = true)
-        onRescan?.let { TextAction(stringResource(Res.string.smartnav_rescan), it) }
-        TextAction(stringResource(Res.string.smartnav_change), onOpenSettings)
-    }
-}
 
 // ---- Task progress banner
 

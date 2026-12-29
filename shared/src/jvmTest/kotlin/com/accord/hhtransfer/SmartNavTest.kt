@@ -35,6 +35,7 @@ import com.accord.hhtransfer.presentation.common.uiPlural
 import com.accord.hhtransfer.presentation.common.uiText
 import com.accord.hhtransfer.presentation.port.LocalPath
 import com.accord.hhtransfer.presentation.port.LocalPathPicker
+import com.accord.hhtransfer.presentation.smartnav.CloneCheck
 import com.accord.hhtransfer.presentation.smartnav.ConflictChoice
 import com.accord.hhtransfer.presentation.smartnav.MapPresence
 import com.accord.hhtransfer.presentation.smartnav.SmartNavConfirmation
@@ -51,6 +52,7 @@ import com.accord.hhtransfer.resources.cr_fix_first
 import com.accord.hhtransfer.resources.credential_password
 import com.accord.hhtransfer.resources.error_unexpected
 import com.accord.hhtransfer.resources.smartnav_action_map_upload
+import com.accord.hhtransfer.resources.smartnav_drop_folders_only
 import com.accord.hhtransfer.resources.smartnav_dry_run_found
 import com.accord.hhtransfer.resources.smartnav_enter_value
 import com.accord.hhtransfer.resources.smartnav_nothing_staged
@@ -511,6 +513,47 @@ class SmartNavTest {
         assertTrue(scheduler.requests.isEmpty())
         assertNull(vm.state.value.confirmation)
         assertEquals(uiPlural(Res.plurals.smartnav_dry_run_found, 1, 1, uiPlural(Res.plurals.count_device, 1)), vm.state.value.message)
+    }
+
+    @Test
+    fun checkingRemembersWhatEachDeviceWouldReplaceUntilTheTickedFoldersChange() = runTest {
+        val vm = viewModel(FakeDevices(mapOf("a" to hasPassword)), FakeWorkspace(listOf(mapsFolder, passwordFolder)), RecordingScheduler(), SmartNavConnections("a", "b"))
+        assertNull(vm.state.value.cloneCheckFor("a"), "nothing is known before a check")
+        vm.checkCloneConflicts()
+        assertEquals(CloneCheck(1, setOf("maps", "password")), vm.state.value.cloneCheckFor("a"))
+        assertEquals(0, vm.state.value.cloneCheckFor("b")?.replacing)
+
+        // A different selection could replace different files, so the check no longer holds.
+        vm.toggleFolder("maps")
+        assertNull(vm.state.value.cloneCheckFor("a"))
+        vm.toggleFolder("maps")
+        assertEquals(1, vm.state.value.cloneCheckFor("a")?.replacing)
+
+        // Once the clone is queued, the devices are about to change.
+        vm.cloneSelected()
+        vm.resolveDeviceConflict(ConflictChoice.Replace)
+        assertNull(vm.state.value.cloneCheckFor("a"))
+        assertNull(vm.state.value.cloneCheckFor("b"))
+    }
+
+    @Test
+    fun droppedFoldersAreStagedAndTickedButLooseFilesAreRefused() = runTest {
+        val workspace = FakeWorkspace(listOf(mapsFolder))
+        val vm = viewModel(FakeDevices(emptyMap()), workspace, RecordingScheduler())
+        vm.clearFolderSelection()
+        vm.stageDroppedFolders(listOf(LocalPath("/home/me/maps", "maps", isDirectory = true), LocalPath("/home/me/notes.txt", "notes.txt")))
+        assertEquals(listOf("/home/me/maps" to "/ws"), workspace.copies, "only the folder is staged, at the top of the staging folder")
+        assertEquals(setOf("maps"), vm.state.value.selectedFolders)
+
+        vm.stageDroppedFolders(listOf(LocalPath("/home/me/notes.txt", "notes.txt")))
+        assertEquals(1, workspace.copies.size)
+        assertEquals(uiText(Res.string.smartnav_drop_folders_only), vm.state.value.error)
+    }
+
+    @Test
+    fun aFoldersSubfoldersCountTheirFilesAtAnyDepthButNotKeepMarkers() {
+        assertEquals(listOf("raster" to 3, "vector" to 6), smartNavMaps.subfolders.toList())
+        assertTrue(passwordFolder.subfolders.isEmpty())
     }
 
     @Test

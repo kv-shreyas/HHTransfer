@@ -23,6 +23,7 @@
     <string name="smartnav_logs_queued">%1$s from %2$s added to Transfers.</string>
     <string name="smartnav_base_ready">Base structure is ready.</string>
     <string name="smartnav_staged">%1$s staged in the workspace.</string>
+    <string name="smartnav_drop_folders_only">Only folders can be cloned. Drop a folder to add it to the staging folder.</string>
     <string name="smartnav_queued_note">Queued: the %1$s starts on %2$s once the current transfer finishes.</string>
     <string name="smartnav_dry_run_none">Nothing on %1$s would be replaced.</string>
     <string name="smartnav_nothing_to_upload">Nothing to upload. Every file is already there.</string>

@@ -10,6 +10,7 @@ data class DeviceInfo(
     val firmwareVersion: String?,
     val serialNumber: String?,
     val battery: BatteryInfo,
+    val storage: StorageSpace? = null,
 )
 
 /** The battery as Android reports it. [capacityMah] is the battery's rated size. */
