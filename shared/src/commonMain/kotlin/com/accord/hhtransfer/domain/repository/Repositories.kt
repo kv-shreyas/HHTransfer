@@ -309,6 +309,11 @@ interface SmartNavExtrasRepository {
     suspend fun deleteMessages(dbPath: String, textIds: Collection<Long>): Result<Unit>
 }
 
+/** Reads small text files on this computer, such as a password file just fetched from a device. */
+interface TextFileRepository {
+    suspend fun readText(path: String): Result<String>
+}
+
 /** Plain file management on this computer, for browsing and tidying the workspace. */
 interface LocalFileRepository {
     /** What is directly inside [directory], folders first. A folder that doesn't exist yet is empty. */

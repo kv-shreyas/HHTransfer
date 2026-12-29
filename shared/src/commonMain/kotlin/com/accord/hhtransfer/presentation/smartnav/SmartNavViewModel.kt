@@ -2,6 +2,8 @@ package com.accord.hhtransfer.presentation.smartnav
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.accord.hhtransfer.domain.model.CredentialProblem
+import com.accord.hhtransfer.domain.model.CredentialRules
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.MapEntry
 import com.accord.hhtransfer.domain.model.MapType
@@ -17,6 +19,7 @@ import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
 import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.domain.usecase.ValidateCredentialsUseCase
 import com.accord.hhtransfer.presentation.common.UiText
 import com.accord.hhtransfer.presentation.common.labelRes
 import com.accord.hhtransfer.presentation.common.plus
@@ -35,6 +38,7 @@ import com.accord.hhtransfer.resources.count_folder
 import com.accord.hhtransfer.resources.count_map_set
 import com.accord.hhtransfer.resources.count_package
 import com.accord.hhtransfer.resources.count_password
+import com.accord.hhtransfer.resources.cr_fix_first
 import com.accord.hhtransfer.resources.smartnav_action_clone
 import com.accord.hhtransfer.resources.smartnav_action_map_upload
 import com.accord.hhtransfer.resources.smartnav_base_ready
@@ -73,6 +77,7 @@ class SmartNavViewModel(
     private val pathPicker: LocalPathPicker,
     private val transfers: TransferScheduler,
     observeConnectedPhones: ObserveConnectedPhonesUseCase,
+    private val validateCredentials: ValidateCredentialsUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SmartNavUiState(workspacePath = initialWorkspace))
@@ -91,6 +96,12 @@ class SmartNavViewModel(
 
     /** The transfers each task's latest run queued. An empty list means there was nothing to send. */
     private val runs = mutableMapOf<SmartNavTask, List<Long>>()
+
+    /** The passwords the next credentials run writes, and those of the run under way with its transfers. */
+    private var nextCredentialWrite: Map<SmartNavCredential, String> = emptyMap()
+    private var credentialRun: CredentialRun? = null
+
+    private class CredentialRun(val ids: Set<Long>, val values: Map<SmartNavCredential, String>, val recorded: MutableSet<String> = mutableSetOf())
 
     init {
         reloadWorkspace(selectAll = true)
@@ -264,18 +275,46 @@ class SmartNavViewModel(
 
     // Credentials
 
-    fun updateCredential(credential: SmartNavCredential, value: String) =
-        _state.update { it.copy(credentials = it.credentials + (credential to value)) }
+    /** Typing goes through SmartNav's own input filter: a character it does not allow is ignored, and at most 15 are kept. */
+    fun updateCredential(credential: SmartNavCredential, value: String) {
+        val accepted = CredentialRules.acceptInput(_state.value.credentials.getValue(credential), value)
+        setCredentials(_state.value.credentials + (credential to accepted))
+    }
 
-    fun resetCredentials() = _state.update { it.copy(credentials = SmartNavCredential.entries.associateWith { c -> c.defaultValue }) }
+    fun resetCredentials() = setCredentials(SmartNavCredential.entries.associateWith { it.defaultValue })
+
+    /**
+     * Leaving Credentials: edits not written are dropped, so the fields show again what the devices
+     * were last given (the defaults until then), together with any write still under way, and the
+     * page's own error goes with them.
+     */
+    fun discardCredentialEdits() {
+        val kept = _state.value.writtenCredentials + (credentialRun?.values ?: emptyMap())
+        setCredentials(kept)
+        _state.update { it.copy(error = null) }
+    }
+
+    private fun setCredentials(values: Map<SmartNavCredential, String>) =
+        _state.update { it.copy(credentials = values, credentialProblems = validateCredentials(values)) }
+
+    fun resetCredential(credential: SmartNavCredential) = updateCredential(credential, credential.defaultValue)
+
+    /** Writes only the passwords edited since the last write. */
+    fun uploadChangedCredentials() = _state.value.unwrittenCredentials.takeIf { it.isNotEmpty() }?.let(::uploadCredentials)
 
     fun uploadCredentials(credentials: List<SmartNavCredential> = SmartNavCredential.entries) {
         val values = _state.value.credentials
-        val blank = credentials.filter { values.getValue(it).isEmpty() }
-        if (blank.isNotEmpty()) {
-            _state.update { it.copy(error = uiText(Res.string.smartnav_enter_value, UiText.Joined(blank.map { c -> uiText(c.labelRes) }, ", "))) }
+        // Nothing is written that SmartNav would refuse: empty first, then the length and characters.
+        val problems = validateCredentials(values, credentials)
+        if (problems.isNotEmpty()) {
+            val blank = problems.filterValues { it == CredentialProblem.Empty }.keys
+            val names = { list: Collection<SmartNavCredential> -> UiText.Joined(list.map { c -> uiText(c.labelRes) }, ", ") }
+            val error = if (blank.isNotEmpty()) uiText(Res.string.smartnav_enter_value, names(blank))
+            else uiText(Res.string.cr_fix_first, names(problems.keys), CredentialRules.MIN_LENGTH, CredentialRules.MAX_LENGTH, CredentialRules.SYMBOLS.toList().joinToString(" "))
+            _state.update { it.copy(error = error) }
             return
         }
+        nextCredentialWrite = credentials.associateWith { values.getValue(it) }
         viewModelScope.launch {
             val items = credentials.map { credential ->
                 val path = workspace.writeTemporary(credential.fileName, values.getValue(credential)).getOrElse { error ->
@@ -441,6 +480,8 @@ class SmartNavViewModel(
 
     private fun recordRun(task: SmartNavTask, ids: List<Long>) {
         runs[task] = ids
+        // Nothing queued (every file skipped) writes nothing, so it changes no password's state.
+        if (task == SmartNavTask.Credentials) credentialRun = ids.takeIf { it.isNotEmpty() }?.let { CredentialRun(it.toSet(), nextCredentialWrite) }
         onTransfersChanged(transfers.items.value)
     }
 
@@ -448,6 +489,29 @@ class SmartNavViewModel(
         val byId = items.associateBy { it.id }
         val tasks = runs.mapValues { (_, ids) -> taskState(ids.mapNotNull(byId::get)) }
         _state.update { it.copy(tasks = tasks, recentActivity = items.asReversed().take(RECENT_ACTIVITY)) }
+        credentialRun?.let { recordCredentialWrites(it, items.filter { item -> item.id in it.ids }) }
+    }
+
+    /**
+     * Once every password file of the run has been written to a device, notes when; once that holds
+     * for every device in the run, the passwords count as written.
+     */
+    private fun recordCredentialWrites(run: CredentialRun, items: List<TransferItem>) {
+        val finished = items.groupBy { it.deviceId }.filter { (deviceId, own) ->
+            deviceId !in run.recorded && own.all { it.status is TransferStatus.Completed }
+        }
+        finished.forEach { (deviceId, own) ->
+            run.recorded += deviceId
+            val at = own.mapNotNull { it.finishedAtEpochMs }.maxOrNull() ?: 0L
+            _state.update { it.copy(credentialWrites = it.credentialWrites + (deviceId to at)) }
+        }
+        if (items.size == run.ids.size && items.all { it.status is TransferStatus.Completed }) {
+            _state.update { it.copy(writtenCredentials = it.writtenCredentials + run.values) }
+            credentialRun = null
+        } else if (items.size == run.ids.size && items.all { it.status.isFinished }) {
+            // Some failed: what did arrive is noted per device above, but the passwords are not all written.
+            credentialRun = null
+        }
     }
 
     private fun taskState(items: List<TransferItem>): TaskState {

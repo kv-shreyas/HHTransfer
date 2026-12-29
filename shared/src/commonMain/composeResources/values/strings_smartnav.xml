@@ -50,7 +50,6 @@
     <string name="overview_cloned">Cloned</string>
     <string name="overview_not_started">Not started</string>
     <string name="overview_uploaded">Uploaded</string>
-    <string name="overview_changed_count">%1$s of %2$s changed</string>
     <string name="overview_defaults">Defaults</string>
     <string name="overview_written">Written</string>
     <string name="overview_not_written">Not written</string>
@@ -95,15 +94,8 @@
     <string name="updates_nothing_staged">Nothing staged</string>
     <string name="updates_add_file">Add file…</string>
     <string name="credentials_device_passwords">Device passwords</string>
-    <string name="credentials_reset_defaults">Reset to defaults</string>
-    <string name="credentials_write_all">Write all %1$s passwords</string>
-    <string name="credentials_tick_target">Tick a target device first.</string>
-    <string name="credentials_write_to_phones">Write to %1$s</string>
     <string name="credentials_hide">Hide %1$s</string>
     <string name="credentials_show">Show %1$s</string>
-    <string name="credentials_default">Default</string>
-    <string name="credentials_changed">Changed</string>
-    <string name="credentials_write">Write</string>
     <string name="busy_title">Data Transfer in Progress</string>
     <string name="busy_one_queue">%1$s is already transferring data. Add this %2$s to the queue to start it once that transfer finishes, or close and try later.</string>
     <string name="busy_one_wait">%1$s is already transferring data. Wait for the transfer to finish (see Transfers), then start the %2$s.</string>
@@ -111,7 +103,6 @@
     <string name="busy_many_wait">These phones are already transferring data. Wait for the transfer to finish (see Transfers), then start the %1$s.</string>
     <string name="busy_add_to_queue">Add to queue</string>
     <string name="smartnav_banner_description">%1$s, %2$s of %3$s done. Opens Transfers.</string>
-    <string name="credentials_all_default">All four passwords are still the SmartNav defaults.</string>
     <string name="clone_select_all_folders">Select all folders</string>
     <string name="overview_devices_none">No devices connected</string>
     <string name="overview_devices_hint_none">Plug in by USB. Jobs go to every ticked device.</string>

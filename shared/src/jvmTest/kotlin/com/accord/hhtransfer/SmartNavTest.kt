@@ -1,6 +1,7 @@
 package com.accord.hhtransfer
 
 import com.accord.hhtransfer.domain.model.ConnectionState
+import com.accord.hhtransfer.domain.model.CredentialProblem
 import com.accord.hhtransfer.domain.model.HostError
 import com.accord.hhtransfer.domain.model.LocalFile
 import com.accord.hhtransfer.domain.model.LocalFolder
@@ -23,6 +24,7 @@ import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
 import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
+import com.accord.hhtransfer.domain.usecase.ValidateCredentialsUseCase
 import com.accord.hhtransfer.presentation.common.UiText
 import com.accord.hhtransfer.presentation.common.asUiText
 import com.accord.hhtransfer.presentation.common.uiPlural
@@ -41,7 +43,9 @@ import com.accord.hhtransfer.presentation.transfer.TransferScheduler
 import com.accord.hhtransfer.presentation.transfer.TransferStatus
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.count_device
+import com.accord.hhtransfer.resources.cr_fix_first
 import com.accord.hhtransfer.resources.credential_password
+import com.accord.hhtransfer.resources.error_unexpected
 import com.accord.hhtransfer.resources.smartnav_action_map_upload
 import com.accord.hhtransfer.resources.smartnav_dry_run_found
 import com.accord.hhtransfer.resources.smartnav_enter_value
@@ -162,7 +166,7 @@ class SmartNavTest {
         connections: SmartNavConnections = SmartNavConnections("a"),
     ) = SmartNavViewModel(
         "/ws", workspace, FindRemoteConflictsUseCase(devices), CalculateRemoteStorageUseCase(devices),
-        FolderPicker(), scheduler, ObserveConnectedPhonesUseCase(connections),
+        FolderPicker(), scheduler, ObserveConnectedPhonesUseCase(connections), ValidateCredentialsUseCase(),
     )
 
     @Test
@@ -313,12 +317,83 @@ class SmartNavTest {
     fun editedCredentialIsUploadedToThePasswordFolder() = runTest {
         val scheduler = RecordingScheduler()
         val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(), scheduler)
-        vm.updateCredential(SmartNavCredential.Kmm, "new-secret")
+        vm.updateCredential(SmartNavCredential.Kmm, "newSecret_1")
         vm.uploadCredentials(listOf(SmartNavCredential.Kmm))
         assertEquals(
             listOf<TransferRequest>(TransferRequest.SendFile("/tmp/kmmpassword.txt", SmartNavCredential.REMOTE_DIRECTORY, "kmmpassword.txt")),
             scheduler.on("a"),
         )
+    }
+
+    @Test
+    fun anEditStaysUnwrittenUntilEveryDeviceHasIt() = runTest {
+        val scheduler = RecordingScheduler()
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(), scheduler)
+        vm.updateCredential(SmartNavCredential.Kmm, "newSecret_1")
+        assertEquals(listOf(SmartNavCredential.Kmm), vm.state.value.unwrittenCredentials)
+
+        vm.uploadChangedCredentials()
+        assertEquals(listOf<TransferRequest>(TransferRequest.SendFile("/tmp/kmmpassword.txt", SmartNavCredential.REMOTE_DIRECTORY, "kmmpassword.txt")), scheduler.on("a"))
+        assertEquals(listOf(SmartNavCredential.Kmm), vm.state.value.unwrittenCredentials, "not written until the transfer is done")
+
+        scheduler.finishAll(finishedAt = 5_000)
+        assertEquals(emptyList(), vm.state.value.unwrittenCredentials)
+        assertEquals("newSecret_1", vm.state.value.writtenCredentials[SmartNavCredential.Kmm])
+        assertEquals(mapOf("a" to 5_000L), vm.state.value.credentialWrites)
+    }
+
+    @Test
+    fun aFailedWriteLeavesTheEditUnwritten() = runTest {
+        val scheduler = RecordingScheduler()
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(), scheduler)
+        vm.updateCredential(SmartNavCredential.Kmm, "newSecret_1")
+        vm.uploadChangedCredentials()
+        scheduler.finishAll(TransferStatus.Failed(uiText(Res.string.error_unexpected)))
+        assertEquals(listOf(SmartNavCredential.Kmm), vm.state.value.unwrittenCredentials)
+        assertTrue(vm.state.value.credentialWrites.isEmpty())
+    }
+
+    @Test
+    fun aPasswordSmartNavWouldRefuseIsNeverWritten() = runTest {
+        val scheduler = RecordingScheduler()
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(), scheduler)
+        vm.updateCredential(SmartNavCredential.Kmm, "abc")
+        assertEquals(mapOf(SmartNavCredential.Kmm to CredentialProblem.TooShort), vm.state.value.credentialProblems)
+        vm.uploadCredentials(listOf(SmartNavCredential.Kmm))
+        assertTrue(scheduler.requests.isEmpty())
+        assertTrue((vm.state.value.error as UiText.Resource).res == Res.string.cr_fix_first)
+
+        // The others can still be written on their own.
+        vm.uploadCredentials(listOf(SmartNavCredential.Password))
+        assertEquals(1, scheduler.on("a").size)
+    }
+
+    @Test
+    fun leavingCredentialsDropsWhatWasNotWritten() = runTest {
+        val scheduler = RecordingScheduler()
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(), scheduler)
+        vm.updateCredential(SmartNavCredential.Kmm, "newSecret_1")
+        vm.uploadCredentials(listOf(SmartNavCredential.Kmm))
+        scheduler.finishAll()
+        vm.updateCredential(SmartNavCredential.Kmm, "abc")
+        vm.updateCredential(SmartNavCredential.Password, "654321")
+
+        vm.discardCredentialEdits()
+        val state = vm.state.value
+        assertEquals("newSecret_1", state.credentials[SmartNavCredential.Kmm], "back to what was written")
+        assertEquals(SmartNavCredential.Password.defaultValue, state.credentials[SmartNavCredential.Password])
+        assertTrue(state.unwrittenCredentials.isEmpty())
+        assertTrue(state.credentialProblems.isEmpty())
+    }
+
+    @Test
+    fun typingACharacterSmartNavDoesNotAllowIsIgnored() = runTest {
+        val vm = viewModel(FakeDevices(emptyMap()), FakeWorkspace(), RecordingScheduler())
+        vm.updateCredential(SmartNavCredential.Kmm, "kmm@1234")
+        vm.updateCredential(SmartNavCredential.Kmm, "kmm@1234 ")
+        assertEquals("kmm@1234", vm.state.value.credentials[SmartNavCredential.Kmm])
+        vm.updateCredential(SmartNavCredential.Kmm, "k".repeat(20))
+        assertEquals("k".repeat(15), vm.state.value.credentials[SmartNavCredential.Kmm])
     }
 
     @Test

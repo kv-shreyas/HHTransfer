@@ -33,6 +33,7 @@ import com.accord.hhtransfer.presentation.auth.ChangePasswordViewModel
 import com.accord.hhtransfer.presentation.auth.LoginViewModel
 import com.accord.hhtransfer.presentation.command.CommandViewModel
 import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
+import com.accord.hhtransfer.presentation.credentials.DeviceCredentialsViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceInfoViewModel
@@ -107,6 +108,7 @@ fun App(
     deviceFilesViewModel: DeviceFilesViewModel,
     deviceInfoViewModel: DeviceInfoViewModel,
     deviceStorageViewModel: DeviceStorageViewModel,
+    deviceCredentialsViewModel: DeviceCredentialsViewModel,
     hhTransferUpdateViewModel: HHTransferUpdateViewModel,
     flashStationViewModel: FlashStationViewModel,
     formatter: DisplayFormatter,
@@ -265,6 +267,7 @@ fun App(
                                                 deviceFilesViewModel,
                                                 deviceInfoViewModel,
                                                 deviceStorageViewModel,
+                                                deviceCredentialsViewModel,
                                                 formatter,
                                                 activeTransfers = activeTransfers,
                                                 onOpenTransfers = { navigate(Destination.Transfers) },

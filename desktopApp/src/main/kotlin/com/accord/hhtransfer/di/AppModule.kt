@@ -13,6 +13,7 @@ import com.accord.hhtransfer.data.navigation.SqliteNavigationDataRepository
 import com.accord.hhtransfer.data.repository.DeviceLinks
 import com.accord.hhtransfer.data.repository.FileLocalFileRepository
 import com.accord.hhtransfer.data.repository.FileLocalWorkspaceRepository
+import com.accord.hhtransfer.data.repository.FileTextFileRepository
 import com.accord.hhtransfer.data.repository.PreferencesSettingsRepository
 import com.accord.hhtransfer.data.repository.SdkAppInstallRepository
 import com.accord.hhtransfer.data.repository.SdkConnectionRepository
@@ -56,24 +57,25 @@ import com.accord.hhtransfer.domain.repository.PasswordWriter
 import com.accord.hhtransfer.domain.repository.RemoteFileRepository
 import com.accord.hhtransfer.domain.repository.SettingsRepository
 import com.accord.hhtransfer.domain.repository.SmartNavExtrasRepository
+import com.accord.hhtransfer.domain.repository.TextFileRepository
 import com.accord.hhtransfer.domain.repository.TrackFileRemover
 import com.accord.hhtransfer.domain.repository.TrackRepository
 import com.accord.hhtransfer.domain.usecase.CalculateDeviceStorageUseCase
-import com.accord.hhtransfer.domain.usecase.CompareWaypointsUseCase
-import com.accord.hhtransfer.domain.usecase.CompareRoutesUseCase
-import com.accord.hhtransfer.domain.usecase.CopyNavigationFromDeviceUseCase
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.ChangePasswordUseCase
+import com.accord.hhtransfer.domain.usecase.CompareRoutesUseCase
+import com.accord.hhtransfer.domain.usecase.CompareWaypointsUseCase
 import com.accord.hhtransfer.domain.usecase.ConnectPhoneUseCase
+import com.accord.hhtransfer.domain.usecase.CopyNavigationFromDeviceUseCase
 import com.accord.hhtransfer.domain.usecase.CreateRemoteFolderUseCase
 import com.accord.hhtransfer.domain.usecase.DeleteWorkspaceTracksUseCase
 import com.accord.hhtransfer.domain.usecase.DisconnectPhoneUseCase
 import com.accord.hhtransfer.domain.usecase.FetchDeviceDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
 import com.accord.hhtransfer.domain.usecase.GetDeviceInfoUseCase
-import com.accord.hhtransfer.domain.usecase.LoadDeviceNavigationUseCase
 import com.accord.hhtransfer.domain.usecase.ListRemoteFilesUseCase
 import com.accord.hhtransfer.domain.usecase.ListWorkspaceTracksUseCase
+import com.accord.hhtransfer.domain.usecase.LoadDeviceNavigationUseCase
 import com.accord.hhtransfer.domain.usecase.LoadTrackUseCase
 import com.accord.hhtransfer.domain.usecase.ObserveConnectedPhonesUseCase
 import com.accord.hhtransfer.domain.usecase.ObserveUsbDevicesUseCase
@@ -82,6 +84,7 @@ import com.accord.hhtransfer.domain.usecase.PlanTrackFetchUseCase
 import com.accord.hhtransfer.domain.usecase.PullNavigationDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.PushNavigationDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.PushSelectedNavigationUseCase
+import com.accord.hhtransfer.domain.usecase.ReadDeviceCredentialsUseCase
 import com.accord.hhtransfer.domain.usecase.RenameRemoteFileUseCase
 import com.accord.hhtransfer.domain.usecase.SaveDeviceDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.SendDeviceIdUseCase
@@ -90,6 +93,7 @@ import com.accord.hhtransfer.domain.usecase.UpdateFirmwareOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateHHTransferOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOsOnTheGoUseCase
+import com.accord.hhtransfer.domain.usecase.ValidateCredentialsUseCase
 import com.accord.hhtransfer.mapgen.CommandMapGenerator
 import com.accord.hhtransfer.mapgen.FileMapToolsRepository
 import com.accord.hhtransfer.platform.DesktopFolderOpener
@@ -104,6 +108,7 @@ import com.accord.hhtransfer.presentation.auth.ChangePasswordViewModel
 import com.accord.hhtransfer.presentation.auth.LoginViewModel
 import com.accord.hhtransfer.presentation.command.CommandViewModel
 import com.accord.hhtransfer.presentation.connection.ConnectionViewModel
+import com.accord.hhtransfer.presentation.credentials.DeviceCredentialsViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceInfoViewModel
@@ -127,8 +132,6 @@ import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
 import com.accord.hhtransfer.presentation.updates.HHTransferUpdateViewModel
-import com.example.secureqt.sdk.SecureQtSdk
-import com.example.secureqt.sdk.createDesktopSessionManager
 import com.example.secureqt.sdk.host.DesktopSessionState
 import com.example.secureqt.sdk.host.DesktopUsbConnection
 import com.example.secureqt.sdk.host.DesktopUsbDeviceManager
@@ -167,6 +170,9 @@ private val DEVICE_DATA_CACHE = File(System.getProperty("java.io.tmpdir"), "hhtr
 
 // Where the Waypoints page reads phones' databases to show and compare them: apart from Device
 // management's copies, which may hold edits not saved yet.
+/** Where a device's password files are fetched to be read; each device's copies are deleted straight after. */
+private val CREDENTIALS_CHECK_CACHE = File(System.getProperty("java.io.tmpdir"), "hhtransfer-${System.getProperty("user.name")}/credentials-check").path
+
 private val WAYPOINT_COMPARE_CACHE = File(System.getProperty("java.io.tmpdir"), "hhtransfer-${System.getProperty("user.name")}/waypoint-compare").path
 
 // The packaged app's launcher sets jpackage.app-version; keep the fallback in step with packageVersion in build.gradle.kts.
@@ -216,6 +222,7 @@ private val repositoryModule = module {
     single<NavigationDataRepository> { get<SqliteNavigationDataRepository>() }
     single<SmartNavExtrasRepository> { get<SqliteNavigationDataRepository>() }
     single<LocalFileRepository> { FileLocalFileRepository() }
+    single<TextFileRepository> { FileTextFileRepository() }
     single<AppInstallRepository> { SdkAppInstallRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<DeviceInfoRepository> { SdkDeviceInfoRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
     single<FirmwareUpdateRepository> { SdkFirmwareUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) }
@@ -265,6 +272,10 @@ private val useCaseModule = module {
     factoryOf(::PullNavigationDatabaseUseCase)
     factoryOf(::PushSelectedNavigationUseCase)
     factory { LoadDeviceNavigationUseCase(fetch = get(), database = get(), cacheRoot = WAYPOINT_COMPARE_CACHE) }
+    factory { ValidateCredentialsUseCase() }
+    factory {
+        ReadDeviceCredentialsUseCase(remote = get(), transfers = get(), texts = get(), localFiles = get(), cacheRoot = CREDENTIALS_CHECK_CACHE)
+    }
     factory { CopyNavigationFromDeviceUseCase(database = get()) }
     factory { CompareRoutesUseCase() }
     factory { CompareWaypointsUseCase() }
@@ -325,9 +336,10 @@ private val viewModelModule = module {
     single { DeviceFilesViewModel(get(), get(), get(), get<TransferViewModel>(), get(), get()) }
     single { DeviceInfoViewModel(getDeviceInfo = get(), observeConnectedPhones = get()) }
     single { DeviceStorageViewModel(calculateStorage = get(), observeConnectedPhones = get()) }
+    single { DeviceCredentialsViewModel(read = get(), observeConnectedPhones = get()) }
     single {
         val workspace = get<SettingsRepository>().load().workspacePath ?: DEFAULT_SMARTNAV_WORKSPACE
-        SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get())
+        SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get(), get())
     }
     // Remembers the workspace SmartNav last used, so the next run opens it again.
     single {

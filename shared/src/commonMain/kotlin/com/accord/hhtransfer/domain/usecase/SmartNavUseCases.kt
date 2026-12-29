@@ -39,7 +39,7 @@ class CalculateRemoteStorageUseCase(private val repository: RemoteFileRepository
         repository.list(deviceId, directory.path).getOrThrow().sumOf { if (it.isDirectory) sizeOf(deviceId, it) else it.sizeBytes }
 }
 
-private fun Throwable.isConnectionError() = this is HostError.NotConnected || this is HostError.ConnectionLost
+internal fun Throwable.isConnectionError() = this is HostError.NotConnected || this is HostError.ConnectionLost
 
 private inline fun <T> runCatchingHost(block: () -> T): Result<T> =
     try {

@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.accord.hhtransfer.presentation.common.asString
+import com.accord.hhtransfer.presentation.credentials.DeviceCredentialsViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceDatabaseViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceFilesViewModel
 import com.accord.hhtransfer.presentation.devicemanagement.DeviceInfoViewModel
@@ -52,6 +53,7 @@ import com.accord.hhtransfer.ui.smartnav.common.LocalBackLabel
 import com.accord.hhtransfer.ui.smartnav.common.SmartNavBand
 import com.accord.hhtransfer.ui.smartnav.common.TaskBanner
 import com.accord.hhtransfer.ui.smartnav.credentials.CredentialsPage
+import com.accord.hhtransfer.ui.smartnav.credentials.CredentialsSummary
 import com.accord.hhtransfer.ui.smartnav.device.DeviceManagementPage
 import com.accord.hhtransfer.ui.smartnav.generation.GenerationSummary
 import com.accord.hhtransfer.ui.smartnav.generation.MapGenerationPage
@@ -92,6 +94,8 @@ fun SmartNavScreen(
     deviceFiles: DeviceFilesViewModel,
     deviceInfo: DeviceInfoViewModel,
     deviceStorage: DeviceStorageViewModel,
+    /** What each device's passwords are, for Credentials. */
+    deviceCredentials: DeviceCredentialsViewModel,
     formatter: DisplayFormatter,
     activeTransfers: Int,
     onOpenTransfers: () -> Unit,
@@ -102,6 +106,7 @@ fun SmartNavScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val storageState by deviceStorage.state.collectAsState()
+    val deviceCredentialsState by deviceCredentials.state.collectAsState()
     var page by remember { mutableStateOf(SmartNavPage.Overview) }
     // The pages passed through to get here, newest last, so Back returns to where you came from.
     val trail = remember { mutableStateListOf<SmartNavPage>() }
@@ -226,6 +231,16 @@ fun SmartNavScreen(
             }
             return@Column
         }
+        // Credentials: the passwords and the devices to write them to, side by side under the dark band.
+        if (page == SmartNavPage.Credentials) {
+            SmartNavBand(
+                stringResource(page.title), state, viewModel,
+                onOpenOverview = { goUp(SmartNavPage.Overview) },
+                onOpenSettings = onOpenSettings,
+            ) { CredentialsSummary(state) }
+            CredentialsPage(state, viewModel, deviceCredentialsState, deviceCredentials, formatter, onOpenTransfers, Modifier.weight(1f))
+            return@Column
+        }
         TopBar(
             page, state, activeTransfers, onOpen = goUp, onOpenTransfers = onOpenTransfers,
             onToggleTarget = viewModel::toggleTarget, onTickAll = viewModel::selectAllTargets, onUntickAll = viewModel::clearTargets,
@@ -254,9 +269,8 @@ fun SmartNavScreen(
                 val backLabel = stringResource(page.parent?.takeIf { it != SmartNavPage.Overview }?.title ?: SmartNavPage.Overview.title)
                 CompositionLocalProvider(LocalBackLabel provides backLabel) {
                 when (page) {
-                    SmartNavPage.Overview, SmartNavPage.Maps, SmartNavPage.MapCombine, SmartNavPage.MapGeneration, SmartNavPage.Waypoints, SmartNavPage.Routes, SmartNavPage.Tracks, SmartNavPage.DeviceManagement -> Unit
+                    SmartNavPage.Overview, SmartNavPage.Maps, SmartNavPage.MapCombine, SmartNavPage.MapGeneration, SmartNavPage.Waypoints, SmartNavPage.Routes, SmartNavPage.Tracks, SmartNavPage.DeviceManagement, SmartNavPage.Credentials -> Unit
                     SmartNavPage.Clone -> ClonePage(state, viewModel, back, onOpenTransfers, onOpenSettings)
-                    SmartNavPage.Credentials -> CredentialsPage(state, viewModel, back, onOpenTransfers)
                     SmartNavPage.Updates -> UpdatesPage(state, viewModel, appUpdates, formatter, back)
                     SmartNavPage.Tools -> ToolsPage(state, storageState, viewModel, formatter, back)
                 }

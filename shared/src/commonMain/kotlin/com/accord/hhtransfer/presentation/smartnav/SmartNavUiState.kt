@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.presentation.smartnav
 
+import com.accord.hhtransfer.domain.model.CredentialProblem
 import com.accord.hhtransfer.domain.model.LocalFile
 import com.accord.hhtransfer.domain.model.LocalFolder
 import com.accord.hhtransfer.domain.model.MapEntry
@@ -84,6 +85,12 @@ data class SmartNavUiState(
     /** Every base file is in the workspace. */
     val baseStructureReady: Boolean = false,
     val credentials: Map<SmartNavCredential, String> = SmartNavCredential.entries.associateWith { it.defaultValue },
+    /** The passwords as this computer last wrote them to devices; the SmartNav defaults until then. */
+    val writtenCredentials: Map<SmartNavCredential, String> = SmartNavCredential.entries.associateWith { it.defaultValue },
+    /** When each device last had passwords written to it, by device id: only those written this session. */
+    val credentialWrites: Map<String, Long> = emptyMap(),
+    /** The passwords SmartNav would not accept as they are, with why. The defaults have none. */
+    val credentialProblems: Map<SmartNavCredential, CredentialProblem> = emptyMap(),
     val selectedPackages: Set<SmartNavPackage> = SmartNavPackage.entries.toSet(),
     val selectedMapSets: Set<String> = emptySet(),
     /** Null until the maps on a device have been checked. */
@@ -137,4 +144,8 @@ data class SmartNavUiState(
 
     val credentialsAreDefaults: Boolean
         get() = SmartNavCredential.entries.all { credentials[it] == it.defaultValue }
+
+    /** Passwords edited here since they were last written to devices. */
+    val unwrittenCredentials: List<SmartNavCredential>
+        get() = SmartNavCredential.entries.filter { credentials[it] != writtenCredentials[it] }
 }
