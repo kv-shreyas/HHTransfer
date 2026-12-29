@@ -164,7 +164,8 @@ fun App(
     val activeTransfers = transfers.count { !it.status.isFinished }
     // Each device's share of the queue, by device ID, for its progress in the sidebar.
     val transfersByDevice = remember(transfers) { transfers.byDevice().associateBy { it.deviceId } }
-    var destination by remember { mutableStateOf(Destination.Files) }
+    // Every launch opens on SmartNav, whose first page is the Overview.
+    var destination by remember { mutableStateOf(Destination.SmartNav) }
     var layout by remember { mutableStateOf(SidebarLayoutStore.load()) }
     fun changeLayout(next: SidebarLayout) {
         layout = next

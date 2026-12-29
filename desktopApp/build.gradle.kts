@@ -60,14 +60,33 @@ compose.desktop {
         nativeDistributions {
             appResourcesRootDir.set(appResourcesDir)
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb)
-            packageName = "com.accord.hhtransfer"
+            // The name people see: the app's name in the Start menu, the applications menu, the Dock and
+            // the installed apps lists, and its install folder.
+            packageName = "HHTransfer"
             packageVersion = appVersion
+            description = "HHTransfer"
             vendor = "Accord"
 
             // The Accord logo, with light text, on the sidebar's ink with a teal glow.
-            linux { iconFile.set(project.file("icons/hhtransfer.png")) }
-            windows { iconFile.set(project.file("icons/hhtransfer.ico")) }
-            macOS { iconFile.set(project.file("icons/hhtransfer.icns")) }
+            linux {
+                iconFile.set(project.file("icons/hhtransfer.png"))
+                // The .deb package keeps its old name, so installing this upgrades an earlier install.
+                packageName = "com.accord.hhtransfer"
+                menuGroup = "Accord"
+                appCategory = "Utility"
+                shortcut = true
+            }
+            windows {
+                iconFile.set(project.file("icons/hhtransfer.ico"))
+                menuGroup = "Accord"
+                shortcut = true
+                // Fixed, so every later installer upgrades this one in place. Never change it.
+                upgradeUuid = "7d7f8099-59d3-453c-84d7-ecda27f9fde6"
+            }
+            macOS {
+                iconFile.set(project.file("icons/hhtransfer.icns"))
+                bundleID = "com.accord.hhtransfer"
+            }
             includeAllModules = true
             modules("java.sql", "java.instrument", "jdk.unsupported")
 
