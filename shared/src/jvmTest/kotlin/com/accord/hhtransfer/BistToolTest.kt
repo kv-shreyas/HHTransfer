@@ -68,5 +68,20 @@ class BistToolTest {
         assertEquals(2, faulty.problems, "unhealthy and short; not available isn't a fault")
         assertEquals("E01002", faulty.gnssErrorCode)
         assertEquals(null, BistReport(listOf(BistResult(BistCheck.GnssReceiver, BistOutcome.Healthy))).gnssErrorCode)
+        assertEquals(false, faulty.inStandby)
+    }
+
+    @Test
+    fun aDeviceInStandbyHasItsChecksOffWithoutFaults() {
+        val standby = BistReport(
+            listOf(
+                BistResult(BistCheck.GnssReceiver, BistOutcome.Off),
+                BistResult(BistCheck.AntennaMode, BistOutcome.Off),
+                BistResult(BistCheck.AntennaStatus, BistOutcome.Off),
+            ),
+        )
+        assertEquals(true, standby.inStandby)
+        assertEquals(0, standby.problems)
+        assertEquals(null, standby.gnssErrorCode, "off says nothing about the receiver")
     }
 }

@@ -17,28 +17,32 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * SmartNav_V3's built-in self-test (its BistRepositoryImpl and BistViewModel): every [BistCheck] at once,
  * answered in SmartNav's order, each judged by SmartNav's rules. A check that fails, throws or takes
- * longer than [CHECK_TIMEOUT_MS] is unhealthy, and the others carry on.
+ * longer than [CHECK_TIMEOUT_MS] is unhealthy, and the others carry on. In standby (SmartNav's power
+ * mode) the GNSS receiver and antenna checks are off.
  */
 class RunBistUseCase @Inject constructor(private val readings: BistReadings) {
 
     suspend operator fun invoke(): List<BistResult> = coroutineScope {
-        BistCheck.entries.map { check -> async { safely(check) } }.awaitAll()
+        val standby = try {
+            readings.standbyEnabled()
+        } catch (error: Exception) {
+            false
+        }
+        BistCheck.entries.map { check -> async { safely(check, standby) } }.awaitAll()
     }
 
-    private suspend fun safely(check: BistCheck): BistResult = try {
-        withTimeoutOrNull(CHECK_TIMEOUT_MS) { run(check) } ?: BistResult(check, BistOutcome.Unhealthy)
+    private suspend fun safely(check: BistCheck, standby: Boolean): BistResult = try {
+        withTimeoutOrNull(CHECK_TIMEOUT_MS) { run(check, standby) } ?: BistResult(check, BistOutcome.Unhealthy)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
         BistResult(check, BistOutcome.Unhealthy)
     }
 
-    private suspend fun run(check: BistCheck): BistResult = when (check) {
-        BistCheck.GnssReceiver -> gnssReceiver()
-        BistCheck.AntennaMode -> readings.antenna()
-            ?.let { BistResult(check, if (it.used == AntennaUsed.External) BistOutcome.External else BistOutcome.Internal) }
-            ?: BistResult(check, BistOutcome.Unavailable)
-        BistCheck.AntennaStatus -> BistResult(check, readings.antenna()?.let(::antennaStatus) ?: BistOutcome.Unavailable)
+    private suspend fun run(check: BistCheck, standby: Boolean): BistResult = when (check) {
+        // In standby SmartNav shows the receiver and antenna as off, without reading them.
+        BistCheck.GnssReceiver -> if (standby) BistResult(check, BistOutcome.Off) else gnssReceiver()
+        BistCheck.AntennaMode, BistCheck.AntennaStatus -> if (standby) BistResult(check, BistOutcome.Off) else antennaCheck(check)
         BistCheck.MotionSensors -> readings.motionSensors()
             .let { BistResult(check, healthyIf(it.accelerometer && it.magnetometer)) }
         BistCheck.Barometer -> readings.pressureHpa()
@@ -51,6 +55,13 @@ class RunBistUseCase @Inject constructor(private val readings: BistReadings) {
         BistCheck.Storage -> size(check, readings.totalStorageBytes(), MIN_STORAGE_GB)
         // SmartNav has no processor test: reaching this far is the check.
         BistCheck.Processor -> BistResult(check, BistOutcome.Healthy)
+    }
+
+    private fun antennaCheck(check: BistCheck): BistResult {
+        val monitor = readings.antenna() ?: return BistResult(check, BistOutcome.Unavailable)
+        val outcome = if (check == BistCheck.AntennaStatus) antennaStatus(monitor)
+        else if (monitor.used == AntennaUsed.External) BistOutcome.External else BistOutcome.Internal
+        return BistResult(check, outcome)
     }
 
     /**

@@ -1,5 +1,7 @@
 package com.accord.hhtransfer.ui.smartnav.tools
 
+import com.accord.hhtransfer.resources.bi_standby_note
+import com.accord.hhtransfer.resources.bi_off
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,7 +78,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The BIST tool: its heading with Run again; a card per ticked device with SmartNav's built-in self-test,
  * check by check in SmartNav's order, each with what it found (and what it read, where that helps); a
- * note for each device with a GNSS error code; and the target devices down the right. Each device is
+ * note for each device in standby or with a GNSS error code; and the target devices down the right. Each device is
  * tested as it's ticked. Narrow windows tick by chips.
  */
 @Composable
@@ -115,7 +117,9 @@ internal fun BistTool(
                     ) { report -> Report(report) }
                 }
                 targets.forEach { device ->
-                    ui.reportOf(device.id)?.gnssErrorCode?.let { code -> WarningNote(stringResource(Res.string.bi_gnss_error_note, device.label, code)) }
+                    val report = ui.reportOf(device.id) ?: return@forEach
+                    if (report.inStandby) WarningNote(stringResource(Res.string.bi_standby_note, device.label))
+                    report.gnssErrorCode?.let { code -> WarningNote(stringResource(Res.string.bi_gnss_error_note, device.label, code)) }
                 }
             }
         }
@@ -136,7 +140,7 @@ private fun Report(report: BistReport) {
     }
 }
 
-/** A check: what it read (if anything), then what it found as a pill: red for a fault, grey when unsure. */
+/** A check: what it read (if anything), then what it found as a pill: red for a fault, grey when neither. */
 @Composable
 private fun CheckLine(result: BistResult) = InfoLine(result.check.icon, result.check.label) {
     val colors = MaterialTheme.colorScheme
@@ -144,7 +148,7 @@ private fun CheckLine(result: BistResult) = InfoLine(result.check.icon, result.c
         result.detail?.let { PlainValue(it) }
         val tone = when {
             result.outcome.isProblem -> HHTheme.colors.danger
-            result.outcome.isUnsure -> HHTheme.colors.neutral
+            result.outcome.isNeutral -> HHTheme.colors.neutral
             else -> Tone(colors.primaryContainer, colors.primary)
         }
         Pill(stringResource(result.outcome.label), tone, dot = true)
@@ -188,4 +192,5 @@ private val BistOutcome.label: StringResource
         BistOutcome.Connected -> Res.string.bi_connected
         BistOutcome.Open -> Res.string.bi_open
         BistOutcome.Short -> Res.string.bi_short
+        BistOutcome.Off -> Res.string.bi_off
     }

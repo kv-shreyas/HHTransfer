@@ -1,5 +1,6 @@
 package com.accord.hhtransfer.client.data.bist
 
+import com.accord.hhtransfer.client.data.standby.StandbyHelper
 import android.app.ActivityManager
 import android.content.Context
 import android.hardware.Sensor
@@ -29,7 +30,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The handheld's hardware for the built-in self-test, read where SmartNav_V3's BIST reads it: the GNSS
- * receiver through [ReceiverHelper], the ROM's antenna, pressure and battery services, Android's motion
+ * receiver through [ReceiverHelper], the ROM's standby, antenna, pressure and battery services, Android's motion
  * sensors, and the RAM and storage sizes.
  */
 @Singleton
@@ -39,7 +40,10 @@ class AndroidBistReadings @Inject constructor(
     private val antennaHelper: AntennaHelper,
     private val pressureHelper: PressureHelper,
     private val batteryHelper: BatteryDataHelper,
+    private val standbyHelper: StandbyHelper,
 ) : BistReadings {
+
+    override fun standbyEnabled(): Boolean = standbyHelper.isEnabled()
 
     override suspend fun receiverBands(windowMs: Long): ReceiverBands? {
         if (!receiver.isServiceAvailable()) return null

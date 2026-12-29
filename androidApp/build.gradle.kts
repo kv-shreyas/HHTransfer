@@ -98,6 +98,9 @@ dependencies {
     // android.hardware.pressure.PressureManager (the handheld ROM's barometer service, which SmartNav_V3's
     // BIST reads), taken from SmartNav_V3's framework jar. Compile only: the device's framework provides it.
     compileOnly(files("libs/pressure-stubs.jar"))
+    // android.hardware.standby.StandbyManager (the handheld ROM's standby service, behind SmartNav_V3's power
+    // mode, which its BIST heeds), taken from SmartNav_V3's framework jar. Compile only: the device's framework provides it.
+    compileOnly(files("libs/standby-stubs.jar"))
 
     debugImplementation(libs.compose.uiTooling)
 

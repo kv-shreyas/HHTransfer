@@ -6,6 +6,9 @@ import com.accord.hhtransfer.client.domain.model.bist.ReceiverBands
 
 /** The handheld's hardware as the built-in self-test reads it. Null wherever the device has no way to say. */
 interface BistReadings {
+    /** Whether the device is in standby (SmartNav's power mode); false without the standby service. */
+    fun standbyEnabled(): Boolean
+
     /** The receiver bands heard from within [windowMs] (sooner once all are); null without the receiver service. */
     suspend fun receiverBands(windowMs: Long): ReceiverBands?
 
