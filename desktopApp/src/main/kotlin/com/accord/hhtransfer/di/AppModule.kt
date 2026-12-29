@@ -77,6 +77,7 @@ import com.accord.hhtransfer.domain.usecase.DisconnectDeviceUseCase
 import com.accord.hhtransfer.domain.usecase.FetchDeviceDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
 import com.accord.hhtransfer.domain.usecase.GetDeviceInfoUseCase
+import com.accord.hhtransfer.domain.usecase.ListDeviceScreenshotsUseCase
 import com.accord.hhtransfer.domain.usecase.ListDeviceTracksUseCase
 import com.accord.hhtransfer.domain.usecase.ListRemoteFilesUseCase
 import com.accord.hhtransfer.domain.usecase.ListWorkspaceTracksUseCase
@@ -140,6 +141,7 @@ import com.accord.hhtransfer.presentation.settings.AppInfo
 import com.accord.hhtransfer.presentation.settings.SettingsViewModel
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.tools.FlashStationViewModel
+import com.accord.hhtransfer.presentation.tools.ScreenshotToolViewModel
 import com.accord.hhtransfer.presentation.tools.ToolsViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
@@ -276,6 +278,7 @@ private val useCaseModule = module {
     factoryOf(::CreateRemoteFolderUseCase)
     factoryOf(::RenameRemoteFileUseCase)
     factoryOf(::LoadFilePreviewUseCase)
+    factoryOf(::ListDeviceScreenshotsUseCase)
     factoryOf(::SendDeviceIdUseCase)
     factoryOf(::FindRemoteConflictsUseCase)
     factoryOf(::CalculateRemoteStorageUseCase)
@@ -364,6 +367,7 @@ private val viewModelModule = module {
     single { DeviceStorageViewModel(calculateStorage = get(), observeConnectedDevices = get()) }
     single { DeviceCredentialsViewModel(read = get(), observeConnectedDevices = get()) }
     single { ToolsViewModel(loadPinned = get(), setPinned = get()) }
+    single { ScreenshotToolViewModel(get(), get(), get(), get<TransferViewModel>(), System::currentTimeMillis) }
     single {
         val workspace = get<SettingsRepository>().load().workspacePath ?: DEFAULT_SMARTNAV_WORKSPACE
         SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get(), get(), get(), get())

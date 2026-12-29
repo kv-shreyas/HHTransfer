@@ -43,6 +43,7 @@ import com.accord.hhtransfer.presentation.navigation.NavigationDataViewModel
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.smartnav.SmartNavTask
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
+import com.accord.hhtransfer.presentation.tools.ScreenshotToolViewModel
 import com.accord.hhtransfer.presentation.tools.ToolsViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
@@ -104,6 +105,7 @@ fun SmartNavScreen(
     deviceCredentials: DeviceCredentialsViewModel,
     /** The Tools page's search, pins and open tool. */
     tools: ToolsViewModel,
+    screenshots: ScreenshotToolViewModel,
     formatter: DisplayFormatter,
     activeTransfers: Int,
     onOpenTransfers: () -> Unit,
@@ -284,7 +286,7 @@ fun SmartNavScreen(
                 onOpenOverview = { goUp(SmartNavPage.Overview) },
                 onOpenSettings = onOpenSettings,
             ) { ToolsSummary() }
-            ToolsPage(tools, state, storageState, viewModel, formatter, onOpenTransfers, Modifier.weight(1f))
+            ToolsPage(tools, screenshots, state, storageState, viewModel, formatter, onOpenTransfers, Modifier.weight(1f))
             return@Column
         }
         // Clone to device: the staging folders to copy and the devices they go to, under the dark band.

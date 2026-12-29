@@ -80,6 +80,7 @@ import com.accord.hhtransfer.presentation.devicemanagement.DeviceStorageUiState
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.smartnav.SmartNavUiState
 import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
+import com.accord.hhtransfer.presentation.tools.ScreenshotToolViewModel
 import com.accord.hhtransfer.presentation.tools.ToolSection
 import com.accord.hhtransfer.presentation.tools.ToolsUiState
 import com.accord.hhtransfer.presentation.tools.ToolsViewModel
@@ -125,6 +126,7 @@ internal fun ToolsSummary() {
 @Composable
 internal fun ToolsPage(
     tools: ToolsViewModel,
+    screenshots: ScreenshotToolViewModel,
     state: SmartNavUiState,
     /** Device management's storage reads, for each log folder's size. */
     storage: DeviceStorageUiState,
@@ -154,6 +156,11 @@ internal fun ToolsPage(
     ) {
         // Edge to edge, as the design: only the padding narrows on a small window.
         val compact = maxWidth < COMPACT_WIDTH
+        // The Screenshot tool lays itself out, with the target devices down its right side.
+        if (ui.open == Tool.Screenshot) {
+            ScreenshotTool(state, viewModel, screenshots, formatter, onBack = tools::close)
+            return@BoxWithConstraints
+        }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(horizontal = if (compact) 20.dp else 40.dp, vertical = if (compact) 20.dp else 32.dp),
@@ -214,10 +221,12 @@ private fun ListHeading(query: String, onQuery: (String) -> Unit, search: FocusR
 
 /** A tool's (or the page's) dark icon tile, its name, large, and the line under it. */
 @Composable
-internal fun ToolHeading(icon: ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier) {
+internal fun ToolHeading(icon: ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier, light: Boolean = false) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(52.dp).background(HeroColors.Ink, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = HeroColors.Mint, modifier = Modifier.size(24.dp))
+        // Dark with the mint icon, or (as an open tool's heading in the design) pale with the icon in ink.
+        val tile = if (light) HHTheme.colors.neutral.container else HeroColors.Ink
+        Box(Modifier.size(52.dp).background(tile, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = if (light) MaterialTheme.colorScheme.onSurface else HeroColors.Mint, modifier = Modifier.size(24.dp))
         }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(

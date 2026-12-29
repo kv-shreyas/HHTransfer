@@ -4,4 +4,4 @@ import com.accord.hhtransfer.domain.model.Tool
 
 /** The tools that can be opened today; the rest show on the page as coming. */
 val Tool.isAvailable: Boolean
-    get() = this == Tool.Logs
+    get() = this == Tool.Logs || this == Tool.Screenshot

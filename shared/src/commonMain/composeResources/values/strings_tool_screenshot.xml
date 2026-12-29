@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tools › Screenshot: the screenshots saved on each ticked device, fetched and saved to this computer -->
+    <string name="ss_subtitle">Fetch the screenshots saved on each ticked device, then save them to this computer</string>
+    <string name="ss_note">Screenshots are taken on the device itself. Fetching copies them here; nothing on the device changes.</string>
+    <string name="ss_save_all">Save all to…</string>
+    <!-- %1$s is "2 devices" or a device's name. -->
+    <string name="ss_fetch_from">Fetch from %1$s</string>
+    <string name="ss_save_n">Save %1$d to…</string>
+    <string name="ss_on_device">%1$d on the device · fetched %2$s</string>
+    <string name="ss_not_fetched">Not fetched</string>
+    <string name="ss_not_fetched_body">Not fetched yet. Fetch to see the screenshots saved on this device.</string>
+    <string name="ss_fetching">Fetching…</string>
+    <string name="ss_fetching_body">Looking for screenshots on %1$s…</string>
+    <string name="ss_fetched">Fetched</string>
+    <string name="ss_fetched_at">Fetched %1$s</string>
+    <string name="ss_failed">Couldn’t fetch</string>
+    <string name="ss_try_again">Try again</string>
+    <string name="ss_fetch_again">Fetch again</string>
+    <string name="ss_none">No screenshots on this device yet.</string>
+    <string name="ss_select_all">Select all</string>
+    <string name="ss_show_more">Show %1$d more</string>
+    <string name="ss_start_title">Tick a device to start</string>
+    <string name="ss_start_body">Tick devices under Target devices to fetch the screenshots saved on them.</string>
+    <string name="ss_no_devices">Connect a device to fetch its screenshots.</string>
+    <string name="ss_footer">screenshots are fetched from each.</string>
+    <string name="ss_back">Back to Tools</string>
+    <!-- %1$s is "3 screenshots"; %2$s the folder or file chosen. -->
+    <string name="ss_queued">%1$s queued to save to %2$s. Follow them in Transfers.</string>
+    <plurals name="ss_count">
+        <item quantity="one">%1$d screenshot</item>
+        <item quantity="other">%1$d screenshots</item>
+    </plurals>
+</resources>
