@@ -27,7 +27,7 @@ android {
         applicationId = "com.accord.hhtransfer.client"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 3
+        versionCode = 4
         versionName = appVersion
     }
     buildFeatures {
