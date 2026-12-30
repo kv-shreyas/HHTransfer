@@ -6,7 +6,6 @@ import com.accord.hhtransfer.domain.model.BatteryStatus
 import com.accord.hhtransfer.domain.model.ConnectionState
 import com.accord.hhtransfer.domain.model.DeviceInfo
 import com.accord.hhtransfer.domain.model.HostError
-import com.accord.hhtransfer.domain.model.PowerSource
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.repository.ConnectionRepository
 import com.accord.hhtransfer.domain.repository.DeviceInfoRepository
@@ -33,7 +32,7 @@ private val sampleInfo = DeviceInfo(
     osVersion = "SN.2026.06",
     firmwareVersion = "4.0.7",
     serialNumber = "SN123",
-    battery = BatteryInfo(82, BatteryStatus.Charging, PowerSource.Usb, BatteryHealth.Good, 10_000),
+    battery = BatteryInfo(82, BatteryStatus.Charging, BatteryHealth.Good, 10_000),
 )
 
 private class FakeDeviceInfo(var reply: Result<DeviceInfo> = Result.success(sampleInfo)) : DeviceInfoRepository {

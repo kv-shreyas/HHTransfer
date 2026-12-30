@@ -13,17 +13,14 @@ data class DeviceInfo(
     val storage: StorageSpace? = null,
 )
 
-/** The battery as Android reports it. [capacityMah] is the battery's rated size. */
+/** The battery as the ROM battery service reports it. [capacityMah] is the full charge it measures. */
 data class BatteryInfo(
     val levelPercent: Int?,
     val status: BatteryStatus,
-    val powerSource: PowerSource,
     val health: BatteryHealth,
     val capacityMah: Int?,
 )
 
 enum class BatteryStatus { Unknown, Charging, Discharging, NotCharging, Full }
-
-enum class PowerSource { None, Ac, Usb, Wireless, Dock }
 
 enum class BatteryHealth { Unknown, Good, Overheat, Dead, OverVoltage, Failure, Cold }

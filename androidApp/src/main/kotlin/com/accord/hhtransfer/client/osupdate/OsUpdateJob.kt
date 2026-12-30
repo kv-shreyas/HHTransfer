@@ -1,7 +1,7 @@
 package com.accord.hhtransfer.client.osupdate
 
+import com.accord.hhtransfer.client.data.battery.LatestBatteryData
 import android.content.Context
-import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
@@ -41,6 +41,7 @@ class OsUpdateJob @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val engine: OsUpdateEngineClient,
     private val progress: UpdateProgressReporter,
+    private val latestBattery: LatestBatteryData,
     private val logger: UsbLogger,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -75,7 +76,7 @@ class OsUpdateJob @Inject constructor(
         if (!properties.isFile) return reject("$PROPERTIES isn't in ${folder.path} on the device.")
         val headers = runCatching { properties.readLines().map { it.trim() }.filter { it.isNotEmpty() } }.getOrNull()
         if (headers.isNullOrEmpty()) return reject("$PROPERTIES is empty or can't be read.")
-        batteryPercent()?.takeIf { it < MIN_BATTERY_PERCENT }?.let { return reject("Battery is at $it%. An OS update needs at least $MIN_BATTERY_PERCENT%.") }
+        latestBattery.percent()?.takeIf { it < MIN_BATTERY_PERCENT }?.let { return reject("Battery is at $it%. An OS update needs at least $MIN_BATTERY_PERCENT%.") }
         val freeGb = freeStorageGb()
         if (freeGb < MIN_FREE_STORAGE_GB) return reject("Only ${"%.1f".format(freeGb)} GB is free. An OS update needs at least $MIN_FREE_STORAGE_GB GB.")
         engine.unavailableReason()?.let { return reject(it) }
@@ -155,9 +156,6 @@ class OsUpdateJob @Inject constructor(
             else -> current.percent
         }.coerceIn(0, 100)
     }
-
-    private fun batteryPercent(): Int? =
-        (context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
 
     private fun freeStorageGb(): Double =
         runCatching { StatFs(Environment.getExternalStorageDirectory().path).availableBytes / 1_073_741_824.0 }.getOrDefault(Double.MAX_VALUE)

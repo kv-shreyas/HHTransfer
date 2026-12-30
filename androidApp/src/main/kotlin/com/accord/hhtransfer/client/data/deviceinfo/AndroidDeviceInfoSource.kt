@@ -1,6 +1,6 @@
 package com.accord.hhtransfer.client.data.deviceinfo
 
-import com.accord.hhtransfer.client.data.battery.AndroidBatteryReader
+import com.accord.hhtransfer.client.data.battery.LatestBatteryData
 import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
@@ -29,7 +29,7 @@ private const val TAG = "DeviceInfo"
  * - OS version: `Build.ID`, cut at `_1p` as SmartNav does.
  * - Serial: the first field of SmartNav's `IMEI/deviceID.txt`, else the hardware serial.
  * - Firmware: asked of the receiver ([ReceiverVersionReader]).
- * - Battery: Android's battery broadcast, and the rated capacity from the power profile ([AndroidBatteryReader]).
+ * - Battery: the ROM battery service, as SmartNav reads it ([LatestBatteryData]).
  * - Storage: free and total space on the shared storage SmartNav's files are on.
  * Each is read on its own; one that fails is left null.
  */
@@ -38,7 +38,7 @@ class AndroidDeviceInfoSource @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val installer: SilentPackageInstaller,
     private val receiver: ReceiverVersionReader,
-    private val batteryReader: AndroidBatteryReader,
+    private val battery: LatestBatteryData,
     private val logger: UsbLogger,
 ) : DeviceInfoSource {
 
@@ -48,7 +48,7 @@ class AndroidDeviceInfoSource @Inject constructor(
             osVersion = osVersion(),
             firmwareVersion = runCatching { receiver.read() }.onFailure { logger.w(TAG, "Firmware version read failed", it) }.getOrNull(),
             serialNumber = serialNumber(),
-            battery = batteryReader.summary(),
+            battery = battery.summary(),
             storage = storage(),
         ).also { logger.i(TAG, "Device info: $it") }
     }

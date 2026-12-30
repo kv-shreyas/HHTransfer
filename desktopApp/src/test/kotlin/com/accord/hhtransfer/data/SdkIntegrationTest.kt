@@ -13,7 +13,6 @@ import com.accord.hhtransfer.data.repository.SdkDeviceInfoRepository
 import com.accord.hhtransfer.domain.model.BatteryHealth
 import com.accord.hhtransfer.domain.model.BatteryInfo
 import com.accord.hhtransfer.domain.model.BatteryStatus
-import com.accord.hhtransfer.domain.model.PowerSource
 import com.accord.hhtransfer.domain.model.StorageSpace
 import com.accord.hhtransfer.data.repository.SdkFirmwareUpdateRepository
 import com.accord.hhtransfer.data.repository.SdkDeviceCommandRepository
@@ -332,7 +331,7 @@ class SdkIntegrationTest {
         assertEquals("3.1.0", info.smartNavVersion)
         assertEquals("4.0.7", info.firmwareVersion)
         assertEquals(null, info.serialNumber)
-        assertEquals(BatteryInfo(82, BatteryStatus.Charging, PowerSource.Usb, BatteryHealth.Good, 10_000), info.battery)
+        assertEquals(BatteryInfo(82, BatteryStatus.Charging, BatteryHealth.Good, 10_000), info.battery)
         // That reply is an older transfer app's: it stops after the battery, so the free space is unknown.
         assertEquals(null, info.storage)
     }

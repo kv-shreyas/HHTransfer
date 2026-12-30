@@ -3,7 +3,6 @@ package com.accord.hhtransfer.data
 import com.accord.hhtransfer.data.repository.SdkBatteryReportRepository
 import com.accord.hhtransfer.domain.model.BatteryHealth
 import com.accord.hhtransfer.domain.model.BatteryStatus
-import com.accord.hhtransfer.domain.model.PowerSource
 import java.nio.ByteBuffer
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,7 +26,6 @@ class SdkBatteryReportRepositoryTest {
 
         assertEquals(78, report.summary.levelPercent)
         assertEquals(BatteryStatus.Charging, report.summary.status)
-        assertEquals(PowerSource.Usb, report.summary.powerSource)
         assertEquals(BatteryHealth.Good, report.summary.health)
         assertEquals(10_000, report.summary.capacityMah)
         assertEquals(31.2, report.temperatureC)

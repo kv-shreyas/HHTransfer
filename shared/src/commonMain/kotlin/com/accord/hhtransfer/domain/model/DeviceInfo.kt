@@ -15,11 +15,10 @@ data class DeviceInfo(
     val storage: StorageSpace? = null,
 )
 
-/** The device's battery. [capacityMah] is its rated size, [levelPercent] how full it is now. */
+/** The device's battery. [capacityMah] is the full charge its battery service measures, [levelPercent] how full it is now. */
 data class BatteryInfo(
     val levelPercent: Int?,
     val status: BatteryStatus,
-    val powerSource: PowerSource,
     val health: BatteryHealth,
     val capacityMah: Int?,
 )
@@ -28,7 +27,5 @@ data class BatteryInfo(
 enum class BatteryStatus { Unknown, Charging, Discharging, NotCharging, Full }
 
 /** In the device's order: only ever add at the end. */
-enum class PowerSource { None, Ac, Usb, Wireless, Dock }
-
 /** In the device's order: only ever add at the end. */
 enum class BatteryHealth { Unknown, Good, Overheat, Dead, OverVoltage, Failure, Cold }

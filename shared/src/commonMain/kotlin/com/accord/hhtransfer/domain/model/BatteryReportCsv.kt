@@ -8,7 +8,7 @@ object BatteryReportCsv {
     fun write(reports: List<NamedBatteryReport>): String = buildString {
         appendLine(
             row(
-                "Device", "Read at (epoch ms)", "Charge (%)", "Status", "Power source", "Health", "Rated capacity (mAh)",
+                "Device", "Read at (epoch ms)", "Charge (%)", "Status", "Health", "Capacity (mAh)",
                 "Full charge (mAh)", "Remaining charge (mAh)", "Temperature (°C)", "Voltage (mV)", "Current (mA)",
                 "Average current (mA)", "Time to full (s)", "Time to empty (s)", "Empty voltage (mV)", "Processor temperature (°C)",
                 "Service status", "Service health",
@@ -18,7 +18,7 @@ object BatteryReportCsv {
             with(report) {
                 appendLine(
                     row(
-                        name, readAt, summary.levelPercent, summary.status.name, summary.powerSource.name, summary.health.name, summary.capacityMah,
+                        name, readAt, summary.levelPercent, summary.status.name, summary.health.name, summary.capacityMah,
                         fullChargeMah, remainingChargeMah, temperatureC, voltageMv, currentMa,
                         averageCurrentMa, secondsToFull, secondsToEmpty, emptyVoltageMv, processorTemperatureC,
                         serviceStatus, serviceHealth,

@@ -57,7 +57,6 @@
     <string name="devices_info_battery_level">Charge</string>
     <string name="devices_info_battery_capacity">Capacity</string>
     <string name="devices_info_battery_status">Status</string>
-    <string name="devices_info_power_source">Power source</string>
     <string name="devices_info_battery_health">Health</string>
     <string name="devices_info_mah">%1$s mAh</string>
     <string name="devices_info_percent">%1$s%</string>
@@ -71,11 +70,6 @@
     <string name="devices_info_status_discharging">Discharging</string>
     <string name="devices_info_status_not_charging">Not charging</string>
     <string name="devices_info_status_full">Full</string>
-    <string name="devices_info_power_none">On battery</string>
-    <string name="devices_info_power_ac">Charger</string>
-    <string name="devices_info_power_usb">USB</string>
-    <string name="devices_info_power_wireless">Wireless charger</string>
-    <string name="devices_info_power_dock">Dock</string>
     <string name="devices_info_health_good">Good</string>
     <string name="devices_info_health_overheat">Overheating</string>
     <string name="devices_info_health_dead">Dead</string>

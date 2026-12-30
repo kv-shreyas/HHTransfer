@@ -26,7 +26,6 @@ import androidx.compose.material.icons.outlined.BatteryFull
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.Power
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.HorizontalDivider
@@ -58,7 +57,6 @@ import com.accord.hhtransfer.resources.devices_info_firmware_version
 import com.accord.hhtransfer.resources.devices_info_mah
 import com.accord.hhtransfer.resources.devices_info_os_version
 import com.accord.hhtransfer.resources.devices_info_percent
-import com.accord.hhtransfer.resources.devices_info_power_source
 import com.accord.hhtransfer.resources.devices_info_reading
 import com.accord.hhtransfer.resources.devices_info_refresh
 import com.accord.hhtransfer.resources.devices_info_section_software
@@ -160,8 +158,6 @@ private fun BatterySection(battery: BatteryInfo) {
             RowLabel(if (charging) Icons.Outlined.BatteryChargingFull else Icons.Outlined.BatteryFull, stringResource(Res.string.devices_info_battery_status))
             Pill(stringResource(battery.status.label), battery.status.tone(), dot = true)
         }
-        InfoDivider()
-        InfoRow(Icons.Outlined.Power, stringResource(Res.string.devices_info_power_source), stringResource(battery.powerSource.label))
         InfoDivider()
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             RowLabel(Icons.Outlined.FavoriteBorder, stringResource(Res.string.devices_info_battery_health))

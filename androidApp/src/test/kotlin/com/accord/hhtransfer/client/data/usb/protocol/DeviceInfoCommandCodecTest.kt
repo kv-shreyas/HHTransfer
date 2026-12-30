@@ -4,7 +4,6 @@ import com.accord.hhtransfer.client.domain.model.deviceinfo.BatteryHealth
 import com.accord.hhtransfer.client.domain.model.deviceinfo.BatteryInfo
 import com.accord.hhtransfer.client.domain.model.deviceinfo.BatteryStatus
 import com.accord.hhtransfer.client.domain.model.deviceinfo.DeviceInfo
-import com.accord.hhtransfer.client.domain.model.deviceinfo.PowerSource
 import com.accord.hhtransfer.client.domain.model.deviceinfo.StorageSpace
 import java.nio.ByteBuffer
 import kotlin.test.Test
@@ -12,7 +11,7 @@ import kotlin.test.assertEquals
 
 class DeviceInfoCommandCodecTest {
 
-    private val battery = BatteryInfo(82, BatteryStatus.Charging, PowerSource.Usb, BatteryHealth.Good, 10_000)
+    private val battery = BatteryInfo(82, BatteryStatus.Charging, BatteryHealth.Good, 10_000)
 
     /** Skips the four strings and the battery, which come first and are unchanged. */
     private fun ByteBuffer.skipToStorage(): ByteBuffer = apply {

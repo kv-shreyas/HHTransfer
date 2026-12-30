@@ -6,14 +6,13 @@ import com.accord.hhtransfer.domain.model.BatteryHealth
 import com.accord.hhtransfer.domain.model.BatteryInfo
 import com.accord.hhtransfer.domain.model.BatteryReport
 import com.accord.hhtransfer.domain.model.BatteryStatus
-import com.accord.hhtransfer.domain.model.PowerSource
 import com.accord.hhtransfer.domain.model.ValidationProblem
 import com.accord.hhtransfer.domain.repository.BatteryReportRepository
 import java.nio.ByteBuffer
 
 /**
  * The HHTransfer app's `0x1B` battery report command (its AppCommandIds and BatteryReportCommandCodec):
- * no request payload; reply `[1: version][4: batteryPercent][1: status][1: powerSource][1: health]`
+ * no request payload; reply `[1: version][4: batteryPercent][1: status][1: unused][1: health]`
  * `[4: capacityMah]`, ten readings of 4 bytes (temperature in tenths of °C, voltage mV, current mA,
  * average current mA, full charge mAh, remaining charge mAh, seconds to full, seconds to empty, empty
  * voltage mV, processor temperature in tenths of °C; Int.MIN_VALUE where unknown), the battery
@@ -35,11 +34,14 @@ class SdkBatteryReportRepository(
     internal fun decode(bytes: ByteArray): BatteryReport {
         val buffer = ByteBuffer.wrap(bytes)
         buffer.get() // The version: every version so far starts the same way.
+        val percent = buffer.int
+        val statusOrdinal = buffer.get().toInt()
+        buffer.get() // Unused: was the power source.
+        val healthOrdinal = buffer.get().toInt()
         val summary = BatteryInfo(
-            levelPercent = buffer.int.takeIf { it in 0..100 },
-            status = BatteryStatus.entries.getOrElse(buffer.get().toInt()) { BatteryStatus.Unknown },
-            powerSource = PowerSource.entries.getOrElse(buffer.get().toInt()) { PowerSource.None },
-            health = BatteryHealth.entries.getOrElse(buffer.get().toInt()) { BatteryHealth.Unknown },
+            levelPercent = percent.takeIf { it in 0..100 },
+            status = BatteryStatus.entries.getOrElse(statusOrdinal) { BatteryStatus.Unknown },
+            health = BatteryHealth.entries.getOrElse(healthOrdinal) { BatteryHealth.Unknown },
             capacityMah = buffer.int.takeIf { it > 0 },
         )
         val readings = List(READINGS) { buffer.int.takeIf { it != UNKNOWN } }

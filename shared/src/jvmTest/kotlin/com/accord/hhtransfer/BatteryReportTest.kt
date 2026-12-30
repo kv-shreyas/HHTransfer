@@ -9,7 +9,6 @@ import com.accord.hhtransfer.domain.model.BatteryReportCsv
 import com.accord.hhtransfer.domain.model.BatteryStatus
 import com.accord.hhtransfer.domain.model.ConnectionState
 import com.accord.hhtransfer.domain.model.NamedBatteryReport
-import com.accord.hhtransfer.domain.model.PowerSource
 import com.accord.hhtransfer.domain.model.RefreshRate
 import com.accord.hhtransfer.domain.model.Tool
 import com.accord.hhtransfer.domain.model.UsbDevice
@@ -53,7 +52,7 @@ private fun report(
     health: BatteryHealth = BatteryHealth.Good,
     serviceHealth: String? = null,
 ) = BatteryReport(
-    summary = BatteryInfo(percent, BatteryStatus.Discharging, PowerSource.None, health, 10_000),
+    summary = BatteryInfo(percent, BatteryStatus.Discharging, health, 10_000),
     temperatureC = 31.2, voltageMv = 3_900, currentMa = -850, averageCurrentMa = null,
     fullChargeMah = 9_400, remainingChargeMah = 7_300, secondsToFull = null, secondsToEmpty = 21_600,
     emptyVoltageMv = 3_300, processorTemperatureC = 45.0,

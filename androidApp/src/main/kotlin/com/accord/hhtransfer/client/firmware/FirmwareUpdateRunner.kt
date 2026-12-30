@@ -1,9 +1,9 @@
 package com.accord.hhtransfer.client.firmware
 
+import com.accord.hhtransfer.client.data.battery.LatestBatteryData
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
-import android.os.BatteryManager
 import android.os.PowerManager
 import com.accord.hhtransfer.client.data.logging.UsbLogger
 import com.accord.hhtransfer.client.firmware.manager.FirmwareImageRepository
@@ -50,6 +50,7 @@ class FirmwareUpdateRunner @Inject constructor(
     private val parser: FirmwareUpgradeParser,
     private val controller: FirmwareReceiverController,
     private val images: FirmwareImageRepository,
+    private val latestBattery: LatestBatteryData,
     private val logger: UsbLogger,
 ) {
     private val mutex = Mutex()
@@ -75,7 +76,7 @@ class FirmwareUpdateRunner @Inject constructor(
         fun rejected(message: String) = FirmwareRunResult(FirmwareRunResult.Outcome.REJECTED, message)
 
         if (!channel.isAvailable) return rejected("This device has no SmartNav receiver service, so its firmware can't be updated.")
-        val battery = batteryPercent()
+        val battery = latestBattery.percent()
         logger.i(TAG, "[1/6] Pre-checks: receiver service available, battery=${battery?.let { "$it%" } ?: "unknown"} (min $MIN_BATTERY_PERCENT%)")
         battery?.takeIf { it < MIN_BATTERY_PERCENT }?.let {
             return rejected("Battery is at $it%. SmartNav needs at least $MIN_BATTERY_PERCENT% to update the receiver firmware.")
@@ -162,11 +163,6 @@ class FirmwareUpdateRunner @Inject constructor(
             logger.d(TAG, "Wake lock released")
             restartSmartNav()
         }
-    }
-
-    private fun batteryPercent(): Int? {
-        val battery = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager ?: return null
-        return battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 0..100 }
     }
 
     /** ActivityManager.forceStopPackage is hidden; FORCE_STOP_PACKAGES comes with the platform signature. */

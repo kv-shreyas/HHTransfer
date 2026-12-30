@@ -5,7 +5,7 @@ import java.nio.ByteBuffer
 
 /**
  * The reply to [AppCommandIds.CMD_GET_BATTERY_REPORT]:
- * `[1: version][4: batteryPercent][1: status][1: powerSource][1: health][4: capacityMah]`
+ * `[1: version][4: batteryPercent][1: status][1: unused][1: health][4: capacityMah]`
  * `[4: temperatureDeciC][4: voltageMv][4: currentMa][4: averageCurrentMa][4: fullChargeMah]`
  * `[4: remainingChargeMah][4: secondsToFull][4: secondsToEmpty][4: emptyVoltageMv][4: processorTemperatureDeciC]`
  * `[4: len][serviceStatus][4: len][serviceHealth]`.
@@ -32,7 +32,7 @@ object BatteryReportCommandCodec {
         with(report.summary) {
             buffer.putInt(levelPercent ?: -1)
             buffer.put(status.ordinal.toByte())
-            buffer.put(powerSource.ordinal.toByte())
+            buffer.put(DeviceInfoCommandCodec.NO_POWER_SOURCE) // Unused, as in DeviceInfoCommandCodec.
             buffer.put(health.ordinal.toByte())
             buffer.putInt(capacityMah ?: -1)
         }

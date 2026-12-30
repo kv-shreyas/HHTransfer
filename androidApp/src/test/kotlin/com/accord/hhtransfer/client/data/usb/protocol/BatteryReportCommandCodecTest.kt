@@ -4,7 +4,6 @@ import com.accord.hhtransfer.client.domain.model.battery.BatteryReport
 import com.accord.hhtransfer.client.domain.model.deviceinfo.BatteryHealth
 import com.accord.hhtransfer.client.domain.model.deviceinfo.BatteryInfo
 import com.accord.hhtransfer.client.domain.model.deviceinfo.BatteryStatus
-import com.accord.hhtransfer.client.domain.model.deviceinfo.PowerSource
 import java.nio.ByteBuffer
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,7 +11,7 @@ import kotlin.test.assertEquals
 class BatteryReportCommandCodecTest {
 
     private fun report(currentMa: Int?) = BatteryReport(
-        summary = BatteryInfo(78, BatteryStatus.Charging, PowerSource.Usb, BatteryHealth.Good, 10_000),
+        summary = BatteryInfo(78, BatteryStatus.Charging, BatteryHealth.Good, 10_000),
         temperatureDeciC = 312, voltageMv = 4_105, currentMa = currentMa, averageCurrentMa = null,
         fullChargeMah = 9_400, remainingChargeMah = 7_300, secondsToFull = 3_600, secondsToEmpty = null,
         emptyVoltageMv = 3_300, processorTemperatureDeciC = 450,
@@ -25,7 +24,7 @@ class BatteryReportCommandCodecTest {
         assertEquals(BatteryReportCommandCodec.VERSION, buffer.get())
         assertEquals(78, buffer.int)
         assertEquals(BatteryStatus.Charging.ordinal, buffer.get().toInt())
-        assertEquals(PowerSource.Usb.ordinal, buffer.get().toInt())
+        assertEquals(DeviceInfoCommandCodec.NO_POWER_SOURCE, buffer.get(), "the unused byte")
         assertEquals(BatteryHealth.Good.ordinal, buffer.get().toInt())
         assertEquals(10_000, buffer.int)
         assertEquals(
