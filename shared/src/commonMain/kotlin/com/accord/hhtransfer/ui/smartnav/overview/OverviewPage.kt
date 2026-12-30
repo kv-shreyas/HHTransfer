@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -88,6 +89,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -279,6 +281,27 @@ private fun Modifier.pullUp(by: Dp): Modifier = layout { measurable, constraints
         else constraints,
     )
     layout(placeable.width, (placeable.height - shift).coerceAtLeast(0)) { placeable.place(0, -shift) }
+}
+
+/**
+ * Lays this out as usual when it fits the height it's given; when it needs more, lays it out that much
+ * larger and draws it scaled down to fit, every part alike, so nothing at its foot is cut off.
+ */
+private fun Modifier.shrinkToFitHeight(): Modifier = layout { measurable, constraints ->
+    val needed = if (constraints.hasBoundedHeight && constraints.hasBoundedWidth) measurable.minIntrinsicHeight(constraints.maxWidth) else 0
+    if (needed <= constraints.maxHeight || needed == 0) {
+        val placeable = measurable.measure(constraints)
+        return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+    val scale = constraints.maxHeight.toFloat() / needed
+    val placeable = measurable.measure(Constraints.fixed((constraints.maxWidth / scale).toInt(), (constraints.maxHeight / scale).toInt()))
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        placeable.placeWithLayer(0, 0) {
+            scaleX = scale
+            scaleY = scale
+            transformOrigin = TransformOrigin(0f, 0f)
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -617,7 +640,8 @@ private fun PrepareTile(tile: PrepareTileData, heading: FontFamily, modifier: Mo
                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
                 modifier = Modifier.align(Alignment.TopEnd).offset(x = 28.dp, y = 60.dp).size(150.dp),
             )
-            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // A short tile (a wide, low window) draws all of this smaller rather than cutting off its foot.
+            Column(Modifier.shrinkToFitHeight().fillMaxSize().padding(horizontal = 24.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // The status sits beside the icon and the name has a line of its own, so narrow tiles keep both.
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconTile(tile.icon, 44.dp, 14.dp, 22.dp)
