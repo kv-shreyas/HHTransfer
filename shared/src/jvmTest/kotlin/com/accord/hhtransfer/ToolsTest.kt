@@ -33,13 +33,13 @@ class ToolsTest {
         Tool.AntennaInfo to "Antenna info Antenna in use and shorts",
         Tool.Others to "Others Kiosk mode and USB debugging",
         Tool.Bist to "BIST Built-in self-test of the hardware",
-        Tool.CoordinateConverter to "Coordinate converter Decimal, DMS, UTM and MGRS",
-        Tool.DistanceBearing to "Distance & bearing Between two points, great-circle",
-        Tool.Calculator to "Calculator Quick sums while you plan",
-        Tool.Area to "Area Of a polygon from waypoints",
-        Tool.GridZoneFinder to "Grid zone finder Which grid zone a point is in",
-        Tool.TimeUtc to "Time & UTC Local time, UTC and GPS week",
-        Tool.FileChecksum to "File checksum Verify a file before sending",
+        // Tool.CoordinateConverter to "Coordinate converter Decimal, DMS, UTM and MGRS",
+        // Tool.DistanceBearing to "Distance & bearing Between two points, great-circle",
+        // Tool.Calculator to "Calculator Quick sums while you plan",
+        // Tool.Area to "Area Of a polygon from waypoints",
+        // Tool.GridZoneFinder to "Grid zone finder Which grid zone a point is in",
+        // Tool.TimeUtc to "Time & UTC Local time, UTC and GPS week",
+        // Tool.FileChecksum to "File checksum Verify a file before sending",
     )
 
     @Test
@@ -53,12 +53,12 @@ class ToolsTest {
 
     @Test
     fun aSearchMatchesEveryWordInANameOrLineAndDropsEmptyGroups() {
-        val utm = toolSections("utm") { texts.getValue(it) }
-        assertEquals(listOf(Tool.CoordinateConverter), utm.single().tools)
-        assertEquals(listOf(Tool.TimeUtc), toolSections("utc") { texts.getValue(it) }.single().tools)
+        val antenna = toolSections("antenna") { texts.getValue(it) }
+        assertEquals(listOf(Tool.AntennaInfo), antenna.single().tools)
+        assertEquals(listOf(Tool.ScreenMirror), toolSections("mirror") { texts.getValue(it) }.single().tools)
 
-        val words = toolSections("  GRID   point ") { texts.getValue(it) }
-        assertEquals(listOf(Tool.GridZoneFinder), words.flatMap { it.tools })
+        val words = toolSections("  SELF-test   HARDWARE ") { texts.getValue(it) }
+        assertEquals(listOf(Tool.Bist), words.flatMap { it.tools })
 
         assertTrue(toolSections("nothing like this") { texts.getValue(it) }.isEmpty())
     }
@@ -69,12 +69,12 @@ class ToolsTest {
         val tools = viewModel(prefs)
         assertEquals(setOf(Tool.Logs), tools.state.value.pinned)
 
-        tools.togglePin(Tool.Calculator)
+        tools.togglePin(Tool.Screenshot)
         tools.togglePin(Tool.Logs)
 
-        assertEquals(setOf(Tool.Calculator), tools.state.value.pinned)
-        assertEquals(setOf(Tool.Calculator), prefs.saved)
-        assertEquals(setOf(Tool.Calculator), viewModel(prefs).state.value.pinned)
+        assertEquals(setOf(Tool.Screenshot), tools.state.value.pinned)
+        assertEquals(setOf(Tool.Screenshot), prefs.saved)
+        assertEquals(setOf(Tool.Screenshot), viewModel(prefs).state.value.pinned)
     }
 
     @Test
@@ -87,8 +87,9 @@ class ToolsTest {
     fun onlyABuiltToolOpensAndLeavingClearsTheSearchAndTheOpenTool() {
         val tools = viewModel(MemoryToolPreferences())
 
-        tools.open(Tool.Calculator)
-        assertNull(tools.state.value.open)
+        // Every tool shown is built while the Calculators and Files tools are hidden, so none is left to refuse.
+        // tools.open(Tool.Calculator)
+        // assertNull(tools.state.value.open)
 
         tools.setQuery("logs")
         tools.open(Tool.Logs)

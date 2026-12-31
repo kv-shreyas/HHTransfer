@@ -5,9 +5,10 @@ enum class ToolCategory {
     /** Tools that work on the ticked devices. */
     Device,
 
-    /** Tools that work on this computer alone. */
-    Calculators,
+    // Hidden for now: the Calculators and Files tools aren't built yet.
+    // /** Tools that work on this computer alone. */
+    // Calculators,
 
-    /** Tools for files, before they are sent. */
-    Files,
+    // /** Tools for files, before they are sent. */
+    // Files,
 }
