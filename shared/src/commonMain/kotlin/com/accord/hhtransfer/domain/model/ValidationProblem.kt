@@ -105,6 +105,9 @@ sealed interface ValidationProblem {
     data object OsUpdatePendingRestart : ValidationProblem
     data object DeviceAppTooOldForOsUpdate : ValidationProblem
     data object DeviceAppTooOldForUpdates : ValidationProblem
+
+    /** Clearing [folder] on the device before an update left [left] item(s) there, so the update didn't start. */
+    data class UpdateFolderNotCleared(val folder: String, val left: Int) : ValidationProblem
     data object DeviceAppTooOldForDeviceInfo : ValidationProblem
     data object DeviceAppTooOldForBatteryReport : ValidationProblem
     data object DeviceAppTooOldForAntenna : ValidationProblem

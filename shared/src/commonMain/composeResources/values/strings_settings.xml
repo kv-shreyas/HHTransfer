@@ -91,6 +91,10 @@
     <string name="st_push_intro">Copies the APK to %1$s on the ticked devices, where HHTransfer's self-update finds it. Install it there with a tap whenever suits; HHTransfer keeps running meanwhile.</string>
     <string name="st_otg_step_push">Push</string>
     <string name="st_check_copied_to">Goes to %1$s</string>
+    <string name="st_check_cleared_first">Update folder emptied first</string>
+    <string name="st_clear_first">Clear the update folder first</string>
+    <string name="st_clear_first_hint">Deletes every file in %1$s on each device before sending, SmartNav's update and receiver firmware waiting there included.</string>
+    <string name="st_clearing">Clearing…</string>
     <string name="st_check_same_name">An earlier push is replaced</string>
     <string name="st_check_tap_install">Installed with a tap on the device</string>
     <string name="st_push_action">HHTransfer push</string>

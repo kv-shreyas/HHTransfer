@@ -11,6 +11,7 @@ import com.accord.hhtransfer.domain.model.UpdateStep
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.repository.AppInstallRepository
 import com.accord.hhtransfer.domain.usecase.ObserveConnectedDevicesUseCase
+import com.accord.hhtransfer.domain.usecase.ClearDeviceFolderUseCase
 import com.accord.hhtransfer.domain.usecase.PushHHTransferPackageUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateHHTransferOnTheGoUseCase
 import com.accord.hhtransfer.presentation.common.toUiText
@@ -40,6 +41,7 @@ import org.jetbrains.compose.resources.getString
 class HHTransferUpdateViewModel(
     private val update: UpdateHHTransferOnTheGoUseCase,
     private val push: PushHHTransferPackageUseCase,
+    private val clearFolder: ClearDeviceFolderUseCase,
     private val installs: AppInstallRepository,
     private val picker: LocalPathPicker,
     observeConnectedDevices: ObserveConnectedDevicesUseCase,
@@ -117,6 +119,10 @@ class HHTransferUpdateViewModel(
         if (!_state.value.isBusy) _state.update { it.copy(method = method) }
     }
 
+    fun setClearFirst(on: Boolean) {
+        if (!_state.value.isBusy) _state.update { it.copy(clearFirst = on) }
+    }
+
     fun askUpdate() {
         val state = _state.value
         if (state.apk == null || state.targets.isEmpty() || state.isBusy) return
@@ -139,12 +145,14 @@ class HHTransferUpdateViewModel(
         _state.update { it.copy(confirm = null) }
         if (!accept || apk == null) return
         val method = _state.value.method
-        logger.i(TAG, "HHTransfer ${method.name} confirmed: ${apk.path} on ${devices.map { it.id }}")
+        val clearFirst = _state.value.clearFirst
+        logger.i(TAG, "HHTransfer ${method.name} confirmed: ${apk.path} on ${devices.map { it.id }}" + if (clearFirst) ", clearing ${AppUpdateTarget.INBOX} first" else "")
         _state.update { it.copy(runMethod = method) }
         viewModelScope.launch {
             coroutineScope {
                 devices.map { device ->
                     async {
+                        if (clearFirst && !clear(device.id)) return@async
                         when (method) {
                             UpdateMethod.OnTheGo -> run(device.id, apk.path)
                             UpdateMethod.Push -> runPush(device.id, apk)
@@ -153,6 +161,18 @@ class HHTransferUpdateViewModel(
                 }.awaitAll()
             }
         }
+    }
+
+    /** Empties the update folder both methods send the APK to; false (the device's row says why) when it couldn't. */
+    private suspend fun clear(id: String): Boolean {
+        set(listOf(id), SelfUpdateStatus.Clearing)
+        return clearFolder(id, AppUpdateTarget.INBOX).fold(
+            onSuccess = { true },
+            onFailure = { error ->
+                set(listOf(id), SelfUpdateStatus.Failed(error.toUiText(Res.string.update_failed), SelfUpdateStage.Check))
+                false
+            },
+        )
     }
 
     /** Copies the APK to the device's self-update folder; the app there keeps running. */

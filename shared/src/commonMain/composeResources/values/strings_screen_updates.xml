@@ -53,6 +53,10 @@
     <string name="up_drop_release">Drop to use it instead</string>
     <string name="up_add_files">Add files to %1$s</string>
     <string name="up_remove_file">Remove %1$s</string>
+    <string name="up_clear_first">Clear the folder first</string>
+    <string name="up_clear_first_on">Empties %1$s on each device before sending.</string>
+    <string name="up_clear_first_off">Files already in %1$s stay; a file with the same name is replaced.</string>
+    <string name="up_clear_first_each_package">each package's folder</string>
     <string name="up_removed">%1$s is no longer staged.</string>
     <string name="up_state_empty">Empty</string>
     <string name="up_push_summary">%1$s · %2$s</string>

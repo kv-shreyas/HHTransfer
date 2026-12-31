@@ -94,6 +94,8 @@ data class SmartNavUiState(
     /** The passwords SmartNav would not accept as they are, with why. The defaults have none. */
     val credentialProblems: Map<SmartNavCredential, CredentialProblem> = emptyMap(),
     val selectedPackages: Set<SmartNavPackage> = SmartNavPackage.entries.toSet(),
+    /** Empty each pushed package's own folder on the devices before pushing it; on unless switched off. */
+    val clearPackagesFirst: Boolean = true,
     val selectedMapSets: Set<String> = emptySet(),
     /** Null until the maps on a device have been checked. */
     val deviceMaps: DeviceMaps? = null,

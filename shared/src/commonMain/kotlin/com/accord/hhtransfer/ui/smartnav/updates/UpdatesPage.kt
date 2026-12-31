@@ -89,6 +89,7 @@ import com.accord.hhtransfer.resources.otg_os_version_unknown
 import com.accord.hhtransfer.resources.otg_os_version_unknown_yet
 import com.accord.hhtransfer.resources.otg_tick_target_device_first
 import com.accord.hhtransfer.resources.td_ticked
+import com.accord.hhtransfer.resources.up_clear_first_each_package
 import com.accord.hhtransfer.resources.up_add_files
 import com.accord.hhtransfer.resources.up_battery
 import com.accord.hhtransfer.resources.up_both_go
@@ -204,6 +205,14 @@ internal fun UpdatesPage(
                 kind = kind,
                 onKind = { kindName = it.name },
                 staged = stagedFiles,
+                // The staged files themselves, as a push package row's × removes them: for the OS, the pair.
+                onRemoveStaged = { k ->
+                    val files = when (k) {
+                        UpdateKind.Os -> state.stagedIn(SmartNavPackage.Os).filter { it.name == OsUpdateTarget.PAYLOAD || it.name == OsUpdateTarget.PROPERTIES }
+                        else -> listOfNotNull(stagedFiles[k])
+                    }
+                    files.forEach(viewModel::removePackageFile)
+                },
                 updates = updates,
                 appUpdates = appUpdates,
                 targets = state.targets,
@@ -309,6 +318,11 @@ private fun PushSection(state: SmartNavUiState, viewModel: SmartNavViewModel, fo
                         color = colors.onSurfaceVariant,
                     )
                 }
+                ClearFirstSwitch(
+                    state.clearPackagesFirst, enabled = !state.isWorking,
+                    folders = chosen.joinToString { it.remoteDirectory }.ifEmpty { stringResource(Res.string.up_clear_first_each_package) },
+                    onChange = viewModel::setClearPackagesFirst,
+                )
                 FormButton(
                     stringResource(Res.string.up_push_to, countOf(Res.plurals.count_device, state.targets.size)),
                     viewModel::pushSelectedPackages,
@@ -422,7 +436,7 @@ private fun FileChip(file: LocalFile, enabled: Boolean, formatter: DisplayFormat
 
 /** A square icon button of [size], named [label] for screen readers, optionally outlined. */
 @Composable
-private fun SquareIconButton(icon: ImageVector, label: String, size: Dp, bordered: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun SquareIconButton(icon: ImageVector, label: String, size: Dp, bordered: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(if (bordered) 10.dp else 6.dp)
     Box(

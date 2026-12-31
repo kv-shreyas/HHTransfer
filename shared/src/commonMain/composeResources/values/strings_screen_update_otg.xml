@@ -35,7 +35,6 @@
     <string name="otg_no_file_yet">No file yet</string>
     <string name="otg_tick_target_device_first">Tick a target device first.</string>
     <string name="otg_check_versions">Check versions</string>
-    <string name="otg_use_staged">Use staged</string>
     <string name="otg_updating_2">Updating %1$s</string>
     <string name="otg_finished">Finished on %1$s</string>
     <string name="otg_updated_2">%1$s updated</string>
@@ -63,4 +62,6 @@
     <string name="otg_os_version_unknown">OS version unknown</string>
     <string name="otg_choose_file">Choose file…</string>
     <string name="otg_os_payload_goes_to">payload.bin and payload_properties.txt go to %1$s</string>
+    <string name="otg_clearing">Clearing…</string>
+    <string name="otg_clearing_folder">Emptying %1$s on the device first</string>
 </resources>

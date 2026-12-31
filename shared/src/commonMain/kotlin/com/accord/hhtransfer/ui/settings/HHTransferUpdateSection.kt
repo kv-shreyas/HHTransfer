@@ -103,7 +103,11 @@ import com.accord.hhtransfer.resources.navpage_push
 import com.accord.hhtransfer.resources.st_apk_detail
 import com.accord.hhtransfer.resources.st_change
 import com.accord.hhtransfer.resources.st_check_apk
+import com.accord.hhtransfer.resources.st_check_cleared_first
 import com.accord.hhtransfer.resources.st_check_copied_to
+import com.accord.hhtransfer.resources.st_clear_first
+import com.accord.hhtransfer.resources.st_clear_first_hint
+import com.accord.hhtransfer.resources.st_clearing
 import com.accord.hhtransfer.resources.st_check_restarts
 import com.accord.hhtransfer.resources.st_check_same_name
 import com.accord.hhtransfer.resources.st_check_signing
@@ -202,6 +206,7 @@ internal fun HHTransferUpdateSection(viewModel: HHTransferUpdateViewModel, forma
                 SectionTitle(stringResource(Res.string.device_app_update_on_the_go), stringResource(Res.string.device_app_no_taps))
                 Text(stringResource(Res.string.st_otg_intro), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            ClearFirstOption(state, viewModel)
         }
         Section(null) {
             // 1 · the APK
@@ -227,6 +232,27 @@ internal fun HHTransferUpdateSection(viewModel: HHTransferUpdateViewModel, forma
             Hairline()
             // 3 · update
             UpdateBar(state, viewModel)
+        }
+    }
+}
+
+/** Whether the device's update folder is emptied before anything is sent; fixed while a run is going. */
+@Composable
+private fun ClearFirstOption(state: HHTransferUpdateUiState, viewModel: HHTransferUpdateViewModel) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 6.dp).toggleable(
+            value = state.clearFirst,
+            enabled = !state.isBusy,
+            role = Role.Checkbox,
+            onValueChange = viewModel::setClearFirst,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TickBox(state.clearFirst)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(Res.string.st_clear_first), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(Res.string.st_clear_first_hint, AppUpdateTarget.INBOX), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -314,7 +340,8 @@ private fun UpdateBar(state: HHTransferUpdateUiState, viewModel: HHTransferUpdat
         PreCheck(stringResource(Res.string.st_check_apk), if (state.apk != null) CheckState.Met else CheckState.NotMet),
         PreCheck(stringResource(Res.string.st_check_ticked), if (targets.isNotEmpty()) CheckState.Met else CheckState.NotMet),
     )
-    val checks = ready + if (pushing) {
+    val cleared = if (state.clearFirst) listOf(PreCheck(stringResource(Res.string.st_check_cleared_first), CheckState.OnDevice)) else emptyList()
+    val checks = ready + cleared + if (pushing) {
         listOf(
             PreCheck(stringResource(Res.string.st_check_copied_to, PUSH_PATH), CheckState.OnDevice),
             PreCheck(stringResource(Res.string.st_check_same_name), CheckState.OnDevice),
@@ -532,6 +559,7 @@ private fun StatusPill(status: SelfUpdateStatus) {
         SelfUpdateStatus.Idle -> Unit
         SelfUpdateStatus.ReadingVersion -> Pill(stringResource(Res.string.device_app_reading_version), HHTheme.colors.neutral, dot = true)
         SelfUpdateStatus.Checking -> Pill(stringResource(Res.string.device_app_checking), HHTheme.colors.neutral, dot = true)
+        SelfUpdateStatus.Clearing -> Pill(stringResource(Res.string.st_clearing), HHTheme.colors.neutral, dot = true)
         is SelfUpdateStatus.Sending -> Pill(status.fraction?.let { stringResource(Res.string.device_app_sending_percent, (it * 100).toInt()) } ?: stringResource(Res.string.device_app_sending), HHTheme.colors.info, dot = true)
         SelfUpdateStatus.Installing -> Pill(stringResource(Res.string.device_app_installing), HHTheme.colors.info, dot = true)
         SelfUpdateStatus.Reconnecting -> Pill(stringResource(Res.string.device_app_reconnecting), HHTheme.colors.warning, dot = true)

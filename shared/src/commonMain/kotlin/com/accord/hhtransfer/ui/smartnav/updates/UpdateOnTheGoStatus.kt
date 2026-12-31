@@ -41,6 +41,8 @@ import com.accord.hhtransfer.presentation.updates.UpdateStage
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.common_failed_count
 import com.accord.hhtransfer.resources.count_device
+import com.accord.hhtransfer.resources.otg_clearing
+import com.accord.hhtransfer.resources.otg_clearing_folder
 import com.accord.hhtransfer.resources.otg_about_left
 import com.accord.hhtransfer.resources.otg_asking_hhtransfer_app_device
 import com.accord.hhtransfer.resources.otg_check
@@ -121,6 +123,8 @@ internal fun DeviceRow(
     workingLabel: String,
     installStep: String,
     installHint: String,
+    /** The device folder emptied first, when that is chosen. */
+    folder: String,
     formatter: DisplayFormatter,
 ) {
     Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -135,6 +139,7 @@ internal fun DeviceRow(
                     DeviceUpdate.Idle -> Unit
                     DeviceUpdate.ReadingVersion -> Pill(stringResource(Res.string.otg_reading_version), HHTheme.colors.neutral, dot = true)
                     DeviceUpdate.Checking -> Pill(stringResource(Res.string.otg_checking), HHTheme.colors.neutral, dot = true)
+                    DeviceUpdate.Clearing -> Pill(stringResource(Res.string.otg_clearing), HHTheme.colors.neutral, dot = true)
                     is DeviceUpdate.Uploading -> Pill(progress.fraction?.let { stringResource(Res.string.otg_sending, (it * 100).toInt()) } ?: stringResource(Res.string.otg_sending_2), HHTheme.colors.info, dot = true)
                     is DeviceUpdate.Installing -> Pill(
                         progress.percent?.let { "${workingLabel.removeSuffix("…")} $it%" } ?: workingLabel,
@@ -169,6 +174,7 @@ internal fun DeviceRow(
                 StepTracker(progress, installStep)
                 when (progress) {
                     DeviceUpdate.Checking -> StatusLine(stringResource(Res.string.otg_asking_hhtransfer_app_device), elapsed = null)
+                    DeviceUpdate.Clearing -> StatusLine(stringResource(Res.string.otg_clearing_folder, folder), elapsed = null)
                     is DeviceUpdate.Uploading -> UploadStatus(progress, formatter)
                     is DeviceUpdate.Installing -> InstallStatus(progress, installHint, formatter)
                     else -> Unit

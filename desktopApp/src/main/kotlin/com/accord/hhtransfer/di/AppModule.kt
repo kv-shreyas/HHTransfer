@@ -108,6 +108,7 @@ import com.accord.hhtransfer.domain.usecase.PasswordTargetsUseCase
 import com.accord.hhtransfer.domain.usecase.PlanTrackFetchUseCase
 import com.accord.hhtransfer.domain.usecase.PressMirrorKeyUseCase
 import com.accord.hhtransfer.domain.usecase.PullNavigationDatabaseUseCase
+import com.accord.hhtransfer.domain.usecase.ClearDeviceFolderUseCase
 import com.accord.hhtransfer.domain.usecase.PushHHTransferPackageUseCase
 import com.accord.hhtransfer.domain.usecase.PushNavigationDatabaseUseCase
 import com.accord.hhtransfer.domain.usecase.PushSelectedNavigationUseCase
@@ -363,6 +364,7 @@ private val useCaseModule = module {
     factoryOf(::UpdateOnTheGoUseCase)
     factory { UpdateHHTransferOnTheGoUseCase(transfers = get(), installs = get(), connections = get(), remoteFiles = get(), logger = get()) }
     factory { PushHHTransferPackageUseCase(transfers = get(), logger = get()) }
+    factory { ClearDeviceFolderUseCase(remoteFiles = get(), logger = get()) }
     factory { LoadPinnedToolsUseCase(get()) }
     factory { SetToolPinnedUseCase(get()) }
     factoryOf(::UpdateFirmwareOnTheGoUseCase)
@@ -399,12 +401,12 @@ private val viewModelModule = module {
     single {
         AppUpdateViewModel(
             updateApp = get(), updateFirmware = get(), installs = get(), picker = get(), logger = get(),
-            updateOs = get(), osUpdates = get(), workspace = get(), transfers = get<TransferViewModel>(),
+            updateOs = get(), osUpdates = get(), workspace = get(), transfers = get<TransferViewModel>(), clearFolder = get(),
         )
     }
     single {
         HHTransferUpdateViewModel(
-            update = get(), push = get(), installs = get(), picker = get(), observeConnectedDevices = get(), logger = get(), transfers = get<TransferViewModel>(),
+            update = get(), push = get(), clearFolder = get(), installs = get(), picker = get(), observeConnectedDevices = get(), logger = get(), transfers = get<TransferViewModel>(),
         )
     }
     single {
@@ -432,7 +434,7 @@ private val viewModelModule = module {
     single { ScreenMirrorViewModel(get(), get(), get(), get(), get(), System::currentTimeMillis) }
     single {
         val workspace = get<SettingsRepository>().load().workspacePath ?: DEFAULT_SMARTNAV_WORKSPACE
-        SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get(), get(), get(), get())
+        SmartNavViewModel(workspace, get(), get(), get(), get(), get<TransferViewModel>(), get(), get(), get(), get(), clearFolder = get())
     }
     // Remembers the workspace SmartNav last used, so the next run opens it again.
     single {

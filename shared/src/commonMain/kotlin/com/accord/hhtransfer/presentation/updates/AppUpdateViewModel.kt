@@ -12,6 +12,7 @@ import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.repository.AppInstallRepository
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
 import com.accord.hhtransfer.domain.repository.OsUpdateRepository
+import com.accord.hhtransfer.domain.usecase.ClearDeviceFolderUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateFirmwareOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOnTheGoUseCase
 import com.accord.hhtransfer.domain.usecase.UpdateOsOnTheGoUseCase
@@ -56,6 +57,8 @@ class AppUpdateViewModel(
     private val workspace: LocalWorkspaceRepository? = null,
     /** The Transfers screen's queue, to tell when a device is busy; null leaves the check out. */
     private val transfers: TransferScheduler? = null,
+    /** Empties a device's update folder first; null leaves clearing out. */
+    private val clearFolder: ClearDeviceFolderUseCase? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AppUpdateUiState())
@@ -111,6 +114,10 @@ class AppUpdateViewModel(
     }
 
     fun setRestartWhenDone(restart: Boolean) = _state.update { it.copy(restartWhenDone = restart) }
+
+    fun setClearFirst(on: Boolean) {
+        if (!_state.value.isBusy) _state.update { it.copy(clearFirst = on) }
+    }
 
     /** Lets the user pick a file of [kind]'s type from this computer to update with, instead of the staged one. */
     fun chooseFile(kind: UpdateKind) {
@@ -260,8 +267,13 @@ class AppUpdateViewModel(
     }
 
     private fun onEachDevice(kind: UpdateKind, devices: List<UsbDevice>, work: suspend (UsbDevice) -> Unit) {
+        val clearing = clearFolder?.takeIf { _state.value.clearFirst }
         viewModelScope.launch {
-            coroutineScope { devices.map { async { work(it) } }.awaitAll() }
+            coroutineScope {
+                devices.map { device ->
+                    async { if (clearing == null || clearFirst(kind, device, clearing)) work(device) }
+                }.awaitAll()
+            }
             val results = devices.map { device ->
                 val status = when (kind) {
                     UpdateKind.App -> _state.value.progressOf(device.id)
@@ -273,6 +285,25 @@ class AppUpdateViewModel(
             val ok = results.count { it.contains("=Updated") }
             logger.i(TAG, "$kind update batch finished: $ok/${devices.size} updated [${results.joinToString()}]")
         }
+    }
+
+    /** Empties [kind]'s folder on [device]; false (its row says why, and the update stops there) when it couldn't. */
+    private suspend fun clearFirst(kind: UpdateKind, device: UsbDevice, clear: ClearDeviceFolderUseCase): Boolean {
+        val set: (DeviceUpdate) -> Unit = { status ->
+            when (kind) {
+                UpdateKind.App -> setApp(listOf(device), status)
+                UpdateKind.Firmware -> setFirmware(listOf(device), status)
+                UpdateKind.Os -> setOs(listOf(device), status)
+            }
+        }
+        set(DeviceUpdate.Clearing)
+        return clear(device.id, kind.deviceFolder).fold(
+            onSuccess = { true },
+            onFailure = { error ->
+                set(DeviceUpdate.Failed(error.toUiText(Res.string.update_failed), UpdateStage.Check))
+                false
+            },
+        )
     }
 
     private fun DeviceUpdate.summary(): String = when (this) {

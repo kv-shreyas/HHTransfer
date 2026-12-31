@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -105,7 +107,9 @@ import com.accord.hhtransfer.resources.otg_update_os
 import com.accord.hhtransfer.resources.otg_update_os_2
 import com.accord.hhtransfer.resources.otg_update_receiver_firmware
 import com.accord.hhtransfer.resources.otg_update_smartnav
-import com.accord.hhtransfer.resources.otg_use_staged
+import com.accord.hhtransfer.resources.up_clear_first
+import com.accord.hhtransfer.resources.up_clear_first_on
+import com.accord.hhtransfer.resources.up_clear_first_off
 import com.accord.hhtransfer.resources.up_check_battery
 import com.accord.hhtransfer.resources.up_check_file
 import com.accord.hhtransfer.resources.up_check_free_space
@@ -130,6 +134,7 @@ import com.accord.hhtransfer.resources.up_restart_applied
 import com.accord.hhtransfer.resources.up_restart_applied_off
 import com.accord.hhtransfer.resources.up_staged_meta
 import com.accord.hhtransfer.resources.up_update_os_on
+import com.accord.hhtransfer.resources.up_remove_file
 import com.accord.hhtransfer.ui.components.fileDropTarget
 import com.accord.hhtransfer.ui.smartnav.common.ConfirmDialog
 import com.accord.hhtransfer.ui.smartnav.common.FormButton
@@ -196,6 +201,8 @@ internal fun OnTheGoSection(
     onKind: (UpdateKind) -> Unit,
     /** The staged file of each package: for the OS, its payload.bin when payload_properties.txt is next to it. */
     staged: Map<UpdateKind, LocalFile?>,
+    /** Deletes [UpdateKind]'s staged file(s) from its package. */
+    onRemoveStaged: (UpdateKind) -> Unit,
     updates: AppUpdateUiState,
     appUpdates: AppUpdateViewModel,
     targets: List<UsbDevice>,
@@ -218,7 +225,7 @@ internal fun OnTheGoSection(
         val colors = MaterialTheme.colorScheme
         val shape = RoundedCornerShape(20.dp)
         Column(Modifier.fillMaxWidth().clip(shape).background(colors.surfaceContainerLowest).border(1.dp, colors.outlineVariant, shape)) {
-            FileRow(kind, file, kind in updates.chosenFiles, updates, appUpdates, busy, formatter)
+            FileRow(kind, file, kind in updates.chosenFiles, updates, appUpdates, busy, formatter) { onRemoveStaged(kind) }
             HorizontalDivider(color = colors.outlineVariant)
             ActionBar(kind, file, updates, appUpdates, targets, ready, batteryOf, onCheckVersions, busy)
             ProgressList(kind, updates, targets, versionOf, formatter)
@@ -278,7 +285,11 @@ private fun KindTile(kind: UpdateKind, file: LocalFile?, selected: Boolean, modi
 private fun displayName(kind: UpdateKind, file: LocalFile): String =
     if (kind == UpdateKind.Os) "${OsUpdateTarget.PAYLOAD} + ${OsUpdateTarget.PROPERTIES}" else file.name
 
-/** The file that goes on the devices, in a dashed box, with where it comes from and the buttons to change it. */
+/**
+ * The file that goes on the devices, in a dashed box, with where it comes from and the buttons to change it.
+ * Its × takes it away: one chosen on this computer is forgotten (the staged one, if any, shows again), a
+ * staged one is deleted from its package, as a push package row's × does.
+ */
 @Composable
 private fun FileRow(
     kind: UpdateKind,
@@ -288,6 +299,7 @@ private fun FileRow(
     appUpdates: AppUpdateViewModel,
     busy: Boolean,
     formatter: DisplayFormatter,
+    onRemoveStaged: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     // A file (for the OS, its folder) dragged onto the box replaces the one shown.
@@ -334,7 +346,6 @@ private fun FileRow(
                 color = if (hovering) colors.primary else colors.onSurfaceVariant,
                 maxLines = 1,
             )
-            if (fromComputer) FormButton(stringResource(Res.string.otg_use_staged), { appUpdates.clearChosenFile(kind) }, enabled = !busy, height = 38.dp)
             FormButton(
                 stringResource(if (kind == UpdateKind.Os) Res.string.otg_choose_folder else Res.string.otg_choose_file),
                 { appUpdates.chooseFile(kind) },
@@ -342,6 +353,12 @@ private fun FileRow(
                 enabled = !busy,
                 height = 38.dp,
             )
+            if (file != null) {
+                SquareIconButton(
+                    Icons.Outlined.Close, stringResource(Res.string.up_remove_file, displayName(kind, file)), 38.dp, bordered = true, enabled = !busy,
+                    onClick = { if (fromComputer) appUpdates.clearChosenFile(kind) else onRemoveStaged() },
+                )
+            }
         }
         updates.pickErrors[kind]?.let { Text(it.asString(), fontSize = 12.sp, color = HHTheme.colors.danger.content) }
     }
@@ -376,6 +393,7 @@ private fun ActionBar(
                 checks.forEach { CheckChip(it) }
             }
         }
+        ClearFirstSwitch(updates.clearFirst, enabled = !busy, folders = kind.deviceFolder, onChange = appUpdates::setClearFirst)
         if (kind == UpdateKind.Os) {
             Row(
                 Modifier.clip(RoundedCornerShape(10.dp))
@@ -478,7 +496,7 @@ private fun ProgressList(
         RunSummary(inRun.map { updates.progressFor(kind, it.id) })
         inRun.forEachIndexed { index, device ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
-            DeviceRow(device, versionOf(kind, device), updates.progressFor(kind, device.id), stringResource(working), stringResource(step), stringResource(hint), formatter)
+            DeviceRow(device, versionOf(kind, device), updates.progressFor(kind, device.id), stringResource(working), stringResource(step), stringResource(hint), kind.deviceFolder, formatter)
         }
     }
 }
@@ -528,6 +546,27 @@ internal fun UpdateDialogs(updates: AppUpdateUiState, appUpdates: AppUpdateViewM
             icon = Icons.Outlined.PhonelinkSetup,
             onResult = appUpdates::confirm,
         )
+    }
+}
+
+/** "Clear the folder first", as a switch like the OS restart one, naming the device [folders] it empties. */
+@Composable
+internal fun ClearFirstSwitch(on: Boolean, enabled: Boolean, folders: String, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.clip(RoundedCornerShape(10.dp))
+            .toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Switch(on, onCheckedChange = null, enabled = enabled)
+        Column(Modifier.widthIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(Res.string.up_clear_first), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                stringResource(if (on) Res.string.up_clear_first_on else Res.string.up_clear_first_off, folders),
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

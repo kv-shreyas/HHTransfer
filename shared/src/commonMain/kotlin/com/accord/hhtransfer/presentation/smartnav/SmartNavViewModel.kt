@@ -17,6 +17,7 @@ import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.model.UploadItem
 import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.repository.LocalWorkspaceRepository
+import com.accord.hhtransfer.domain.usecase.ClearDeviceFolderUseCase
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.FindRemoteConflictsUseCase
 import com.accord.hhtransfer.domain.usecase.ObserveConnectedDevicesUseCase
@@ -65,6 +66,8 @@ import com.accord.hhtransfer.resources.smartnav_summary_writing
 import com.accord.hhtransfer.resources.smartnav_uploads_queued
 import com.accord.hhtransfer.resources.smartnav_uploads_queued_across
 import com.accord.hhtransfer.resources.up_removed
+import com.accord.hhtransfer.resources.smartnav_clearing_packages
+import com.accord.hhtransfer.resources.smartnav_couldnt_clear_device
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -86,6 +89,8 @@ class SmartNavViewModel(
     private val validateCredentials: ValidateCredentialsUseCase,
     private val removeStagedFile: RemoveStagedFileUseCase,
     private val stageFiles: StageFilesUseCase,
+    /** Empties a package's folder on a device before it is pushed; null leaves clearing out. */
+    private val clearFolder: ClearDeviceFolderUseCase? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SmartNavUiState(workspacePath = initialWorkspace))
@@ -317,18 +322,47 @@ class SmartNavViewModel(
 
     fun addPackageFile(pkg: SmartNavPackage) = stageInto("${_state.value.workspacePath}/${pkg.folderName}", pickFolder = false)
 
-    /** Pushes every ticked package that has files staged. */
+    fun setClearPackagesFirst(on: Boolean) {
+        if (!_state.value.isWorking) _state.update { it.copy(clearPackagesFirst = on) }
+    }
+
+    /**
+     * Pushes every ticked package that has files staged; first, when chosen, each of those packages'
+     * own folder on each target device is emptied, so only what is pushed now is left there.
+     */
     fun pushSelectedPackages() {
         val state = _state.value
-        val items = state.selectedPackages
-            .filter { state.stagedFiles(it) > 0 }
+        val packages = state.selectedPackages.filter { state.stagedFiles(it) > 0 }
+        val items = packages
             .mapNotNull { pkg -> state.folders.firstOrNull { it.name == pkg.folderName } }
             .map { UploadItem.Folder(it, SmartNavLayout.remoteParentFor(it.name)) }
         if (items.isEmpty()) {
             _state.update { it.copy(error = uiText(Res.string.smartnav_nothing_staged)) }
             return
         }
-        upload(SmartNavTask.Updates, uiText(Res.string.smartnav_summary_pushing, uiPlural(Res.plurals.count_package, items.size)), items)
+        val summary = uiText(Res.string.smartnav_summary_pushing, uiPlural(Res.plurals.count_package, items.size))
+        val clear = clearFolder?.takeIf { state.clearPackagesFirst }
+        if (clear == null) {
+            upload(SmartNavTask.Updates, summary, items)
+            return
+        }
+        val targets = state.targets
+        if (state.isWorking || targets.isEmpty()) return
+        val folders = packages.map { it.remoteDirectory }
+        viewModelScope.launch {
+            _state.update { it.copy(isWorking = true, message = uiText(Res.string.smartnav_clearing_packages, folders.joinToString()), error = null) }
+            val failures = coroutineScope {
+                targets.map { device ->
+                    async { folders.mapNotNull { folder -> clear(device.id, folder).exceptionOrNull()?.let { device to it } } }
+                }.awaitAll().flatten()
+            }
+            _state.update { it.copy(isWorking = false, message = null) }
+            failures.firstOrNull()?.let { (device, error) ->
+                _state.update { it.copy(error = uiText(Res.string.smartnav_couldnt_clear_device, device.label, error.toUiText())) }
+                return@launch
+            }
+            upload(SmartNavTask.Updates, summary, items)
+        }
     }
 
     // Credentials

@@ -26,6 +26,9 @@ sealed interface SelfUpdateStatus {
     data object ReadingVersion : SelfUpdateStatus
     data object Checking : SelfUpdateStatus
 
+    /** Emptying the device's update folder first, as chosen. */
+    data object Clearing : SelfUpdateStatus
+
     /** [totalBytes] is 0 until the size is known. */
     data class Sending(val sentBytes: Long, val totalBytes: Long) : SelfUpdateStatus {
         val fraction: Float? get() = totalBytes.takeIf { it > 0 }?.let { (sentBytes.toFloat() / it).coerceIn(0f, 1f) }
@@ -45,11 +48,11 @@ sealed interface SelfUpdateStatus {
     /** [at] is null when it wasn't part of an update (a version check). */
     data class Failed(val reason: UiText, val at: SelfUpdateStage? = null) : SelfUpdateStatus
 
-    val isBusy: Boolean get() = this is ReadingVersion || this is Checking || this is Sending || this is Installing || this is Reconnecting
+    val isBusy: Boolean get() = this is ReadingVersion || this is Checking || this is Clearing || this is Sending || this is Installing || this is Reconnecting
 
     val stage: SelfUpdateStage?
         get() = when (this) {
-            Checking -> SelfUpdateStage.Check
+            Checking, Clearing -> SelfUpdateStage.Check
             is Sending -> SelfUpdateStage.Send
             Installing -> SelfUpdateStage.Install
             Reconnecting -> SelfUpdateStage.Reconnect
@@ -73,6 +76,8 @@ data class HHTransferUpdateUiState(
     val method: UpdateMethod = UpdateMethod.OnTheGo,
     /** How the last run went on, so its rows show its own steps after the choice changes. */
     val runMethod: UpdateMethod = UpdateMethod.OnTheGo,
+    /** Whether each device's update folder is emptied before anything is sent to it; on unless unticked. */
+    val clearFirst: Boolean = true,
     val pickError: UiText? = null,
     /** Devices waiting for the "are you sure" answer. */
     val confirm: List<SelfUpdateDevice>? = null,

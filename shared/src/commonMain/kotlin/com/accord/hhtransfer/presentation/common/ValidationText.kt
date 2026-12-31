@@ -45,6 +45,7 @@ import com.accord.hhtransfer.resources.input_os_update_pending_restart
 import com.accord.hhtransfer.resources.input_device_app_too_old_os
 import com.accord.hhtransfer.resources.input_device_app_too_old_device_info
 import com.accord.hhtransfer.resources.input_device_app_too_old_updates
+import com.accord.hhtransfer.resources.input_update_folder_not_cleared
 import com.accord.hhtransfer.resources.input_device_db_fetch_failed
 import com.accord.hhtransfer.resources.input_device_db_merge_failed
 import com.accord.hhtransfer.resources.input_raster_no_theme
@@ -152,6 +153,7 @@ fun ValidationProblem.toUiText(): UiText = when (this) {
     ValidationProblem.OsUpdatePendingRestart -> uiText(Res.string.input_os_update_pending_restart)
     ValidationProblem.DeviceAppTooOldForOsUpdate -> uiText(Res.string.input_device_app_too_old_os)
     ValidationProblem.DeviceAppTooOldForUpdates -> uiText(Res.string.input_device_app_too_old_updates)
+    is ValidationProblem.UpdateFolderNotCleared -> uiText(Res.string.input_update_folder_not_cleared, left, folder)
     ValidationProblem.DeviceAppTooOldForDeviceInfo -> uiText(Res.string.input_device_app_too_old_device_info)
     ValidationProblem.DeviceAppTooOldForBatteryReport -> uiText(Res.string.input_device_app_too_old_battery)
     ValidationProblem.DeviceAppTooOldForAntenna -> uiText(Res.string.input_device_app_too_old_antenna)

@@ -18,6 +18,8 @@
     <string name="smartnav_sending_to">Sending to %1$s.</string>
     <string name="smartnav_couldnt_check_maps">Couldn't check maps on %1$s: %2$s</string>
     <string name="smartnav_couldnt_check_device">Couldn't check %1$s: %2$s</string>
+    <string name="smartnav_clearing_packages">Clearing %1$s on the devices first…</string>
+    <string name="smartnav_couldnt_clear_device">Nothing was pushed: %1$s couldn't be cleared first. %2$s</string>
     <string name="smartnav_nothing_staged">None of the ticked packages has files staged. Add a package file first.</string>
     <string name="smartnav_enter_value">Enter a value for %1$s before uploading.</string>
     <string name="smartnav_logs_queued">%1$s from %2$s added to Transfers.</string>
