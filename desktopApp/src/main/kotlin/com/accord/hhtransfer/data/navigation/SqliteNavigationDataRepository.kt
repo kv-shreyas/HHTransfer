@@ -359,8 +359,8 @@ class SqliteNavigationDataRepository(
     private fun Connection.checkSchema(name: String) {
         val version = query("PRAGMA user_version") { getInt(1) }.firstOrNull()
         val hash = runCatching { query("SELECT identity_hash FROM room_master_table WHERE id = 42") { getString(1) }.firstOrNull() }.getOrNull()
-        if (version != RoomSchema.VERSION || hash != RoomSchema.IDENTITY_HASH) {
-            throw HostError.Invalid(ValidationProblem.DatabaseUnsupported(name, version, RoomSchema.VERSION))
+        if (hash == null || RoomSchema.SUPPORTED[version] != hash) {
+            throw HostError.Invalid(ValidationProblem.DatabaseUnsupported(name, version, RoomSchema.SUPPORTED.keys.sorted()))
         }
     }
 

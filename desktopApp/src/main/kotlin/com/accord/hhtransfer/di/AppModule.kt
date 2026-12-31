@@ -31,6 +31,8 @@ import com.accord.hhtransfer.data.repository.SdkFirmwareUpdateRepository
 import com.accord.hhtransfer.data.repository.SdkOsUpdateRepository
 import com.accord.hhtransfer.data.repository.SdkRemoteFileRepository
 import com.accord.hhtransfer.data.repository.SdkScreenMirrorRepository
+import com.accord.hhtransfer.data.repository.PreferencesVerificationRepository
+import com.accord.hhtransfer.data.repository.XlsxVerificationWorkbookRepository
 import com.accord.hhtransfer.data.track.CachingTrackRepository
 import com.accord.hhtransfer.data.track.FileTrackRemover
 import com.accord.hhtransfer.data.track.FileTrackRepository
@@ -78,6 +80,8 @@ import com.accord.hhtransfer.domain.repository.TextFileWriter
 import com.accord.hhtransfer.domain.repository.ToolPreferencesRepository
 import com.accord.hhtransfer.domain.repository.TrackFileRemover
 import com.accord.hhtransfer.domain.repository.TrackRepository
+import com.accord.hhtransfer.domain.repository.VerificationPreferencesRepository
+import com.accord.hhtransfer.domain.repository.VerificationWorkbookRepository
 import com.accord.hhtransfer.domain.usecase.CalculateDeviceStorageUseCase
 import com.accord.hhtransfer.domain.usecase.CalculateRemoteStorageUseCase
 import com.accord.hhtransfer.domain.usecase.ChangePasswordUseCase
@@ -136,6 +140,15 @@ import com.accord.hhtransfer.domain.usecase.ValidateCredentialsUseCase
 import com.accord.hhtransfer.domain.usecase.WatchAntennaInfoUseCase
 import com.accord.hhtransfer.domain.usecase.WatchBatteryReportUseCase
 import com.accord.hhtransfer.domain.usecase.WatchScreenMirrorUseCase
+import com.accord.hhtransfer.domain.usecase.CheckStagedDatabaseOnDeviceUseCase
+import com.accord.hhtransfer.domain.usecase.CheckStagedFilesOnDeviceUseCase
+import com.accord.hhtransfer.domain.usecase.FindStagedFilesUseCase
+import com.accord.hhtransfer.domain.usecase.VerifyDeviceUseCase
+import com.accord.hhtransfer.domain.usecase.LoadVerificationPlanUseCase
+import com.accord.hhtransfer.domain.usecase.SaveVerificationPlanUseCase
+import com.accord.hhtransfer.domain.usecase.ExportVerificationUseCase
+import com.accord.hhtransfer.domain.usecase.LoadVerificationRunningFileUseCase
+import com.accord.hhtransfer.domain.usecase.SaveVerificationRunningFileUseCase
 import com.accord.hhtransfer.mapgen.CommandMapGenerator
 import com.accord.hhtransfer.mapgen.FileMapToolsRepository
 import com.accord.hhtransfer.platform.DesktopFolderOpener
@@ -178,6 +191,7 @@ import com.accord.hhtransfer.presentation.tools.OthersToolViewModel
 import com.accord.hhtransfer.presentation.tools.ScreenMirrorViewModel
 import com.accord.hhtransfer.presentation.tools.ScreenshotToolViewModel
 import com.accord.hhtransfer.presentation.tools.ToolsViewModel
+import com.accord.hhtransfer.presentation.tools.VerificationToolViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.presentation.updates.AppUpdateViewModel
@@ -225,6 +239,9 @@ private val DEVICE_DATA_CACHE = File(System.getProperty("java.io.tmpdir"), "hhtr
 // management's copies, which may hold edits not saved yet.
 /** Where a device's password files are fetched to be read; each device's copies are deleted straight after. */
 private val CREDENTIALS_CHECK_CACHE = File(System.getProperty("java.io.tmpdir"), "hhtransfer-${System.getProperty("user.name")}/credentials-check").path
+
+/** Where Verification fetches each device's database to look for the staged data; each is deleted once read. */
+private val VERIFICATION_DATABASE_CACHE = File(System.getProperty("java.io.tmpdir"), "hhtransfer-${System.getProperty("user.name")}/verification-database").path
 
 private val WAYPOINT_COMPARE_CACHE = File(System.getProperty("java.io.tmpdir"), "hhtransfer-${System.getProperty("user.name")}/waypoint-compare").path
 
@@ -290,6 +307,8 @@ private val repositoryModule = module {
     single<OsUpdateRepository> { SdkOsUpdateRepository(logger = get(), client = get<SdkConnectionRepository>()::client, links = get()) } bind DeviceRestarter::class
     single<SettingsRepository> { PreferencesSettingsRepository() }
     single<ToolPreferencesRepository> { PreferencesToolPreferencesRepository() }
+    single<VerificationPreferencesRepository> { PreferencesVerificationRepository() }
+    single<VerificationWorkbookRepository> { XlsxVerificationWorkbookRepository() }
     single<RefreshRatePreferencesRepository> { PreferencesRefreshRateRepository() }
     // Sign-in: saved accounts over the built-in ones, PBKDF2 hashes, one session for the app.
     single<WritableAccountStore> { PreferencesAccountStore() }
@@ -325,6 +344,17 @@ private val useCaseModule = module {
     factoryOf(::WatchBatteryReportUseCase)
     factoryOf(::WatchAntennaInfoUseCase)
     factoryOf(::RunBistUseCase)
+    factoryOf(::FindStagedFilesUseCase)
+    factoryOf(::CheckStagedFilesOnDeviceUseCase)
+    factory {
+        CheckStagedDatabaseOnDeviceUseCase(fetch = get(), navigation = get(), extras = get(), localFiles = get(), cacheRoot = VERIFICATION_DATABASE_CACHE)
+    }
+    factoryOf(::VerifyDeviceUseCase)
+    factoryOf(::LoadVerificationPlanUseCase)
+    factoryOf(::SaveVerificationPlanUseCase)
+    factoryOf(::ExportVerificationUseCase)
+    factoryOf(::LoadVerificationRunningFileUseCase)
+    factoryOf(::SaveVerificationRunningFileUseCase)
     factoryOf(::WatchScreenMirrorUseCase)
     factoryOf(::SendMirrorTouchUseCase)
     factoryOf(::SendMirrorPinchUseCase)
@@ -431,6 +461,12 @@ private val viewModelModule = module {
     single { AntennaInfoViewModel(get(), get(), get(), System::currentTimeMillis) }
     single { OthersToolViewModel(get(), get(), get(), get(), System::currentTimeMillis) }
     single { BistToolViewModel(get(), System::currentTimeMillis) }
+    single {
+        VerificationToolViewModel(
+            verifyDevice = get(), loadPlan = get(), savePlan = get(), exportResults = get(),
+            loadRunningFile = get(), saveRunningFile = get(), picker = get(), formatter = get(), clock = System::currentTimeMillis,
+        )
+    }
     single { ScreenMirrorViewModel(get(), get(), get(), get(), get(), System::currentTimeMillis) }
     single {
         val workspace = get<SettingsRepository>().load().workspacePath ?: DEFAULT_SMARTNAV_WORKSPACE

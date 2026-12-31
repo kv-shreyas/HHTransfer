@@ -58,6 +58,7 @@ import com.accord.hhtransfer.presentation.smartnav.SmartNavViewModel
 import com.accord.hhtransfer.presentation.tools.FlashStationViewModel
 import com.accord.hhtransfer.presentation.tools.ScreenshotToolViewModel
 import com.accord.hhtransfer.presentation.tools.ToolsViewModel
+import com.accord.hhtransfer.presentation.tools.VerificationToolViewModel
 import com.accord.hhtransfer.presentation.tracks.TracksViewModel
 import com.accord.hhtransfer.presentation.transfer.TransferViewModel
 import com.accord.hhtransfer.presentation.transfer.byDevice
@@ -135,6 +136,7 @@ fun App(
     antennaInfoViewModel: AntennaInfoViewModel,
     othersToolViewModel: OthersToolViewModel,
     bistToolViewModel: BistToolViewModel,
+    verificationToolViewModel: VerificationToolViewModel,
     hhTransferUpdateViewModel: HHTransferUpdateViewModel,
     flashStationViewModel: FlashStationViewModel,
     formatter: DisplayFormatter,
@@ -325,6 +327,7 @@ fun App(
                                                 antennaInfoViewModel,
                                                 othersToolViewModel,
                                                 bistToolViewModel,
+                                                verificationToolViewModel,
                                                 formatter,
                                                 activeTransfers = activeTransfers,
                                                 onOpenTransfers = { navigate(Destination.Transfers) },

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Verification tool: each ticked device's versions against the ones expected -->
+    <string name="vf_subtitle">Checks the OS, SmartNav app and receiver firmware on each ticked device against the versions you expect, that its database, maps and passwords match the staged ones, and that BIST finds it healthy.</string>
+    <string name="vf_verify">Verify</string>
+    <string name="vf_verify_device">Verify %1$s</string>
+    <string name="vf_expected_title">What each device must have</string>
+    <string name="vf_expected_hint">A device passes when every version given matches, with Staged files on, the staged maps and passwords are on the device at the same size and not empty and its database holds every staged waypoint, route, grid zone and IGRS zone, and with BIST on, its self-test finds no fault. Leave a version blank to skip it. These are kept for next time.</string>
+    <string name="vf_os">OS version</string>
+    <string name="vf_smartnav">SmartNav app version</string>
+    <string name="vf_firmware">Firmware version</string>
+    <string name="vf_not_checked">Not checked</string>
+    <string name="vf_serial">Serial no.</string>
+    <string name="vf_serial_with">S/N %1$s · %2$s</string>
+    <string name="vf_staged">Staged files</string>
+    <string name="vf_staged_on">Maps and passwords at the same size, every staged waypoint, route and zone in the database</string>
+    <string name="vf_staged_all">All match</string>
+    <string name="vf_staged_none">Nothing staged</string>
+    <plurals name="vf_staged_not_matching">
+        <item quantity="one">%1$d not matching</item>
+        <item quantity="other">%1$d not matching</item>
+    </plurals>
+    <string name="vf_staged_missing_file">missing</string>
+    <string name="vf_staged_empty">empty (%1$s on device, %2$s here)</string>
+    <string name="vf_staged_size">%1$s on device, %2$s here</string>
+    <string name="vf_group_database">Database</string>
+    <string name="vf_group_maps">Maps</string>
+    <string name="vf_group_password">Passwords</string>
+    <string name="vf_staged_not_checked">Couldn't check</string>
+    <string name="vf_staged_more">and %1$d more</string>
+    <string name="vf_bist">BIST</string>
+    <string name="vf_bist_on">Must be healthy</string>
+    <string name="vf_bist_no_faults">No faults</string>
+    <string name="vf_bist_not_run">Couldn't run</string>
+    <string name="vf_healthy">Healthy</string>
+    <string name="vf_unhealthy">Unhealthy</string>
+    <string name="vf_enter_first">Enter at least one version, or turn on Staged files or BIST, then press Verify.</string>
+    <string name="vf_outdated">What to check has changed since the last check. Press Verify to check the devices again.</string>
+    <string name="vf_checking_body">Checking %1$s…</string>
+    <string name="vf_passed">Verification passed</string>
+    <string name="vf_failed">Verification failed: %1$d didn't match</string>
+    <string name="vf_match">Match</string>
+    <string name="vf_mismatch">Mismatch</string>
+    <string name="vf_not_read">Not read</string>
+    <string name="vf_expected_value">Expected %1$s</string>
+    <string name="vf_passed_short">Passed</string>
+    <string name="vf_failed_short">Failed</string>
+    <string name="vf_checking">Checking</string>
+    <string name="vf_couldnt_read">Couldn't read</string>
+    <string name="vf_not_verified">Not verified</string>
+    <string name="vf_passed_count">%1$d passed</string>
+    <string name="vf_failed_count">%1$d failed</string>
+    <string name="vf_no_devices">Connect a handheld to verify it.</string>
+    <string name="vf_start_body">Tick the devices to verify, then press Verify.</string>
+    <string name="vf_footer">Each ticked device is checked against what is set above.</string>
+    <string name="vf_export">Export…</string>
+    <string name="vf_export_running">Add to %1$s</string>
+    <string name="vf_export_running_first">Add to a running file…</string>
+    <string name="vf_export_running_hint">Excel file, a row per serial no.: a device already in it is updated</string>
+    <string name="vf_export_new">Save as new file…</string>
+    <string name="vf_export_change">Change file…</string>
+    <string name="vf_added">Added %1$d result(s) to %2$s, which now has %3$d device(s). Failed results are highlighted in red.</string>
+    <string name="vf_saved">Saved %1$d result(s) to %2$s. Failed results are highlighted in red.</string>
+</resources>

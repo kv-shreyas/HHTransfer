@@ -64,6 +64,11 @@ class SwingLocalPathPicker : LocalPathPicker {
         return selected.takeIf { confirmOverwrite(File(it.path)) }
     }
 
+    override suspend fun pickFileToAddTo(suggestedName: String): LocalPath? = choose { chooser ->
+        chooser.selectedFile = File(chooser.currentDirectory, suggestedName)
+        chooser.showSaveDialog(null)
+    }
+
     private suspend fun confirmOverwrite(file: File): Boolean = withContext(Dispatchers.Swing) {
         !file.exists() || JOptionPane.showConfirmDialog(
             null,

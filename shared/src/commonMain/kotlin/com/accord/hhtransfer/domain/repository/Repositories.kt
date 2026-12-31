@@ -56,6 +56,8 @@ import com.accord.hhtransfer.domain.model.UsbDevice
 import com.accord.hhtransfer.domain.model.VectorMapRequest
 import com.accord.hhtransfer.domain.model.Waypoint
 import com.accord.hhtransfer.domain.model.WorkspaceFile
+import com.accord.hhtransfer.domain.model.VerificationPlan
+import com.accord.hhtransfer.domain.model.VerificationSheet
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -374,6 +376,18 @@ interface RefreshRatePreferencesRepository {
     fun saveRefreshRate(tool: Tool, rate: RefreshRate)
 }
 
+interface VerificationPreferencesRepository {
+    /** What Verification was last set to check, or null when it never was. */
+    fun plan(): VerificationPlan?
+
+    fun savePlan(plan: VerificationPlan)
+
+    /** The file verification results are added to, or null until one is chosen. */
+    fun runningFile(): String?
+
+    fun saveRunningFile(path: String)
+}
+
 interface ToolPreferencesRepository {
     /** The pinned tools, or null when they were never changed. */
     fun pinned(): Set<Tool>?
@@ -403,6 +417,18 @@ interface SmartNavExtrasRepository {
 /** Reads small text files on this computer, such as a password file just fetched from a device. */
 interface TextFileRepository {
     suspend fun readText(path: String): Result<String>
+}
+
+/**
+ * Verification results as an Excel workbook on this computer: a sheet of rows, the first the header
+ * ([VerificationSheet.HEADER]), each cell [VerificationSheet.isFailed] shown highlighted.
+ */
+interface VerificationWorkbookRepository {
+    /** The rows in the workbook at [path], header first; null when there's no file there. */
+    suspend fun read(path: String): Result<List<List<String>>?>
+
+    /** Writes [rows] (header first) to [path], replacing any file there. */
+    suspend fun write(path: String, rows: List<List<String>>): Result<Unit>
 }
 
 /** Writes text files on this computer, such as a report the person chose where to save. */

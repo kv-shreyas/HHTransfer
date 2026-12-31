@@ -3,6 +3,7 @@ package com.accord.hhtransfer.domain.model
 /** A tool on the Tools page, with the group it shows in. The order is the page's order. */
 enum class Tool(val category: ToolCategory) {
     Bist(ToolCategory.Device),
+    Verification(ToolCategory.Device),
 
     Screenshot(ToolCategory.Device),
     ScreenMirror(ToolCategory.Device),

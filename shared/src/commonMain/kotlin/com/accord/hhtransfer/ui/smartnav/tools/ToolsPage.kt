@@ -91,6 +91,7 @@ import com.accord.hhtransfer.presentation.tools.ToolsUiState
 import com.accord.hhtransfer.presentation.tools.ToolsViewModel
 import com.accord.hhtransfer.presentation.tools.isAvailable
 import com.accord.hhtransfer.presentation.tools.toolSections
+import com.accord.hhtransfer.presentation.tools.VerificationToolViewModel
 import com.accord.hhtransfer.resources.Res
 import com.accord.hhtransfer.resources.overview_tools
 import com.accord.hhtransfer.resources.tl_all_tools
@@ -137,11 +138,14 @@ internal fun ToolsPage(
     antenna: AntennaInfoViewModel,
     others: OthersToolViewModel,
     bist: BistToolViewModel,
+    verification: VerificationToolViewModel,
     state: SmartNavUiState,
     /** Device management's storage reads, for each log folder's size. */
     storage: DeviceStorageUiState,
     viewModel: SmartNavViewModel,
     formatter: DisplayFormatter,
+    /** Where SmartNav's own files are kept here: Verification finds the staged database there. */
+    workDirectory: String,
     onOpenTransfers: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -174,6 +178,11 @@ internal fun ToolsPage(
 
         if (ui.open == Tool.Bist) {
             BistTool(state, viewModel, bist, formatter, onBack = tools::close)
+            return@BoxWithConstraints
+        }
+
+        if (ui.open == Tool.Verification) {
+            VerificationTool(state, viewModel, verification, formatter, workDirectory, onBack = tools::close)
             return@BoxWithConstraints
         }
 

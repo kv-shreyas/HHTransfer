@@ -46,6 +46,8 @@ import com.accord.hhtransfer.resources.input_device_app_too_old_os
 import com.accord.hhtransfer.resources.input_device_app_too_old_device_info
 import com.accord.hhtransfer.resources.input_device_app_too_old_updates
 import com.accord.hhtransfer.resources.input_update_folder_not_cleared
+import com.accord.hhtransfer.resources.input_no_expected_versions
+import com.accord.hhtransfer.resources.input_workbook_unreadable
 import com.accord.hhtransfer.resources.input_device_db_fetch_failed
 import com.accord.hhtransfer.resources.input_device_db_merge_failed
 import com.accord.hhtransfer.resources.input_raster_no_theme
@@ -142,7 +144,7 @@ fun ValidationProblem.toUiText(): UiText = when (this) {
     is ValidationProblem.RecordGone -> uiText(Res.string.input_record_gone, name)
     ValidationProblem.RouteWaypointDeleted -> uiText(Res.string.input_route_waypoint_deleted)
     is ValidationProblem.DatabaseUnreadable -> uiText(Res.string.input_db_unreadable, name, detail)
-    is ValidationProblem.DatabaseUnsupported -> uiText(Res.string.input_db_unsupported, name, version ?: uiText(Res.string.input_db_version_unknown), supported)
+    is ValidationProblem.DatabaseUnsupported -> uiText(Res.string.input_db_unsupported, name, version ?: uiText(Res.string.input_db_version_unknown), supported.joinToString(", "))
     is ValidationProblem.DatabaseDamaged -> uiText(Res.string.input_db_damaged, name, detail)
     is ValidationProblem.DatabaseBrokenRoutes -> uiText(Res.string.input_db_broken_routes, name)
     is ValidationProblem.DeviceDatabaseFetchFailed -> uiText(Res.string.input_device_db_fetch_failed, detail)
@@ -154,6 +156,8 @@ fun ValidationProblem.toUiText(): UiText = when (this) {
     ValidationProblem.DeviceAppTooOldForOsUpdate -> uiText(Res.string.input_device_app_too_old_os)
     ValidationProblem.DeviceAppTooOldForUpdates -> uiText(Res.string.input_device_app_too_old_updates)
     is ValidationProblem.UpdateFolderNotCleared -> uiText(Res.string.input_update_folder_not_cleared, left, folder)
+    ValidationProblem.NoExpectedVersions -> uiText(Res.string.input_no_expected_versions)
+    is ValidationProblem.WorkbookUnreadable -> uiText(Res.string.input_workbook_unreadable, name)
     ValidationProblem.DeviceAppTooOldForDeviceInfo -> uiText(Res.string.input_device_app_too_old_device_info)
     ValidationProblem.DeviceAppTooOldForBatteryReport -> uiText(Res.string.input_device_app_too_old_battery)
     ValidationProblem.DeviceAppTooOldForAntenna -> uiText(Res.string.input_device_app_too_old_antenna)

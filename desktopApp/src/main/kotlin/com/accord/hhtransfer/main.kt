@@ -74,6 +74,7 @@ fun main() {
                 antennaInfoViewModel = koin.get(),
                 othersToolViewModel = koin.get(),
                 bistToolViewModel = koin.get(),
+                verificationToolViewModel = koin.get(),
                 hhTransferUpdateViewModel = koin.get(),
                 flashStationViewModel = koin.get(),
                 formatter = koin.get(),

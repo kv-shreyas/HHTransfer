@@ -23,7 +23,7 @@
     <string name="input_record_gone">%1$s is no longer in the database.</string>
     <string name="input_route_waypoint_deleted">A waypoint in this route was deleted.</string>
     <string name="input_db_unreadable">%1$s couldn't be read as a SmartNav database: %2$s</string>
-    <string name="input_db_unsupported">%1$s is from a SmartNav version HHTransfer doesn't support (database version %2$s). It works with SmartNav's database version %3$s.</string>
+    <string name="input_db_unsupported">%1$s is from a SmartNav version HHTransfer doesn't support (database version %2$s). It works with SmartNav's database versions %3$s.</string>
     <string name="input_db_damaged">%1$s is damaged (%2$s).</string>
     <string name="input_db_broken_routes">%1$s has routes that point to missing waypoints.</string>
     <string name="input_device_db_fetch_failed">Couldn't fetch smartnav.db from the device: %1$s</string>
@@ -33,6 +33,8 @@
     <string name="input_device_id_blank">Device ID cannot be empty.</string>
     <string name="input_os_update_pending_restart">An OS update is already applied on this device and waits for a restart. Restart it first.</string>
     <string name="input_device_app_too_old_os">The HHTransfer app on this device doesn't support OS Update on the Go. Update HHTransfer first (Settings → HHTransfer on the devices).</string>
+    <string name="input_workbook_unreadable">%1$s couldn't be read as an Excel workbook, so nothing was added to it. Choose another file with Change file….</string>
+    <string name="input_no_expected_versions">Enter at least one version, or turn on Staged files or BIST, to verify the devices.</string>
     <string name="input_update_folder_not_cleared">%1$d item(s) in %2$s couldn't be deleted, so the update didn't start. Try again, or turn off clearing first.</string>
     <string name="input_device_app_too_old_updates">The HHTransfer app on this device doesn't support Update on the Go. Install its latest version on the device first.</string>
     <string name="input_device_app_too_old_device_info">The HHTransfer app on this device can't report its device details. Install its latest version on the device first.</string>

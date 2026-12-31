@@ -37,8 +37,9 @@ class NavigationDataRepositoryTest {
     @Test
     fun anEmptyDatabaseIsOneSmartNavRecognises() = runBlocking<Unit> {
         empty()
-        assertEquals("2", pragma(db, "PRAGMA user_version"))
-        assertEquals("fab77aa1337fcc77bed1fae42e74899e", pragma(db, "SELECT identity_hash FROM room_master_table WHERE id = 42"))
+        assertEquals("3", pragma(db, "PRAGMA user_version"))
+        assertEquals("81a05cf5203d69275e351c956280dd9b", pragma(db, "SELECT identity_hash FROM room_master_table WHERE id = 42"))
+        assertEquals("0", pragma(db, "SELECT COUNT(*) FROM Note"), "SmartNav's notes table is there")
         assertEquals("en_US", pragma(db, "SELECT locale FROM android_metadata"))
         val data = repository.load(db).getOrThrow()
         assertTrue(data.waypoints.isEmpty() && data.routes.isEmpty())
@@ -147,7 +148,7 @@ class NavigationDataRepositoryTest {
 
         val outgoing = repository.prepareForDevice(legacy).getOrThrow()
         assertEquals(1, File(outgoing).inputStream().use { it.readNBytes(20)[18].toInt() }, "not write-ahead-log mode")
-        assertEquals("2", pragma(outgoing, "PRAGMA user_version"))
+        assertEquals("3", pragma(outgoing, "PRAGMA user_version"))
 
         repository.importDatabase(legacy, db).getOrThrow()
         assertTrue(File(legacy).exists(), "a file picked from disk is left where it was")
@@ -160,12 +161,32 @@ class NavigationDataRepositoryTest {
     }
 
     @Test
+    fun aVersion2DatabaseFromAnOlderSmartNavStillOpensAndIsEditedAsItIs() = runBlocking<Unit> {
+        empty()
+        DriverManager.getConnection("jdbc:sqlite:$db").use { c ->
+            c.createStatement().use {
+                it.execute("DROP TABLE Note")
+                it.execute("UPDATE room_master_table SET identity_hash = 'fab77aa1337fcc77bed1fae42e74899e' WHERE id = 42")
+                it.execute("PRAGMA user_version = 2")
+            }
+        }
+        save("Alpha", 12.0, 77.0)
+        assertEquals(listOf("Alpha"), repository.load(db).getOrThrow().waypoints.map { it.name })
+        assertEquals("2", pragma(db, "PRAGMA user_version"), "left at its version: SmartNav moves it on itself")
+
+        DriverManager.getConnection("jdbc:sqlite:$db").use { c -> c.createStatement().use { it.execute("PRAGMA user_version = 3") } }
+        assertIs<HostError.InvalidInput>(repository.load(db).exceptionOrNull(), "version 3 with version 2's hash is neither")
+    }
+
+    @Test
     fun aDatabaseFromAnotherSmartNavVersionIsLeftAlone() = runBlocking<Unit> {
         empty()
-        DriverManager.getConnection("jdbc:sqlite:$db").use { c -> c.createStatement().use { it.execute("PRAGMA user_version = 3") } }
+        DriverManager.getConnection("jdbc:sqlite:$db").use { c -> c.createStatement().use { it.execute("PRAGMA user_version = 4") } }
         val error = repository.load(db).exceptionOrNull()
         assertIs<HostError.InvalidInput>(error)
-        assertEquals(3, ((error as HostError.Invalid).problem as ValidationProblem.DatabaseUnsupported).version)
+        val problem = (error as HostError.Invalid).problem as ValidationProblem.DatabaseUnsupported
+        assertEquals(4, problem.version)
+        assertEquals(listOf(2, 3), problem.supported)
         assertIs<HostError.InvalidInput>(repository.saveWaypoint(db, Waypoint(name = "X", latitude = 1.0, longitude = 1.0)).exceptionOrNull())
         assertIs<HostError.InvalidInput>(repository.load(File(root, "missing.db").path).exceptionOrNull())
     }

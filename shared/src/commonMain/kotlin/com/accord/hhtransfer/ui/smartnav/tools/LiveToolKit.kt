@@ -100,6 +100,8 @@ internal fun ReadToolHeading(
     onBack: () -> Unit,
     onReadAgain: () -> Unit,
     again: StringResource = Res.string.lv_read_again,
+    /** False keeps [again] off whatever the devices: Verification's, until a version is entered. */
+    enabled: Boolean = true,
     actions: @Composable () -> Unit = {},
 ) {
     FlowRow(
@@ -113,7 +115,7 @@ internal fun ReadToolHeading(
         actions()
         FormButton(
             stringResource(again), onReadAgain,
-            icon = Icons.Outlined.Refresh, style = FormButtonStyle.Dark, enabled = targets.isNotEmpty() && !reading, busy = reading, height = 40.dp,
+            icon = Icons.Outlined.Refresh, style = FormButtonStyle.Dark, enabled = enabled && targets.isNotEmpty() && !reading, busy = reading, height = 40.dp,
         )
     }
 }

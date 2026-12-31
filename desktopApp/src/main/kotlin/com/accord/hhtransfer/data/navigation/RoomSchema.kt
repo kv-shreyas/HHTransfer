@@ -1,15 +1,26 @@
 package com.accord.hhtransfer.data.navigation
 
 /**
- * SmartNav's database as Room creates it (AppDatabase, version 2), copied from a database SmartNav
- * made. Room checks [IDENTITY_HASH] when it opens the file, so these must stay exactly as they are;
- * a new SmartNav database version needs a new copy here.
+ * SmartNav's database as Room creates it (AppDatabase, version 3), copied from SmartNav's generated
+ * AppDatabase_Impl. Room checks [IDENTITY_HASH] when it opens the file, so these must stay exactly as
+ * they are; a new SmartNav database version needs a new copy here, and its hash in [SUPPORTED].
  */
 internal object RoomSchema {
-    const val VERSION = 2
-    const val IDENTITY_HASH = "fab77aa1337fcc77bed1fae42e74899e"
+    const val VERSION = 3
+    const val IDENTITY_HASH = "81a05cf5203d69275e351c956280dd9b"
+
+    /**
+     * The versions HHTransfer reads and edits, with their identity hashes. Version 2 has every table
+     * HHTransfer touches; 3 only adds SmartNav's Note table, and SmartNav moves a version 2 database
+     * to 3 itself when it opens it.
+     */
+    val SUPPORTED: Map<Int, String> = mapOf(
+        2 to "fab77aa1337fcc77bed1fae42e74899e",
+        VERSION to IDENTITY_HASH,
+    )
 
     val STATEMENTS = listOf(
+        """CREATE TABLE `Note` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `content` TEXT NOT NULL, `date` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`id`))""",
         """CREATE TABLE `Route` (`Id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `Name` TEXT, `Distance` REAL NOT NULL, `Note` TEXT, `TimeStamp` INTEGER NOT NULL, `IsOnMap` INTEGER NOT NULL)""",
         """CREATE TABLE `RouteWaypointMapping` (`RouteId` INTEGER NOT NULL, `WaypointId` INTEGER NOT NULL, `WaypointOrder` INTEGER NOT NULL, PRIMARY KEY(`RouteId`, `WaypointId`), FOREIGN KEY(`RouteId`) REFERENCES `Route`(`Id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`WaypointId`) REFERENCES `Waypoint`(`Id`) ON UPDATE NO ACTION ON DELETE CASCADE )""",
         """CREATE TABLE `Type18Message` (

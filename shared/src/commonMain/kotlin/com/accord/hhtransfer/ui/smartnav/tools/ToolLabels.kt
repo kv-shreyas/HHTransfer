@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.BatteryStd
 // import androidx.compose.material.icons.outlined.GpsFixed
 // import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.VerifiedUser
 // import androidx.compose.material.icons.outlined.Schedule
 // import androidx.compose.material.icons.outlined.Straighten
 // import androidx.compose.material.icons.outlined.Tag
@@ -51,6 +52,8 @@ import com.accord.hhtransfer.resources.tl_logs
 import com.accord.hhtransfer.resources.tl_logs_hint
 import com.accord.hhtransfer.resources.tl_screenshot
 import com.accord.hhtransfer.resources.tl_screenshot_hint
+import com.accord.hhtransfer.resources.tl_verification
+import com.accord.hhtransfer.resources.tl_verification_hint
 // import com.accord.hhtransfer.resources.tl_time
 // import com.accord.hhtransfer.resources.tl_time_hint
 import org.jetbrains.compose.resources.StringResource
@@ -65,6 +68,7 @@ internal val Tool.nameRes: StringResource
         Tool.AntennaInfo -> Res.string.tl_antenna
         Tool.Others -> Res.string.tl_others
         Tool.Bist -> Res.string.tl_bist
+        Tool.Verification -> Res.string.tl_verification
         // Tool.CoordinateConverter -> Res.string.tl_coordinates
         // Tool.DistanceBearing -> Res.string.tl_distance
         // Tool.Calculator -> Res.string.tl_calculator
@@ -84,6 +88,7 @@ internal val Tool.hintRes: StringResource
         Tool.AntennaInfo -> Res.string.tl_antenna_hint
         Tool.Others -> Res.string.tl_others_hint
         Tool.Bist -> Res.string.tl_bist_hint
+        Tool.Verification -> Res.string.tl_verification_hint
         // Tool.CoordinateConverter -> Res.string.tl_coordinates_hint
         // Tool.DistanceBearing -> Res.string.tl_distance_hint
         // Tool.Calculator -> Res.string.tl_calculator_hint
@@ -102,6 +107,7 @@ internal val Tool.icon: ImageVector
         Tool.AntennaInfo -> Icons.Outlined.SettingsInputAntenna
         Tool.Others -> Icons.Outlined.Tune
         Tool.Bist -> Icons.Outlined.HealthAndSafety
+        Tool.Verification -> Icons.Outlined.VerifiedUser
         // Tool.CoordinateConverter -> Icons.Outlined.GpsFixed
         // Tool.DistanceBearing -> Icons.Outlined.Straighten
         // Tool.Calculator -> Icons.Outlined.Calculate

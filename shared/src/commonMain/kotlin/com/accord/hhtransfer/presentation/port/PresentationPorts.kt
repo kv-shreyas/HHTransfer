@@ -16,6 +16,9 @@ interface LocalPathPicker {
 
     suspend fun pickDirectory(): LocalPath?
     suspend fun pickSaveLocation(suggestedName: String): LocalPath?
+
+    /** Like [pickSaveLocation], for a file that is added to: choosing one that is already there needs no "replace it?". */
+    suspend fun pickFileToAddTo(suggestedName: String): LocalPath? = pickSaveLocation(suggestedName)
 }
 
 /** Shows a local folder in the system's file manager. */

@@ -94,7 +94,7 @@ sealed interface ValidationProblem {
     data class RecordGone(val name: String) : ValidationProblem
     data object RouteWaypointDeleted : ValidationProblem
     data class DatabaseUnreadable(val name: String, val detail: String) : ValidationProblem
-    data class DatabaseUnsupported(val name: String, val version: Int?, val supported: Int) : ValidationProblem
+    data class DatabaseUnsupported(val name: String, val version: Int?, val supported: List<Int>) : ValidationProblem
     data class DatabaseDamaged(val name: String, val detail: String) : ValidationProblem
     data class DatabaseBrokenRoutes(val name: String) : ValidationProblem
     data class DeviceDatabaseFetchFailed(val detail: String) : ValidationProblem
@@ -108,6 +108,12 @@ sealed interface ValidationProblem {
 
     /** Clearing [folder] on the device before an update left [left] item(s) there, so the update didn't start. */
     data class UpdateFolderNotCleared(val folder: String, val left: Int) : ValidationProblem
+
+    /** Verification was asked to check devices with no version given and BIST off: nothing to check. */
+    data object NoExpectedVersions : ValidationProblem
+
+    /** The running verification file [name] is there but isn't an Excel workbook that can be read, so it was left as it is. */
+    data class WorkbookUnreadable(val name: String) : ValidationProblem
     data object DeviceAppTooOldForDeviceInfo : ValidationProblem
     data object DeviceAppTooOldForBatteryReport : ValidationProblem
     data object DeviceAppTooOldForAntenna : ValidationProblem
