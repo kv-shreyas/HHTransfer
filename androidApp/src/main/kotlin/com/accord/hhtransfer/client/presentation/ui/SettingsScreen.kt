@@ -67,6 +67,7 @@ import com.accord.hhtransfer.client.presentation.ui.components.InkIconButton
 import com.accord.hhtransfer.client.presentation.ui.components.LinkStatus
 import com.accord.hhtransfer.client.presentation.ui.components.Muted
 import com.accord.hhtransfer.client.presentation.ui.components.SecondaryButton
+import com.accord.hhtransfer.client.domain.model.UpdateActivity
 
 /** Appearance, the connection reset, and app details: the desktop's Settings, sized for a device. */
 @Composable
@@ -78,6 +79,9 @@ fun SettingsScreen(
     canReset: Boolean,
     onReset: () -> Unit,
     onInstallUpdate: () -> Unit,
+    /** An update running on this device (the one Install update starts, or the desktop's), shown at the bottom. */
+    updateActivity: UpdateActivity?,
+    onDismissUpdate: () -> Unit,
     onExitApp: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -111,6 +115,7 @@ fun SettingsScreen(
                 status = link,
             )
         },
+        snackbarHost = { UpdateSnackbar(updateActivity, onDismiss = onDismissUpdate) },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -156,7 +161,12 @@ fun SettingsScreen(
                     InfoRow(stringResource(R.string.settings_version), Constants.App.PACKAGE_VERSION)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingRow(stringResource(R.string.settings_install_update), stringResource(R.string.settings_install_update_description))
-                    SecondaryButton(stringResource(R.string.settings_install_update), { confirm = CONFIRM_UPDATE }, Modifier.fillMaxWidth(), icon = Icons.Outlined.SystemUpdate)
+                    SecondaryButton(
+                        stringResource(R.string.settings_install_update), { confirm = CONFIRM_UPDATE }, Modifier.fillMaxWidth(),
+                        // One update at a time: the button waits while one is running.
+                        enabled = updateActivity?.isFinished != false,
+                        icon = Icons.Outlined.SystemUpdate,
+                    )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {

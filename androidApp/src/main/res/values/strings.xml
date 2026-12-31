@@ -156,7 +156,6 @@
     <!-- Self-update toasts -->
     <string name="update_not_found">Update file not found (expected %1$s at %2$s/)</string>
     <string name="update_grant_install_permission">Please grant permission to install unknown apps, then retry update.</string>
-    <string name="update_failed">Update failed: %1$s</string>
     <!-- Link events and errors -->
     <string name="link_received">Received %1$s.</string>
     <string name="link_host_cancelled">The host cancelled the transfer.</string>
@@ -201,6 +200,8 @@
     <string name="update_self_installing">Installing %1$s. HHTransfer restarts to finish, then reconnects by itself.</string>
     <string name="update_app_title">Updating %1$s</string>
     <string name="update_app_installing">Installing the update from the desktop…</string>
+    <string name="update_self_checking">Checking the update…</string>
+    <string name="update_self_installing_here">Installing %1$s. HHTransfer closes and restarts to finish.</string>
     <string name="update_app_done">%1$s updated</string>
     <string name="update_app_failed">%1$s wasn\'t updated</string>
     <string name="update_os_title">Updating the OS</string>

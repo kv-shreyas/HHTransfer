@@ -7,19 +7,19 @@ import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import com.accord.hhtransfer.client.data.logging.UsbLogger
-import com.accord.hhtransfer.client.data.usb.install.SilentPackageInstaller
 import com.accord.hhtransfer.client.data.usb.storage.SmartNavStorageResolver
 import com.accord.hhtransfer.client.domain.constants.Constants
 import com.accord.hhtransfer.client.domain.model.deviceinfo.DeviceInfo
 import com.accord.hhtransfer.client.domain.model.deviceinfo.StorageSpace
 import com.accord.hhtransfer.client.domain.repo.DeviceInfoSource
-import com.accord.hhtransfer.client.firmware.receiver.ReceiverVersionReader
+import com.accord.hhtransfer.client.data.firmware.receiver.ReceiverVersionReader
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.accord.hhtransfer.client.domain.repo.AppInstaller
 
 private const val TAG = "DeviceInfo"
 
@@ -36,7 +36,7 @@ private const val TAG = "DeviceInfo"
 @Singleton
 class AndroidDeviceInfoSource @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val installer: SilentPackageInstaller,
+    private val installer: AppInstaller,
     private val receiver: ReceiverVersionReader,
     private val battery: LatestBatteryData,
     private val logger: UsbLogger,
@@ -54,7 +54,7 @@ class AndroidDeviceInfoSource @Inject constructor(
     }
 
     private fun smartNavVersion(): String? = runCatching {
-        installer.packageInfo(Constants.SmartNav.PACKAGE).takeIf { it.installed }?.versionName?.takeIf { it.isNotBlank() }
+        installer.installedApp(Constants.SmartNav.PACKAGE).takeIf { it.installed }?.versionName?.takeIf { it.isNotBlank() }
     }.getOrNull()
 
     // SmartNav's folder and the update folders are all on the shared storage behind /sdcard.

@@ -155,10 +155,10 @@ class HHTransferUpdateViewModel(
         }
     }
 
-    /** Copies the APK to the device under its own name; the app there keeps running. */
+    /** Copies the APK to the device's self-update folder; the app there keeps running. */
     private suspend fun runPush(id: String, apk: LocalFile) {
         set(listOf(id), SelfUpdateStatus.Sending(0, 0))
-        push(id, apk.path, apk.name) { sent, total -> set(listOf(id), SelfUpdateStatus.Sending(sent, total)) }
+        push(id, apk.path) { sent, total -> set(listOf(id), SelfUpdateStatus.Sending(sent, total)) }
             .onSuccess { path -> set(listOf(id), SelfUpdateStatus.Pushed(path)) }
             .onFailure { error -> set(listOf(id), SelfUpdateStatus.Failed(error.toUiText(Res.string.update_failed), SelfUpdateStage.Send)) }
     }

@@ -107,15 +107,13 @@ fun TransferScreen(
         ?: (role as? UsbRole.Client)?.connectedHostName
     val link = describeLink(state, isCableConnected, hostName)
 
-    // The self-update's outcome, told once as a toast; opening the installer needs no message.
+    // The self-update's progress and failures show in the update snackbar; only the permission prompt needs a word here.
     val selfUpdate by viewModel.selfUpdateResult.collectAsState()
     LaunchedEffect(selfUpdate) {
         val result = selfUpdate ?: return@LaunchedEffect
         val message = when (result) {
-            is SelfUpdateResult.NotFound -> context.getString(R.string.update_not_found, result.expectedFile, result.folder)
             SelfUpdateResult.NeedsInstallPermission -> context.getString(R.string.update_grant_install_permission)
-            is SelfUpdateResult.Failed -> context.getString(R.string.update_failed, result.reason)
-            SelfUpdateResult.InstallerOpened -> null
+            is SelfUpdateResult.NotFound, is SelfUpdateResult.Failed, SelfUpdateResult.InstallerOpened, SelfUpdateResult.Installed -> null
         }
         message?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
         viewModel.consumeSelfUpdateResult()
@@ -149,6 +147,8 @@ fun TransferScreen(
                 viewModel.resetConnection()
             },
             onInstallUpdate = viewModel::installAppUpdate,
+            updateActivity = updateActivity,
+            onDismissUpdate = viewModel::dismissUpdate,
             onExitApp = { (context as? android.app.Activity)?.finishAffinity() },
             onBack = { showSettings = false },
         )

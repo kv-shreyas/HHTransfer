@@ -8,6 +8,9 @@ sealed interface SelfUpdateResult {
     /** Android needs "install unknown apps" allowed first; its settings screen has been opened. */
     data object NeedsInstallPermission : SelfUpdateResult
 
+    /** Installed; Android restarts this app as the new version (this may never be seen). */
+    data object Installed : SelfUpdateResult
+
     /** Android's installer is showing; it takes over from here. */
     data object InstallerOpened : SelfUpdateResult
 

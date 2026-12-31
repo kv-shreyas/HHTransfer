@@ -22,11 +22,17 @@ import com.accord.hhtransfer.client.data.logging.UsbLogger
 import com.accord.hhtransfer.client.data.deviceinfo.AndroidDeviceInfoSource
 import com.accord.hhtransfer.client.data.preferences.AppearancePreferences
 import com.accord.hhtransfer.client.data.preferences.UsbPreferencesManager
+import com.accord.hhtransfer.client.data.install.SilentPackageInstaller
+import com.accord.hhtransfer.client.data.update.AndroidSelfUpdateCleanup
+import com.accord.hhtransfer.client.data.update.AndroidSmartNavUpdateCleanup
 import com.accord.hhtransfer.client.data.update.ApkSelfUpdateInstaller
 import com.accord.hhtransfer.client.data.update.UpdateProgressReporter
 import com.accord.hhtransfer.client.data.usb.connection.UsbLinkRepositoryImpl
 import com.accord.hhtransfer.client.domain.repo.ClientLog
+import com.accord.hhtransfer.client.domain.repo.AppInstaller
+import com.accord.hhtransfer.client.domain.repo.SelfUpdateCleanup
 import com.accord.hhtransfer.client.domain.repo.SelfUpdateInstaller
+import com.accord.hhtransfer.client.domain.repo.SmartNavUpdateCleanup
 import com.accord.hhtransfer.client.domain.repo.AppearanceStore
 import com.accord.hhtransfer.client.domain.repo.DeviceInfoSource
 import com.accord.hhtransfer.client.domain.repo.SessionStore
@@ -89,4 +95,13 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindSelfUpdateInstaller(impl: ApkSelfUpdateInstaller): SelfUpdateInstaller
+
+    @Binds
+    abstract fun bindAppInstaller(impl: SilentPackageInstaller): AppInstaller
+
+    @Binds
+    abstract fun bindSelfUpdateCleanup(impl: AndroidSelfUpdateCleanup): SelfUpdateCleanup
+
+    @Binds
+    abstract fun bindSmartNavUpdateCleanup(impl: AndroidSmartNavUpdateCleanup): SmartNavUpdateCleanup
 }

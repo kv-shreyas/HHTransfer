@@ -1,16 +1,11 @@
 package com.accord.hhtransfer.client.data.usb.protocol
 
+import com.accord.hhtransfer.client.domain.model.install.AppInstallOutcome
+import com.accord.hhtransfer.client.domain.model.install.AppInstallResult
+import com.accord.hhtransfer.client.domain.model.install.InstalledApp
 import java.nio.ByteBuffer
 
-/** An app as installed on the client, or [installed] false when it isn't there. */
-data class InstalledPackage(
-    val packageName: String,
-    val installed: Boolean,
-    val versionCode: Long = 0,
-    val versionName: String = "",
-)
-
-/** How a [AppCommandIds.CMD_INSTALL_PACKAGE] ended. */
+/** How a [AppCommandIds.CMD_INSTALL_PACKAGE] ended, as its code on the wire. */
 enum class InstallResult(val code: Byte) {
     /** Installed; the reply carries the version now on the device. */
     INSTALLED(0),
@@ -33,11 +28,14 @@ enum class InstallResult(val code: Byte) {
     ;
 
     companion object {
-        fun of(code: Byte) = entries.firstOrNull { it.code == code } ?: FAILED
+        fun of(result: AppInstallResult): InstallResult = when (result) {
+            AppInstallResult.Installed -> INSTALLED
+            AppInstallResult.Rejected -> REJECTED
+            AppInstallResult.Failed -> FAILED
+            AppInstallResult.NeedsUserAction -> NEEDS_USER_ACTION
+        }
     }
 }
-
-data class InstallReply(val result: InstallResult, val message: String, val installedPackage: InstalledPackage)
 
 /**
  * Replies to the package commands, shared by client and host.
@@ -47,45 +45,29 @@ data class InstallReply(val result: InstallResult, val message: String, val inst
  */
 object PackageCommandCodec {
 
-    fun encodePackage(info: InstalledPackage): ByteArray {
-        val name = info.versionName.toByteArray(Charsets.UTF_8)
-        val pkg = info.packageName.toByteArray(Charsets.UTF_8)
+    fun encodePackage(app: InstalledApp): ByteArray {
+        val name = app.versionName.toByteArray(Charsets.UTF_8)
+        val pkg = app.packageName.toByteArray(Charsets.UTF_8)
         return ByteBuffer.allocate(1 + 8 + 4 + name.size + 4 + pkg.size)
-            .put(if (info.installed) 1 else 0)
-            .putLong(info.versionCode)
+            .put(if (app.installed) 1 else 0)
+            .putLong(app.versionCode)
             .putInt(name.size).put(name)
             .putInt(pkg.size).put(pkg)
             .array()
     }
 
-    fun decodePackage(buffer: ByteBuffer): InstalledPackage {
-        val installed = buffer.get() == 1.toByte()
-        val code = buffer.long
-        val name = buffer.readString()
-        val pkg = buffer.readString()
-        return InstalledPackage(pkg, installed, code, name)
-    }
+    fun encodeInstall(outcome: AppInstallOutcome): ByteArray = encodeInstall(InstallResult.of(outcome.result), outcome.message, outcome.app)
 
-    fun encodeInstall(reply: InstallReply): ByteArray {
-        val message = reply.message.toByteArray(Charsets.UTF_8)
-        val info = encodePackage(reply.installedPackage)
-        return ByteBuffer.allocate(1 + 4 + message.size + info.size)
-            .put(reply.result.code)
-            .putInt(message.size).put(message)
+    /** [InstallResult.RESTARTING]: this app is about to be replaced by [incoming]. */
+    fun encodeRestarting(message: String, incoming: InstalledApp): ByteArray = encodeInstall(InstallResult.RESTARTING, message, incoming)
+
+    private fun encodeInstall(result: InstallResult, message: String, app: InstalledApp): ByteArray {
+        val text = message.toByteArray(Charsets.UTF_8)
+        val info = encodePackage(app)
+        return ByteBuffer.allocate(1 + 4 + text.size + info.size)
+            .put(result.code)
+            .putInt(text.size).put(text)
             .put(info)
             .array()
-    }
-
-    fun decodeInstall(bytes: ByteArray): InstallReply {
-        val buffer = ByteBuffer.wrap(bytes)
-        val result = InstallResult.of(buffer.get())
-        val message = buffer.readString()
-        return InstallReply(result, message, decodePackage(buffer))
-    }
-
-    private fun ByteBuffer.readString(): String {
-        val length = int
-        if (length <= 0) return ""
-        return ByteArray(length).also { get(it) }.toString(Charsets.UTF_8)
     }
 }

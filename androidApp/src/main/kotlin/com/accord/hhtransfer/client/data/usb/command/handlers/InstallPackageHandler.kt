@@ -7,12 +7,9 @@ import com.example.secureqt.sdk.protocol.CommandPayloadParser
 import com.accord.hhtransfer.client.data.logging.UsbLogger
 import com.accord.hhtransfer.client.data.usb.command.CommandContext
 import com.accord.hhtransfer.client.data.usb.command.ICommandHandler
-import com.accord.hhtransfer.client.data.usb.install.SilentPackageInstaller
 import com.accord.hhtransfer.client.data.usb.storage.AndroidFilePathResolver
 import com.accord.hhtransfer.client.data.usb.storage.SmartNavStorageResolver
 import com.accord.hhtransfer.client.data.usb.protocol.AppCommandIds
-import com.accord.hhtransfer.client.data.usb.protocol.InstallReply
-import com.accord.hhtransfer.client.data.usb.protocol.InstallResult
 import com.accord.hhtransfer.client.data.usb.protocol.PackageCommandCodec
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -23,6 +20,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.accord.hhtransfer.client.R
 import com.accord.hhtransfer.client.domain.constants.Constants
+import com.accord.hhtransfer.client.domain.model.install.AppInstallOutcome
+import com.accord.hhtransfer.client.domain.model.install.AppInstallResult
+import com.accord.hhtransfer.client.domain.repo.AppInstaller
 
 private const val TAG = "InstallPackageHandler"
 
@@ -35,7 +35,7 @@ private const val TAG = "InstallPackageHandler"
 class InstallPackageHandler @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val channel: SecureChannel,
-    private val installer: SilentPackageInstaller,
+    private val installer: AppInstaller,
     private val usbLogger: UsbLogger,
     private val progress: UpdateProgressReporter,
 ) : ICommandHandler {
@@ -46,7 +46,7 @@ class InstallPackageHandler @Inject constructor(
         val (apkPath, expectedPackage) = CommandPayloadParser.readTwoStrings(payload)
         val started = System.currentTimeMillis()
         usbLogger.i(TAG, ">>> CMD_INSTALL_PACKAGE: $apkPath (expecting ${expectedPackage.ifEmpty { "<any>" }})")
-        val before = installer.packageInfo(expectedPackage)
+        val before = installer.installedApp(expectedPackage)
         usbLogger.i(TAG, "Currently installed: " + if (before.installed) "${before.versionName} (${before.versionCode})" else "not installed")
         // Shown as a silent notification and a snackbar, never a dialog over whatever is on screen.
         val name = progress.appName(expectedPackage)
@@ -60,18 +60,18 @@ class InstallPackageHandler @Inject constructor(
         }
         var announcedRestart = false
         val reply = if (apk == null) {
-            InstallReply(InstallResult.REJECTED, "The APK $apkPath couldn't be read on the device.", installer.packageInfo(expectedPackage))
+            AppInstallOutcome(AppInstallResult.Rejected, "The APK $apkPath couldn't be read on the device.", installer.installedApp(expectedPackage))
         } else {
             try {
-                installer.install(apk.file, expectedPackage) { incoming ->
+                installer.install(apk.file.path, expectedPackage) { incoming ->
                     // This app is updating itself: Android stops it as the install commits, so no
                     // reply could follow. Tell the host now, so it reconnects straight away.
-                    val restarting = InstallReply(
-                        InstallResult.RESTARTING,
-                        "Installing ${incoming.versionName} (${incoming.versionCode}); HHTransfer restarts to finish.",
-                        incoming,
+                    channel.sendSecure(
+                        PackageCommandCodec.encodeRestarting(
+                            "Installing ${incoming.versionName} (${incoming.versionCode}); HHTransfer restarts to finish.",
+                            incoming,
+                        ),
                     )
-                    channel.sendSecure(PackageCommandCodec.encodeInstall(restarting))
                     announcedRestart = true
                     usbLogger.i(TAG, "<<< CMD_INSTALL_PACKAGE reply: RESTARTING to ${incoming.versionName} (${incoming.versionCode})")
                     progress.started(progress.text(R.string.update_app_title, Constants.App.NAME), progress.text(R.string.update_self_installing, incoming.versionName))
@@ -87,14 +87,14 @@ class InstallPackageHandler @Inject constructor(
             return true
         }
         // The uploaded APK is only needed once; free the space after a successful install.
-        if (reply.result == InstallResult.INSTALLED && !SmartNavStorageResolver.isSmartNavPath(apkPath)) {
+        if (reply.result == AppInstallResult.Installed && !SmartNavStorageResolver.isSmartNavPath(apkPath)) {
             runCatching { AndroidFilePathResolver.resolve(apkPath).delete() }
                 .onSuccess { usbLogger.d(TAG, "Removed uploaded APK $apkPath (deleted=$it)") }
                 .onFailure { usbLogger.w(TAG, "Couldn't remove uploaded APK $apkPath", it) }
         }
 
-        if (reply.result == InstallResult.INSTALLED) {
-            progress.finished(progress.text(R.string.update_app_done, name), progress.text(R.string.update_now_version, reply.installedPackage.versionName.ifEmpty { "?" }))
+        if (reply.result == AppInstallResult.Installed) {
+            progress.finished(progress.text(R.string.update_app_done, name), progress.text(R.string.update_now_version, reply.app.versionName.ifEmpty { "?" }))
         } else {
             progress.failed(progress.text(R.string.update_app_failed, name), reply.message)
         }
@@ -102,7 +102,7 @@ class InstallPackageHandler @Inject constructor(
         usbLogger.i(
             TAG,
             "<<< CMD_INSTALL_PACKAGE reply: ${reply.result} in ${(System.currentTimeMillis() - started) / 1000.0} s, " +
-                "now ${reply.installedPackage.versionName} (${reply.installedPackage.versionCode}): ${reply.message}",
+                "now ${reply.app.versionName} (${reply.app.versionCode}): ${reply.message}",
         )
         return true
     }

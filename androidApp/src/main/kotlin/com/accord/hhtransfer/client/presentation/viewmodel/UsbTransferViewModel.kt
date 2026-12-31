@@ -9,10 +9,10 @@ import com.accord.hhtransfer.client.domain.model.TransferProgress
 import com.accord.hhtransfer.client.domain.model.UpdateActivity
 import com.accord.hhtransfer.client.domain.model.UsbRole
 import com.accord.hhtransfer.client.domain.repo.ClientLog
-import com.accord.hhtransfer.client.domain.repo.SelfUpdateInstaller
 import com.accord.hhtransfer.client.domain.repo.SessionStore
 import com.accord.hhtransfer.client.domain.repo.UpdateActivitySource
 import com.accord.hhtransfer.client.domain.repo.UsbLinkRepository
+import com.accord.hhtransfer.client.domain.usecase.InstallSelfUpdateUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +40,7 @@ class UsbTransferViewModel @Inject constructor(
     private val session: SessionStore,
     val usbLogger: ClientLog,
     private val updates: UpdateActivitySource,
-    private val selfUpdateInstaller: SelfUpdateInstaller,
+    private val installSelfUpdate: InstallSelfUpdateUseCase,
 ) : ViewModel() {
 
     /** An update the desktop is running on this device, for the snackbar; null when there is none. */
@@ -75,7 +75,7 @@ class UsbTransferViewModel @Inject constructor(
     /** Installs the update package the desktop host copied to this device; the result lands in [selfUpdateResult]. */
     fun installAppUpdate() {
         viewModelScope.launch {
-            _selfUpdateResult.value = selfUpdateInstaller.install()
+            _selfUpdateResult.value = installSelfUpdate()
         }
     }
 

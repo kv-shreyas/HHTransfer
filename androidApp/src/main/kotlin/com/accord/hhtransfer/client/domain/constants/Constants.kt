@@ -51,12 +51,19 @@ object Constants {
         const val URI_SCHEME_PREFIX = "smartnav://"
     }
 
-    /** Where a self-update APK for this app is looked for on shared storage. */
+    /** Where a self-update APK for this app is looked for: [INBOX_DIR] first, then [DIR]. */
     object SelfUpdate {
+        /** In this app's own external files folder: where the desktop's Push package puts it (its AppUpdateTarget.INBOX). */
+        const val INBOX_DIR = "HHTransfer"
+
+        /** On shared storage, where an APK may also be copied by hand. */
         const val DIR = "updateUsbApp"
 
-        /** Looked for in this order before falling back to any APK in [DIR]. */
-        val APK_CANDIDATES = listOf("usb_update_app.apk", "usb_desktop_update.apk")
+        /**
+         * Looked for in this order in each folder before falling back to any APK in it. The first is the
+         * name the desktop's Push package gives it (its AppUpdateTarget.HHTRANSFER_APK_NAME).
+         */
+        val APK_CANDIDATES = listOf("hhtransfer_update.apk", "usb_update_app.apk", "usb_desktop_update.apk")
     }
 
     object FileExtensions {

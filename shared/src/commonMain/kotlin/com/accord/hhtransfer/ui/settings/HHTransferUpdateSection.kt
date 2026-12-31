@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.accord.hhtransfer.domain.model.AppUpdateTarget
+import com.accord.hhtransfer.domain.model.RemotePath
 import com.accord.hhtransfer.presentation.common.asString
 import com.accord.hhtransfer.presentation.port.DisplayFormatter
 import com.accord.hhtransfer.presentation.updates.HHTransferUpdateUiState
@@ -172,7 +173,7 @@ internal fun HHTransferUpdateSection(viewModel: HHTransferUpdateViewModel, forma
         if (pushing) {
             ConfirmDialog(
                 title = stringResource(Res.string.st_push_confirm_title, countOf(Res.plurals.count_device, devices.size)),
-                body = stringResource(Res.string.st_push_confirm_body, state.apk?.name.orEmpty(), AppUpdateTarget.HHTRANSFER_PUSH_DIR),
+                body = stringResource(Res.string.st_push_confirm_body, state.apk?.name.orEmpty(), PUSH_PATH),
                 confirmLabel = stringResource(Res.string.navpage_push),
                 onResult = viewModel::confirm,
                 details = listOfNotNull(state.apk?.let { stringResource(Res.string.device_app_file_detail, it.name, formatter.size(it.sizeBytes)) }) + devices.map { it.label },
@@ -196,7 +197,7 @@ internal fun HHTransferUpdateSection(viewModel: HHTransferUpdateViewModel, forma
         Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (pushing) {
                 SectionTitle(stringResource(Res.string.st_method_push), stringResource(Res.string.up_copied_as_files))
-                Text(stringResource(Res.string.st_push_intro, AppUpdateTarget.HHTRANSFER_PUSH_DIR), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.st_push_intro, PUSH_PATH), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 SectionTitle(stringResource(Res.string.device_app_update_on_the_go), stringResource(Res.string.device_app_no_taps))
                 Text(stringResource(Res.string.st_otg_intro), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -315,7 +316,7 @@ private fun UpdateBar(state: HHTransferUpdateUiState, viewModel: HHTransferUpdat
     )
     val checks = ready + if (pushing) {
         listOf(
-            PreCheck(stringResource(Res.string.st_check_copied_to, AppUpdateTarget.HHTRANSFER_PUSH_DIR), CheckState.OnDevice),
+            PreCheck(stringResource(Res.string.st_check_copied_to, PUSH_PATH), CheckState.OnDevice),
             PreCheck(stringResource(Res.string.st_check_same_name), CheckState.OnDevice),
             PreCheck(stringResource(Res.string.st_check_tap_install), CheckState.OnDevice),
         )
@@ -591,3 +592,6 @@ private fun StepTracker(status: SelfUpdateStatus) {
         }
     }
 }
+
+/** Where Push package leaves the APK on a device. */
+private val PUSH_PATH = RemotePath.join(AppUpdateTarget.INBOX, AppUpdateTarget.HHTRANSFER_APK_NAME)

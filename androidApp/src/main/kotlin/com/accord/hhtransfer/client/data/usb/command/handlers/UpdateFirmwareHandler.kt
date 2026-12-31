@@ -11,13 +11,11 @@ import com.accord.hhtransfer.client.data.usb.protocol.AppCommandIds
 import com.accord.hhtransfer.client.data.usb.protocol.FirmwareCommandCodec
 import com.accord.hhtransfer.client.data.usb.protocol.FirmwareReply
 import com.accord.hhtransfer.client.data.usb.protocol.FirmwareResult
-import com.accord.hhtransfer.client.firmware.FirmwareRunResult
-import com.accord.hhtransfer.client.firmware.FirmwareUpdateRunner
+import com.accord.hhtransfer.client.domain.model.firmware.FirmwareRunResult
+import com.accord.hhtransfer.client.domain.repo.ReceiverFirmwareUpdater
 import java.nio.ByteBuffer
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import com.accord.hhtransfer.client.R
 
 private const val TAG = "UpdateFirmwareHandler"
@@ -29,7 +27,7 @@ private const val TAG = "UpdateFirmwareHandler"
 @Singleton
 class UpdateFirmwareHandler @Inject constructor(
     private val channel: SecureChannel,
-    private val runner: FirmwareUpdateRunner,
+    private val runner: ReceiverFirmwareUpdater,
     private val usbLogger: UsbLogger,
     private val progress: UpdateProgressReporter,
 ) : ICommandHandler {

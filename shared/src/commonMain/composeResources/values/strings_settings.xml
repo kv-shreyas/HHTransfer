@@ -88,14 +88,14 @@
     <string name="st_check_signing">Device checks signing and version</string>
     <string name="st_check_restarts">HHTransfer restarts, then reconnects</string>
     <string name="st_method_push">Push package</string>
-    <string name="st_push_intro">Copies the APK to %1$s on the ticked devices. Install it there with a tap whenever suits; HHTransfer keeps running meanwhile.</string>
+    <string name="st_push_intro">Copies the APK to %1$s on the ticked devices, where HHTransfer's self-update finds it. Install it there with a tap whenever suits; HHTransfer keeps running meanwhile.</string>
     <string name="st_otg_step_push">Push</string>
     <string name="st_check_copied_to">Goes to %1$s</string>
-    <string name="st_check_same_name">Same-name file replaced</string>
+    <string name="st_check_same_name">An earlier push is replaced</string>
     <string name="st_check_tap_install">Installed with a tap on the device</string>
     <string name="st_push_action">HHTransfer push</string>
     <string name="st_push_confirm_title">Push the APK to %1$s?</string>
-    <string name="st_push_confirm_body">%1$s is copied to %2$s on each device, replacing a file there with the same name. Nothing is installed and HHTransfer keeps running; open the file on the device to install it.</string>
+    <string name="st_push_confirm_body">%1$s is copied to %2$s on each device, replacing an earlier push. Nothing is installed and HHTransfer keeps running; open the file on the device to install it.</string>
     <string name="st_pushed">Pushed</string>
     <string name="st_pushed_hint">Copied to %1$s. Open it on the device to install.</string>
     <plurals name="st_pushing_devices">

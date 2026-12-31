@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import com.accord.hhtransfer.client.MainActivity
 import com.accord.hhtransfer.client.domain.model.UsbRole
+import com.accord.hhtransfer.client.domain.usecase.RemoveInstalledSelfUpdatesUseCase
 import com.accord.hhtransfer.client.data.preferences.UsbPreferencesManager
 import com.accord.hhtransfer.client.data.usb.service.ClientServiceController
 import com.accord.hhtransfer.client.data.usb.service.UsbClientForegroundService
@@ -37,8 +38,13 @@ class AppUpdatedReceiver : BroadcastReceiver() {
     @Inject
     lateinit var updateProgress: UpdateProgressReporter
 
+    @Inject
+    lateinit var removeInstalledSelfUpdates: RemoveInstalledSelfUpdatesUseCase
+
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        // The APK just installed is no longer needed, whichever way it came (Push package, Update on the Go).
+        runCatching { removeInstalledSelfUpdates() }.onFailure { Log.w(TAG, "Couldn't remove the installed update APK", it) }
         // Android cleared the "Updating HHTransfer" notification when it stopped the old version.
         val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
         val usbManager = context.getSystemService(Context.USB_SERVICE) as? UsbManager

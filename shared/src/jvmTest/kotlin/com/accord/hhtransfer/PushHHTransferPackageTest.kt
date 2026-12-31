@@ -1,6 +1,5 @@
 package com.accord.hhtransfer
 
-import com.accord.hhtransfer.domain.model.AppUpdateTarget
 import com.accord.hhtransfer.domain.model.TransferProgress
 import com.accord.hhtransfer.domain.model.TransferRequest
 import com.accord.hhtransfer.domain.repository.FileTransferRepository
@@ -23,15 +22,15 @@ class PushHHTransferPackageTest {
     }
 
     @Test
-    fun theApkIsCopiedUnderItsOwnNameToTheDownloadFolderAndNothingElseIsAsked() = runTest {
+    fun theApkIsCopiedToTheAppsInboxUnderTheNameTheUpdaterPicksFirst() = runTest {
         val transfers = RecordingTransfers()
         val progress = mutableListOf<Pair<Long, Long>>()
 
-        val result = PushHHTransferPackageUseCase(transfers)("dev-1", "/local/hhtransfer-2.4.apk", "hhtransfer-2.4.apk") { sent, total -> progress += sent to total }
+        val result = PushHHTransferPackageUseCase(transfers)("dev-1", "/local/hhtransfer-2.4.apk") { sent, total -> progress += sent to total }
 
-        assertEquals("${AppUpdateTarget.HHTRANSFER_PUSH_DIR}/hhtransfer-2.4.apk", result.getOrThrow())
+        assertEquals("/sdcard/Android/data/com.accord.hhtransfer.client/files/HHTransfer/hhtransfer_update.apk", result.getOrThrow())
         assertEquals(
-            listOf("dev-1" to TransferRequest.SendFile("/local/hhtransfer-2.4.apk", AppUpdateTarget.HHTRANSFER_PUSH_DIR, "hhtransfer-2.4.apk")),
+            listOf("dev-1" to TransferRequest.SendFile("/local/hhtransfer-2.4.apk", "/sdcard/Android/data/com.accord.hhtransfer.client/files/HHTransfer", "hhtransfer_update.apk")),
             transfers.requests,
         )
         assertEquals(listOf(4L to 10L), progress)
@@ -39,7 +38,7 @@ class PushHHTransferPackageTest {
 
     @Test
     fun aFailedCopyIsReportedAsAFailure() = runTest {
-        val result = PushHHTransferPackageUseCase(RecordingTransfers(Result.failure(IllegalStateException("cable out"))))("dev-1", "/local/a.apk", "a.apk")
+        val result = PushHHTransferPackageUseCase(RecordingTransfers(Result.failure(IllegalStateException("cable out"))))("dev-1", "/local/a.apk")
 
         assertTrue(result.isFailure)
         assertEquals("cable out", result.exceptionOrNull()?.message)
